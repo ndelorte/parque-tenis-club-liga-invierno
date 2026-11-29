@@ -105,19 +105,6 @@ general.
 
 ---
 
-### OQ-02: ¿Cómo se maneja el bye en la categoría de 5 equipos (Mixto B)?
-
-**Contexto**: En un todos-contra-todos con número impar de equipos (Mixto B = 5 equipos), un equipo queda libre cada fecha.
-
-**Preguntar**:
-- ¿Se muestra en el fixture que ese equipo tiene fecha libre?
-- ¿El equipo que descansa acumula "partido jugado" o no?
-- ¿Aparece en la tabla como "Serie jugada: 0" ese día?
-
-**Impacto**: Afecta la generación del fixture, el conteo de `played` en `standings_snapshot` y el campo `round_number` de `rounds`.
-
----
-
 ### OQ-06: ¿Un jugador de Caballeros A puede también jugar en Caballeros B?
 
 **Contexto**: El PRD dice "A y B cuentan como categorías diferentes", lo que implicaría que sí puede.
@@ -487,6 +474,12 @@ de cada zona. Confirma el default que ya estaba implementado en
 ### ~~OQ-01~~: ¿Cuál categoría tiene 5 equipos?
 
 **Respuesta**: **Mixto B** tiene 5 equipos. El resto de las categorías tienen 6.
+
+---
+
+### ~~OQ-02~~: ¿Cómo se maneja el bye en la categoría de 5 equipos (Mixto B)?
+
+**Respuesta** (2026-11-29, decisión del dueño): con cantidad impar de equipos, un equipo queda libre en cada fecha, rotando. El libre no tiene serie esa fecha y no suma partido jugado. El generador de fixture del panel (`/panel-liga?seccion=fixture`) muestra quién queda libre en cada fecha antes de confirmar. Mostrar el libre en el fixture público no se implementó.
 
 ---
 

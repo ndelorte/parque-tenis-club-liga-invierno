@@ -13,6 +13,7 @@ import { validateCourtWalkovers } from "@/lib/tournament/courtWalkoverRule"
 import { validateSeriesResultTeams } from "@/lib/tournament/validateSeriesResultTeams"
 import { resolveSeriesWinner } from "@/lib/tournament/calculateSeriesResult"
 import { recalculateAndPersistStandings } from "@/lib/data/standings"
+import { resolveScheduleChange } from "@/lib/liga/fixture/resolveScheduleChange"
 import { isCategoryReadyToClose } from "@/lib/tournament/isCategoryReadyToClose"
 import { getAllTournaments } from "@/lib/data/tournaments"
 import { getCategoriesForTournament } from "@/lib/data/categories"
@@ -1029,35 +1030,27 @@ export async function updateSeriesSchedule(
   const supabase = createAdminClient()
 
   try {
-    const { data: current } = await supabase
+    const { data: current, error: readError } = await supabase
       .from("series")
       .select(
         "scheduled_date, scheduled_time, original_scheduled_date, original_scheduled_time, status",
       )
       .eq("id", seriesId)
-      .single()
+      .maybeSingle()
 
+    if (readError) {
+      return { success: false, error: "No se pudo leer la serie. Probá de nuevo." }
+    }
     if (!current) return { success: false, error: "Serie no encontrada" }
 
-    const c = current as any
-    const originalDate = c.original_scheduled_date ?? c.scheduled_date
-    const originalTime = c.original_scheduled_time ?? c.scheduled_time
-    const isRescheduled = date !== originalDate || time !== (originalTime ?? "")
-    const isCompleted = c.status === "completed" || c.status === "walkover"
-    const statusUpdate = isCompleted
-      ? {}
-      : { status: isRescheduled ? "rescheduled" : "scheduled" }
+    // Sin día u hora queda null (nunca una hora por defecto); cargar el día o la
+    // hora por primera vez no cuenta como reprogramación.
+    const update = resolveScheduleChange(current as any, { date, time })
 
-    await supabase
-      .from("series")
-      .update({
-        scheduled_date: date || null,
-        scheduled_time: time || null,
-        original_scheduled_date: originalDate,
-        original_scheduled_time: originalTime,
-        ...statusUpdate,
-      })
-      .eq("id", seriesId)
+    const { error: writeError } = await supabase.from("series").update(update).eq("id", seriesId)
+    if (writeError) {
+      return { success: false, error: "No se pudo guardar el día y la hora. Probá de nuevo." }
+    }
 
     revalidatePath("/panel-liga")
     revalidatePath("/ligas-invierno-verano", "layout")

@@ -186,7 +186,7 @@ Rutas viejas sin `[season]` (`/liga-invierno`, `/liga-invierno/categorias/[slug]
 | `/panel-liga?seccion=inscripciones` | Inscripciones: configuración (abierta, cierre, min/max), solicitudes y validación jugador por jugador antes de crear el equipo. Paso "Podios anteriores": medallas sugeridas por nombre de equipo (se guardan al aprobar; también se agregan/quitan en una inscripción aprobada). Cada solicitud es la **ficha del equipo**: editar datos, categoría y jugadores (pendiente) o plantel, capitán y baja (aprobada), con historial; carga manual, exportar CSV y WhatsApp al capitán (`liga-registration-team.ts`, migración 016) |
 | `/panel-liga/liga-invierno/equipos` | CRUD equipos |
 | `/panel-liga/liga-invierno/jugadores` | CRUD jugadores (en ediciones con inscripción online avisa que el plantel se edita desde Inscripciones y no da de baja equipos aprobados) |
-| `/panel-liga/liga-invierno/fixture` | Cargar y editar fixture |
+| `/panel-liga/liga-invierno/fixture` | Fixture (sección `?seccion=fixture`): en una categoría sin fixture regular, **generador** todos contra todos (solo ida o ida y vuelta, orden sorteable, vista previa con el equipo libre si son impares; crea las fechas y series sin día ni hora; `liga-fixture.ts`, `lib/liga/fixture/`), o borrarlo para rehacerlo si no hay resultados; después se cargan día y hora de cada serie y se reprograman |
 | `/panel-liga/liga-invierno/resultados` | Cargar y editar resultados |
 | `/panel-liga/liga-invierno/reprogramaciones` | Reprogramar series |
 | `/panel-circuito/login` | Login con Supabase Auth (Circuito del Parque / Mid Master) |

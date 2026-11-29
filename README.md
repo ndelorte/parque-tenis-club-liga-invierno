@@ -129,7 +129,9 @@ npm run import:rosters -- --file ./data/listas-buena-fe.csv
 
 ### Fixture
 
-Copiá el template y completalo con los datos reales:
+El fixture de la fase regular también se puede generar desde el panel (`/panel-liga?seccion=fixture`), sin CSV: todos contra todos, solo ida o ida y vuelta, con las fechas y los cruces sin día ni hora.
+
+Para importarlo por CSV, copiá el template y completalo con los datos reales:
 
 ```bash
 cp data/templates/fixture.example.csv data/fixture.csv

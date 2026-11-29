@@ -39,7 +39,7 @@ const SECTION_HEADERS: Record<string, { title: string; lede: string }> = {
   },
   fixture: {
     title: "Fixture",
-    lede: "Cargá el fixture y reprogramá las fechas de las series.",
+    lede: "Generá el fixture de cada categoría, cargá el día y la hora de cada serie y reprogramalas si hace falta.",
   },
   playoffs: {
     title: "Playoffs",

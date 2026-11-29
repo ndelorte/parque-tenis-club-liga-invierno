@@ -177,3 +177,14 @@ export async function recalculateAndPersistStandings(categoryId: string): Promis
 
   await upsertStandingsSnapshot(categoryId, sorted)
 }
+
+// Borra el snapshot de posiciones de una categoría (por ejemplo al borrar su
+// fixture para rehacerlo). Sin snapshot, la tabla pública se arma en cero desde
+// los equipos. Lanza si falla el borrado.
+export async function clearStandingsSnapshot(categoryId: string): Promise<void> {
+  const supabase = createAdminClient()
+
+  const { error } = await supabase.from("standings_snapshot").delete().eq("category_id", categoryId)
+
+  if (error) throw new Error(`Error al limpiar standings: ${error.message}`)
+}
