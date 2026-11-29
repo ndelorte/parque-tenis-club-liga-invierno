@@ -122,6 +122,9 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
 
   // Tras generar o borrar el fixture: se muestra el aviso y se recarga todo.
   function afterFixtureChange(message: string, warning?: string) {
+    // Si mientras tanto se eligió otra categoría, esa ya se está cargando: ni
+    // aviso de la anterior ni recarga con la categoría vieja.
+    if (requestedCategory.current !== categoryId) return
     setNotice({ message, warning })
     loadData(categoryId)
   }
@@ -157,6 +160,12 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
 
     setSaving(false)
     const failed = results.find((r) => !r.success)
+    // Se cambió de categoría durante el guardado: la nueva ya se está cargando.
+    // Un guardado fallido se avisa igual; lo demás no hace falta.
+    if (requestedCategory.current !== categoryId) {
+      if (failed) setError(failed.error ?? "Error al guardar")
+      return
+    }
     if (failed) {
       setError(failed.error ?? "Error al guardar")
     } else {
