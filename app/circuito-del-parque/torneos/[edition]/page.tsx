@@ -15,6 +15,17 @@ import { CategoryModeSwitch } from "@/components/circuito/category-mode-switch"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
 import { pageMetadata } from "@/lib/seo/metadata"
 
+// ISR como la página de categoría: se genera en la primera visita y se cachea.
+// Las actions de app/actions/circuito.ts que cambian lo que se ve acá llaman a
+// revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`); 60 s es la red
+// de seguridad (p. ej. lo que carga scripts/import-challonge.ts).
+export const revalidate = 60
+
+// Sin rutas en build: cada edición se renderiza en su primera visita y se cachea.
+export async function generateStaticParams() {
+  return []
+}
+
 export async function generateMetadata({
   params,
 }: {
