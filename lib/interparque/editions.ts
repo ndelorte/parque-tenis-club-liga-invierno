@@ -3,7 +3,10 @@
 // y nunca se guarda (product/reglas-interparque.md § Duración y calendario).
 //
 // Las fechas son claves "YYYY-MM-DD" y la aritmética es en UTC para no
-// depender de la zona horaria de quien corre el código.
+// depender de la zona horaria de quien corre el código. "Hoy" es el día en
+// Argentina (el servidor corre en UTC: desde las 21 h ya sería el día siguiente).
+
+import { getArgentinaDateKey } from "@/lib/dates/argentina"
 
 export type InterparqueEditionStatus = "upcoming" | "active" | "finished"
 
@@ -49,20 +52,12 @@ export function editionLastSunday(edition: EditionDates): string {
   return sundays[sundays.length - 1] ?? edition.start_date
 }
 
-/** Clave "YYYY-MM-DD" del día de `now` en hora local. */
-export function localDateKey(now: Date): string {
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, "0")
-  const d = String(now.getDate()).padStart(2, "0")
-  return `${y}-${m}-${d}`
-}
-
 /**
  * Próxima si hoy es antes del primer domingo; finalizada si hoy es después
  * del último domingo (ese día todavía se juega, así que sigue en juego).
  */
 export function deriveEditionStatus(edition: EditionDates, now: Date = new Date()): InterparqueEditionStatus {
-  const today = localDateKey(now)
+  const today = getArgentinaDateKey(now)
   if (today < edition.start_date) return "upcoming"
   if (today > editionLastSunday(edition)) return "finished"
   return "active"

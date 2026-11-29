@@ -1,7 +1,10 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { getAnnualCircuitRanking, getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
 import { RankingByTournamentTable } from "@/components/circuito/RankingByTournamentTable"
 import { CategoryFilterPills } from "@/components/circuito/CategoryFilterPills"
+import { getArgentinaYear } from "@/lib/dates/argentina"
+import { rankingHref, rankingNeighborYears, resolveRankingYear } from "@/lib/circuito/rankingYear"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 export const metadata: Metadata = pageMetadata({
@@ -12,14 +15,21 @@ export const metadata: Metadata = pageMetadata({
 export const dynamic = "force-dynamic"
 
 const QUALIFIERS = 8
+const BASE_PATH = "/circuito-del-parque/ranking"
+const YEAR_LINK_CLASS =
+  "text-accent-dark underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
 export default async function CircuitoRankingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ categoria?: string }>
+  searchParams: Promise<{ categoria?: string; anio?: string | string[] }>
 }) {
-  const { categoria } = await searchParams
-  const year = new Date().getFullYear()
+  const { categoria, anio } = await searchParams
+  // Año en hora argentina (el servidor corre en UTC). `?anio=` permite ver un
+  // año anterior; cualquier valor inválido cae al año actual.
+  const currentYear = getArgentinaYear()
+  const year = resolveRankingYear(anio, currentYear)
+  const { previous, next } = rankingNeighborYears(year, currentYear)
   // Solo las categorías con jugadores en el ranking del año; si la pedida
   // no tiene, se muestra la primera que sí.
   const categories = await getCircuitoCategoriesWithRanking(year)
@@ -38,10 +48,30 @@ export default async function CircuitoRankingPage({
         </p>
       </div>
 
+      {(previous !== null || next !== null) && (
+        <nav aria-label="Año del ranking" className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-semibold">
+          {previous !== null && (
+            <Link href={rankingHref(BASE_PATH, previous, currentYear, selected)} className={YEAR_LINK_CLASS}>
+              <span aria-hidden="true">← </span>Ranking {previous}
+            </Link>
+          )}
+          {next !== null && (
+            <Link href={rankingHref(BASE_PATH, next, currentYear, selected)} className={YEAR_LINK_CLASS}>
+              Ranking {next}<span aria-hidden="true"> →</span>
+            </Link>
+          )}
+        </nav>
+      )}
+
       {selected ? (
         <>
           <div className="mt-7 mb-7">
-            <CategoryFilterPills basePath="/circuito-del-parque/ranking" selectedSlug={selected} categories={categories} />
+            <CategoryFilterPills
+              basePath={BASE_PATH}
+              selectedSlug={selected}
+              categories={categories}
+              extraQuery={year === currentYear ? undefined : `anio=${year}`}
+            />
           </div>
 
           {ranking && (
@@ -56,7 +86,19 @@ export default async function CircuitoRankingPage({
           </p>
         </>
       ) : (
-        <p className="mt-6 text-sm text-muted-foreground">Todavía no hay puntos cargados en el ranking {year}.</p>
+        <p className="mt-6 text-sm text-muted-foreground">
+          Todavía no hay puntos cargados en el ranking {year}.
+          {previous !== null && (
+            <>
+              {" "}
+              Mientras tanto, podés ver el{" "}
+              <Link href={rankingHref(BASE_PATH, previous, currentYear)} className={YEAR_LINK_CLASS}>
+                ranking {previous}
+              </Link>
+              .
+            </>
+          )}
+        </p>
       )}
     </main>
   )

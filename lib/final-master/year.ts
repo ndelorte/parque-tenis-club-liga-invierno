@@ -3,14 +3,10 @@
 // Override solo para pruebas e2e (Cypress): FINAL_MASTER_YEAR=2099 permite
 // trabajar con una edición de prueba sin tocar la real. Es server-only (sin
 // NEXT_PUBLIC_) y NO hay que setearla en Vercel.
-const AR_TIME_ZONE = "America/Argentina/Buenos_Aires"
+import { getArgentinaYear } from "@/lib/dates/argentina"
 
-// Año calendario en Argentina (el servidor de Vercel corre en UTC: el 31/12 a
-// la noche en Buenos Aires ya es 1/1 en UTC).
-export function getArgentinaYear(now: Date = new Date()): number {
-  const year = new Intl.DateTimeFormat("en-CA", { timeZone: AR_TIME_ZONE, year: "numeric" }).format(now)
-  return Number(year)
-}
+// Se re-exporta para no romper a quien ya lo importa desde acá.
+export { getArgentinaYear }
 
 export function getFinalMasterYearOverride(): number | null {
   const raw = process.env.FINAL_MASTER_YEAR
