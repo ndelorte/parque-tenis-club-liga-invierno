@@ -6,7 +6,6 @@ import { getTeamsByCategory } from "@/lib/data/teams"
 import { getStandingsSnapshot } from "@/lib/data/standings"
 import { getRoundsWithSeries } from "@/lib/data/series"
 import { areTeamsPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
-import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
 import { getPlayoffSeries, getPodiumForCategory } from "@/lib/data/playoffs"
 import { getMedalsForTeams } from "@/lib/data/team-medals"
 import { TeamMedalsProvider } from "@/components/liga/medals/medal-badges"
@@ -113,7 +112,7 @@ export default async function CategoriaPage({ params }: Props) {
   ])
 
   // Edición en curso: los equipos se ven recién con la inscripción cerrada y cuadros sorteados.
-  if (!areTeamsPublic({ ...tournament, registration_open: getRegistrationAvailability(tournament).open }, roundsHaveSeries(rounds))) notFound()
+  if (!areTeamsPublic(tournament, roundsHaveSeries(rounds))) notFound()
 
   const series = rounds
     .filter((r) => r.phase === "regular")

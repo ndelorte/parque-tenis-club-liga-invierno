@@ -123,16 +123,17 @@ export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: Liga
     .sort((a, b) => (b.scheduled_date ?? "").localeCompare(a.scheduled_date ?? ""))
 
   // Próxima fecha = la ronda de la serie pendiente más cercana en el calendario,
-  // solo con sus series sin jugar, más las reprogramadas de otras rondas. Así una
+  // solo con sus series sin terminar (incluye las que tienen canchas cargadas
+  // pero todavía no tienen ganador), más las reprogramadas de otras rondas. Así una
   // serie reprogramada no deja el bloque clavado en una ronda vieja ni se listan
   // como "próximas" series ya jugadas.
   const when = (s: { scheduled_date?: string; scheduled_time?: string }) =>
     `${s.scheduled_date ?? "9999-12-31"} ${s.scheduled_time ?? ""}`
   const pendingRegular = regularSeries
-    .filter((s) => s.status === "scheduled" || s.status === "rescheduled")
+    .filter((s) => s.status === "scheduled" || s.status === "in_progress" || s.status === "rescheduled")
     .sort((a, b) => when(a).localeCompare(when(b)))
   const nextRoundName =
-    pendingRegular.find((s) => s.status === "scheduled")?.roundName ?? pendingRegular[0]?.roundName
+    pendingRegular.find((s) => s.status !== "rescheduled")?.roundName ?? pendingRegular[0]?.roundName
   const nextRoundSeries = pendingRegular.filter(
     (s) => s.roundName === nextRoundName || s.status === "rescheduled",
   )

@@ -99,10 +99,13 @@ export async function submitCircuitoMatchResultAction(
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   if (!score.trim()) return { ok: false, error: "Ingresá el score." }
 
+  // Se revalida aunque falle: el resultado puede haber quedado guardado y haber
+  // fallado recién el recálculo del ranking.
+  let error: string | null = null
   try {
     await submitCircuitoMatchResult(matchId, score.trim(), isWalkover)
   } catch (e) {
-    return { ok: false, error: errorMessage(e, "Error al guardar el resultado.") }
+    error = errorMessage(e, "Error al guardar el resultado.")
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
@@ -111,7 +114,7 @@ export async function submitCircuitoMatchResultAction(
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   revalidatePath("/circuito-del-parque/ranking")
-  return { ok: true }
+  return error ? { ok: false, error } : { ok: true }
 }
 
 // Jugadores parecidos al nombre que se quiso cargar: la UI pregunta si es el mismo.

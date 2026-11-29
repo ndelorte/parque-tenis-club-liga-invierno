@@ -14,6 +14,14 @@ describe("getEditionStage", () => {
   it("cerrada con series → playing", () => {
     expect(getEditionStage(active(false), true)).toBe("playing")
   })
+  it("cerrada por fecha con el flag tildado → drawing, haya o no series (no publica sola)", () => {
+    expect(getEditionStage(active(true), false, false)).toBe("drawing")
+    expect(getEditionStage(active(true), true, false)).toBe("drawing")
+  })
+  it("flag destildado: la inscripción efectiva no cambia nada", () => {
+    expect(getEditionStage(active(false), true, false)).toBe("playing")
+    expect(getEditionStage(active(false), false, false)).toBe("drawing")
+  })
   it("finished siempre finished", () => {
     expect(getEditionStage({ status: "finished", registration_open: false }, false)).toBe("finished")
     expect(getEditionStage({ status: "finished", registration_open: true }, true)).toBe("finished")

@@ -9,14 +9,28 @@ import type { Tournament } from "@/lib/tournament/types"
 // - finished: edición cerrada; se ve como siempre.
 //
 // Sin flag manual: todo se deduce de `registration_open` y de si hay series.
+//
+// La fecha de cierre (`registration_deadline`) cierra la inscripción aunque el
+// flag siga tildado, pero NO publica nada: con el cierre vencido y el flag
+// todavía en `true` la etapa es "drawing", haya o no series cargadas. Publicar
+// el tablero y los equipos sigue requiriendo destildar `registration_open`,
+// así un fixture cargado antes del sorteo no sale solo a la medianoche.
 
 export type EditionStage = "registration" | "drawing" | "playing" | "finished"
 
 type StageTournament = Pick<Tournament, "status" | "registration_open">
 
-export function getEditionStage(tournament: StageTournament, hasSeries: boolean): EditionStage {
+// `registrationOpenNow`: la inscripción efectiva (flag y fecha de cierre), de
+// `getRegistrationAvailability(...).open`. Si no se pasa, vale el flag.
+export function getEditionStage(
+  tournament: StageTournament,
+  hasSeries: boolean,
+  registrationOpenNow: boolean = tournament.registration_open ?? false,
+): EditionStage {
   if (tournament.status === "finished") return "finished"
-  if (tournament.registration_open) return "registration"
+  if (registrationOpenNow) return "registration"
+  // Cerrada por fecha con el flag todavía tildado: sin publicar.
+  if (tournament.registration_open) return "drawing"
   return hasSeries ? "playing" : "drawing"
 }
 
