@@ -96,26 +96,27 @@ export interface PlayerFormRow {
 export type PlayerFill = PlayerFormRow
 export type FillSource = "name" | "dni"
 
-// Qué valores quedan en la fila al elegir un jugador.
-// - Elegido por nombre: se completa todo con lo que hay en la base; lo que la
-//   base no tiene queda vacío para tipear (nunca se mezcla con otra persona).
-// - Elegido por el DNI ya escrito: el DNI se conserva, se completan nombre y
-//   apellido, y la fecha escrita se mantiene si la base no tiene una.
+// Qué valores quedan en la fila al elegir un jugador. Un dato que la base no
+// tiene nunca borra lo que el organizador ya escribió.
+// - Elegido por nombre: nombre y apellido salen de la base; DNI y fecha salen de
+//   la base si los tiene (pisan lo escrito, y la opción lo avisa si es un DNI
+//   distinto) y si no, se conserva lo escrito.
+// - Elegido por el DNI ya escrito: el DNI se conserva y se completan nombre y
+//   apellido.
 export function buildFillPatch(player: LookupPlayer, current: PlayerFormRow, source: FillSource): PlayerFill {
-  if (source === "name") {
-    return {
-      firstName: player.firstName,
-      lastName: player.lastName,
-      dni: player.dni ?? "",
-      birthDate: player.birthDate ?? "",
-    }
-  }
   return {
     firstName: player.firstName || current.firstName,
     lastName: player.lastName || current.lastName,
-    dni: current.dni,
+    dni: source === "name" ? (player.dni ?? current.dni) : current.dni,
     birthDate: player.birthDate ?? current.birthDate,
   }
+}
+
+// Al elegir por nombre: ¿pisaría un DNI ya escrito (válido) que es distinto
+// del que tiene la base?
+export function nameFillReplacesTypedDni(player: LookupPlayer, current: PlayerFormRow): boolean {
+  if (!player.dni || !isValidDni(player.dni) || !isValidDni(current.dni)) return false
+  return normalizeDni(player.dni) !== normalizeDni(current.dni)
 }
 
 // Al ofrecer completar por DNI: ¿pisaría un nombre que ya se tipeó y es de
@@ -149,4 +150,28 @@ export function findRepeatedPlayers(rows: RepeatCheckRow[]): Array<number | null
     }
     return null
   })
+}
+
+// ——— Homónimos ———
+
+// Opciones que se verían idénticas (mismo nombre y sin DNI) llevan un número
+// de ficha para distinguirlas ("ficha 1 de 2"), según el orden de la lista.
+// Con DNI cargado ya se distinguen solas. Sin consultas extra: usa solo lo que
+// ya viene en la lista.
+export function homonymHints(players: LookupPlayer[]): Array<string | null> {
+  const key = (p: LookupPlayer) => nameKey(p.displayName)
+  const groups = new Map<string, number[]>()
+  players.forEach((p, i) => {
+    if (p.dni) return
+    const k = key(p)
+    groups.set(k, [...(groups.get(k) ?? []), i])
+  })
+  const hints: Array<string | null> = players.map(() => null)
+  for (const idxs of groups.values()) {
+    if (idxs.length < 2) continue
+    idxs.forEach((playerIndex, n) => {
+      hints[playerIndex] = `ficha ${n + 1} de ${idxs.length}`
+    })
+  }
+  return hints
 }

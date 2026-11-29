@@ -15,6 +15,8 @@ import {
   classifyLookupQuery,
   dniFillReplacesTypedName,
   formatDni,
+  homonymHints,
+  nameFillReplacesTypedDni,
   type LookupPlayer,
 } from "@/lib/liga/registration/playerLookup"
 
@@ -23,8 +25,11 @@ const DEBOUNCE_MS = 300
 
 interface Option {
   player: LookupPlayer
-  // Solo al buscar por DNI: elegirlo pisa un nombre distinto ya escrito.
+  // Elegirlo pisa lo ya escrito: un nombre distinto (al buscar por DNI) o un
+  // DNI distinto (al buscar por nombre).
   replacesTyped: boolean
+  // "ficha 1 de 2" si hay otras opciones idénticas (mismo nombre y sin DNI).
+  hint: string | null
 }
 
 type Status = "idle" | "loading" | "done" | "error"
@@ -39,6 +44,10 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(-1)
   const [announcement, setAnnouncement] = useState("")
+  // Aviso de la búsqueda por DNI (el DNI es de un jugador dado de baja).
+  const [notice, setNotice] = useState("")
+  // Si el campo tiene el foco: una respuesta tardía no abre la lista en otro campo.
+  const focused = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const request = useRef(0)
 
@@ -67,6 +76,7 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
     setOpen(false)
     setHighlighted(-1)
     setAnnouncement("")
+    setNotice("")
   }
 
   async function run(value: string) {
@@ -79,7 +89,7 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
       result = { success: false, error: "No pudimos buscar jugadores ahora." }
     }
     // Llegó tarde: ya se escribió otra cosa.
-    if (mine !== request.current) return
+    if (mine !== request.current || !focused.current) return
 
     if (!result.success) {
       setOptions([])
@@ -90,10 +100,13 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
     }
 
     const row = getRow()
-    const next = result.players.map((player) => ({
+    const hints = homonymHints(result.players)
+    const next = result.players.map((player, i) => ({
       player,
-      replacesTyped: byDni ? dniFillReplacesTypedName(player, row) : false,
+      replacesTyped: byDni ? dniFillReplacesTypedName(player, row) : nameFillReplacesTypedDni(player, row),
+      hint: hints[i],
     }))
+    setNotice(result.notice ?? "")
     setOptions(next)
     setStatus("done")
     setHighlighted(-1)
@@ -103,6 +116,7 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
         `${next.length === 1 ? "1 jugador encontrado" : `${next.length} jugadores encontrados`}. Usá las flechas para elegir y Enter para completar.`,
       )
     } else {
+      // El aviso del DNI ya se lee solo (role="status" visible).
       setAnnouncement(byDni ? "" : "No hay jugadores con ese nombre. Completá los datos a mano.")
     }
   }
@@ -110,6 +124,7 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
   function schedule(value: string) {
     if (timer.current) clearTimeout(timer.current)
     request.current += 1
+    setNotice("")
     const query = classifyLookupQuery(value)
     const usable = byDni ? query?.kind === "dni" : query?.kind === "text"
     if (!usable) {
@@ -159,13 +174,24 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
         aria-controls={listVisible ? listId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={listVisible && highlighted >= 0 ? optionId(highlighted) : undefined}
+        onFocus={(e) => {
+          inputProps.onFocus?.(e)
+          focused.current = true
+        }}
         onChange={(e) => {
           inputProps.onChange?.(e)
+          focused.current = true
           onEdited()
           schedule(e.target.value)
         }}
         onBlur={(e) => {
           inputProps.onBlur?.(e)
+          focused.current = false
+          // Al salir del campo se descarta lo pendiente: ni la espera ni una
+          // respuesta que vuelva tarde pueden abrir la lista en otro campo.
+          if (timer.current) clearTimeout(timer.current)
+          request.current += 1
+          setStatus("idle")
           setOpen(false)
           setHighlighted(-1)
         }}
@@ -202,15 +228,23 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
                 <span className="font-semibold">
                   {byDni ? (option.replacesTyped ? "Usar a " : "Completar con ") : ""}
                   {player.displayName}
-                  {byDni && option.replacesTyped ? " (reemplaza lo escrito)" : ""}
+                  {option.replacesTyped ? " (reemplaza lo escrito)" : ""}
                 </span>
-                <span className="text-sm text-muted-foreground">{player.dni ? `DNI ${formatDni(player.dni)}` : "sin DNI cargado"}</span>
+                <span className="text-sm text-muted-foreground">
+                  {player.dni ? `DNI ${formatDni(player.dni)}` : "sin DNI cargado"}
+                  {option.hint ? ` · ${option.hint}` : ""}
+                </span>
               </li>
             )
           })}
         </ul>
       )}
 
+      {notice && (
+        <p role="status" className="mt-1 text-sm font-semibold">
+          {notice}
+        </p>
+      )}
       {noResults && <p className="mt-1 text-sm text-muted-foreground">No hay jugadores con ese nombre. Completá los datos a mano.</p>}
       {open && status === "error" && (
         <p className="mt-1 text-sm font-semibold text-loss">No pudimos buscar jugadores ahora. Podés completar los datos a mano.</p>

@@ -5,6 +5,8 @@ import {
   dniFillReplacesTypedName,
   findRepeatedPlayers,
   formatDni,
+  homonymHints,
+  nameFillReplacesTypedDni,
   LOOKUP_LIMIT,
   matchPlayersByText,
   toLookupPlayer,
@@ -107,12 +109,26 @@ describe("buildFillPatch", () => {
       birthDate: "1990-05-04",
     })
   })
-  it("por nombre: lo que la base no tiene queda vacío (no queda el dato de otra persona)", () => {
+  it("por nombre: un dato que la base no tiene no borra lo escrito (DNI y fecha)", () => {
     expect(buildFillPatch(sinDatos, { firstName: "Mar", lastName: "", dni: "40111222", birthDate: "2001-02-03" }, "name")).toEqual({
       firstName: "María",
       lastName: "Gómez",
-      dni: "",
-      birthDate: "",
+      dni: "40111222",
+      birthDate: "2001-02-03",
+    })
+  })
+  it("por nombre: si la base no tiene datos y no hay nada escrito, queda vacío", () => {
+    expect(buildFillPatch(sinDatos, empty, "name")).toEqual({ firstName: "María", lastName: "Gómez", dni: "", birthDate: "" })
+  })
+  it("por nombre: si la base no tiene apellido separado, no borra el apellido escrito", () => {
+    const legacy = { ...sinDatos, firstName: "Lopez Ana", lastName: "" }
+    expect(buildFillPatch(legacy, { ...empty, lastName: "Lopez" }, "name").lastName).toBe("Lopez")
+    expect(buildFillPatch(legacy, empty, "name").lastName).toBe("")
+  })
+  it("por nombre: el DNI y la fecha de la base pisan lo escrito", () => {
+    expect(buildFillPatch(perez, { firstName: "Jua", lastName: "", dni: "999", birthDate: "2000-01-01" }, "name")).toMatchObject({
+      dni: "12345678",
+      birthDate: "1990-05-04",
     })
   })
   it("por DNI: conserva el DNI escrito y completa el nombre", () => {
@@ -180,5 +196,39 @@ describe("findRepeatedPlayers", () => {
         { dni: "87654321", playerId: "b" },
       ]),
     ).toEqual([null, null])
+  })
+})
+
+describe("nameFillReplacesTypedDni", () => {
+  it("avisa si la base tiene un DNI válido distinto de uno válido ya escrito", () => {
+    expect(nameFillReplacesTypedDni(perez, { ...empty, dni: "30111222" })).toBe(true)
+  })
+  it("no avisa si es el mismo DNI (con o sin puntos)", () => {
+    expect(nameFillReplacesTypedDni(perez, { ...empty, dni: "12.345.678" })).toBe(false)
+  })
+  it("no avisa si no hay DNI escrito, es inválido o la base no tiene", () => {
+    expect(nameFillReplacesTypedDni(perez, empty)).toBe(false)
+    expect(nameFillReplacesTypedDni(perez, { ...empty, dni: "123" })).toBe(false)
+    expect(nameFillReplacesTypedDni(sinDatos, { ...empty, dni: "30111222" })).toBe(false)
+  })
+})
+
+describe("homonymHints", () => {
+  const twin = (id: string, display = "Gómez María", dni: string | null = null): LookupPlayer => ({
+    id,
+    firstName: "María",
+    lastName: "Gómez",
+    displayName: display,
+    dni,
+    birthDate: null,
+  })
+  it("numera las fichas idénticas sin DNI", () => {
+    expect(homonymHints([twin("1"), perez, twin("2"), twin("3", "gomez maria")])).toEqual(["ficha 1 de 3", null, "ficha 2 de 3", "ficha 3 de 3"])
+  })
+  it("con DNI cargado ya se distinguen: sin dato extra", () => {
+    expect(homonymHints([twin("1", "Gómez María", "11111111"), twin("2")])).toEqual([null, null])
+  })
+  it("sin homónimos no agrega nada", () => {
+    expect(homonymHints([perez, sinDatos])).toEqual([null, null])
   })
 })

@@ -21,7 +21,8 @@ import {
   type LookupPrivateRow,
 } from "@/lib/liga/registration/playerLookup"
 
-export type PlayerLookupResult = { success: true; players: LookupPlayer[] } | { success: false; error: string }
+// `notice`: aviso para el organizador (por ahora, un DNI de un jugador dado de baja).
+export type PlayerLookupResult = { success: true; players: LookupPlayer[]; notice?: string } | { success: false; error: string }
 
 const NO_AUTH = "No autorizado"
 const FAILED = "No pudimos buscar jugadores ahora."
@@ -51,10 +52,21 @@ export async function searchRegistrationPlayers(input: unknown): Promise<PlayerL
     const owner = ((priv ?? []) as LookupPrivateRow[])[0]
     if (!owner) return { success: true, players: [] }
 
-    const { data: players, error } = await supabase.from("players").select(PLAYER_COLUMNS).eq("id", owner.player_id).eq("active", true).limit(1)
+    const { data: players, error } = await supabase.from("players").select(`${PLAYER_COLUMNS}, active`).eq("id", owner.player_id).limit(1)
     if (error) return { success: false, error: FAILED }
-    const row = ((players ?? []) as LookupPlayerRow[])[0]
-    return { success: true, players: row ? [toLookupPlayer(row, owner)] : [] }
+    const row = ((players ?? []) as Array<LookupPlayerRow & { active: boolean }>)[0]
+    if (!row) return { success: true, players: [] }
+    // Un jugador dado de baja no se ofrece (no se le arma la inscripción), pero
+    // el DNI sigue siendo suyo: se avisa, con solo el nombre, para que se
+    // reactive o se unifiquen las fichas antes de aprobar.
+    if (!row.active) {
+      return {
+        success: true,
+        players: [],
+        notice: `Este DNI es de ${row.display_name}, que está dado de baja. Reactivalo o unificá las fichas antes de aprobar la inscripción.`,
+      }
+    }
+    return { success: true, players: [toLookupPlayer(row, owner)] }
   }
 
   // Por nombre: se traen los jugadores activos (paginados, PostgREST corta en
