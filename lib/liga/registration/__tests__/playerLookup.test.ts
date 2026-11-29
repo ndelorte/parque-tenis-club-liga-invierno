@@ -3,6 +3,7 @@ import {
   buildFillPatch,
   classifyLookupQuery,
   dniFillReplacesTypedName,
+  fillReplacesTypedBirthDate,
   findRepeatedPlayers,
   formatDni,
   homonymHints,
@@ -125,6 +126,19 @@ describe("buildFillPatch", () => {
     expect(buildFillPatch(legacy, { ...empty, lastName: "Lopez" }, "name").lastName).toBe("Lopez")
     expect(buildFillPatch(legacy, empty, "name").lastName).toBe("")
   })
+  it("sin apellido separado: saca del nombre las palabras del apellido ya escrito", () => {
+    const legacy = { ...sinDatos, firstName: "Lopez Ana", lastName: "" }
+    expect(buildFillPatch(legacy, { ...empty, lastName: "Lopez" }, "name")).toMatchObject({ firstName: "Ana", lastName: "Lopez" })
+    expect(buildFillPatch(legacy, { ...empty, lastName: "lópez" }, "dni")).toMatchObject({ firstName: "Ana", lastName: "lópez" })
+    const two = { ...sinDatos, firstName: "De La Vega Ana", lastName: "" }
+    expect(buildFillPatch(two, { ...empty, lastName: "De la Vega" }, "name").firstName).toBe("Ana")
+  })
+  it("sin apellido separado: si el apellido escrito no es parte del nombre, lo deja como está", () => {
+    const legacy = { ...sinDatos, firstName: "Lopez Ana", lastName: "" }
+    expect(buildFillPatch(legacy, { ...empty, lastName: "Perez" }, "name").firstName).toBe("Lopez Ana")
+    // si el apellido escrito es todo el nombre, no queda vacío
+    expect(buildFillPatch({ ...legacy, firstName: "Lopez" }, { ...empty, lastName: "Lopez" }, "name").firstName).toBe("Lopez")
+  })
   it("por nombre: el DNI y la fecha de la base pisan lo escrito", () => {
     expect(buildFillPatch(perez, { firstName: "Jua", lastName: "", dni: "999", birthDate: "2000-01-01" }, "name")).toMatchObject({
       dni: "12345678",
@@ -230,5 +244,16 @@ describe("homonymHints", () => {
   })
   it("sin homónimos no agrega nada", () => {
     expect(homonymHints([perez, sinDatos])).toEqual([null, null])
+  })
+})
+
+describe("fillReplacesTypedBirthDate", () => {
+  it("avisa si la base tiene una fecha válida distinta de una ya escrita", () => {
+    expect(fillReplacesTypedBirthDate(perez, { ...empty, birthDate: "1991-01-01" })).toBe(true)
+  })
+  it("no avisa si es la misma, si no hay fecha escrita o si la base no tiene", () => {
+    expect(fillReplacesTypedBirthDate(perez, { ...empty, birthDate: "1990-05-04" })).toBe(false)
+    expect(fillReplacesTypedBirthDate(perez, empty)).toBe(false)
+    expect(fillReplacesTypedBirthDate(sinDatos, { ...empty, birthDate: "1991-01-01" })).toBe(false)
   })
 })

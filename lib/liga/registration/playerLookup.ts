@@ -1,5 +1,5 @@
 import { searchPlayers } from "@/lib/players/searchPlayers"
-import { nameKey } from "@/lib/players/similarNames"
+import { nameKey, nameTokens } from "@/lib/players/similarNames"
 import { isValidDni, normalizeDni } from "./normalizeDni"
 
 // Autocompletado de jugadores existentes en la carga manual del panel.
@@ -104,12 +104,37 @@ export type FillSource = "name" | "dni"
 // - Elegido por el DNI ya escrito: el DNI se conserva y se completan nombre y
 //   apellido.
 export function buildFillPatch(player: LookupPlayer, current: PlayerFormRow, source: FillSource): PlayerFill {
+  const baseFirstName = player.lastName ? player.firstName : firstNameWithoutTypedSurname(player.firstName, current)
   return {
-    firstName: player.firstName || current.firstName,
+    firstName: baseFirstName || current.firstName,
     lastName: player.lastName || current.lastName,
     dni: source === "name" ? (player.dni ?? current.dni) : current.dni,
     birthDate: player.birthDate ?? current.birthDate,
   }
+}
+
+// Una ficha sin apellido separado trae el nombre completo en `firstName`
+// ("Lopez Ana"). Si el organizador ya escribió un apellido que es parte de ese
+// nombre ("Lopez"), se le sacan esas palabras para no dejar "Lopez Ana" en
+// Nombre y "Lopez" en Apellido. Si el apellido escrito no está completo en el
+// nombre, o no quedaría nada, se deja el nombre como está.
+function firstNameWithoutTypedSurname(fullName: string, current: PlayerFormRow): string {
+  const typed = nameTokens(current.lastName)
+  if (typed.length === 0) return fullName
+  const words = fullName.trim().split(/\s+/)
+  const normalized = words.map((w) => nameTokens(w).join(""))
+  if (!typed.every((t) => normalized.includes(t))) return fullName
+  const rest = words.filter((_, i) => !typed.includes(normalized[i]))
+  return rest.length > 0 ? rest.join(" ") : fullName
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+// Al elegir un jugador: ¿pisaría una fecha de nacimiento ya escrita (válida)
+// con otra distinta de la base?
+export function fillReplacesTypedBirthDate(player: LookupPlayer, current: PlayerFormRow): boolean {
+  if (!player.birthDate || !ISO_DATE.test(player.birthDate) || !ISO_DATE.test(current.birthDate)) return false
+  return player.birthDate !== current.birthDate
 }
 
 // Al elegir por nombre: ¿pisaría un DNI ya escrito (válido) que es distinto

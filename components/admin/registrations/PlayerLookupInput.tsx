@@ -14,6 +14,7 @@ import {
   buildFillPatch,
   classifyLookupQuery,
   dniFillReplacesTypedName,
+  fillReplacesTypedBirthDate,
   formatDni,
   homonymHints,
   nameFillReplacesTypedDni,
@@ -48,6 +49,12 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
   const [notice, setNotice] = useState("")
   // Si el campo tiene el foco: una respuesta tardía no abre la lista en otro campo.
   const focused = useRef(false)
+  // Valor escrito cuya búsqueda todavía no terminó (o se descartó al salir del
+  // campo): al volver al campo se repite.
+  const pendingValue = useRef<string | null>(null)
+  // El aviso "Hay un jugador con ese DNI" (búsqueda por DNI que terminó sin
+  // foco) se saca al volver al campo, porque ahí se abre la lista.
+  const foundNotice = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const request = useRef(0)
 
@@ -77,9 +84,12 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
     setHighlighted(-1)
     setAnnouncement("")
     setNotice("")
+    pendingValue.current = null
+    foundNotice.current = false
   }
 
   async function run(value: string) {
+    if (timer.current) clearTimeout(timer.current)
     const mine = ++request.current
     setStatus("loading")
     let result: Awaited<ReturnType<typeof searchRegistrationPlayers>>
@@ -88,13 +98,16 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
     } catch {
       result = { success: false, error: "No pudimos buscar jugadores ahora." }
     }
-    // Llegó tarde: ya se escribió otra cosa.
-    if (mine !== request.current || !focused.current) return
+    // Llegó tarde (ya se escribió otra cosa) o, en nombre y apellido, el campo
+    // perdió el foco. En el DNI la búsqueda termina aunque el campo ya no tenga el foco
+    // (se avisa sin abrir la lista).
+    if (mine !== request.current || (!byDni && !focused.current)) return
+    pendingValue.current = null
 
     if (!result.success) {
       setOptions([])
       setStatus("error")
-      setOpen(true)
+      setOpen(focused.current)
       setAnnouncement("No pudimos buscar jugadores. Completá los datos a mano.")
       return
     }
@@ -103,20 +116,28 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
     const hints = homonymHints(result.players)
     const next = result.players.map((player, i) => ({
       player,
-      replacesTyped: byDni ? dniFillReplacesTypedName(player, row) : nameFillReplacesTypedDni(player, row),
+      replacesTyped:
+        (byDni ? dniFillReplacesTypedName(player, row) : nameFillReplacesTypedDni(player, row)) || fillReplacesTypedBirthDate(player, row),
       hint: hints[i],
     }))
-    setNotice(result.notice ?? "")
+    const hasFocus = focused.current
+    const foundWithoutFocus = byDni && !hasFocus && next.length > 0
+    const message = foundWithoutFocus ? `Hay un jugador con ese DNI: ${next[0].player.displayName}.` : (result.notice ?? "")
+    foundNotice.current = foundWithoutFocus
+    setNotice(message)
     setOptions(next)
     setStatus("done")
     setHighlighted(-1)
-    setOpen(true)
-    if (next.length > 0) {
+    setOpen(hasFocus)
+    if (message) {
+      // El aviso se anuncia también por la región viva: un role="status" que
+      // se monta ya con texto muchas veces no se lee.
+      setAnnouncement(message)
+    } else if (next.length > 0) {
       setAnnouncement(
         `${next.length === 1 ? "1 jugador encontrado" : `${next.length} jugadores encontrados`}. Usá las flechas para elegir y Enter para completar.`,
       )
     } else {
-      // El aviso del DNI ya se lee solo (role="status" visible).
       setAnnouncement(byDni ? "" : "No hay jugadores con ese nombre. Completá los datos a mano.")
     }
   }
@@ -125,8 +146,10 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
     if (timer.current) clearTimeout(timer.current)
     request.current += 1
     setNotice("")
+    foundNotice.current = false
     const query = classifyLookupQuery(value)
     const usable = byDni ? query?.kind === "dni" : query?.kind === "text"
+    pendingValue.current = usable ? value : null
     if (!usable) {
       setOptions([])
       setStatus("idle")
@@ -177,6 +200,17 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
         onFocus={(e) => {
           inputProps.onFocus?.(e)
           focused.current = true
+          const value = e.currentTarget.value
+          if (pendingValue.current !== null && pendingValue.current === value) {
+            // Se escribió y se salió antes de que terminara la búsqueda: se repite.
+            void run(value)
+          } else if (hasOptions) {
+            if (foundNotice.current) {
+              foundNotice.current = false
+              setNotice("")
+            }
+            setOpen(true)
+          }
         }}
         onChange={(e) => {
           inputProps.onChange?.(e)
@@ -187,11 +221,15 @@ export function PlayerLookupInput({ field, inputProps, getRow, onFill, onEdited 
         onBlur={(e) => {
           inputProps.onBlur?.(e)
           focused.current = false
-          // Al salir del campo se descarta lo pendiente: ni la espera ni una
-          // respuesta que vuelva tarde pueden abrir la lista en otro campo.
-          if (timer.current) clearTimeout(timer.current)
-          request.current += 1
-          setStatus("idle")
+          // En nombre y apellido se descarta lo pendiente: ni la espera ni una
+          // respuesta que vuelva tarde pueden abrir la lista en otro campo (al
+          // volver, onFocus repite la búsqueda). En el DNI la búsqueda termina
+          // sola y avisa sin abrir la lista.
+          if (!byDni) {
+            if (timer.current) clearTimeout(timer.current)
+            request.current += 1
+            setStatus("idle")
+          }
           setOpen(false)
           setHighlighted(-1)
         }}
