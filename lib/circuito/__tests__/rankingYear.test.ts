@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { CIRCUITO_FIRST_YEAR, rankingHref, rankingNeighborYears, resolveRankingYear } from "../rankingYear"
+import {
+  CIRCUITO_FIRST_YEAR,
+  isViewingPastRankingYear,
+  pastRankingMeta,
+  rankingHref,
+  rankingNeighborYears,
+  resolveRankingYear,
+} from "../rankingYear"
 
 const BASE = "/circuito-del-parque/ranking"
 
@@ -44,5 +51,24 @@ describe("rankingHref", () => {
   it("un año anterior lleva anio y conserva la categoría", () => {
     expect(rankingHref(BASE, 2026, 2027)).toBe(`${BASE}?anio=2026`)
     expect(rankingHref(BASE, 2026, 2027, "single-1")).toBe(`${BASE}?anio=2026&categoria=single-1`)
+  })
+})
+
+describe("isViewingPastRankingYear", () => {
+  it("solo con un ?anio= válido y distinto del actual", () => {
+    expect(isViewingPastRankingYear("2026", 2027, 2026)).toBe(true)
+    expect(isViewingPastRankingYear("2027", 2027, 2026)).toBe(false)
+    expect(isViewingPastRankingYear(null, 2027, 2026)).toBe(false)
+    expect(isViewingPastRankingYear(undefined, 2027, 2026)).toBe(false)
+    expect(isViewingPastRankingYear("abc", 2027, 2026)).toBe(false)
+    expect(isViewingPastRankingYear("2025", 2027, 2026)).toBe(false)
+  })
+})
+
+describe("pastRankingMeta", () => {
+  it("lleva el año en el título y la descripción", () => {
+    const meta = pastRankingMeta(2026)
+    expect(meta.title).toBe("Ranking 2026 | Circuito del Parque")
+    expect(meta.description).toContain("2026")
   })
 })

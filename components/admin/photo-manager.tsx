@@ -25,6 +25,14 @@ import {
   reorderTournamentPhotos,
 } from "@/app/actions/admin"
 import type { TournamentPhoto } from "@/lib/data/tournament-photos"
+import {
+  MAX_IMAGE_LABEL,
+  requestFailureMessage,
+  splitUploadableImages,
+  summarizeUploads,
+  uploadProgressLabel,
+  type UploadOutcome,
+} from "@/lib/uploads/imageUpload"
 
 const GENERAL_VALUE = "__general__"
 
@@ -36,6 +44,7 @@ export function PhotoManager({ tournaments }: { tournaments: AdminTournamentOpti
   const [caption, setCaption] = useState("")
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const categoryId = categoryValue === GENERAL_VALUE ? null : categoryValue
@@ -68,23 +77,46 @@ export function PhotoManager({ tournaments }: { tournaments: AdminTournamentOpti
       return
     }
 
-    const formData = new FormData()
-    formData.set("tournamentId", tournamentId)
-    formData.set("categoryId", categoryId ?? "")
-    formData.set("caption", caption)
-    Array.from(files).forEach((file) => formData.append("files", file))
+    // Cada foto va en su propio pedido: el server action corta el body en 4 MB
+    // (next.config.ts) y un lote entero lo pasaba con pocas fotos. Las que no
+    // cumplen el tamaño o el tipo se avisan antes de enviar nada.
+    const { accepted, rejected } = splitUploadableImages(Array.from(files))
+    const outcomes: UploadOutcome[] = rejected.map((r) => ({ name: r.name, error: r.reason }))
+    if (accepted.length === 0) {
+      setError(summarizeUploads(outcomes))
+      return
+    }
 
     setError(null)
+    const targetTournamentId = tournamentId
+    const targetCategoryId = categoryId
     startTransition(async () => {
-      const result = await uploadTournamentPhotos(formData)
-      if (!result.success) {
-        setError(result.error ?? "No se pudo subir la foto")
-        return
+      for (const [index, file] of accepted.entries()) {
+        setProgress(uploadProgressLabel(index + 1, accepted.length))
+        const formData = new FormData()
+        formData.set("tournamentId", targetTournamentId)
+        formData.set("categoryId", targetCategoryId ?? "")
+        formData.set("caption", caption)
+        formData.append("files", file)
+        try {
+          const result = await uploadTournamentPhotos(formData)
+          outcomes.push(result.success ? { name: file.name } : { name: file.name, error: result.error ?? "No se pudo subir la foto" })
+        } catch {
+          // Red o pedido rechazado por tamaño: se informa y se sigue con las demás.
+          outcomes.push({ name: file.name, error: requestFailureMessage() })
+        }
       }
-      setCaption("")
+      setProgress(null)
+      const summary = summarizeUploads(outcomes)
+      setError(summary)
+      if (!summary) setCaption("")
       if (fileInputRef.current) fileInputRef.current.value = ""
-      const data = await getPhotosForAdmin(tournamentId, categoryId)
-      setPhotos(data)
+      try {
+        const data = await getPhotosForAdmin(targetTournamentId, targetCategoryId)
+        setPhotos(data)
+      } catch {
+        // La lista se vuelve a pedir al cambiar de selección.
+      }
     })
   }
 
@@ -166,12 +198,12 @@ export function PhotoManager({ tournaments }: { tournaments: AdminTournamentOpti
 
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <div>
-              <Label className="mb-1.5 block text-xs">Fotos</Label>
-              <Input ref={fileInputRef} type="file" accept="image/*" multiple />
+              <Label className="mb-1.5 block text-xs">Fotos (PNG, JPG o WebP, hasta {MAX_IMAGE_LABEL} cada una)</Label>
+              <Input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple />
             </div>
             <Button type="button" onClick={handleUpload} disabled={isPending}>
               {isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-              Subir
+              {progress ?? "Subir"}
             </Button>
           </div>
 

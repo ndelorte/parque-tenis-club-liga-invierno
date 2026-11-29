@@ -30,8 +30,11 @@ export function CategoryModeSwitch({ single, dobles, editionSlug }: Props) {
     const url = new URL(window.location.href)
     url.searchParams.set("modo", next)
     // replaceState (no push): cambiar de modalidad no suma entradas al historial.
-    // Next integra replaceState con su router; se conserva history.state.
-    window.history.replaceState(window.history.state, "", url)
+    // Con `null` Next integra la llamada a su router (copia su propio estado de
+    // historial y sincroniza la URL); si se pasa `window.history.state`, que ya
+    // trae `__NA`, Next la deja pasar sin sincronizar la URL del router
+    // (node_modules/next/dist/client/components/app-router.js, parche de replaceState).
+    window.history.replaceState(null, "", url)
   }
 
   return (

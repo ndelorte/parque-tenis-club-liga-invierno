@@ -44,3 +44,20 @@ export function rankingHref(basePath: string, year: number, currentYear: number,
   const query = params.toString()
   return query ? `${basePath}?${query}` : basePath
 }
+
+/** ¿Se está viendo el ranking de un año que no es el actual? (`?anio=` válido y distinto). */
+export function isViewingPastRankingYear(
+  anioParam: string | string[] | null | undefined,
+  currentYear: number,
+  firstYear: number = CIRCUITO_FIRST_YEAR,
+): boolean {
+  return resolveRankingYear(anioParam ?? undefined, currentYear, firstYear) !== currentYear
+}
+
+/** Título y descripción del ranking de un año anterior (el actual usa los de la página). */
+export function pastRankingMeta(year: number): { title: string; description: string } {
+  return {
+    title: `Ranking ${year} | Circuito del Parque`,
+    description: `Ranking anual ${year} del Circuito del Parque por categoría: los 8 primeros clasificaron al Final Master.`,
+  }
+}

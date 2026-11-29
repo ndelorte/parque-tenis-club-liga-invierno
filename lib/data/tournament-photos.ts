@@ -64,7 +64,8 @@ export async function getPhotos(
 }
 
 // Misma validación que los logos de sponsors: PNG, JPG o WebP reales (firma
-// de los primeros bytes, no solo el tipo declarado) de hasta 5 MB. null si está bien.
+// de los primeros bytes, no solo el tipo declarado) de hasta MAX_IMAGE_LABEL
+// (lib/uploads/imageUpload.ts). null si está bien.
 export async function validatePhotoFile(file: File): Promise<string | null> {
   return validateSponsorImage(file)
 }

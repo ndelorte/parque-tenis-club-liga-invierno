@@ -4,13 +4,26 @@ import { getAnnualCircuitRanking, getCircuitoCategoriesWithRanking } from "@/lib
 import { RankingByTournamentTable } from "@/components/circuito/RankingByTournamentTable"
 import { CategoryFilterPills } from "@/components/circuito/CategoryFilterPills"
 import { getArgentinaYear } from "@/lib/dates/argentina"
-import { rankingHref, rankingNeighborYears, resolveRankingYear } from "@/lib/circuito/rankingYear"
+import { pastRankingMeta, rankingHref, rankingNeighborYears, resolveRankingYear } from "@/lib/circuito/rankingYear"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const metadata: Metadata = pageMetadata({
+const currentYearMetadata = pageMetadata({
   title: "Ranking | Circuito del Parque",
   description: "Ranking anual del Circuito del Parque por categoría: los 8 primeros clasifican al Final Master.",
 })
+
+// Con ?anio= de un año anterior, el título y la descripción llevan el año
+// (el link compartido y la pestaña dicen qué ranking es).
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ anio?: string | string[] }>
+}): Promise<Metadata> {
+  const { anio } = await searchParams
+  const currentYear = getArgentinaYear()
+  const year = resolveRankingYear(anio, currentYear)
+  return year === currentYear ? currentYearMetadata : pageMetadata(pastRankingMeta(year))
+}
 // El ranking se recalcula al cargar cada resultado: la página nunca se cachea.
 export const dynamic = "force-dynamic"
 

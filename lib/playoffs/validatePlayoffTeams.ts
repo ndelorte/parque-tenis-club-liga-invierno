@@ -36,6 +36,9 @@ export function validateFinalists(
   const played = semifinals.filter(
     (s) => s.winner_team_id && (s.status === "completed" || s.status === "walkover"),
   )
+  if (played.length > 2) {
+    return "Hay más de dos semifinales cargadas en esta categoría; revisalas antes de crear la final."
+  }
   if (played.length !== 2) return "Cargá primero el resultado de las dos semifinales."
 
   const expected = played

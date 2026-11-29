@@ -47,8 +47,10 @@ const nextConfig: NextConfig = {
   experimental: {
     // Las fotos de premiación y los sponsors suben por server action y el
     // límite por defecto es 1 MB. Vercel corta el body de una función en
-    // 4,5 MB (según su documentación): por eso 4 MB y no los 5 MB que
-    // promete la UI de sponsors.
+    // 4,5 MB (según su documentación): por eso 4 MB. El máximo por imagen
+    // (MAX_IMAGE_BYTES, lib/uploads/imageUpload.ts) es menor, para dejar margen
+    // al multipart, y el panel manda una imagen por pedido. Si se cambia este
+    // valor, cambiar SERVER_ACTION_BODY_LIMIT_BYTES.
     serverActions: { bodySizeLimit: "4mb" },
   },
   images: {

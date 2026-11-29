@@ -45,4 +45,12 @@ describe("validateFinalists", () => {
     ).toMatch(/dos semifinales/)
     expect(validateFinalists("final", A, D, [])).toMatch(/dos semifinales/)
   })
+  it("más de dos semis jugadas: mensaje específico (final y 3.er puesto)", () => {
+    const extra: SemifinalResultRow = { home_team_id: A, away_team_id: C, winner_team_id: C, status: "completed" }
+    for (const phase of ["final", "third_place"] as const) {
+      const msg = validateFinalists(phase, A, D, [...semis, extra])
+      expect(msg).toMatch(/más de dos semifinales/)
+      expect(msg).not.toMatch(/Cargá primero/)
+    }
+  })
 })

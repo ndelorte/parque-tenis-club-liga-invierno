@@ -56,7 +56,8 @@ export async function addCircuitoParticipantAction(
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
-  // La página de la edición lista las categorías con cuadro y su estado.
+  // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
+  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   return { ok: true }
 }
@@ -74,7 +75,8 @@ export async function removeCircuitoParticipantAction(
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
-  // La página de la edición lista las categorías con cuadro y su estado.
+  // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
+  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   return { ok: true }
 }
@@ -92,7 +94,8 @@ export async function generateCircuitoBracketAction(
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
-  // La página de la edición lista las categorías con cuadro y su estado.
+  // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
+  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   return { ok: true }
 }
@@ -161,7 +164,8 @@ export async function swapCircuitoParticipantsAction(
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
-  // La página de la edición lista las categorías con cuadro y su estado.
+  // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
+  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   return { ok: true }
 }

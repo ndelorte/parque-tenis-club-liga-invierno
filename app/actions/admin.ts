@@ -18,6 +18,7 @@ import { recalculateAndPersistStandings } from "@/lib/data/standings"
 import { resolveScheduleChange } from "@/lib/liga/fixture/resolveScheduleChange"
 import { isCategoryReadyToClose } from "@/lib/tournament/isCategoryReadyToClose"
 import { getAllTournaments } from "@/lib/data/tournaments"
+import { isUuid } from "@/lib/uuid"
 import { getCategoriesForTournament } from "@/lib/data/categories"
 import {
   getPhotos,
@@ -1279,11 +1280,14 @@ export async function uploadTournamentPhotos(
     return { success: false, error: "No autorizado" }
   }
 
-  const tournamentId = formData.get("tournamentId") as string | null
+  // tournamentId entra en la ruta del storage: tiene que ser un uuid.
+  const tournamentId = formData.get("tournamentId")
   if (!tournamentId) return { success: false, error: "Falta la temporada" }
+  if (!isUuid(tournamentId)) return { success: false, error: "Temporada inválida" }
 
-  const categoryIdRaw = formData.get("categoryId") as string | null
-  const categoryId = categoryIdRaw ? categoryIdRaw : null
+  const categoryIdRaw = formData.get("categoryId")
+  if (categoryIdRaw && !isUuid(categoryIdRaw)) return { success: false, error: "Categoría inválida" }
+  const categoryId: string | null = categoryIdRaw ? categoryIdRaw : null
   const caption = (formData.get("caption") as string | null) || null
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0)
 

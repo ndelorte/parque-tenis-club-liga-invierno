@@ -4,25 +4,33 @@
 // por acá y no por getFullYear()/getMonth()/getDate().
 export const AR_TIME_ZONE = "America/Argentina/Buenos_Aires"
 
-// "en-CA" da el formato ISO "YYYY-MM-DD".
-const dateKeyFormat = new Intl.DateTimeFormat("en-CA", {
+// Se arma con formatToParts y no con el texto formateado: así no depende de que
+// el locale ("en-CA") dé el formato ISO en cada versión de Node/ICU.
+const dateParts = new Intl.DateTimeFormat("en-US", {
   timeZone: AR_TIME_ZONE,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
 })
 
+function argentinaParts(now: Date): { year: string; month: string; day: string } {
+  const parts = dateParts.formatToParts(now)
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ""
+  return { year: get("year").padStart(4, "0"), month: get("month").padStart(2, "0"), day: get("day").padStart(2, "0") }
+}
+
 /** Clave "YYYY-MM-DD" del día de `now` en Argentina. */
 export function getArgentinaDateKey(now: Date = new Date()): string {
-  return dateKeyFormat.format(now)
+  const { year, month, day } = argentinaParts(now)
+  return `${year}-${month}-${day}`
 }
 
 /** Año calendario en Argentina. */
 export function getArgentinaYear(now: Date = new Date()): number {
-  return Number(getArgentinaDateKey(now).slice(0, 4))
+  return Number(argentinaParts(now).year)
 }
 
 /** Mes calendario (1-12) en Argentina. */
 export function getArgentinaMonth(now: Date = new Date()): number {
-  return Number(getArgentinaDateKey(now).slice(5, 7))
+  return Number(argentinaParts(now).month)
 }
