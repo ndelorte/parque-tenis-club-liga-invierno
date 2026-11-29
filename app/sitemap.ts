@@ -1,0 +1,35 @@
+import type { MetadataRoute } from "next"
+import { CLUB } from "@/lib/site"
+import { getAllTournaments } from "@/lib/data/tournaments"
+import { getCircuitoEditions } from "@/lib/data/circuito/editions"
+import { getInterparqueEditions } from "@/lib/data/interparque"
+import { getMmEditions } from "@/lib/data/mid-master"
+
+export const revalidate = 3600
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [tournaments, circuito, interparque, especiales] = await Promise.all([
+    getAllTournaments(),
+    getCircuitoEditions(),
+    getInterparqueEditions(),
+    getMmEditions(),
+  ])
+  const url = (path: string) => `${CLUB.url}${path}`
+
+  return [
+    { url: url("/"), changeFrequency: "weekly", priority: 1 },
+    { url: url("/ligas-invierno-verano"), changeFrequency: "daily", priority: 0.9 },
+    { url: url("/ligas-invierno-verano/reglamento"), changeFrequency: "monthly", priority: 0.5 },
+    ...tournaments
+      .filter((t) => t.status !== "upcoming" || t.registration_open)
+      .map((t) => ({ url: url(`/ligas-invierno-verano/${t.slug}`), changeFrequency: "daily" as const, priority: 0.8 })),
+    { url: url("/circuito-del-parque"), changeFrequency: "daily", priority: 0.9 },
+    { url: url("/circuito-del-parque/ranking"), changeFrequency: "daily", priority: 0.8 },
+    ...circuito.map((e) => ({ url: url(`/circuito-del-parque/torneos/${e.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
+    ...especiales
+      .filter((e) => e.status !== "upcoming")
+      .map((e) => ({ url: url(`/circuito-del-parque/especiales/${e.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
+    { url: url("/interparque"), changeFrequency: "weekly", priority: 0.8 },
+    ...interparque.map((e) => ({ url: url(`/interparque/${e.number}`), changeFrequency: "daily" as const, priority: 0.7 })),
+  ]
+}

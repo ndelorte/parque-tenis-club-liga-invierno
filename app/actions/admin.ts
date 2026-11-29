@@ -604,9 +604,8 @@ async function upsertCourtMatch(
 
 // Recalcula la tabla (solo fase regular) y revalida. La serie ya está
 // guardada: si la tabla falla, se avisa con `warning` en vez de dar error.
-// Ojo: recalculateAndPersistStandings solo lanza si falla el upsert final;
-// si fallan sus lecturas previas sale sin escribir y no hay forma de enterarse
-// desde acá.
+// recalculateAndPersistStandings lanza si falla cualquiera de sus lecturas o
+// escrituras: acá se captura y se avisa con `warning`.
 async function finishSeriesSave(
   categoryId: string,
   isRegularPhase: boolean,

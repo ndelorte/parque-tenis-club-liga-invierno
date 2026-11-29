@@ -1,7 +1,7 @@
 import path from "node:path"
 import { Document, Page, Text, View, Image, StyleSheet, renderToBuffer } from "@react-pdf/renderer"
 
-const LOGO_PATH = path.join(process.cwd(), "public", "images", "logoligadeinvierno.png")
+const LOGO_DIR = path.join(process.cwd(), "public", "images")
 
 // ─── Layout calculator ────────────────────────────────────────────────────────
 
@@ -57,6 +57,10 @@ function computeLayout(playerCount: number): {
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface MatchSheetData {
+  /** Ej. "Liga de Verano 26/27" (ver matchSheetBranding.ts). */
+  tournamentTitle: string
+  /** Archivo del logo dentro de public/images, o null para no poner logo. */
+  logoFile: string | null
   category: string
   round: string
   date: string
@@ -392,17 +396,19 @@ function MatchSheetDocument({ data }: { data: MatchSheetData }) {
     <Document
       title={`Planilla — ${data.homeTeam} vs ${data.awayTeam}`}
       author="Parque Tenis Club"
-      creator="Sistema de Liga de Invierno"
+      creator="Sistema de Ligas de Parque Tenis Club"
     >
       <Page size="A4" orientation="portrait" style={s.page}>
         {/* ── HEADER ── */}
         <View style={s.header}>
           <View style={s.headerLeft}>
-            <Text style={s.headerTitle}>LIGA DE INVIERNO</Text>
+            <Text style={s.headerTitle}>{data.tournamentTitle.toUpperCase()}</Text>
             <Text style={s.headerClub}>Parque Tenis Club</Text>
           </View>
-          {/* eslint-disable-next-line jsx-a11y/alt-text */}
-          <Image src={LOGO_PATH} style={s.headerLogo} />
+          {data.logoFile && (
+            // eslint-disable-next-line jsx-a11y/alt-text
+            <Image src={path.join(LOGO_DIR, path.basename(data.logoFile))} style={s.headerLogo} />
+          )}
         </View>
 
         {/* ── DATOS DEL PARTIDO ── */}
@@ -551,7 +557,7 @@ function MatchSheetDocument({ data }: { data: MatchSheetData }) {
 
         {/* ── FOOTER ── */}
         <View style={s.footer}>
-          <Text style={s.footerText}>Parque Tenis Club — Liga de Invierno 2026</Text>
+          <Text style={s.footerText}>Parque Tenis Club — {data.tournamentTitle}</Text>
           <Text style={s.footerText}>Documento generado automáticamente. No válido sin firmas.</Text>
         </View>
       </Page>
