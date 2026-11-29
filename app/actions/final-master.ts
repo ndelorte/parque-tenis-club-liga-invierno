@@ -31,6 +31,8 @@ function db() { return createAdminClient() as any }
 function revalidateAll() {
   revalidatePath("/panel-circuito", "layout")
   revalidatePath("/circuito-del-parque", "layout")
+  // El tablero "En juego" de la home nombra al Final Master mientras está publicado.
+  revalidatePath("/")
 }
 
 const CONCURRENT_ERROR = "Otro cambio se hizo al mismo tiempo; recargá la página."

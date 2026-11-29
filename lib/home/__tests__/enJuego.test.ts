@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   buildFinalMasterEnJuego,
   buildInterparqueEnJuego,
+  circuitoDetail,
   buildLigaEnJuego,
   countPlayedCategories,
   firstPendingRegularRound,
@@ -110,25 +111,26 @@ describe("buildInterparqueEnJuego", () => {
 })
 
 describe("buildFinalMasterEnJuego", () => {
-  const edition = (status: string) => ({ name: "Final Master 2026", slug: "final-master-2026", status })
-  const summaries = [
-    { hasDraw: true, playedMatches: 4 },
-    { hasDraw: true, playedMatches: 2 },
-    { hasDraw: false, playedMatches: 0 },
-  ]
+  const edition = (status: string) => ({ slug: "final-master-2026", status })
 
-  it("en juego: cuenta categorías con cuadros y partidos jugados", () => {
-    expect(buildFinalMasterEnJuego(edition("active"), summaries)).toEqual({
-      title: "Final Master 2026",
-      slug: "final-master-2026",
-      categories: 2,
-      matchesPlayed: 6,
-    })
+  it("solo cuenta mientras la edición está activa", () => {
+    expect(buildFinalMasterEnJuego(edition("active"))).toEqual({ slug: "final-master-2026" })
+    expect(buildFinalMasterEnJuego(edition("upcoming"))).toBeNull()
+    expect(buildFinalMasterEnJuego(edition("finished"))).toBeNull()
+    expect(buildFinalMasterEnJuego(null)).toBeNull()
   })
+})
 
-  it("próxima (upcoming), finalizada o sin edición: no aparece", () => {
-    expect(buildFinalMasterEnJuego(edition("upcoming"), summaries)).toBeNull()
-    expect(buildFinalMasterEnJuego(edition("finished"), summaries)).toBeNull()
-    expect(buildFinalMasterEnJuego(null, [])).toBeNull()
+describe("circuitoDetail", () => {
+  const fm = { slug: "final-master-2026" }
+  const mensuales = [{ title: "China Open" }, { title: "Paris Open" }]
+
+  it("sin Final Master: los torneos mensuales, como antes", () => {
+    expect(circuitoDetail(null, mensuales)).toBe("China Open - Paris Open")
+  })
+  it("con Final Master va primero y resume los mensuales", () => {
+    expect(circuitoDetail(fm, mensuales)).toBe("Final Master y 2 torneos más")
+    expect(circuitoDetail(fm, [mensuales[0]])).toBe("Final Master y 1 torneo más")
+    expect(circuitoDetail(fm, [])).toBe("Final Master")
   })
 })

@@ -21,7 +21,7 @@ export type CircuitoEnJuego = { title: string; slug: string; categories: number 
 
 export type InterparqueEnJuego = { players: number; matchesPlayed: number }
 
-export type FinalMasterEnJuego = { title: string; slug: string; categories: number; matchesPlayed: number }
+export type FinalMasterEnJuego = { slug: string }
 
 const FINISHED_SERIES = new Set(["completed", "walkover", "cancelled"])
 
@@ -95,17 +95,17 @@ export function buildInterparqueEnJuego(
   }
 }
 
-// Final Master: aparece en el tablero solo mientras está en juego (status
-// "active"; "upcoming" y "finished" no). Cuenta las categorías con cuadros armados y los partidos jugados.
-export function buildFinalMasterEnJuego(
-  edition: { name: string; slug: string; status: string } | null,
-  summaries: { hasDraw: boolean; playedMatches: number }[],
-): FinalMasterEnJuego | null {
+// Final Master: cuenta para el tablero solo mientras su edición está `active`
+// (ni borrador ni finalizada).
+export function buildFinalMasterEnJuego(edition: { slug: string; status: string } | null): FinalMasterEnJuego | null {
   if (!edition || edition.status !== "active") return null
-  return {
-    title: edition.name,
-    slug: edition.slug,
-    categories: summaries.filter((s) => s.hasDraw).length,
-    matchesPlayed: summaries.reduce((sum, s) => sum + s.playedMatches, 0),
-  }
+  return { slug: edition.slug }
+}
+
+// Texto de la fila del Circuito. Con el Final Master en juego va primero y los
+// torneos mensuales se resumen: "Final Master y 2 torneos más".
+export function circuitoDetail(finalMaster: FinalMasterEnJuego | null, circuito: { title: string }[]): string {
+  if (!finalMaster) return circuito.map((c) => c.title).join(" - ")
+  if (circuito.length === 0) return "Final Master"
+  return `Final Master y ${circuito.length} ${circuito.length === 1 ? "torneo" : "torneos"} más`
 }
