@@ -1159,6 +1159,8 @@ export async function closeTournament(
 
   revalidatePath("/panel-liga")
   revalidatePath("/ligas-invierno-verano", "layout")
+  // El tablero "En juego" de la home deja de mostrar la liga cerrada.
+  revalidatePath("/")
   return { success: true }
 }
 

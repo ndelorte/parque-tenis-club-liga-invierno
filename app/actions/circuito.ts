@@ -193,6 +193,8 @@ export async function renameCircuitoParticipantAction(
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath("/circuito-del-parque/ranking")
+  // El nombre de la ficha es el mismo que se ve en los equipos de la Liga.
+  revalidatePath("/ligas-invierno-verano", "layout")
   return { ok: true }
 }
 
@@ -248,5 +250,7 @@ export async function mergeParticipantPlayerAction(
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath("/circuito-del-parque/ranking")
+  // La unificación mueve la ficha también en equipos y canchas de la Liga.
+  revalidatePath("/ligas-invierno-verano", "layout")
   return { ok: true }
 }

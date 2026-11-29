@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -22,6 +22,7 @@ import type { RoundWithSeries } from "@/lib/data/series"
 import type { ProvisionalBracket } from "@/lib/playoffs/types"
 import type { PlayoffSeriesSimple } from "@/lib/data/playoffs"
 import { teamHref } from "@/lib/tournament/seasonRoutes"
+import { pickBoardCategory } from "@/lib/liga/boardCategory"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -47,7 +48,6 @@ type CategoryBundle = {
 
 type LigaBoardProps = {
   bundles: CategoryBundle[]
-  initialCategory?: string
   seasonSlug: string
   season: Season
 }
@@ -62,19 +62,30 @@ function dateLabel(dateStr?: string, timeStr?: string): string {
   return formatDate(dateStr ?? "", { month: "short", utc: true, time: timeStr, emptyLabel: "Fecha a confirmar" })
 }
 
-export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: LigaBoardProps) {
+const subscribeNever = () => () => {}
+
+export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
   const router = useRouter()
   const pathname = usePathname()
   const SeasonIcon = season === "invierno" ? Snowflake : season === "verano" ? Sun : Trophy
-  const defaultSlug = (initialCategory && bundles.some((b) => b.category.slug === initialCategory))
-    ? initialCategory
-    : (bundles[0]?.category.slug ?? "")
-  const [activeSlug, setActiveSlug] = useState<string>(defaultSlug)
+  // La página es ISR y no lee searchParams: la categoría de un link compartido
+  // (?categoria=) se toma acá, en el navegador. En el servidor y durante la
+  // hidratación vale null (primera categoría), sin desajuste con el HTML;
+  // enseguida React vuelve a renderizar con la categoría de la URL. No usa
+  // useSearchParams para no tener que envolver todo el tablero en Suspense
+  // (su HTML inicial quedaría vacío).
+  const urlCategory = useSyncExternalStore(
+    subscribeNever,
+    () => new URLSearchParams(window.location.search).get("categoria"),
+    () => null,
+  )
+  const [pickedSlug, setPickedSlug] = useState<string | null>(null)
+  const activeSlug = pickBoardCategory(pickedSlug ?? urlCategory, bundles.map((b) => b.category.slug))
 
   // Sincroniza la categoría elegida con ?categoria= para que el link a una
   // categoría de esta edición sea compartible (no navega, solo reemplaza la URL).
   function selectCategory(slug: string) {
-    setActiveSlug(slug)
+    setPickedSlug(slug)
     router.replace(`${pathname}?categoria=${slug}`, { scroll: false })
   }
 

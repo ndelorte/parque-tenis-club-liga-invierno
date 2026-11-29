@@ -25,11 +25,23 @@ import { buildBracketOrNull } from "@/lib/playoffs/generateProvisionalBracket"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import type { StandingsRow } from "@/lib/tournament/types"
 
-export const dynamic = "force-dynamic"
+// ISR (VEL-01): la edición se sirve cacheada y se regenera cada 60 s o al instante
+// con los revalidatePath("/ligas-invierno-verano", "layout") de las actions del
+// panel (resultados, fixture, inscripciones, sponsors, fotos, cierre). Lo que
+// depende del día (la etapa de la inscripción por fecha de cierre) puede
+// demorar hasta un minuto en cambiar; el envío del formulario vuelve a validar
+// la ventana en el servidor (liga-registration-public.ts).
+// La categoría de un link compartido (?categoria=) la lee LigaBoard en el
+// cliente: leer searchParams acá sacaría la página de ISR.
+export const revalidate = 60
+
+// Sin rutas en build: cada edición se renderiza en su primera visita y se cachea (ISR).
+export async function generateStaticParams() {
+  return []
+}
 
 interface Props {
   params: Promise<{ season: string }>
-  searchParams: Promise<{ categoria?: string }>
 }
 
 export async function generateMetadata({ params }: Props) {
@@ -43,9 +55,8 @@ export async function generateMetadata({ params }: Props) {
   }
 }
 
-export default async function SeasonPage({ params, searchParams }: Props) {
+export default async function SeasonPage({ params }: Props) {
   const { season } = await params
-  const { categoria } = await searchParams
 
   const tournament = await getTournamentBySlug(season)
   if (!tournament) notFound()
@@ -219,7 +230,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
     <TeamMedalsProvider medals={medals}>
     <main className="min-h-dvh bg-background" data-identity={theme.identity}>
       <SectionHero tournament={tournament} />
-      <LigaBoard bundles={visibleBundles} initialCategory={categoria} seasonSlug={tournament.slug} season={theme.season} />
+      <LigaBoard bundles={visibleBundles} seasonSlug={tournament.slug} season={theme.season} />
       {hasPendingTeams && (
         <div className="liga-container liga-registration-page" data-identity={theme.identity}>
           <RegisteredTeams seasonSlug={tournament.slug} groups={pendingGroups} title="Categorías todavía sin fixture" />

@@ -8,7 +8,14 @@ import { getRegistrationPageData } from "@/lib/data/liga-registration"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import { getTournamentBySlug } from "@/lib/data/tournaments"
 
-export const dynamic = "force-dynamic"
+// ISR (VEL-01): ver la nota de la página de la edición. El envío del formulario
+// vuelve a validar abierta/cerrada y fecha de cierre en el servidor.
+export const revalidate = 60
+
+// Sin rutas en build: cada edición se renderiza en su primera visita y se cachea (ISR).
+export async function generateStaticParams() {
+  return []
+}
 
 interface Props {
   params: Promise<{ season: string }>
