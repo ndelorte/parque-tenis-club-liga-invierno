@@ -55,7 +55,7 @@ function buildRows({ liga, circuito, finalMaster, interparque }: EnJuego): Row[]
       href: `/circuito-del-parque/especiales/${finalMaster.slug}`,
       identity: "circuito",
       name: finalMaster.title,
-      detail: "Zonas en juego",
+      detail: "Zonas, semifinales y final",
       figures,
     })
   }
