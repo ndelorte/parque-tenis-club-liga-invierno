@@ -41,11 +41,12 @@ function PhotoGrid({ photos, emptyMessage }: { photos: TournamentPhoto[]; emptyM
   )
 }
 
-// En escritorio la grilla se llena por columnas: hasta 3 columnas, con las
-// filas que hagan falta (6 categorías → 3 columnas de 2: A arriba y B abajo).
+// En escritorio la grilla se llena por columnas de a pares (6 categorías → 3
+// columnas de 2: A arriba y B abajo). Hasta 3 categorías, una sola fila. Nunca
+// menos de 3 columnas, para que las tarjetas no cambien de ancho.
 function podiumGridStyle(count: number): CSSProperties {
-  const rows = Math.max(1, Math.ceil(count / 3))
-  const cols = Math.max(1, Math.ceil(count / rows))
+  const rows = count > 3 ? 2 : 1
+  const cols = Math.max(3, Math.ceil(count / rows))
   return { "--podium-rows": rows, "--podium-cols": cols } as CSSProperties
 }
 
