@@ -3,7 +3,8 @@ import type { Metadata } from "next"
 import { getCategoryBySlugForTournament } from "@/lib/data/categories"
 import { getTournamentBySlug } from "@/lib/data/tournaments"
 import { getTeamBySlugAndCategory } from "@/lib/data/teams"
-import { areTeamsPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
+import { areTeamsPublic, isCategoryPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
+import { seasonHref } from "@/lib/tournament/seasonRoutes"
 import { getRoundsWithSeries, getSeriesForTeam } from "@/lib/data/series"
 import { getStandingsSnapshot } from "@/lib/data/standings"
 import { getMedalsForTeams } from "@/lib/data/team-medals"
@@ -65,10 +66,14 @@ export default async function EquipoPage({ params }: Props) {
   const category = await getCategoryBySlugForTournament(tournament.id, catSlug)
   if (!category) notFound()
 
-  // Edición en curso: los equipos se ven recién con la inscripción cerrada y cuadros sorteados.
+  // Edición en curso: los equipos se ven desde que se cierra la inscripción.
+  // La página de la categoría (tabla y fixture), recién con series cargadas:
+  // hasta entonces el "volver" lleva a la edición, no a una categoría en 404.
+  if (!areTeamsPublic(tournament)) notFound()
+  let categoryIsPublic = true
   if (tournament.status !== "finished") {
     const rounds = await getRoundsWithSeries(category.id)
-    if (!areTeamsPublic(tournament, roundsHaveSeries(rounds))) notFound()
+    categoryIsPublic = isCategoryPublic(tournament, roundsHaveSeries(rounds))
   }
 
   const team = await getTeamBySlugAndCategory(teamSlug, category.id)
@@ -147,6 +152,7 @@ export default async function EquipoPage({ params }: Props) {
     seasonSlug: tournament.slug,
     categorySlug: category.slug,
     categoryLabel,
+    back: categoryIsPublic ? undefined : { href: seasonHref(tournament.slug), label: formatTournamentTitle(tournament) },
     captain: captainName,
     roster,
     stats: {

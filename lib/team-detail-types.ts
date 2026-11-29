@@ -48,6 +48,8 @@ export type TeamDetail = {
   seasonSlug: string
   categorySlug: string
   categoryLabel: string
+  // Destino del "volver" cuando la página de la categoría todavía no es pública.
+  back?: { href: string; label: string }
   captain: string
   roster: string[]
   stats: TeamStats
