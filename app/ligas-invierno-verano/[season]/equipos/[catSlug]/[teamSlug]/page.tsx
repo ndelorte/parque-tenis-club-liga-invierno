@@ -4,6 +4,7 @@ import { getCategoryBySlugForTournament } from "@/lib/data/categories"
 import { getTournamentBySlug } from "@/lib/data/tournaments"
 import { getTeamBySlugAndCategory } from "@/lib/data/teams"
 import { areTeamsPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
+import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
 import { getRoundsWithSeries, getSeriesForTeam } from "@/lib/data/series"
 import { getStandingsSnapshot } from "@/lib/data/standings"
 import { getMedalsForTeams } from "@/lib/data/team-medals"
@@ -68,7 +69,7 @@ export default async function EquipoPage({ params }: Props) {
   // Edición en curso: los equipos se ven recién con la inscripción cerrada y cuadros sorteados.
   if (tournament.status !== "finished") {
     const rounds = await getRoundsWithSeries(category.id)
-    if (!areTeamsPublic(tournament, roundsHaveSeries(rounds))) notFound()
+    if (!areTeamsPublic({ ...tournament, registration_open: getRegistrationAvailability(tournament).open }, roundsHaveSeries(rounds))) notFound()
   }
 
   const team = await getTeamBySlugAndCategory(teamSlug, category.id)
@@ -119,7 +120,11 @@ export default async function EquipoPage({ params }: Props) {
             : "loss",
         courts,
       })
-    } else if ((s.status === "scheduled" || s.status === "rescheduled") && s.round?.phase === "regular") {
+    } else if (
+      tournament.status !== "finished" &&
+      (s.status === "scheduled" || s.status === "rescheduled") &&
+      s.round?.phase === "regular"
+    ) {
       pending.push({
         round: roundName,
         date: s.scheduled_date ?? "",
@@ -127,6 +132,7 @@ export default async function EquipoPage({ params }: Props) {
         opponent: opponentName,
         opponentId,
         isHome,
+        rescheduled: s.status === "rescheduled",
       })
     }
   }

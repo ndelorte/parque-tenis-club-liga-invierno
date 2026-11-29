@@ -51,6 +51,9 @@ export default async function SeasonPage({ params, searchParams }: Props) {
   const theme = getSeasonTheme(tournament)
 
   const registration = getRegistrationAvailability(tournament)
+  // Inscripción efectiva: el flag abierto con el cierre vencido cuenta como cerrada
+  // (si no, del día siguiente al cierre se ve un tablero vacío en vez de "armando los cuadros").
+  const effectiveTournament = { ...tournament, registration_open: registration.open }
 
   if (tournament.status === "upcoming" && !registration.open) {
     return (
@@ -153,7 +156,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
     getTournamentSponsors(tournament.id),
   ])
 
-  const stage = getEditionStage(tournament, bundles.some((b) => roundsHaveSeries(b.rounds)))
+  const stage = getEditionStage(effectiveTournament, bundles.some((b) => roundsHaveSeries(b.rounds)))
 
   // Cuadros sin sortear: nada de tablas vacías ni equipos.
   if (stage === "drawing") {
@@ -174,7 +177,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
 
   // Una categoría sin series todavía no muestra sus equipos.
   const visibleBundles = bundles.map((b) =>
-    areTeamsPublic(tournament, roundsHaveSeries(b.rounds)) ? b : { ...b, standings: [], teams: [], bracket: null, playoffSeries: [] },
+    areTeamsPublic(effectiveTournament, roundsHaveSeries(b.rounds)) ? b : { ...b, standings: [], teams: [], bracket: null, playoffSeries: [] },
   )
 
   // Una sola consulta para las medallas de todos los equipos de la edición.

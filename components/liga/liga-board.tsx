@@ -122,18 +122,20 @@ export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: Liga
     .filter((s) => s.status === "completed" || s.status === "walkover")
     .sort((a, b) => (b.scheduled_date ?? "").localeCompare(a.scheduled_date ?? ""))
 
-  // Primer round regular con al menos una serie sin terminar
-  const nextRound = [...activeBundle.rounds]
-    .filter((r) => r.phase === "regular")
-    .sort((a, b) => a.round_number - b.round_number)
-    .find((r) =>
-      r.series.some(
-        (s) => s.status !== "completed" && s.status !== "walkover" && s.status !== "cancelled",
-      ),
-    )
-  const nextRoundSeries = nextRound
-    ? nextRound.series.map((s) => ({ ...s, roundName: nextRound.name }))
-    : []
+  // Próxima fecha = la ronda de la serie pendiente más cercana en el calendario,
+  // solo con sus series sin jugar, más las reprogramadas de otras rondas. Así una
+  // serie reprogramada no deja el bloque clavado en una ronda vieja ni se listan
+  // como "próximas" series ya jugadas.
+  const when = (s: { scheduled_date?: string; scheduled_time?: string }) =>
+    `${s.scheduled_date ?? "9999-12-31"} ${s.scheduled_time ?? ""}`
+  const pendingRegular = regularSeries
+    .filter((s) => s.status === "scheduled" || s.status === "rescheduled")
+    .sort((a, b) => when(a).localeCompare(when(b)))
+  const nextRoundName =
+    pendingRegular.find((s) => s.status === "scheduled")?.roundName ?? pendingRegular[0]?.roundName
+  const nextRoundSeries = pendingRegular.filter(
+    (s) => s.roundName === nextRoundName || s.status === "rescheduled",
+  )
 
   return (
     <section className="liga-board" data-identity={season === "neutro" ? undefined : `liga-${season}`}>
@@ -250,10 +252,10 @@ export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: Liga
               Próxima fecha
             </h3>
             <div className="space-y-3">
-              {nextRound && (
+              {nextRoundName && (
                 <Badge className="liga-board-date-badge gap-1">
                   <SeasonIcon className="size-3" aria-hidden="true" />
-                  {nextRound.name}
+                  {nextRoundName}
                 </Badge>
               )}
               {nextRoundSeries.length === 0 && (
@@ -272,7 +274,11 @@ export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: Liga
                     <span className="text-pretty text-right">{s.away_team?.name ?? s.away_team_id}<TeamMedals teamId={s.away_team_id} /></span>
                   </div>
                   <p className="mt-1.5 text-xs text-muted-foreground">
+                    {s.roundName !== nextRoundName && `${s.roundName} · `}
                     {dateLabel(s.scheduled_date, s.scheduled_time?.slice(0, 5))}
+                    {s.status === "rescheduled" && (
+                      <span className="ml-1 font-semibold text-accent">· Reprogramado</span>
+                    )}
                   </p>
                 </div>
               ))}
@@ -344,6 +350,10 @@ export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: Liga
                           {isDone ? (
                             <Badge variant="secondary" className="bg-primary/10 text-primary">
                               Jugada
+                            </Badge>
+                          ) : s.status === "rescheduled" ? (
+                            <Badge variant="outline" className="border-accent text-accent">
+                              Reprogramado
                             </Badge>
                           ) : (
                             <Badge className="bg-accent text-accent-foreground hover:bg-accent">
