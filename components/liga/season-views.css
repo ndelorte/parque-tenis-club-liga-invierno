@@ -7,6 +7,7 @@
   --liga-logo-surface:#fff;
   /* Colores propios de medalla (plata/bronce): nunca --walkover*, ese token es
      para walkover de partidos, no para el podio. */
+  --liga-medal-gold-bg:#e3b341;--liga-medal-gold-ink:#4a3500;
   --liga-medal-silver-bg:#5f6b65;
   --liga-medal-silver-ink:#fff;
   --liga-medal-bronze-bg:#8d5530;
@@ -95,7 +96,8 @@
 .liga-podium-places small{color:var(--muted-foreground);font-size:.75rem;font-weight:700;text-transform:uppercase}
 .liga-podium-places strong{font-weight:700}
 .liga-podium-medal{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;font-family:var(--font-heading);font-size:1.25rem;font-weight:800}
-.liga-podium-silver{background:var(--liga-medal-silver-bg);color:var(--liga-medal-silver-ink)}.liga-podium-bronze{background:var(--liga-medal-bronze-bg);color:var(--liga-medal-bronze-ink)}
+.liga-podium-champion-name{display:flex;align-items:center;gap:.75rem;min-width:0}
+.liga-podium-gold{background:var(--liga-medal-gold-bg);color:var(--liga-medal-gold-ink)}.liga-podium-silver{background:var(--liga-medal-silver-bg);color:var(--liga-medal-silver-ink)}.liga-podium-bronze{background:var(--liga-medal-bronze-bg);color:var(--liga-medal-bronze-ink)}
 @media(min-width:48rem){.liga-container{padding-inline:2rem}.liga-seasons-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.75rem}.liga-season-other{grid-column:1/-1}.liga-court-lines{right:-2rem;width:10rem}.liga-hero-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.liga-hero-copy{padding-block:2.5rem;padding-left:max(2rem,calc((100vw - 72rem)/2));padding-right:2rem}.liga-hero-logo{width:5.5rem;height:5.5rem}.liga-hero-band{min-height:15rem}.liga-band-baseline{left:0;top:0;bottom:0;right:auto;width:.5rem;height:auto}.liga-podium-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:62.5rem){.liga-podium-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.liga-atmosphere::before,.liga-atmosphere::after{animation:none!important}}
