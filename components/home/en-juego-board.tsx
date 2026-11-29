@@ -1,5 +1,6 @@
 import Link from "next/link"
 import type { EnJuego } from "@/lib/data/home"
+import { circuitoDetail } from "@/lib/home/enJuego"
 import type { SectionIdentity } from "@/components/layout/section-shell"
 import { seasonFromSlug } from "@/components/liga/season-theme"
 
@@ -21,7 +22,7 @@ function ligaDetail(liga: NonNullable<EnJuego["liga"]>): string {
   }
 }
 
-function buildRows({ liga, circuito, interparque }: EnJuego): Row[] {
+function buildRows({ liga, circuito, finalMaster, interparque }: EnJuego): Row[] {
   const rows: Row[] = []
   if (liga) {
     const season = seasonFromSlug(liga.slug)
@@ -33,15 +34,17 @@ function buildRows({ liga, circuito, interparque }: EnJuego): Row[] {
       figures: liga.kind === "fecha" ? [{ value: String(liga.round), label: "fecha", highlight: true }] : [],
     })
   }
-  if (circuito.length > 0) {
-    // Con varios torneos a la vez se muestran todos y la cantidad de
-    // categorías es la del que más tiene.
-    const categories = Math.max(...circuito.map((c) => c.categories))
+  if (finalMaster || circuito.length > 0) {
+    // Con varios torneos a la vez la cantidad de categorías es la del que más
+    // tiene. Con el Final Master en juego la fila lo nombra primero y lleva a la
+    // landing del Circuito, que lo tiene arriba de todo.
+    const categories = circuito.length > 0 ? Math.max(...circuito.map((c) => c.categories)) : 0
     rows.push({
-      href: circuito.length === 1 ? `/circuito-del-parque/torneos/${circuito[0].slug}` : "/circuito-del-parque",
+      href:
+        !finalMaster && circuito.length === 1 ? `/circuito-del-parque/torneos/${circuito[0].slug}` : "/circuito-del-parque",
       identity: "circuito",
       name: "Circuito del Parque",
-      detail: circuito.map((c) => c.title).join(" - "),
+      detail: circuitoDetail(finalMaster, circuito),
       figures: categories > 0 ? [{ value: String(categories), label: "categorías" }] : [],
     })
   }

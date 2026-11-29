@@ -21,6 +21,8 @@ export type CircuitoEnJuego = { title: string; slug: string; categories: number 
 
 export type InterparqueEnJuego = { players: number; matchesPlayed: number }
 
+export type FinalMasterEnJuego = { slug: string }
+
 const FINISHED_SERIES = new Set(["completed", "walkover", "cancelled"])
 
 // Misma definición que "Próxima fecha" en liga-board: la primera fecha regular
@@ -77,6 +79,13 @@ export function pickCircuitoEditions<E extends EditionLike>(editions: E[]): E[] 
   return next ? [next] : []
 }
 
+// Con el Final Master en juego, la fila del Circuito cuenta solo los torneos
+// mensuales que también están en juego: ni el próximo ni el último terminado.
+export function pickCircuitoEditionsForBoard<E extends EditionLike>(editions: E[], finalMasterInPlay: boolean): E[] {
+  const picked = pickCircuitoEditions(editions)
+  return finalMasterInPlay ? picked.filter((e) => e.status === "active") : picked
+}
+
 // Categorías que se juegan en la edición: las que tienen cuadro armado (mismo
 // criterio que /circuito-del-parque/torneos/[edition]).
 export function countPlayedCategories(categories: { draw_size: number | null }[]): number {
@@ -91,4 +100,19 @@ export function buildInterparqueEnJuego(
     players: players.filter((p) => p.active).length,
     matchesPlayed: matches.filter((m) => m.status === "completed").length,
   }
+}
+
+// Final Master: cuenta para el tablero solo mientras su edición está `active`
+// (ni borrador ni finalizada).
+export function buildFinalMasterEnJuego(edition: { slug: string; status: string } | null): FinalMasterEnJuego | null {
+  if (!edition || edition.status !== "active") return null
+  return { slug: edition.slug }
+}
+
+// Texto de la fila del Circuito. Con el Final Master en juego va primero y los
+// torneos mensuales se resumen: "Final Master y 2 torneos más".
+export function circuitoDetail(finalMaster: FinalMasterEnJuego | null, circuito: { title: string }[]): string {
+  if (!finalMaster) return circuito.map((c) => c.title).join(" - ")
+  if (circuito.length === 0) return "Final Master"
+  return `Final Master y ${circuito.length} ${circuito.length === 1 ? "torneo" : "torneos"} más`
 }

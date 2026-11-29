@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest"
 import {
+  buildFinalMasterEnJuego,
   buildInterparqueEnJuego,
+  circuitoDetail,
   buildLigaEnJuego,
   countPlayedCategories,
   firstPendingRegularRound,
   pickCircuitoEditions,
+  pickCircuitoEditionsForBoard,
 } from "../enJuego"
 import type { Tournament } from "@/lib/tournament/types"
 
@@ -105,5 +108,49 @@ describe("buildInterparqueEnJuego", () => {
     const players = [{ active: true }, { active: true }, { active: false }]
     const matches = [{ status: "completed" }, { status: "scheduled" }, { status: "completed" }]
     expect(buildInterparqueEnJuego(players, matches)).toEqual({ players: 2, matchesPlayed: 2 })
+  })
+})
+
+describe("buildFinalMasterEnJuego", () => {
+  const edition = (status: string) => ({ slug: "final-master-2026", status })
+
+  it("solo cuenta mientras la edición está activa", () => {
+    expect(buildFinalMasterEnJuego(edition("active"))).toEqual({ slug: "final-master-2026" })
+    expect(buildFinalMasterEnJuego(edition("upcoming"))).toBeNull()
+    expect(buildFinalMasterEnJuego(edition("finished"))).toBeNull()
+    expect(buildFinalMasterEnJuego(null)).toBeNull()
+  })
+})
+
+describe("circuitoDetail", () => {
+  const fm = { slug: "final-master-2026" }
+  const mensuales = [{ title: "China Open" }, { title: "Paris Open" }]
+
+  it("sin Final Master: los torneos mensuales, como antes", () => {
+    expect(circuitoDetail(null, mensuales)).toBe("China Open - Paris Open")
+  })
+  it("con Final Master va primero y resume los mensuales", () => {
+    expect(circuitoDetail(fm, mensuales)).toBe("Final Master y 2 torneos más")
+    expect(circuitoDetail(fm, [mensuales[0]])).toBe("Final Master y 1 torneo más")
+    expect(circuitoDetail(fm, [])).toBe("Final Master")
+  })
+})
+
+describe("pickCircuitoEditionsForBoard", () => {
+  const e = (slug: string, month: number, status: "upcoming" | "active" | "finished") => ({ slug, name: slug, year: 2026, month, status })
+  const slugs = (list: { slug: string }[]) => list.map((x) => x.slug)
+
+  it("sin Final Master: igual que pickCircuitoEditions (incluye el próximo o el último)", () => {
+    expect(slugs(pickCircuitoEditionsForBoard([e("nov", 11, "finished"), e("dic", 12, "upcoming")], false))).toEqual(["dic"])
+    expect(slugs(pickCircuitoEditionsForBoard([e("oct", 10, "finished"), e("nov", 11, "finished")], false))).toEqual(["nov"])
+  })
+
+  it("con Final Master: solo los mensuales en juego", () => {
+    expect(slugs(pickCircuitoEditionsForBoard([e("oct", 10, "active"), e("nov", 11, "active")], true))).toEqual(["oct", "nov"])
+  })
+
+  it("con Final Master y sin mensuales en juego: ninguno (ni el próximo ni el último terminado)", () => {
+    expect(pickCircuitoEditionsForBoard([e("nov", 11, "finished"), e("dic", 12, "upcoming")], true)).toEqual([])
+    expect(pickCircuitoEditionsForBoard([e("nov", 11, "finished")], true)).toEqual([])
   })
 })
