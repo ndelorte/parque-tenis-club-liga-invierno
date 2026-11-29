@@ -19,7 +19,7 @@ export type ScheduleUpdate = {
   scheduled_time: string | null
   original_scheduled_date: string | null
   original_scheduled_time: string | null
-  /** Ausente cuando la serie ya está jugada (no se pisa el estado). */
+  /** Solo viene si la serie estaba `scheduled` o `rescheduled`; en cualquier otro estado no se toca. */
   status?: "scheduled" | "rescheduled"
 }
 
@@ -44,13 +44,15 @@ export function resolveScheduleChange(
   const nextOriginalTime = originalTime ?? newTime
 
   const isRescheduled = newDate !== nextOriginalDate || newTime !== nextOriginalTime
-  const isPlayed = current.status === "completed" || current.status === "walkover"
+  // Editar día u hora solo alterna entre programada y reprogramada. Una serie
+  // jugada, en juego o cancelada conserva su estado.
+  const canChangeStatus = current.status === "scheduled" || current.status === "rescheduled"
 
   return {
     scheduled_date: newDate,
     scheduled_time: newTime,
     original_scheduled_date: nextOriginalDate,
     original_scheduled_time: nextOriginalTime,
-    ...(isPlayed ? {} : { status: isRescheduled ? "rescheduled" : "scheduled" }),
+    ...(canChangeStatus ? { status: isRescheduled ? "rescheduled" : "scheduled" } : {}),
   }
 }

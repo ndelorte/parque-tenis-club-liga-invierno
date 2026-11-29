@@ -1,3 +1,4 @@
+import { sortSeriesBySchedule } from "@/lib/liga/fixture/sortSeriesBySchedule"
 import { createPublicClient } from "@/lib/supabase/public"
 import type { Round, Series, CourtMatch, Team, Player } from "@/lib/tournament/types"
 import type { Database } from "@/lib/supabase/types"
@@ -164,7 +165,7 @@ export async function getSeriesForTeam(
 
   type SeriesWithRound = SeriesWithTeams & { round: RoundRow | null }
 
-  return (data as unknown as SeriesWithRound[]).map((s) => ({
+  const mapped = (data as unknown as SeriesWithRound[]).map((s) => ({
     ...mapSeries(s),
     round: s.round
       ? {
@@ -178,4 +179,6 @@ export async function getSeriesForTeam(
         }
       : undefined,
   }))
+  // Desempate estable por número de fecha cuando las series no tienen día.
+  return sortSeriesBySchedule(mapped)
 }

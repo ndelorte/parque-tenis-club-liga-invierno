@@ -81,7 +81,6 @@ export function FixtureGenerator({
       }
       onDone(
         `Fixture generado: ${plural(result.roundsCreated, "fecha", "fechas")} y ${plural(result.seriesCreated, "serie", "series")} en ${state.categoryName}. Ahora cargá el día y la hora de cada serie.`,
-        result.warning,
       )
     } catch {
       setError("No se pudo generar el fixture. Revisá la conexión y probá de nuevo.")
@@ -122,8 +121,9 @@ export function FixtureGenerator({
         <div className="flex items-start gap-3 rounded-lg border-l-4 border-winter bg-secondary px-4 py-3 text-sm">
           <Info className="mt-0.5 size-5 shrink-0 text-winter" aria-hidden />
           <p>
-            <strong>Antes de generar:</strong> al generar el fixture, la tabla, el fixture y los equipos de esta
-            categoría quedan visibles en el sitio (siempre que la inscripción ya esté cerrada). Revisá la vista previa.
+            <strong>Antes de generar:</strong> con la inscripción cerrada, apenas una categoría tiene fixture el sitio
+            deja de decir “estamos armando los cuadros” y muestra la liga en juego. Las categorías que todavía no tienen
+            fixture se ven sin tabla ni fixture. Conviene generar todas las categorías seguidas.
           </p>
         </div>
 
@@ -249,8 +249,8 @@ export function FixtureGenerator({
               {state.categoryName}.
             </p>
             <p className="text-sm text-muted-foreground">
-              Las series quedan sin día ni hora. La tabla, el fixture y los equipos de la categoría pasan a verse en el
-              sitio si la inscripción ya está cerrada.
+              Las series quedan sin día ni hora. Si la inscripción está cerrada, el sitio pasa a mostrar la liga en
+              juego: las categorías sin fixture se ven sin tabla ni fixture hasta que las generes.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={generate} disabled={busy} className={cn("min-h-11 px-5 font-bold", FOCUS)}>
@@ -290,7 +290,7 @@ export function FixtureReset({
 }: {
   categoryId: string
   state: FixtureGeneratorState
-  onDone: (message: string) => void
+  onDone: (message: string, warning?: string) => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -321,7 +321,7 @@ export function FixtureReset({
         setConfirming(false)
         return
       }
-      onDone(`Fixture borrado en ${state.categoryName}. Ya podés generarlo de nuevo.`)
+      onDone(`Fixture borrado en ${state.categoryName}. Ya podés generarlo de nuevo.`, result.warning)
     } catch {
       setError("No se pudo borrar el fixture. Revisá la conexión y probá de nuevo.")
       setConfirming(false)

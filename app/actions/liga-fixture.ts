@@ -13,7 +13,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { recalculateAndPersistStandings } from "@/lib/data/standings"
+import { clearStandingsSnapshot } from "@/lib/data/standings"
 import { generateRoundRobin } from "@/lib/liga/fixture/generateRoundRobin"
 import { seriesHasResult } from "@/lib/liga/fixture/seriesHasResult"
 
@@ -40,11 +40,11 @@ export type FixtureStateResult =
   | { success: false; error: string }
 
 export type GenerateFixtureResult =
-  | { success: true; roundsCreated: number; seriesCreated: number; warning?: string }
+  | { success: true; roundsCreated: number; seriesCreated: number }
   | { success: false; error: string }
 
 export type DeleteFixtureResult =
-  | { success: true; roundsDeleted: number; seriesDeleted: number }
+  | { success: true; roundsDeleted: number; seriesDeleted: number; warning?: string }
   | { success: false; error: string }
 
 const categoryIdSchema = z.object({ categoryId: z.uuid() })
@@ -263,6 +263,13 @@ export async function generateRegularFixture(input: {
     )
     .select("id, round_number")
   if (roundsError || !createdRounds) {
+    // 23505 = unique violation: otro organizador (o un doble envío) ya generó las fechas.
+    if (roundsError?.code === "23505") {
+      return {
+        success: false,
+        error: "El fixture de esta categoría ya fue generado. Recargá la página para verlo.",
+      }
+    }
     return { success: false, error: "No se pudieron crear las fechas. No se guardó nada; probá de nuevo." }
   }
 
@@ -297,17 +304,8 @@ export async function generateRegularFixture(input: {
     }
   }
 
-  // La tabla pública sale de un snapshot: se calcula con todos los equipos en
-  // cero para que no quede vacía al publicarse el fixture.
-  let warning: string | undefined
-  try {
-    await recalculateAndPersistStandings(categoryId)
-  } catch {
-    warning = "El fixture quedó creado, pero no se pudo armar la tabla. Entrá a Resultados y usá “Recalcular tabla”."
-  }
-
   revalidate()
-  return { success: true, roundsCreated: plan.length, seriesCreated: seriesRows.length, warning }
+  return { success: true, roundsCreated: plan.length, seriesCreated: seriesRows.length }
 }
 
 // ——— Borrar ———
@@ -344,6 +342,16 @@ export async function deleteRegularFixture(input: { categoryId: string }): Promi
     return { success: false, error: "No se pudo borrar el fixture. Revisá la conexión y probá de nuevo." }
   }
 
+  // El fixture ya se borró. Se limpia también el snapshot de posiciones para que
+  // el sitio no muestre filas viejas; si falla, se avisa pero el borrado vale.
+  let warning: string | undefined
+  try {
+    await clearStandingsSnapshot(categoryId)
+  } catch {
+    warning =
+      "El fixture se borró, pero no se pudo limpiar la tabla de posiciones. Si hace falta, usá “Recalcular tabla” en Resultados."
+  }
+
   revalidate()
-  return { success: true, roundsDeleted: roundIds.length, seriesDeleted: seriesCount }
+  return { success: true, roundsDeleted: roundIds.length, seriesDeleted: seriesCount, warning }
 }

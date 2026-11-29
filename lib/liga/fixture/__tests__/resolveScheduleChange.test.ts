@@ -85,6 +85,15 @@ describe("resolveScheduleChange", () => {
     expect(r).not.toHaveProperty("status")
   })
 
+  it.each(["in_progress", "cancelled", "walkover"])("una serie %s conserva su estado al editar día u hora", (status) => {
+    const r = resolveScheduleChange(
+      { ...empty, status, scheduled_date: "2026-12-05", original_scheduled_date: "2026-12-05" },
+      { date: "2026-12-12", time: "" },
+    )
+    expect(r).not.toHaveProperty("status")
+    expect(r.scheduled_date).toBe("2026-12-12")
+  })
+
   it("vaciar día y hora guarda null", () => {
     const r = resolveScheduleChange(empty, { date: "", time: "" })
     expect(r.scheduled_date).toBeNull()

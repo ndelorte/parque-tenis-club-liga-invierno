@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, useEffect } from "react"
+import { useState, useTransition, useEffect, useRef } from "react"
 import {
   CalendarDays,
   Clock,
@@ -92,11 +92,24 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
   const [generatorError, setGeneratorError] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ message: string; warning?: string } | null>(null)
 
+  // Última categoría pedida: una respuesta vieja (de otra categoría) se descarta.
+  const requestedCategory = useRef(categoryId)
+  // Categoría a la que corresponde lo que hay en pantalla (series y generador).
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+
   function loadData(catId: string) {
+    requestedCategory.current = catId
     setError(null)
+    // Mientras llega la respuesta no queda en pantalla el estado de otra categoría.
+    setGenerator(null)
+    setGeneratorError(null)
+    setDrafts([])
+    setLoadedFor(null)
     startTransition(async () => {
       const [rounds, genState] = await Promise.all([getRoundsForAdmin(catId), getFixtureGeneratorState(catId)])
+      if (requestedCategory.current !== catId) return
       setDrafts(roundsToFixture(rounds))
+      setLoadedFor(catId)
       if (genState.success) {
         setGenerator(genState.state)
         setGeneratorError(null)
@@ -163,7 +176,9 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
     return a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber
   })
 
-  const showGenerator = !isPending && generator !== null && !generator.hasRegularFixture
+  // Solo se muestra algo cuando lo cargado es de la categoría elegida.
+  const ready = !categoryId || (!isPending && loadedFor === categoryId)
+  const showGenerator = ready && generator !== null && !generator.hasRegularFixture
 
   return (
     <div className="space-y-5">
@@ -205,7 +220,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
         </div>
       )}
 
-      {generatorError && !isPending && (
+      {generatorError && ready && (
         <Notice variant="error" title="No se pudo revisar el fixture de la categoría">
           {generatorError}
         </Notice>
@@ -220,7 +235,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
         />
       )}
 
-      {isPending ? (
+      {!ready ? (
         <div className="flex items-center justify-center py-8" role="status" aria-label="Cargando">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
@@ -330,7 +345,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
         </div>
       )}
 
-      {!isPending && generator?.hasRegularFixture && (
+      {ready && generator?.hasRegularFixture && (
         <FixtureReset key={categoryId} categoryId={categoryId} state={generator} onDone={afterFixtureChange} />
       )}
 
