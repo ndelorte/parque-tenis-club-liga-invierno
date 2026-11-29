@@ -99,7 +99,9 @@
 .liga-podium-champion-name{display:flex;align-items:center;gap:.75rem;min-width:0}
 .liga-podium-gold{background:var(--liga-medal-gold-bg);color:var(--liga-medal-gold-ink)}.liga-podium-silver{background:var(--liga-medal-silver-bg);color:var(--liga-medal-silver-ink)}.liga-podium-bronze{background:var(--liga-medal-bronze-bg);color:var(--liga-medal-bronze-ink)}
 @media(min-width:48rem){.liga-container{padding-inline:2rem}.liga-seasons-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.75rem}.liga-season-other{grid-column:1/-1}.liga-court-lines{right:-2rem;width:10rem}.liga-hero-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.liga-hero-copy{padding-block:2.5rem;padding-left:max(2rem,calc((100vw - 72rem)/2));padding-right:2rem}.liga-hero-logo{width:5.5rem;height:5.5rem}.liga-hero-band{min-height:15rem}.liga-band-baseline{left:0;top:0;bottom:0;right:auto;width:.5rem;height:auto}.liga-podium-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:62.5rem){.liga-podium-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Escritorio: los podios se llenan por columnas (Caballeros A arriba y B abajo,
+   después Damas, después Mixto). En celular y tablet siguen en orden de lectura. */
+@media(min-width:62.5rem){.liga-podium-grid{grid-template-columns:repeat(var(--podium-cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--podium-rows,2),auto);grid-auto-flow:column}}
 @media(prefers-reduced-motion:reduce){.liga-atmosphere::before,.liga-atmosphere::after{animation:none!important}}
 .dark .liga-season-column[data-identity="liga-invierno"],.dark .liga-section-hero[data-identity="liga-invierno"],.dark .liga-coming-soon[data-identity="liga-invierno"],.dark .liga-closed[data-identity="liga-invierno"]{--liga-ink:#9cc7ea;--liga-soft:#15293a}
 .dark .liga-season-column[data-identity="liga-verano"],.dark .liga-section-hero[data-identity="liga-verano"],.dark .liga-coming-soon[data-identity="liga-verano"],.dark .liga-closed[data-identity="liga-verano"]{--liga-ink:#f5c754;--liga-soft:#302710}
