@@ -2,14 +2,15 @@ import type { Metadata } from "next"
 import { CalendarDays } from "lucide-react"
 import { EditionCard } from "@/components/interparque/EditionCard"
 import { getInterparqueChampionsByEdition, getInterparqueEditions } from "@/lib/data/interparque"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Interparque | Parque Tenis Club",
   description:
     "Interparque: partidos de single entre alumnos del club, domingo a domingo. Elegí una edición para ver el calendario, la tabla de posiciones y los partidos jugados.",
-}
+})
 
 export default async function InterparqueSelectorPage() {
   const [editions, championsByEdition] = await Promise.all([

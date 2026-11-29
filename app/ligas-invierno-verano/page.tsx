@@ -3,13 +3,14 @@ import { WhatsappFab } from "@/components/whatsapp-fab"
 import { getAllTournaments } from "@/lib/data/tournaments"
 import { getCategoriesForTournament } from "@/lib/data/categories"
 import { getPodiumForCategory } from "@/lib/data/playoffs"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 export const revalidate = 60
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: "Ligas de Invierno y Verano | Parque Tenis Club",
   description: "Elegí una temporada de la Liga de Invierno o Verano: tabla, fixture y equipos.",
-}
+})
 
 // Resumen simple para "Campeones: ..." en la tarjeta de una edición finalizada
 // del selector. Es presentación (armado de un string para la lista), no una

@@ -13,6 +13,7 @@ import { MONTH_NAMES } from "@/lib/circuito/seasonCalendar"
 import { CategoryColumn, DoubleRacquetIcon, SingleRacquetIcon, type CategoryListItem } from "@/components/circuito/category-list"
 import { CategoryModeSwitch } from "@/components/circuito/category-mode-switch"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 export async function generateMetadata({
   params,
@@ -21,7 +22,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { edition } = await params
   const ed = await getCircuitoEditionBySlug(edition)
-  return { title: ed ? `${ed.name} | Circuito del Parque` : "Circuito del Parque" }
+  return ed
+    ? pageMetadata({
+        title: `${ed.name} | Circuito del Parque`,
+        description: `Categorías, cuadros y resultados de ${ed.name}, torneo del Circuito del Parque.`,
+      })
+    : { title: "Circuito del Parque" }
 }
 
 // "Campeón"/"Campeona"/"Campeones" según la categoría — dato de presentación

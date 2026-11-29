@@ -109,38 +109,51 @@ export async function upsertStandingsSnapshot(
 export async function recalculateAndPersistStandings(categoryId: string): Promise<void> {
   const supabase = createAdminClient()
 
-  const { data: teamsData } = await supabase
+  // COR-04: un error de lectura nunca puede terminar como "lista vacía" (la
+  // tabla se escribiría en cero): se lanza y el llamador avisa.
+  const { data: teamsData, error: teamsError } = await supabase
     .from("teams")
     .select("id, name, slug, category_id, captain_name, active")
     .eq("category_id", categoryId)
     .eq("active", true)
+  if (teamsError) throw new Error(`Error leyendo equipos: ${teamsError.message}`)
 
-  if (!teamsData?.length) return
+  // Sin equipos activos no queda nada que mostrar: se limpian las filas viejas.
+  if (!teamsData?.length) {
+    await deleteStaleSnapshotRows(categoryId, [])
+    return
+  }
 
-  const { data: regularRounds } = await supabase
+  const { data: regularRounds, error: roundsError } = await supabase
     .from("rounds")
     .select("id")
     .eq("category_id", categoryId)
     .eq("phase", "regular")
+  if (roundsError) throw new Error(`Error leyendo fechas: ${roundsError.message}`)
 
   const regularRoundIds = ((regularRounds ?? []) as RegularRoundRow[]).map((r) => r.id)
+  // Sin fechas regulares no se toca el snapshot: puede ser una edición vieja
+  // cargada solo con su tabla. Al borrar un fixture, la tabla la limpia
+  // clearStandingsSnapshot.
   if (!regularRoundIds.length) return
 
-  const { data: seriesData } = await supabase
+  const { data: seriesData, error: seriesError } = await supabase
     .from("series")
     .select("id, round_id, category_id, home_team_id, away_team_id, status, is_general_walkover, walkover_winner_team_id, winner_team_id")
     .in("round_id", regularRoundIds)
     .in("status", ["completed", "walkover"])
+  if (seriesError) throw new Error(`Error leyendo series: ${seriesError.message}`)
 
   const typedSeriesData = (seriesData ?? []) as StandingsSeriesRow[]
   const seriesIds = typedSeriesData.map((s) => s.id)
 
-  const { data: courtsData } = seriesIds.length
+  const { data: courtsData, error: courtsError } = seriesIds.length
     ? await supabase
         .from("court_matches")
         .select("id, series_id, court_number, score, is_court_walkover, winner_team_id")
         .in("series_id", seriesIds)
-    : { data: [] as StandingsCourtMatchRow[] }
+    : { data: [] as StandingsCourtMatchRow[], error: null }
+  if (courtsError) throw new Error(`Error leyendo canchas: ${courtsError.message}`)
 
   const teams: Team[] = (teamsData as ActiveTeamRow[]).map((t) => ({
     id: t.id,
@@ -176,6 +189,22 @@ export async function recalculateAndPersistStandings(categoryId: string): Promis
   const sorted = sortStandings(rawStandings, series, courtMatches)
 
   await upsertStandingsSnapshot(categoryId, sorted)
+
+  // DAT-03: el snapshot es exactamente el recálculo; un equipo dado de baja no
+  // puede conservar su fila vieja.
+  await deleteStaleSnapshotRows(
+    categoryId,
+    sorted.map((row) => row.team_id),
+  )
+}
+
+// Borra las filas del snapshot de la categoría que no están en `keepTeamIds`.
+async function deleteStaleSnapshotRows(categoryId: string, keepTeamIds: string[]): Promise<void> {
+  const supabase = createAdminClient()
+  let stale = supabase.from("standings_snapshot").delete().eq("category_id", categoryId)
+  if (keepTeamIds.length > 0) stale = stale.not("team_id", "in", `(${keepTeamIds.join(",")})`)
+  const { error } = await stale
+  if (error) throw new Error(`Error al limpiar la tabla: ${error.message}`)
 }
 
 // Borra el snapshot de posiciones de una categoría (por ejemplo al borrar su

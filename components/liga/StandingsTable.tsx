@@ -16,12 +16,12 @@ export function StandingsTable({ standings }: StandingsTableProps) {
 
   return (
     <div className="max-w-full overflow-x-auto rounded-lg border border-border" role="region" aria-label="Tabla de posiciones" tabIndex={0}>
-      <table className="w-full min-w-[640px] text-sm tabular-nums">
+      <table className="w-full text-sm tabular-nums md:min-w-[640px]">
         <caption className="sr-only">Posiciones, partidos jugados, ganados, perdidos y diferencias</caption>
         <thead className="bg-surface border-b border-border">
           <tr>
             <th className="text-left px-3 py-2.5 font-semibold text-foreground w-8">#</th>
-            <th scope="col" className="sticky left-0 z-10 min-w-36 bg-surface px-3 py-2.5 text-left font-semibold text-foreground">Equipo</th>
+            <th scope="col" className="sticky left-0 z-10 min-w-28 bg-surface md:min-w-36 px-3 py-2.5 text-left font-semibold text-foreground">Equipo</th>
             <th className="text-center px-2 py-2.5 font-semibold text-foreground" title="Partidos jugados">PJ</th>
             <th className="text-center px-2 py-2.5 font-semibold text-foreground" title="Ganados">PG</th>
             <th className="text-center px-2 py-2.5 font-semibold text-foreground" title="Perdidos">PP</th>

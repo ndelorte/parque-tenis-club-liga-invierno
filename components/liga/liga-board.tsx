@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -22,6 +22,7 @@ import type { RoundWithSeries } from "@/lib/data/series"
 import type { ProvisionalBracket } from "@/lib/playoffs/types"
 import type { PlayoffSeriesSimple } from "@/lib/data/playoffs"
 import { teamHref } from "@/lib/tournament/seasonRoutes"
+import { pickBoardCategory } from "@/lib/liga/boardCategory"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -35,6 +36,8 @@ import { cn, formatDate } from "@/lib/utils"
 import type { Season } from "@/components/liga/season-theme"
 import { DialogSheet } from "@/components/liga/DialogSheet"
 import { TeamMedals } from "@/components/liga/medals/medal-badges"
+import { FixtureCards } from "@/components/liga/FixtureCards"
+import { groupRegularFixtureByRound } from "@/lib/liga/fixtureRounds"
 
 type CategoryBundle = {
   category: Category
@@ -47,7 +50,6 @@ type CategoryBundle = {
 
 type LigaBoardProps = {
   bundles: CategoryBundle[]
-  initialCategory?: string
   seasonSlug: string
   season: Season
 }
@@ -62,19 +64,30 @@ function dateLabel(dateStr?: string, timeStr?: string): string {
   return formatDate(dateStr ?? "", { month: "short", utc: true, time: timeStr, emptyLabel: "Fecha a confirmar" })
 }
 
-export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: LigaBoardProps) {
+const subscribeNever = () => () => {}
+
+export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
   const router = useRouter()
   const pathname = usePathname()
   const SeasonIcon = season === "invierno" ? Snowflake : season === "verano" ? Sun : Trophy
-  const defaultSlug = (initialCategory && bundles.some((b) => b.category.slug === initialCategory))
-    ? initialCategory
-    : (bundles[0]?.category.slug ?? "")
-  const [activeSlug, setActiveSlug] = useState<string>(defaultSlug)
+  // La página es ISR y no lee searchParams: la categoría de un link compartido
+  // (?categoria=) se toma acá, en el navegador. En el servidor y durante la
+  // hidratación vale null (primera categoría), sin desajuste con el HTML;
+  // enseguida React vuelve a renderizar con la categoría de la URL. No usa
+  // useSearchParams para no tener que envolver todo el tablero en Suspense
+  // (su HTML inicial quedaría vacío).
+  const urlCategory = useSyncExternalStore(
+    subscribeNever,
+    () => new URLSearchParams(window.location.search).get("categoria"),
+    () => null,
+  )
+  const [pickedSlug, setPickedSlug] = useState<string | null>(null)
+  const activeSlug = pickBoardCategory(pickedSlug ?? urlCategory, bundles.map((b) => b.category.slug))
 
   // Sincroniza la categoría elegida con ?categoria= para que el link a una
   // categoría de esta edición sea compartible (no navega, solo reemplaza la URL).
   function selectCategory(slug: string) {
-    setActiveSlug(slug)
+    setPickedSlug(slug)
     router.replace(`${pathname}?categoria=${slug}`, { scroll: false })
   }
 
@@ -117,6 +130,8 @@ export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: Liga
   const regularSeries = activeBundle.rounds
     .filter((r) => r.phase === "regular")
     .flatMap((r) => r.series.map((s) => ({ ...s, roundName: r.name })))
+
+  const fixtureGroups = groupRegularFixtureByRound(activeBundle.rounds)
 
   const played = allSeries
     .filter((s) => s.status === "completed" || s.status === "walkover")
@@ -314,60 +329,69 @@ export function LigaBoard({ bundles, initialCategory, seasonSlug, season }: Liga
           {regularSeries.length === 0 ? (
             <p className="text-sm text-muted-foreground">Sin fixture cargado.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Ronda / Horario</TableHead>
-                    <TableHead>Serie</TableHead>
-                    <TableHead className="text-center">Canchas</TableHead>
-                    <TableHead className="text-right">Estado</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {regularSeries.map((s) => {
-                    const isDone = s.status === "completed" || s.status === "walkover"
-                    return (
-                      <TableRow key={s.id}>
-                        <TableCell className="text-sm">
-                          <p className="font-medium text-foreground">{s.roundName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {dateLabel(s.scheduled_date, s.scheduled_time?.slice(0, 5))}
-                          </p>
-                        </TableCell>
-                        <TableCell className="text-sm font-medium text-foreground">
-                          {s.home_team?.name ?? s.home_team_id}<TeamMedals teamId={s.home_team_id} />{" "}
-                          <span className="text-muted-foreground">vs</span>{" "}
-                          {s.away_team?.name ?? s.away_team_id}<TeamMedals teamId={s.away_team_id} />
-                        </TableCell>
-                        <TableCell className="text-center text-sm font-semibold tabular-nums text-foreground">
-                          {isDone
-                            ? s.is_general_walkover
-                              ? "WO"
-                              : `${s.home_courts_won ?? 0}–${s.away_courts_won ?? 0}`
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {isDone ? (
-                            <Badge variant="secondary" className="bg-primary/10 text-primary">
-                              Jugada
-                            </Badge>
-                          ) : s.status === "rescheduled" ? (
-                            <Badge variant="outline" className="border-accent text-accent">
-                              Reprogramado
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-accent text-accent-foreground hover:bg-accent">
-                              Por jugar
-                            </Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+            <>
+              {/* Celular: tarjetas por fecha; desde md, la tabla. */}
+              <FixtureCards
+                groups={fixtureGroups}
+                seasonSlug={seasonSlug}
+                categorySlug={activeBundle.category.slug}
+                className="md:hidden"
+              />
+              <div className="hidden overflow-x-auto md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ronda / Horario</TableHead>
+                      <TableHead>Serie</TableHead>
+                      <TableHead className="text-center">Canchas</TableHead>
+                      <TableHead className="text-right">Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {regularSeries.map((s) => {
+                      const isDone = s.status === "completed" || s.status === "walkover"
+                      return (
+                        <TableRow key={s.id}>
+                          <TableCell className="text-sm">
+                            <p className="font-medium text-foreground">{s.roundName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {dateLabel(s.scheduled_date, s.scheduled_time?.slice(0, 5))}
+                            </p>
+                          </TableCell>
+                          <TableCell className="text-sm font-medium text-foreground">
+                            {s.home_team?.name ?? s.home_team_id}<TeamMedals teamId={s.home_team_id} />{" "}
+                            <span className="text-muted-foreground">vs</span>{" "}
+                            {s.away_team?.name ?? s.away_team_id}<TeamMedals teamId={s.away_team_id} />
+                          </TableCell>
+                          <TableCell className="text-center text-sm font-semibold tabular-nums text-foreground">
+                            {isDone
+                              ? s.is_general_walkover
+                                ? "WO"
+                                : `${s.home_courts_won ?? 0}–${s.away_courts_won ?? 0}`
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {isDone ? (
+                              <Badge variant="secondary" className="bg-primary/10 text-primary">
+                                Jugada
+                              </Badge>
+                            ) : s.status === "rescheduled" ? (
+                              <Badge variant="outline" className="border-accent text-accent">
+                                Reprogramado
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-accent text-accent-foreground hover:bg-accent">
+                                Por jugar
+                              </Badge>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </div>
 

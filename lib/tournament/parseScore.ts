@@ -6,6 +6,18 @@ export interface ParsedScore {
   away_games_won: number;
 }
 
+// Acomoda lo que se tipea sin aceptar formatos nuevos: guion largo, raya y signo
+// menos pasan a "-", y la coma o el punto y coma entre sets, a un espacio.
+// ("6–3, 6—4" → "6-3 6-4"). Todo lo demás queda igual y lo juzga parseScore.
+export function normalizeScore(score: string): string {
+  return score
+    .replace(/[\u2013\u2014\u2212]/g, "-")
+    .replace(/[,;]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .join(" ")
+}
+
 export function parseScore(score: string): ParsedScore {
   if (!score || !score.trim()) throw new Error("Score vacío");
 

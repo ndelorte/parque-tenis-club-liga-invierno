@@ -9,11 +9,12 @@ import { UndoDrawButton } from "@/components/admin/final-master/FinalMasterActio
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 import { Notice } from "@/components/admin/states"
 import { CreateFinalMasterButton } from "@/components/admin/final-master/FinalMasterActions"
-import { FinalMasterSchemaError, getCurrentFinalMasterEdition, getFinalMasterEntries } from "@/lib/data/final-master"
+import { FinalMasterSchemaError, getPanelFinalMasterEdition, getFinalMasterEntries } from "@/lib/data/final-master"
 import { getMmCategoryAdminData, getMmCategoryBySlug, normalizeGroupName } from "@/lib/data/mid-master"
 import { normalizeType } from "@/lib/data/mid-master/types"
 import { getPlayersForSelect } from "@/lib/data/circuito/participants"
 import { isPlayedMatch } from "@/lib/final-master/draw"
+import { FINAL_MASTER_FINISHED_LOCK_MESSAGE, finalMasterStatusLabel } from "@/lib/final-master/finish"
 import { buildFinalMasterExport } from "@/lib/final-master/exportImage"
 import { ExportFinalMasterButton } from "@/components/admin/final-master/ExportFinalMasterButton"
 
@@ -30,7 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PanelFinalMasterCategoryPage({ params }: Props) {
   const { slug } = await params
-  const edition = await getCurrentFinalMasterEdition()
+  // El panel también muestra el Final Master del año anterior ya finalizado (para corregirlo).
+  const edition = await getPanelFinalMasterEdition()
   if (!edition) notFound()
   const year = edition.year
   const data = await getMmCategoryAdminData(edition.id, slug)
@@ -42,7 +44,7 @@ export default async function PanelFinalMasterCategoryPage({ params }: Props) {
     return (
       <AdminShell
         panel="circuito"
-        context={`Final Master ${year} · ${edition.status !== "upcoming" ? "Publicado" : "Borrador"}`}
+        context={`Final Master ${year} · ${finalMasterStatusLabel(edition.status)}`}
         currentSection="final-master"
         publicHref="/circuito-del-parque/final-master"
       >
@@ -66,6 +68,8 @@ export default async function PanelFinalMasterCategoryPage({ params }: Props) {
   const drawn = allParticipants.some((p) => p.group_name !== null) || allMatches.length > 0
   const anyPlayed = allMatches.some(isPlayedMatch)
   const published = edition.status !== "upcoming"
+  // Finalizado: se siguen corrigiendo resultados y fechas, pero no inscriptos ni cuadros.
+  const finished = edition.status === "finished"
 
   let entries: Awaited<ReturnType<typeof getFinalMasterEntries>> = []
   let missingMigration = false
@@ -78,7 +82,7 @@ export default async function PanelFinalMasterCategoryPage({ params }: Props) {
     }
   }
   // Con cuadros armados solo se necesita la lista para completar parejas pendientes.
-  const pendingPairs = drawn && !isSingles ? allParticipants.filter((p) => !p.player_2_id && !!p.player_id) : []
+  const pendingPairs = drawn && !isSingles && !finished ? allParticipants.filter((p) => !p.player_2_id && !!p.player_id) : []
   const players = (!drawn && !missingMigration) || pendingPairs.length > 0 ? await getPlayersForSelect() : []
   const exportData = drawn
     ? buildFinalMasterExport({
@@ -97,7 +101,7 @@ export default async function PanelFinalMasterCategoryPage({ params }: Props) {
   return (
     <AdminShell
       panel="circuito"
-      context={`Final Master ${year} · ${published ? "Publicado" : "Borrador"}`}
+      context={`Final Master ${year} · ${finalMasterStatusLabel(edition.status)}`}
       currentSection="final-master"
       publicHref={
         published
@@ -114,6 +118,10 @@ export default async function PanelFinalMasterCategoryPage({ params }: Props) {
       {missingMigration ? (
         <Notice variant="error" title="Falta correr la migración 018">
           Ejecutá <code>supabase/migrations/018_final_master.sql</code> en el SQL editor de Supabase y recargá.
+        </Notice>
+      ) : !drawn && finished ? (
+        <Notice variant="error" title="El torneo está finalizado">
+          {FINAL_MASTER_FINISHED_LOCK_MESSAGE}
         </Notice>
       ) : !drawn ? (
         <EntriesPanel
@@ -168,9 +176,11 @@ export default async function PanelFinalMasterCategoryPage({ params }: Props) {
           </section>
 
           <section className="max-w-md">
-            <UndoDrawButton categoryId={category.id} disabled={anyPlayed} />
+            <UndoDrawButton categoryId={category.id} disabled={anyPlayed || finished} />
             <p className="mt-1.5 text-xs text-muted-foreground">
-              {anyPlayed
+              {finished
+                ? "El torneo está finalizado: reabrilo para deshacer los cuadros."
+                : anyPlayed
                 ? "Ya hay partidos jugados: no se pueden deshacer los cuadros."
                 : "Borra zonas, fixture y semifinales; los inscriptos quedan para volver a armar."}
             </p>

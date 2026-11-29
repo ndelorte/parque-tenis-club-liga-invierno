@@ -1,11 +1,12 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { getArgentinaYear, getFinalMasterYearOverride } from "@/lib/final-master/year"
-import { pickCurrentFinalMasterEdition } from "@/lib/final-master/currentEdition"
+import { pickCurrentFinalMasterEdition, pickPanelFinalMasterEdition } from "@/lib/final-master/currentEdition"
 import { getAnnualCircuitRanking } from "@/lib/data/circuito/ranking"
 import { getMmCategories } from "@/lib/data/mid-master"
 import type { DbMmCategory, DbMmEdition, DbMmParticipant } from "@/lib/data/mid-master/types"
 import { FINAL_MASTER_SLUG_PREFIX, finalMasterSlug } from "@/lib/final-master/categories"
 import { isDrawComplete, isPlayedMatch, orderByRanking, type FinalMasterEntryRanking } from "@/lib/final-master/draw"
+import { isFinalPlayed } from "@/lib/final-master/finish"
 
 // Lecturas del Final Master. Usa las tablas del Mid Master (ver
 // supabase/migrations/018_final_master.sql). El cliente público alcanza: la
@@ -59,6 +60,22 @@ export async function getCurrentFinalMasterEdition(): Promise<DbMmEdition | null
   return pickCurrentFinalMasterEdition((data ?? []) as DbMmEdition[], { override: null, arYear: getArgentinaYear() })
 }
 
+// Edición que muestra el panel: la vigente o, si no hay, la del año anterior
+// aunque esté finalizada (ver pickPanelFinalMasterEdition). No la usa el sitio público.
+export async function getPanelFinalMasterEdition(): Promise<DbMmEdition | null> {
+  const override = getFinalMasterYearOverride()
+  if (override !== null) return getFinalMasterEdition(override)
+  const { data, error } = await supabase()
+    .from("mid_master_editions")
+    .select("*")
+    .like("slug", `${FINAL_MASTER_SLUG_PREFIX}%`)
+  if (error) {
+    console.error("[final-master] getPanelFinalMasterEdition:", JSON.stringify(error))
+    return null
+  }
+  return pickPanelFinalMasterEdition((data ?? []) as DbMmEdition[], { override: null, arYear: getArgentinaYear() })
+}
+
 export interface FinalMasterCategorySummary {
   category: DbMmCategory
   entriesCount: number
@@ -67,6 +84,8 @@ export interface FinalMasterCategorySummary {
   // Armado completo: todos con zona, fixture de zonas, 2 semis y final.
   drawComplete: boolean
   playedMatches: number
+  // La final (cuadro final, fase "final") está jugada.
+  finalPlayed: boolean
 }
 
 export async function getFinalMasterCategorySummaries(editionId: string): Promise<FinalMasterCategorySummary[]> {
@@ -122,6 +141,7 @@ export async function getFinalMasterCategorySummaries(editionId: string): Promis
         finals: ms.filter((m) => m.group_id === null && m.phase === "final").length,
       }),
       playedMatches: ms.filter(isPlayedMatch).length,
+      finalPlayed: ms.some((m) => m.group_id === null && m.phase === "final" && isFinalPlayed(m)),
     }
   })
 }

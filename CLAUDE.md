@@ -146,6 +146,10 @@ Esta regla está reforzada por un test (`lib/data/__tests__/standings-write-boun
 
 No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private`, nunca en `players`, que es de lectura pública). No commitear `.env`. No exponer `SUPABASE_SERVICE_ROLE_KEY` al cliente.
 
+### Compartir links (WhatsApp, redes)
+
+Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes; Especiales (Mid Master y Final Master) también usa `pageMetadata`.
+
 ### Server actions validan admin
 
 `proxy.ts` protege las páginas `/panel-*`, no las server actions (son endpoints POST invocables desde cualquier ruta). Toda action exportada en `app/actions/` que escribe tiene que validar el rol admin en su primera línea (`isRequestFromAdmin()` de `lib/auth/requireAdmin.ts`, o `isAdminUser` como en `admin.ts`). Reforzado por `app/actions/__tests__/admin-guard.test.ts`. `requireAdminActor()` (devuelve el email para el historial) cuenta como guardia. Única excepción: `submitLigaRegistration` (`liga-registration-public.ts`), la inscripción pública sin login, que se endurece con Zod en el servidor, honeypot y chequeo de la ventana de inscripción.
@@ -169,7 +173,7 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 | `/circuito-del-parque/torneos/[edition]` | Categorías de una edición mensual |
 | `/circuito-del-parque/torneos/[edition]/[categoria]` | Cuadro principal + repechaje de una categoría |
 | `/circuito-del-parque/ranking` | Ranking anual, filtrable por categoría |
-| `/circuito-del-parque/final-master` | Clasificados provisorios (top 8) por categoría; cuando el Final Master está publicado redirige a `/circuito-del-parque/especiales/final-master-YYYY` |
+| `/circuito-del-parque/final-master` | Clasificados provisorios (top 8) por categoría; cuando el Final Master está publicado o finalizado redirige a `/circuito-del-parque/especiales/final-master-YYYY` |
 | `/circuito-del-parque/especiales/[edition]` | Torneo especial (Mid Master, Final Master, ...) — zonas + semis + final |
 | `/circuito-del-parque/especiales/[edition]/categorias/[slug]` | Zonas, fixture y cuadro final de una categoría de esa edición |
 
@@ -192,7 +196,7 @@ Rutas viejas sin `[season]` (`/liga-invierno`, `/liga-invierno/categorias/[slug]
 | `/panel-circuito/login` | Login con Supabase Auth (Circuito del Parque / Mid Master) |
 | `/panel-circuito` | Dashboard de Mid Master |
 | `/panel-circuito/categorias/[slug]` | Carga de resultados de Mid Master |
-| `/panel-circuito/final-master` | Final Master: crear la edición (borrador), estado de las 10 categorías y botón "Publicar torneo" / "Despublicar" (migraciones 018, 019 y 020: índices únicos de integridad del sorteo y del compañero) |
+| `/panel-circuito/final-master` | Final Master: crear la edición (borrador), estado de las 10 categorías y ciclo de la edición: "Publicar torneo" (borrador → publicado), "Finalizar torneo" (publicado → finalizado) o "Despublicar", y "Reabrir torneo" (finalizado → publicado); cada cambio se confirma dentro de la página. Finalizar advierte qué categorías no tienen la final jugada pero lo permite. Finalizado: sigue visible en la web con sus resultados y se pueden corregir resultados y fechas, pero deja de figurar "en juego" en la home y el Circuito, y se rechazan agregar o quitar inscriptos, completar una pareja pendiente, sortear o deshacer cuadros y despublicar (migraciones 018, 019 y 020: índices únicos de integridad del sorteo y del compañero) |
 | `/panel-circuito/final-master/[slug]` | Categoría del Final Master: cargar hasta 8 jugadores (orden por ranking anual), en dobles el compañero puede quedar "A confirmar" y elegirse después (se pueden armar los cuadros con pendientes, ordenadas por los puntos del jugador cargado; con cuadros armados solo se completa la pareja pendiente (aunque haya partidos jugados), sin re-sortear: puesto y zona no cambian), armar cuadros (serpentina), resultados y fechas, exportar el cuadro como JPEG para Instagram (zonas, semis y final con la estética de Especiales; sale también con parejas "A confirmar", que nunca se recortan), deshacer cuadros |
 | `/panel-circuito/mensual` | Circuito mensual: listado de ediciones + alta de edición nueva |
 | `/panel-circuito/mensual/[editionSlug]` | Categorías de una edición mensual |

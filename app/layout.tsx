@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Barlow, Barlow_Condensed, Playfair_Display } from "next/font/google"
 import "./globals.css"
 import { CLUB } from "@/lib/site"
+import { siteSocialBase } from "@/lib/seo/metadata"
 import { ThemeProvider } from "@/components/theme-provider"
 
 // Tipografía (plan-refactor-visual.md §3.3): Barlow para texto, Barlow
@@ -29,6 +30,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(CLUB.url),
   title: CLUB.name,
   description: CLUB.description,
+  // Al compartir: nombre del sitio, idioma y tarjeta grande. La imagen sale de
+  // app/opengraph-image.tsx y app/twitter-image.tsx. Las páginas que ponen su
+  // propio título usan pageMetadata (lib/seo/metadata.ts).
+  ...siteSocialBase(CLUB.name, CLUB.description),
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32", type: "image/x-icon" },

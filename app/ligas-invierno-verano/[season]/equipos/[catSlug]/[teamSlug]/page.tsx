@@ -13,6 +13,7 @@ import { TeamDetailView } from "@/components/liga/team-detail"
 import type { TeamDetail, PlayedDate, PendingDate, CourtDetail } from "@/lib/team-detail-types"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import type { CourtMatch } from "@/lib/tournament/types"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 export const revalidate = 60
 
@@ -35,10 +36,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!category) return {}
   const team = await getTeamBySlugAndCategory(teamSlug, category.id)
   if (!team) return {}
-  return {
+  return pageMetadata({
     title: `${team.name} | ${formatTournamentTitle(tournament)} | Parque Tenis Club`,
     description: `Historial, jugadores y fixture de ${team.name} en la ${tournament.name}.`,
-  }
+  })
 }
 
 function buildCourtDetail(cm: CourtMatch, homeTeamId: string): CourtDetail {

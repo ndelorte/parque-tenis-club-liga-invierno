@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { generateMatchSheetPdf } from "@/lib/pdf/generateMatchSheetPdf"
 import { createClient } from "@/lib/supabase/server"
 import { isAdminUser } from "@/lib/auth/admin"
+import { getMatchSheetBranding } from "@/lib/pdf/matchSheetBranding"
 
 export async function GET(
   _req: Request,
@@ -30,7 +31,7 @@ export async function GET(
         team_players(active, players(display_name))
       ),
       round:rounds(name),
-      category:categories(name)`,
+      category:categories(name, tournaments(name, slug, season))`,
     )
     .eq("id", seriesId)
     .single()
@@ -51,7 +52,11 @@ export async function GET(
     .map((tp: any) => tp.players?.display_name ?? "")
     .filter(Boolean)
 
+  const branding = getMatchSheetBranding(s.category?.tournaments)
+
   const pdfBuffer = await generateMatchSheetPdf({
+    tournamentTitle: branding.title,
+    logoFile: branding.logoFile,
     category: s.category?.name ?? "",
     round: s.round?.name ?? "",
     date: s.scheduled_date ?? "",
