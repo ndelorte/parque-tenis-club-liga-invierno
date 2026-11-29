@@ -7,6 +7,7 @@ import { RankingTable } from "@/components/circuito/RankingTable"
 import { CategoryFilterPills } from "@/components/circuito/CategoryFilterPills"
 import { CourtLines } from "@/components/mid-master/CourtLines"
 import { pageMetadata } from "@/lib/seo/metadata"
+import { playfair } from "@/lib/fonts/playfair"
 
 export const metadata: Metadata = pageMetadata({
   title: "Final Master | Circuito del Parque",
@@ -41,7 +42,7 @@ export default async function CircuitoFinalMasterPage({
     // Especiales (Mid Master, Final Master) se ve siempre en oscuro, igual
     // que app/circuito-del-parque/especiales/[edition]/layout.tsx — esta
     // ruta vive fuera de ese segmento, así que fuerza el tema acá.
-    <main className="dark min-h-dvh bg-mm-bg text-mm-text">
+    <main className={`dark min-h-dvh bg-mm-bg text-mm-text ${playfair.variable}`}>
       <section className="relative isolate overflow-hidden border-b border-mm-gold-muted px-4 pb-10 pt-12 sm:px-6 sm:pt-16">
         <div className="mx-auto max-w-3xl">
           <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-mm-text-muted">
