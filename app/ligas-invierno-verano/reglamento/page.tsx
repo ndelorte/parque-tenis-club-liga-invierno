@@ -2,11 +2,12 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { ReglamentoNav } from "@/components/liga/ReglamentoNav"
+import { pageMetadata } from "@/lib/seo/metadata"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Reglamento | Liga de Invierno y Verano | Parque Tenis Club",
   description: "Formato, puntos, desempates, WO, valores, fechas y fase final de la Liga.",
-}
+})
 
 // Números grandes de la sección "Puntos": valores exactos de la tabla de
 // puntos en product/reglas-liga-invierno.md (§Sistema de puntos).

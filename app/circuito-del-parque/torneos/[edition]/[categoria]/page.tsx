@@ -21,6 +21,7 @@ import { ChampionCard } from "@/components/circuito/champion-card"
 import { BracketMatchCard } from "@/components/circuito/bracket-match-card"
 import { scoreFromWinnerSide } from "@/lib/circuito/scoreFromWinnerSide"
 import { ZoneStandingsTable, type ZoneMatchRow, type ZoneStandingsRow } from "@/components/circuito/zone-standings-table"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 // Los resultados y el repechaje se actualizan al cargar cada partido: sin cache.
 export const revalidate = 60
@@ -38,7 +39,12 @@ export async function generateMetadata({
   const { edition, categoria } = await params
   const ed = await getCircuitoEditionBySlug(edition)
   const cat = ed ? await getCircuitoCategoryBySlug(ed.id, categoria) : null
-  return { title: cat ? `${cat.name} — ${ed!.name} | Circuito del Parque` : "Circuito del Parque" }
+  return cat
+    ? pageMetadata({
+        title: `${cat.name} — ${ed!.name} | Circuito del Parque`,
+        description: `Cuadro principal, repechaje y resultados de ${cat.name} en ${ed!.name}.`,
+      })
+    : { title: "Circuito del Parque" }
 }
 
 // "Campeón"/"Campeona"/"Campeones" — dato de presentación (no una regla

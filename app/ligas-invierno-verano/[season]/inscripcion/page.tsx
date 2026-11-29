@@ -7,6 +7,7 @@ import { getSeasonTheme } from "@/components/liga/season-theme"
 import { getRegistrationPageData } from "@/lib/data/liga-registration"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import { getTournamentBySlug } from "@/lib/data/tournaments"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 // ISR (VEL-01): ver la nota de la página de la edición. El envío del formulario
 // vuelve a validar abierta/cerrada y fecha de cierre en el servidor.
@@ -25,10 +26,10 @@ export async function generateMetadata({ params }: Props) {
   const { season } = await params
   const tournament = await getTournamentBySlug(season)
   if (!tournament) return {}
-  return {
+  return pageMetadata({
     title: `Inscripción | ${formatTournamentTitle(tournament)} | Parque Tenis Club`,
     description: "Inscribí a tu equipo en la liga de Parque Tenis Club.",
-  }
+  })
 }
 
 export default async function RegistrationPage({ params }: Props) {

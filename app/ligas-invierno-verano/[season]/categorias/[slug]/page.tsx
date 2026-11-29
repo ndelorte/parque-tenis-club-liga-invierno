@@ -19,6 +19,7 @@ import { ChampionBanner } from "@/components/liga/ChampionBanner"
 import { buildBracketOrNull } from "@/lib/playoffs/generateProvisionalBracket"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import { getSeasonTheme } from "@/components/liga/season-theme"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 export const revalidate = 60
 
@@ -37,10 +38,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!tournament) return {}
   const category = await getCategoryBySlugForTournament(tournament.id, slug)
   if (!category) return {}
-  return {
+  return pageMetadata({
     title: `${category.name} | ${formatTournamentTitle(tournament)} | Parque Tenis Club`,
     description: `Tabla de posiciones, fixture y equipos de la categoría ${category.name}.`,
-  }
+  })
 }
 
 export default async function CategoriaPage({ params }: Props) {

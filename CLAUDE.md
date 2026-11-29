@@ -146,6 +146,10 @@ Esta regla está reforzada por un test (`lib/data/__tests__/standings-write-boun
 
 No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private`, nunca en `players`, que es de lectura pública). No commitear `.env`. No exponer `SUPABASE_SERVICE_ROLE_KEY` al cliente.
 
+### Compartir links (WhatsApp, redes)
+
+Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes. Los metadatos de Especiales (Mid Master y Final Master) definen `openGraph` sin imagen.
+
 ### Server actions validan admin
 
 `proxy.ts` protege las páginas `/panel-*`, no las server actions (son endpoints POST invocables desde cualquier ruta). Toda action exportada en `app/actions/` que escribe tiene que validar el rol admin en su primera línea (`isRequestFromAdmin()` de `lib/auth/requireAdmin.ts`, o `isAdminUser` como en `admin.ts`). Reforzado por `app/actions/__tests__/admin-guard.test.ts`. `requireAdminActor()` (devuelve el email para el historial) cuenta como guardia. Única excepción: `submitLigaRegistration` (`liga-registration-public.ts`), la inscripción pública sin login, que se endurece con Zod en el servidor, honeypot y chequeo de la ventana de inscripción.

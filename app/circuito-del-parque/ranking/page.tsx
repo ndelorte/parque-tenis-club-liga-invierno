@@ -2,8 +2,12 @@ import type { Metadata } from "next"
 import { getAnnualCircuitRanking, getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
 import { RankingByTournamentTable } from "@/components/circuito/RankingByTournamentTable"
 import { CategoryFilterPills } from "@/components/circuito/CategoryFilterPills"
+import { pageMetadata } from "@/lib/seo/metadata"
 
-export const metadata: Metadata = { title: "Ranking | Circuito del Parque" }
+export const metadata: Metadata = pageMetadata({
+  title: "Ranking | Circuito del Parque",
+  description: "Ranking anual del Circuito del Parque por categoría: los 8 primeros clasifican al Final Master.",
+})
 // El ranking se recalcula al cargar cada resultado: la página nunca se cachea.
 export const dynamic = "force-dynamic"
 

@@ -6,8 +6,12 @@ import { getAnnualCircuitRanking, getCircuitoCategoriesWithRanking } from "@/lib
 import { RankingTable } from "@/components/circuito/RankingTable"
 import { CategoryFilterPills } from "@/components/circuito/CategoryFilterPills"
 import { CourtLines } from "@/components/mid-master/CourtLines"
+import { pageMetadata } from "@/lib/seo/metadata"
 
-export const metadata: Metadata = { title: "Final Master | Circuito del Parque" }
+export const metadata: Metadata = pageMetadata({
+  title: "Final Master | Circuito del Parque",
+  description: "El cierre del año del Circuito del Parque: juegan los 8 mejores del ranking anual de cada categoría.",
+})
 // La clasificación sale del ranking, que se recalcula al cargar cada resultado: sin cache.
 export const dynamic = "force-dynamic"
 

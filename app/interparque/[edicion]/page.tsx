@@ -12,6 +12,7 @@ import {
 } from "@/lib/data/interparque"
 import { buildPlayerParticipation, buildSeasonCalendar } from "@/components/interparque/seasonCalendar"
 import { editionLabel } from "@/lib/interparque/editions"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 export const revalidate = 60
 
@@ -32,10 +33,10 @@ export async function generateMetadata({
   const number = parseEditionNumber(edicion)
   const edition = number ? await getInterparqueEditionByNumber(number) : null
   if (!edition) return { title: "Interparque | Parque Tenis Club" }
-  return {
+  return pageMetadata({
     title: `Interparque, ${editionLabel(edition.number)} | Parque Tenis Club`,
     description: `Interparque, ${editionLabel(edition.number)}: partidos de single entre alumnos del club, domingo a domingo. Calendario de fechas, tabla de posiciones y partidos jugados.`,
-  }
+  })
 }
 
 export default async function InterparqueEditionPage({

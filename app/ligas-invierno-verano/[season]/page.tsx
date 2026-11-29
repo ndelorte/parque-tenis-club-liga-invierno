@@ -24,6 +24,7 @@ import { getSeasonTheme } from "@/components/liga/season-theme"
 import { buildBracketOrNull } from "@/lib/playoffs/generateProvisionalBracket"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import type { StandingsRow } from "@/lib/tournament/types"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 // ISR (VEL-01): la edición se sirve cacheada y se regenera cada 60 s o al instante
 // con los revalidatePath("/ligas-invierno-verano", "layout") de las actions del
@@ -48,11 +49,11 @@ export async function generateMetadata({ params }: Props) {
   const { season } = await params
   const tournament = await getTournamentBySlug(season)
   if (!tournament) return {}
-  return {
+  return pageMetadata({
     title: `${formatTournamentTitle(tournament)} | Parque Tenis Club`,
     description:
       "Torneo por equipos de dobles. Posiciones, fixture, resultados y equipos de las categorías Caballeros, Damas y Mixto.",
-  }
+  })
 }
 
 export default async function SeasonPage({ params }: Props) {
