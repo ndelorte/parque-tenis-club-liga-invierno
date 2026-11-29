@@ -110,4 +110,14 @@ describe("recalculateAndPersistStandings", () => {
     await recalculateAndPersistStandings(CAT)
     expect(state.tables.standings_snapshot).toHaveLength(0)
   })
+
+  it("sin fechas regulares (fixture borrado) limpia el snapshot de la categoría y no el de otras", async () => {
+    state.tables.rounds = []
+    state.tables.standings_snapshot = [
+      { category_id: CAT, team_id: "a", points: 3 },
+      { category_id: "otra", team_id: "z", points: 9 },
+    ]
+    await recalculateAndPersistStandings(CAT)
+    expect(state.tables.standings_snapshot.map((r) => `${r.category_id}/${r.team_id}`)).toEqual(["otra/z"])
+  })
 })

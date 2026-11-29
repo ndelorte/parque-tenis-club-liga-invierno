@@ -9,7 +9,7 @@ import { UndoDrawButton } from "@/components/admin/final-master/FinalMasterActio
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 import { Notice } from "@/components/admin/states"
 import { CreateFinalMasterButton } from "@/components/admin/final-master/FinalMasterActions"
-import { FinalMasterSchemaError, getCurrentFinalMasterEdition, getFinalMasterEntries } from "@/lib/data/final-master"
+import { FinalMasterSchemaError, getPanelFinalMasterEdition, getFinalMasterEntries } from "@/lib/data/final-master"
 import { getMmCategoryAdminData, getMmCategoryBySlug, normalizeGroupName } from "@/lib/data/mid-master"
 import { normalizeType } from "@/lib/data/mid-master/types"
 import { getPlayersForSelect } from "@/lib/data/circuito/participants"
@@ -31,7 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PanelFinalMasterCategoryPage({ params }: Props) {
   const { slug } = await params
-  const edition = await getCurrentFinalMasterEdition()
+  // El panel también muestra el Final Master del año anterior ya finalizado (para corregirlo).
+  const edition = await getPanelFinalMasterEdition()
   if (!edition) notFound()
   const year = edition.year
   const data = await getMmCategoryAdminData(edition.id, slug)

@@ -15,10 +15,12 @@
 //   Si había otro elegido se rechaza; si no había ninguno, se completa.
 //   Sets raros pero interpretables (por ejemplo 7-4) se aceptan: decisión del
 //   dueño, "advertir pero permitir".
+// - Antes de interpretar se normaliza el score (normalizeScore: guion largo o
+//   raya a "-", coma o punto y coma entre sets a espacio) y se devuelve así.
 // - Score no interpretable (formato, tercer set que no es 7-6/6-7, 1 set a 1 sin
 //   tercero): se rechaza. Solo se acepta como W.O.
 
-import { parseScore } from "./parseScore"
+import { normalizeScore, parseScore } from "./parseScore"
 
 export interface CourtScoreInput {
   courtNumber: number
@@ -42,7 +44,7 @@ export function resolveCourtWinnersFromScores<C extends CourtScoreInput>(
 
   const resolved: C[] = []
   for (const court of courts) {
-    const score = court.score?.trim()
+    const score = court.score ? normalizeScore(court.score) : ""
     if (court.isWalkover || !score) {
       resolved.push(court)
       continue
@@ -76,7 +78,8 @@ export function resolveCourtWinnersFromScores<C extends CourtScoreInput>(
         error: `Cancha ${court.courtNumber}: el resultado "${score}" lo gana el equipo ${homeWins ? "local" : "visitante"}, pero elegiste al ${homeWins ? "visitante" : "local"}. Corregí el resultado o el ganador (el resultado se escribe desde el lado del local).`,
       }
     }
-    resolved.push({ ...court, winnerTeamId: expected })
+    // Se guarda el score ya normalizado, que es el que lee la tabla.
+    resolved.push({ ...court, score, winnerTeamId: expected })
   }
   return { ok: true, courts: resolved }
 }

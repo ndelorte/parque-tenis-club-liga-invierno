@@ -13,7 +13,6 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "es-AR",
     icons: [
       { src: "/icon.png", sizes: "192x192", type: "image/png" },
-      // Falta generar: sips -z 512 512 public/images/LOGO.png --out public/icon-512.png
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
   }

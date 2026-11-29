@@ -30,10 +30,16 @@ export function finalMasterStatusLabel(status: string): string {
 export const FINAL_MASTER_FINISHED_LOCK_MESSAGE =
   "El torneo está finalizado: no se pueden cambiar inscriptos ni cuadros. Reabrilo desde la página del Final Master si hace falta."
 
+// La final cuenta como jugada solo si tiene ganador o estado jugado/W.O.: un
+// score parcial sin ganador (partido a medias) no alcanza.
+export function isFinalPlayed(match: { status?: string | null; winner_participant_id?: string | null }): boolean {
+  return !!match.winner_participant_id || match.status === "played" || match.status === "walkover"
+}
+
 export interface FinishCheckCategory {
   category: { name: string }
   entriesCount: number
-  // Hay una final jugada (estado jugado/walkover, ganador o resultado cargado).
+  // Hay una final jugada (ver isFinalPlayed).
   finalPlayed: boolean
 }
 

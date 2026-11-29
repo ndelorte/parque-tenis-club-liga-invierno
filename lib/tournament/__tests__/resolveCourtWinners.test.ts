@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { resolveCourtWinnersFromScores, type CourtScoreInput } from "../resolveCourtWinners"
+import { normalizeScore } from "../parseScore"
+import { aggregateSeriesMatches } from "../calculateCourtMatchResult"
 
 const teams = { homeTeamId: "H", awayTeamId: "A" }
 const court = (over: Partial<CourtScoreInput> = {}): CourtScoreInput => ({
@@ -93,5 +95,36 @@ describe("resolveCourtWinnersFromScores", () => {
     )
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.error).toContain("Cancha 2")
+  })
+})
+
+describe("score normalizado", () => {
+  const scoreOf = (r: ReturnType<typeof resolveCourtWinnersFromScores>) => (r.ok ? r.courts[0].score : null)
+
+  it("normalizeScore acomoda guion largo, raya, coma y punto y coma", () => {
+    expect(normalizeScore("6–3 6—4")).toBe("6-3 6-4")
+    expect(normalizeScore("6-3, 6-4")).toBe("6-3 6-4")
+    expect(normalizeScore("6-3;6-4")).toBe("6-3 6-4")
+    expect(normalizeScore("  6-4,3-6;  7-6 ")).toBe("6-4 3-6 7-6")
+    expect(normalizeScore("6-3 6-4")).toBe("6-3 6-4")
+  })
+
+  it("acepta y guarda el score normalizado", () => {
+    expect(scoreOf(resolveCourtWinnersFromScores([court({ score: "6–3, 6—4" })], teams))).toBe("6-3 6-4")
+    expect(scoreOf(resolveCourtWinnersFromScores([court({ score: "3–6;6–4,6-7", winnerTeamId: "A" })], teams))).toBe("3-6 6-4 6-7")
+  })
+
+  it("no acepta formatos nuevos: super tie-break y 1-1 siguen rechazados", () => {
+    expect(resolveCourtWinnersFromScores([court({ score: "6-4 3-6 10-8" })], teams).ok).toBe(false)
+    expect(resolveCourtWinnersFromScores([court({ score: "6–4, 3–6" })], teams).ok).toBe(false)
+    expect(resolveCourtWinnersFromScores([court({ score: "6 a 3 6 a 4" })], teams).ok).toBe(false)
+  })
+
+  it("la tabla lee igual el score normalizado", () => {
+    const r = resolveCourtWinnersFromScores([court({ score: "6–3, 7—5" })], teams)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const agg = aggregateSeriesMatches([{ score: r.courts[0].score ?? undefined, is_court_walkover: false, winner_team_id: "H" }], "H")
+    expect(agg).toMatchObject({ home_courts: 1, away_courts: 0, home_sets: 2, home_games: 13, away_games: 8 })
   })
 })

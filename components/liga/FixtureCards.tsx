@@ -56,7 +56,7 @@ function TeamLine({
 }) {
   return (
     <p className="flex flex-wrap items-center gap-x-1.5 font-heading text-base font-bold leading-snug text-foreground">
-      {team ? (
+      {team?.active ? (
         <Link
           href={teamHref(seasonSlug, categorySlug, team.slug)}
           className="inline-flex min-h-11 items-center break-words rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -106,11 +106,19 @@ function FixtureCard({
       </div>
       {/* Una serie terminada sin día cargado no muestra "Fecha a confirmar". */}
       {(!done || s.scheduled_date) && (
-        <p className="mt-1 pb-1 text-sm text-muted-foreground">
-          {when}
-          {rescheduled && <span className="ml-1.5 font-semibold text-accent">· Reprogramado</span>}
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">{when}</p>
       )}
+      {/* Mismas etiquetas que la tabla de escritorio: Jugada / Reprogramado / Por jugar
+          (una serie con canchas cargadas y sin ganador también es "Por jugar"). */}
+      <p className="pb-1 pt-1">
+        {done ? (
+          <Badge variant="secondary" className="bg-primary/10 text-primary">Jugada</Badge>
+        ) : rescheduled ? (
+          <Badge variant="outline" className="border-accent text-accent">Reprogramado</Badge>
+        ) : (
+          <Badge className="bg-accent text-accent-foreground hover:bg-accent">Por jugar</Badge>
+        )}
+      </p>
     </div>
   )
 }

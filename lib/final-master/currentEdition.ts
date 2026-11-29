@@ -25,3 +25,21 @@ export function pickCurrentFinalMasterEdition<T extends EditionLike>(
   if (open.length > 0) return open[0]
   return finalMasters.find((e) => e.year === options.arYear) ?? null
 }
+
+// Edición que muestra el PANEL (el sitio público sigue usando la de arriba).
+// Igual que la vigente, pero si no hay ninguna (por ejemplo en enero, con el
+// Final Master del año anterior ya finalizado y el nuevo sin crear) devuelve la
+// del año anterior aunque esté `finished`: así se puede reabrir y corregir sus
+// resultados. Con la edición nueva creada, vale la nueva.
+export function pickPanelFinalMasterEdition<T extends EditionLike>(
+  editions: T[],
+  options: { override: number | null; arYear: number },
+): T | null {
+  const current = pickCurrentFinalMasterEdition(editions, options)
+  if (current || options.override !== null) return current
+  return (
+    editions
+      .filter((e) => e.slug.startsWith(FINAL_MASTER_SLUG_PREFIX) && e.year === options.arYear - 1)
+      .sort((a, b) => b.year - a.year)[0] ?? null
+  )
+}

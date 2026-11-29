@@ -4,6 +4,7 @@ import { MidMasterHero } from "@/components/mid-master/MidMasterHero"
 import { CategoryGrid } from "@/components/mid-master/CategoryGrid"
 import { MmSponsorsBanner } from "@/components/mid-master/MmSponsorsBanner"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
+import { pageMetadata } from "@/lib/seo/metadata"
 import { getMmEditionBySlug, getMmCategoriesForPublic } from "@/lib/data/mid-master"
 
 export const revalidate = 60
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = isFinalMasterSlug(ed.slug)
     ? FINAL_MASTER_DESCRIPTION
     : "Torneo especial del Circuito del Parque. Los mejores clasificados de cada categoría compiten en zonas, semifinales y final."
-  return { title, description, openGraph: { title, description } }
+  return pageMetadata({ title, description })
 }
 
 export default async function EdicionEspecialPage({ params }: Props) {

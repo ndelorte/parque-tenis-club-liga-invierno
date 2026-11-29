@@ -7,6 +7,18 @@
 
 ## Pendientes
 
+### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
+
+Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin
+tercer set (por ejemplo "6-4 3-6", un partido abandonado o suspendido) se **rechaza**: no define ganador. Antes se
+guardaba y la tabla le daba la cancha al visitante (aggregateSeriesMatches toma al local solo si gana más sets).
+Falta una regla escrita para ese caso (¿se anota W.O.? ¿gana quien iba arriba? ¿se completa con un tercer set?).
+
+Además, el tercer set se registra siempre como 7-6 / 6-7 (OQ-04). Si en la cancha se jugó un super tie-break ("10-8"),
+hoy el panel lo rechaza: hay que confirmar si puede anotarse tal cual o si siempre se convierte a 7-6.
+
+---
+
 ### OQ-V3-01: Liga — ¿qué pasa con las series y la tabla cuando un equipo se da de baja con el cuadro sorteado?
 
 Desde la ficha del equipo (Inscripciones) se puede dar de baja un equipo (`teams.active = false`, inscripción `withdrawn`).

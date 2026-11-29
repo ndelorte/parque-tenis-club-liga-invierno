@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { categoriesWithoutPlayedFinal, finalMasterStatusLabel } from "../finish"
+import { categoriesWithoutPlayedFinal, finalMasterStatusLabel, isFinalPlayed } from "../finish"
 
 const cat = (name: string, entriesCount: number, finalPlayed: boolean) => ({ category: { name }, entriesCount, finalPlayed })
 
@@ -28,5 +28,18 @@ describe("finalMasterStatusLabel", () => {
     expect(finalMasterStatusLabel("upcoming")).toBe("Borrador")
     expect(finalMasterStatusLabel("active")).toBe("Publicado")
     expect(finalMasterStatusLabel("finished")).toBe("Finalizado")
+  })
+})
+
+describe("isFinalPlayed", () => {
+  it("cuenta con ganador o con estado jugado / W.O.", () => {
+    expect(isFinalPlayed({ status: "pending", winner_participant_id: "p1" })).toBe(true)
+    expect(isFinalPlayed({ status: "played" })).toBe(true)
+    expect(isFinalPlayed({ status: "walkover" })).toBe(true)
+  })
+  it("un score parcial sin ganador ni estado jugado no cuenta", () => {
+    expect(isFinalPlayed({ status: "pending", winner_participant_id: null, score: "6-4" } as never)).toBe(false)
+    expect(isFinalPlayed({ status: "scheduled" })).toBe(false)
+    expect(isFinalPlayed({})).toBe(false)
   })
 })

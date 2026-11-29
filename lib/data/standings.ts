@@ -132,7 +132,11 @@ export async function recalculateAndPersistStandings(categoryId: string): Promis
   if (roundsError) throw new Error(`Error leyendo fechas: ${roundsError.message}`)
 
   const regularRoundIds = ((regularRounds ?? []) as RegularRoundRow[]).map((r) => r.id)
-  if (!regularRoundIds.length) return
+  // Sin fechas regulares (fixture borrado) tampoco queda tabla que mostrar.
+  if (!regularRoundIds.length) {
+    await deleteStaleSnapshotRows(categoryId, [])
+    return
+  }
 
   const { data: seriesData, error: seriesError } = await supabase
     .from("series")

@@ -7,6 +7,7 @@ import { MmSponsorsBanner } from "@/components/mid-master/MmSponsorsBanner"
 import { getMmEditionBySlug, getMmCategoryForPublic, getMmCategories } from "@/lib/data/mid-master"
 import type { MmCategory } from "@/lib/mid-master/types"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
+import { pageMetadata } from "@/lib/seo/metadata"
 
 export const revalidate = 60
 
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (isFinalMasterSlug(ed.slug) && isEmptyCategory(cat)) return {}
   const title = `${cat.name} · ${ed.name} ${ed.year} | Parque Tenis Club`
   const description = `Zonas, fixture y cuadro final de ${cat.name} en el ${ed.name} ${ed.year}.`
-  return { title, description, openGraph: { title, description } }
+  return pageMetadata({ title, description })
 }
 
 function isEmptyCategory(category: MmCategory): boolean {

@@ -9,7 +9,7 @@ import {
 } from "@/components/admin/final-master/FinalMasterActions"
 import {
   FinalMasterSchemaError,
-  getCurrentFinalMasterEdition,
+  getPanelFinalMasterEdition,
   getFinalMasterCategorySummaries,
   type FinalMasterCategorySummary,
 } from "@/lib/data/final-master"
@@ -65,9 +65,13 @@ function Section({ title, items }: { title: string; items: FinalMasterCategorySu
 }
 
 export default async function PanelFinalMasterPage() {
-  // Edición vigente; si no hay ninguna, "Crear" usa el año actual (o el override e2e).
-  const edition = await getCurrentFinalMasterEdition()
-  const year = edition?.year ?? getFinalMasterYear()
+  // Edición vigente (o, en enero, la del año anterior ya finalizada, para poder
+  // reabrirla y corregirla); si no hay ninguna, "Crear" usa el año actual (o el override e2e).
+  const edition = await getPanelFinalMasterEdition()
+  const newYear = getFinalMasterYear()
+  const year = edition?.year ?? newYear
+  // Edición de un año anterior sin la nueva creada: se ofrece crear la del año actual.
+  const canCreateNewYear = !!edition && edition.year < newYear
 
   let summaries: FinalMasterCategorySummary[] = []
   let missingMigration = false
@@ -145,6 +149,16 @@ export default async function PanelFinalMasterPage() {
             <EmptyState title="La edición no tiene categorías" icon={Crown} action={<CreateFinalMasterButton year={year} />}>
               Volvé a crearla para generar las 10 categorías (no duplica lo que ya existe).
             </EmptyState>
+          )}
+
+          {canCreateNewYear && (
+            <div className="mb-4 grid gap-2 rounded-lg border border-border bg-card p-4">
+              <p className="font-bold">Final Master {newYear}</p>
+              <p className="text-sm text-muted-foreground">
+                Todavía no está creado. Se crea como borrador con las 10 categorías y no se ve en la web hasta que lo publiques.
+              </p>
+              <CreateFinalMasterButton year={newYear} />
+            </div>
           )}
 
           <Section title="Singles" items={singles} />
