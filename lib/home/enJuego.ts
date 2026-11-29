@@ -79,6 +79,13 @@ export function pickCircuitoEditions<E extends EditionLike>(editions: E[]): E[] 
   return next ? [next] : []
 }
 
+// Con el Final Master en juego, la fila del Circuito cuenta solo los torneos
+// mensuales que también están en juego: ni el próximo ni el último terminado.
+export function pickCircuitoEditionsForBoard<E extends EditionLike>(editions: E[], finalMasterInPlay: boolean): E[] {
+  const picked = pickCircuitoEditions(editions)
+  return finalMasterInPlay ? picked.filter((e) => e.status === "active") : picked
+}
+
 // Categorías que se juegan en la edición: las que tienen cuadro armado (mismo
 // criterio que /circuito-del-parque/torneos/[edition]).
 export function countPlayedCategories(categories: { draw_size: number | null }[]): number {

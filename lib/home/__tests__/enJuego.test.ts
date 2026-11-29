@@ -7,6 +7,7 @@ import {
   countPlayedCategories,
   firstPendingRegularRound,
   pickCircuitoEditions,
+  pickCircuitoEditionsForBoard,
 } from "../enJuego"
 import type { Tournament } from "@/lib/tournament/types"
 
@@ -132,5 +133,24 @@ describe("circuitoDetail", () => {
     expect(circuitoDetail(fm, mensuales)).toBe("Final Master y 2 torneos más")
     expect(circuitoDetail(fm, [mensuales[0]])).toBe("Final Master y 1 torneo más")
     expect(circuitoDetail(fm, [])).toBe("Final Master")
+  })
+})
+
+describe("pickCircuitoEditionsForBoard", () => {
+  const e = (slug: string, month: number, status: "upcoming" | "active" | "finished") => ({ slug, name: slug, year: 2026, month, status })
+  const slugs = (list: { slug: string }[]) => list.map((x) => x.slug)
+
+  it("sin Final Master: igual que pickCircuitoEditions (incluye el próximo o el último)", () => {
+    expect(slugs(pickCircuitoEditionsForBoard([e("nov", 11, "finished"), e("dic", 12, "upcoming")], false))).toEqual(["dic"])
+    expect(slugs(pickCircuitoEditionsForBoard([e("oct", 10, "finished"), e("nov", 11, "finished")], false))).toEqual(["nov"])
+  })
+
+  it("con Final Master: solo los mensuales en juego", () => {
+    expect(slugs(pickCircuitoEditionsForBoard([e("oct", 10, "active"), e("nov", 11, "active")], true))).toEqual(["oct", "nov"])
+  })
+
+  it("con Final Master y sin mensuales en juego: ninguno (ni el próximo ni el último terminado)", () => {
+    expect(pickCircuitoEditionsForBoard([e("nov", 11, "finished"), e("dic", 12, "upcoming")], true)).toEqual([])
+    expect(pickCircuitoEditionsForBoard([e("nov", 11, "finished")], true)).toEqual([])
   })
 })

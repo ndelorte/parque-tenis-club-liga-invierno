@@ -10,7 +10,7 @@ import {
   buildInterparqueEnJuego,
   buildLigaEnJuego,
   countPlayedCategories,
-  pickCircuitoEditions,
+  pickCircuitoEditionsForBoard,
   type CircuitoEnJuego,
   type FinalMasterEnJuego,
   type InterparqueEnJuego,
@@ -43,8 +43,9 @@ export async function getEnJuego(): Promise<EnJuego> {
     ? await Promise.all((await getCategoriesForTournament(active.id)).map((c) => getRoundsWithSeries(c.id)))
     : []
 
+  const finalMaster = buildFinalMasterEnJuego(finalMasterEdition)
   const circuito = await Promise.all(
-    pickCircuitoEditions(editions).map(async (edition) => ({
+    pickCircuitoEditionsForBoard(editions, finalMaster !== null).map(async (edition) => ({
       title: edition.name,
       slug: edition.slug,
       categories: countPlayedCategories(await getCircuitoCategoriesForEdition(edition.id)),
@@ -54,7 +55,7 @@ export async function getEnJuego(): Promise<EnJuego> {
   return {
     liga: buildLigaEnJuego(tournaments, activeRounds),
     circuito,
-    finalMaster: buildFinalMasterEnJuego(finalMasterEdition),
+    finalMaster,
     interparque: buildInterparqueEnJuego(players, matches),
   }
 }
