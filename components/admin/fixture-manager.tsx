@@ -31,17 +31,30 @@ import {
 } from "@/app/actions/admin"
 import { formatDate } from "@/lib/utils"
 import { MatchSheetButton } from "@/components/admin/fixture/MatchSheetButton"
+import { Notice } from "@/components/admin/states"
+import { FixtureGenerator, FixtureReset } from "@/components/admin/fixture-generator"
+import { getFixtureGeneratorState, type FixtureGeneratorState } from "@/app/actions/liga-fixture"
 
 type FixtureDraft = {
   seriesId: string
   roundName: string
+  roundNumber: number
   homeTeamName: string
   awayTeamName: string
   date: string
   time: string
+  // Lo que está guardado (para saber qué cambió) y el día/hora original
+  // (para saber si se reprogramó). Vacío = todavía sin cargar.
+  savedDate: string
+  savedTime: string
   originalDate: string
   originalTime: string
   status: string
+}
+
+// La base devuelve la hora como "20:00:00"; el campo de hora usa "20:00".
+function toTimeInput(time: string | null): string {
+  return time ? time.slice(0, 5) : ""
 }
 
 function roundsToFixture(rounds: RoundForAdmin[]): FixtureDraft[] {
@@ -51,12 +64,16 @@ function roundsToFixture(rounds: RoundForAdmin[]): FixtureDraft[] {
       items.push({
         seriesId: s.id,
         roundName: round.name,
+        roundNumber: round.roundNumber,
         homeTeamName: s.homeTeam.name,
         awayTeamName: s.awayTeam.name,
+        // Sin día ni hora no se inventa ninguno: el campo queda vacío.
         date: s.scheduledDate ?? "",
-        time: s.scheduledTime ?? "09:00",
+        time: toTimeInput(s.scheduledTime),
+        savedDate: s.scheduledDate ?? "",
+        savedTime: toTimeInput(s.scheduledTime),
         originalDate: s.originalScheduledDate ?? s.scheduledDate ?? "",
-        originalTime: s.originalScheduledTime ?? s.scheduledTime ?? "09:00",
+        originalTime: toTimeInput(s.originalScheduledTime ?? s.scheduledTime),
         status: s.status,
       })
     }
@@ -71,14 +88,29 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [generator, setGenerator] = useState<FixtureGeneratorState | null>(null)
+  const [generatorError, setGeneratorError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ message: string; warning?: string } | null>(null)
 
   function loadData(catId: string) {
-    setSavedAt(null)
     setError(null)
     startTransition(async () => {
-      const rounds = await getRoundsForAdmin(catId)
+      const [rounds, genState] = await Promise.all([getRoundsForAdmin(catId), getFixtureGeneratorState(catId)])
       setDrafts(roundsToFixture(rounds))
+      if (genState.success) {
+        setGenerator(genState.state)
+        setGeneratorError(null)
+      } else {
+        setGenerator(null)
+        setGeneratorError(genState.error)
+      }
     })
+  }
+
+  // Tras generar o borrar el fixture: se muestra el aviso y se recarga todo.
+  function afterFixtureChange(message: string, warning?: string) {
+    setNotice({ message, warning })
+    loadData(categoryId)
   }
 
   useEffect(() => {
@@ -104,9 +136,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
     setSaving(true)
     setError(null)
 
-    const changed = drafts.filter(
-      (d) => d.date !== d.originalDate || d.time !== d.originalTime,
-    )
+    const changed = drafts.filter((d) => d.date !== d.savedDate || d.time !== d.savedTime)
 
     const results = await Promise.all(
       changed.map((d) => updateSeriesSchedule(d.seriesId, d.date, d.time)),
@@ -124,12 +154,16 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
     }
   }
 
+  // Pendientes primero; con día, por día; sin día al final, en orden de fecha.
   const sorted = [...drafts].sort((a, b) => {
     const aUpcoming = a.status !== "completed" && a.status !== "walkover"
     const bUpcoming = b.status !== "completed" && b.status !== "walkover"
     if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1
-    return a.date.localeCompare(b.date)
+    if (!!a.date !== !!b.date) return a.date ? -1 : 1
+    return a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber
   })
+
+  const showGenerator = !isPending && generator !== null && !generator.hasRegularFixture
 
   return (
     <div className="space-y-5">
@@ -144,6 +178,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
               onValueChange={(v) => {
                 if (v) setCategoryId(v)
                 setSavedAt(null)
+                setNotice(null)
               }}
             >
               <SelectTrigger className="h-11 w-full">
@@ -163,14 +198,36 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
         </CardContent>
       </Card>
 
+      {notice && (
+        <div className="space-y-3">
+          <Notice variant="ok" title={notice.message} />
+          {notice.warning && <Notice variant="error" title="Revisá esto">{notice.warning}</Notice>}
+        </div>
+      )}
+
+      {generatorError && !isPending && (
+        <Notice variant="error" title="No se pudo revisar el fixture de la categoría">
+          {generatorError}
+        </Notice>
+      )}
+
+      {showGenerator && generator && (
+        <FixtureGenerator
+          key={`${categoryId}:${generator.teams.map((t) => t.id).join(",")}`}
+          categoryId={categoryId}
+          state={generator}
+          onDone={afterFixtureChange}
+        />
+      )}
+
       {isPending ? (
-        <div className="flex items-center justify-center py-8">
+        <div className="flex items-center justify-center py-8" role="status" aria-label="Cargando">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
       ) : (
         <div className="space-y-3">
           {sorted.map((m) => {
-            const moved = m.date !== m.originalDate
+            const moved = m.originalDate !== "" && m.date !== m.originalDate
             const isCompleted = m.status === "completed" || m.status === "walkover"
             return (
               <Card
@@ -210,7 +267,9 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
                       {m.awayTeamName}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {m.date ? `Fecha actual: ${formatDate(m.date)}` : "Sin fecha asignada"}
+                      {m.date
+                        ? `Fecha actual: ${formatDate(m.date, { time: m.time || undefined })}`
+                        : "Sin fecha: cargá el día y la hora"}
                       {moved && (
                         <span className="text-accent">
                           {" "}
@@ -231,7 +290,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
                         value={m.date}
                         onChange={(e) => update(m.seriesId, { date: e.target.value })}
                         aria-label={`Fecha de ${m.homeTeamName} vs ${m.awayTeamName}`}
-                        className="h-10 w-[10.5rem]"
+                        className="h-11 w-[10.5rem]"
                       />
                     </div>
                     <div>
@@ -244,7 +303,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
                         value={m.time}
                         onChange={(e) => update(m.seriesId, { time: e.target.value })}
                         aria-label={`Hora de ${m.homeTeamName} vs ${m.awayTeamName}`}
-                        className="h-10 w-[7rem]"
+                        className="h-11 w-[7rem]"
                       />
                     </div>
                     <Button
@@ -253,7 +312,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
                       onClick={() => reset(m.seriesId)}
                       disabled={!moved}
                       aria-label="Restaurar fecha original"
-                      className="h-10 shrink-0 text-muted-foreground hover:bg-secondary disabled:opacity-40"
+                      className="size-11 shrink-0 text-muted-foreground hover:bg-secondary disabled:opacity-40"
                     >
                       <RotateCcw className="size-4" />
                     </Button>
@@ -263,7 +322,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
               </Card>
             )
           })}
-          {sorted.length === 0 && (
+          {sorted.length === 0 && !showGenerator && (
             <p className="text-sm text-muted-foreground">
               No hay series para esta categoría.
             </p>
@@ -271,32 +330,38 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
         </div>
       )}
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {!isPending && generator?.hasRegularFixture && (
+        <FixtureReset key={categoryId} categoryId={categoryId} state={generator} onDone={afterFixtureChange} />
+      )}
 
-      <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
-        {savedAt ? (
-          <Badge className="gap-1 bg-primary text-primary-foreground hover:bg-primary">
-            <Check className="size-3.5" />
-            Guardado {savedAt}
-          </Badge>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            Editá las fechas y guardá los cambios
-          </span>
-        )}
-        <Button
-          onClick={save}
-          disabled={isPending || saving}
-          className="h-11 bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          {saving ? (
-            <Loader2 className="size-4 animate-spin" />
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+      {sorted.length > 0 && (
+        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
+          {savedAt ? (
+            <Badge className="gap-1 bg-primary text-primary-foreground hover:bg-primary">
+              <Check className="size-3.5" />
+              Guardado {savedAt}
+            </Badge>
           ) : (
-            <Save className="size-4" />
+            <span className="text-sm text-muted-foreground">
+              Editá las fechas y guardá los cambios
+            </span>
           )}
-          Guardar fixture
-        </Button>
-      </div>
+          <Button
+            onClick={save}
+            disabled={isPending || saving}
+            className="h-11 bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            {saving ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
+            Guardar fixture
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
