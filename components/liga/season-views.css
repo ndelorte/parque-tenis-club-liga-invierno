@@ -5,7 +5,7 @@
   --liga-soft:var(--accent-light);
   --liga-season-on-board:var(--clay-light);
   --liga-logo-surface:#fff;
-  /* Colores propios de medalla (plata/bronce): nunca --walkover*, ese token es
+  /* Colores propios de medalla (oro/plata/bronce): nunca --walkover*, ese token es
      para walkover de partidos, no para el podio. */
   --liga-medal-gold-bg:#e3b341;--liga-medal-gold-ink:#4a3500;
   --liga-medal-silver-bg:#5f6b65;
