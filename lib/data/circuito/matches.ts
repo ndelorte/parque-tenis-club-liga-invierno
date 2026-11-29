@@ -104,7 +104,14 @@ export async function submitCircuitoMatchResult(
   if (rule.format === "single_elimination") await ensureRepechajeStructure(supabase, match.category_id)
   await syncCircuitoBracketSlots(supabase, match.category_id, rule.format)
 
-  await recalculateAndPersistCircuitRanking(match.category_id)
+  // El resultado ya quedó guardado: si falla el ranking hay que decirlo así,
+  // para que el organizador no crea que se perdió la carga.
+  try {
+    await recalculateAndPersistCircuitRanking(match.category_id)
+  } catch (e) {
+    console.error("[circuito] falló el recálculo del ranking tras guardar un resultado", e)
+    throw new Error("El resultado quedó guardado, pero falló el recálculo del ranking. Volvé a guardarlo para reintentar.")
+  }
 }
 
 // Intercambia de lugar a dos participantes del cuadro recién generado (el

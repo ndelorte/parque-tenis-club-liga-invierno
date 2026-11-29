@@ -6,7 +6,7 @@ import { getTeamsByCategory } from "@/lib/data/teams"
 import { getStandingsSnapshot } from "@/lib/data/standings"
 import { getRoundsWithSeries } from "@/lib/data/series"
 import { areTeamsPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
-import { getPlayoffSeries, getChampionForCategory } from "@/lib/data/playoffs"
+import { getPlayoffSeries, getPodiumForCategory } from "@/lib/data/playoffs"
 import { getMedalsForTeams } from "@/lib/data/team-medals"
 import { TeamMedalsProvider } from "@/components/liga/medals/medal-badges"
 import { SectionHero } from "@/components/liga/SectionHero"
@@ -53,12 +53,12 @@ export default async function CategoriaPage({ params }: Props) {
   if (!category) notFound()
 
   if (tournament.status === "finished") {
-    const [categories, teams, standings, playoffSeries, champion] = await Promise.all([
+    const [categories, teams, standings, playoffSeries, podium] = await Promise.all([
       getCategoriesForTournament(tournament.id),
       getTeamsByCategory(category.id),
       getStandingsSnapshot(category.id),
       getPlayoffSeries(category.id),
-      getChampionForCategory(category.id),
+      getPodiumForCategory(category.id),
     ])
     const bracket = buildBracketOrNull(standings, playoffSeries)
     const semifinalMatches = playoffSeries.filter((s) => s.phase === "semifinal").map((s) => ({
@@ -87,7 +87,7 @@ export default async function CategoriaPage({ params }: Props) {
 
         <div className="max-w-6xl mx-auto space-y-8 px-4 py-8 sm:px-6">
           <div className="border-b border-border pb-5"><p className="text-xs font-bold uppercase tracking-widest text-primary">Categoría · Tabla final</p><h2 className="font-heading text-3xl font-extrabold text-balance text-foreground sm:text-4xl">{category.name}</h2></div>
-          <ChampionBanner champion={champion} />
+          <ChampionBanner championName={podium.championName} />
           <section>
             <h3 className="mb-3 font-heading text-2xl font-bold text-foreground">Tabla final</h3>
             <StandingsTable standings={standings} />

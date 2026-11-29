@@ -153,7 +153,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
     getTournamentSponsors(tournament.id),
   ])
 
-  const stage = getEditionStage(tournament, bundles.some((b) => roundsHaveSeries(b.rounds)))
+  const stage = getEditionStage(tournament, bundles.some((b) => roundsHaveSeries(b.rounds)), registration.open)
 
   // Cuadros sin sortear: nada de tablas vacías ni equipos.
   if (stage === "drawing") {

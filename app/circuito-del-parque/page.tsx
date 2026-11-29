@@ -37,6 +37,20 @@ export default async function CircuitoDelParquePage() {
         </p>
       </div>
 
+      {/* UX-01: con el Final Master en juego, "¿cuándo juego?" va arriba de todo
+          (antes quedaba debajo de 12 tarjetas mensuales). #categorias es el id de
+          la grilla de categorías de la edición. */}
+      {finalMaster?.status === "active" && (
+        <div className="mt-8 border-y-2 border-draw-line">
+          <LandingRow
+            title="Final Master en juego"
+            description="Zonas, horarios y resultados de cada categoría."
+            cta="Ver mi categoría"
+            href={`/circuito-del-parque/especiales/${finalMaster.slug}#categorias`}
+          />
+        </div>
+      )}
+
       <div className="mt-8">
         <SeasonCalendar months={months} />
       </div>

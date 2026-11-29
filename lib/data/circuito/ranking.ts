@@ -29,32 +29,42 @@ export interface CategoryRankingSnapshot {
 export async function computeCircuitRankingForCategory(categoryId: string): Promise<CategoryRankingSnapshot | null> {
   const supabase = createAdminClient()
 
-  const { data: category } = await supabase
+  // COR-05: un error de lectura no puede pasar por "sin datos": con los
+  // partidos en null todos los puntos darían 0 y recalculateAndPersistCircuitRanking
+  // borraría el ranking de la categoría. Cada lectura lanza si falla.
+  const { data: category, error: categoryError } = await supabase
     .from("circuito_categories")
     .select("draw_size, edition_id")
     .eq("id", categoryId)
     .maybeSingle()
+  if (categoryError) throw new Error(`Error leyendo la categoría: ${categoryError.message}`)
   if (!category?.draw_size) return null
 
   const rule = selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)
   if (!rule) return null
 
-  const { data: edition } = await supabase
+  const { data: edition, error: editionError } = await supabase
     .from("circuito_editions")
     .select("month, slug")
     .eq("id", category.edition_id)
     .maybeSingle()
+  if (editionError) throw new Error(`Error leyendo la edición: ${editionError.message}`)
   if (!edition) return null
 
-  const { data: participantRows } = await supabase
+  const { data: participantRows, error: participantsError } = await supabase
     .from("circuito_participants")
     .select("*")
     .eq("category_id", categoryId)
+  if (participantsError) throw new Error(`Error leyendo participantes: ${participantsError.message}`)
   const participantsRaw = (participantRows ?? []) as CircuitoParticipantRow[]
   const participants: CircuitoParticipant[] = participantsRaw.map((p) => ({ id: p.id, seed: p.seed }))
   if (participants.length === 0) return null
 
-  const { data: matchRows } = await supabase.from("circuito_matches").select("*").eq("category_id", categoryId)
+  const { data: matchRows, error: matchesError } = await supabase
+    .from("circuito_matches")
+    .select("*")
+    .eq("category_id", categoryId)
+  if (matchesError) throw new Error(`Error leyendo partidos: ${matchesError.message}`)
   const matches: CircuitoBracketMatchResult[] = (matchRows ?? []).map((m) => ({
     bracket: m.bracket,
     round: m.round_number,

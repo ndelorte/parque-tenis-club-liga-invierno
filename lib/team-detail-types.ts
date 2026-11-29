@@ -28,6 +28,7 @@ export type PendingDate = {
   opponent: string
   opponentId?: string
   isHome: boolean
+  rescheduled?: boolean
 }
 
 export type TeamStats = {

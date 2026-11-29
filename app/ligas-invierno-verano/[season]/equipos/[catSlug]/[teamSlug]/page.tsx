@@ -119,7 +119,11 @@ export default async function EquipoPage({ params }: Props) {
             : "loss",
         courts,
       })
-    } else if ((s.status === "scheduled" || s.status === "rescheduled") && s.round?.phase === "regular") {
+    } else if (
+      tournament.status !== "finished" &&
+      (s.status === "scheduled" || s.status === "rescheduled") &&
+      s.round?.phase === "regular"
+    ) {
       pending.push({
         round: roundName,
         date: s.scheduled_date ?? "",
@@ -127,6 +131,7 @@ export default async function EquipoPage({ params }: Props) {
         opponent: opponentName,
         opponentId,
         isHome,
+        rescheduled: s.status === "rescheduled",
       })
     }
   }

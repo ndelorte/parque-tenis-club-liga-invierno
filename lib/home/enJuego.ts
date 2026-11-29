@@ -1,5 +1,6 @@
 import type { Tournament, Round } from "@/lib/tournament/types"
 import { getEditionStage, roundsHaveSeries } from "@/lib/liga/editionStage"
+import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 
 // Tablero "En juego" de la home (plan-refactor-visual.md §4.2, PR 1B): qué se
@@ -48,7 +49,8 @@ export function buildLigaEnJuego(
     const title = formatTournamentTitle(active)
     // Sin series cargadas la edición todavía no arrancó: inscripción o sorteo.
     const hasSeries = activeRoundsByCategory.some((rounds) => roundsHaveSeries(rounds))
-    const stage = getEditionStage(active, hasSeries)
+    // Inscripción efectiva (flag y fecha de cierre), igual que la página de la edición.
+    const stage = getEditionStage(active, hasSeries, getRegistrationAvailability(active).open)
     if (stage === "registration") return { kind: "inscripcion", title, slug: active.slug }
     if (stage === "drawing") return { kind: "sorteo", title, slug: active.slug }
     const round = firstPendingRegularRound(activeRoundsByCategory)
