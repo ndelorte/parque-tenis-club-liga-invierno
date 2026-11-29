@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { parseMmScore, determineWinner } from "@/lib/mid-master/parseMmScore"
 import { isPlayedMatch } from "@/lib/final-master/draw"
+import { isFinalMasterSlug } from "@/lib/final-master/categories"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -27,7 +28,7 @@ function revalidateMm() {
 // Devuelve el mensaje de error, o null si se puede (ediciones active o upcoming).
 // Si no se puede leer, falla cerrado.
 const FINISHED_EDITION_ERROR =
-  "La edición está finalizada: no se pueden cambiar participantes ni cuadros. Si hace falta, reabrila primero."
+  "El Final Master está finalizado: no se pueden cambiar participantes ni cuadros. Si hace falta, reabrilo primero."
 
 async function finishedEditionError(table: "mid_master_matches" | "mid_master_participants" | "mid_master_categories", id: string): Promise<string | null> {
   const readError = "No se pudo verificar el estado de la edición; probá de nuevo."
@@ -41,9 +42,11 @@ async function finishedEditionError(table: "mid_master_matches" | "mid_master_pa
   const { data: category, error: catError } = await db().from("mid_master_categories").select("edition_id").eq("id", categoryId).maybeSingle()
   if (catError) return readError
   if (!category) return null
-  const { data: edition, error: edError } = await db().from("mid_master_editions").select("status").eq("id", category.edition_id).maybeSingle()
+  const { data: edition, error: edError } = await db().from("mid_master_editions").select("status, slug").eq("id", category.edition_id).maybeSingle()
   if (edError) return readError
-  return edition?.status === "finished" ? FINISHED_EDITION_ERROR : null
+  // Solo el Final Master: es el único torneo que se puede reabrir desde el panel.
+  // Un Mid Master finalizado sigue pudiendo corregir participantes y cruces.
+  return edition?.status === "finished" && isFinalMasterSlug(edition.slug) ? FINISHED_EDITION_ERROR : null
 }
 
 // ── Auth ──────────────────────────────────────────────────────

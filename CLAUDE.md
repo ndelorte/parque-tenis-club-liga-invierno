@@ -148,7 +148,7 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 
 ### Compartir links (WhatsApp, redes)
 
-Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes. Los metadatos de Especiales (Mid Master y Final Master) definen `openGraph` sin imagen.
+Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes; Especiales (Mid Master y Final Master) también usa `pageMetadata`.
 
 ### Server actions validan admin
 

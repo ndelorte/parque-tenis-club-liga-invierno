@@ -70,8 +70,10 @@ export default async function PanelFinalMasterPage() {
   const edition = await getPanelFinalMasterEdition()
   const newYear = getFinalMasterYear()
   const year = edition?.year ?? newYear
-  // Edición de un año anterior sin la nueva creada: se ofrece crear la del año actual.
-  const canCreateNewYear = !!edition && edition.year < newYear
+  // Edición de un año anterior ya finalizada y sin la nueva creada: se ofrece
+  // crear la del año actual. Con la anterior todavía abierta no, porque la nueva
+  // pasaría a ser la vigente y la anterior desaparecería del panel y del sitio.
+  const canCreateNewYear = !!edition && edition.status === "finished" && edition.year < newYear
 
   let summaries: FinalMasterCategorySummary[] = []
   let missingMigration = false
