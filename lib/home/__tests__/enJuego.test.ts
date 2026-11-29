@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
+  buildFinalMasterEnJuego,
   buildInterparqueEnJuego,
   buildLigaEnJuego,
   countPlayedCategories,
@@ -105,5 +106,29 @@ describe("buildInterparqueEnJuego", () => {
     const players = [{ active: true }, { active: true }, { active: false }]
     const matches = [{ status: "completed" }, { status: "scheduled" }, { status: "completed" }]
     expect(buildInterparqueEnJuego(players, matches)).toEqual({ players: 2, matchesPlayed: 2 })
+  })
+})
+
+describe("buildFinalMasterEnJuego", () => {
+  const edition = (status: string) => ({ name: "Final Master 2026", slug: "final-master-2026", status })
+  const summaries = [
+    { hasDraw: true, playedMatches: 4 },
+    { hasDraw: true, playedMatches: 2 },
+    { hasDraw: false, playedMatches: 0 },
+  ]
+
+  it("en juego: cuenta categorías con cuadros y partidos jugados", () => {
+    expect(buildFinalMasterEnJuego(edition("active"), summaries)).toEqual({
+      title: "Final Master 2026",
+      slug: "final-master-2026",
+      categories: 2,
+      matchesPlayed: 6,
+    })
+  })
+
+  it("borrador, finalizado o sin edición: no aparece", () => {
+    expect(buildFinalMasterEnJuego(edition("upcoming"), summaries)).toBeNull()
+    expect(buildFinalMasterEnJuego(edition("finished"), summaries)).toBeNull()
+    expect(buildFinalMasterEnJuego(null, [])).toBeNull()
   })
 })

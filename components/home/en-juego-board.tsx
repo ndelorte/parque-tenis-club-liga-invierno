@@ -21,7 +21,7 @@ function ligaDetail(liga: NonNullable<EnJuego["liga"]>): string {
   }
 }
 
-function buildRows({ liga, circuito, interparque }: EnJuego): Row[] {
+function buildRows({ liga, circuito, finalMaster, interparque }: EnJuego): Row[] {
   const rows: Row[] = []
   if (liga) {
     const season = seasonFromSlug(liga.slug)
@@ -43,6 +43,20 @@ function buildRows({ liga, circuito, interparque }: EnJuego): Row[] {
       name: "Circuito del Parque",
       detail: circuito.map((c) => c.title).join(" - "),
       figures: categories > 0 ? [{ value: String(categories), label: "categorías" }] : [],
+    })
+  }
+  if (finalMaster) {
+    const figures: Figure[] = []
+    if (finalMaster.categories > 0) figures.push({ value: String(finalMaster.categories), label: "categorías" })
+    if (finalMaster.matchesPlayed > 0) {
+      figures.push({ value: String(finalMaster.matchesPlayed), label: finalMaster.matchesPlayed === 1 ? "partido" : "partidos", highlight: true })
+    }
+    rows.push({
+      href: `/circuito-del-parque/especiales/${finalMaster.slug}`,
+      identity: "circuito",
+      name: finalMaster.title,
+      detail: "Zonas en juego",
+      figures,
     })
   }
   rows.push({
