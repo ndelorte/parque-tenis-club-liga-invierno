@@ -95,8 +95,8 @@ export function buildInterparqueEnJuego(
   }
 }
 
-// Final Master: aparece en el tablero solo mientras está en juego (publicado y
-// sin terminar). Cuenta las categorías con cuadros armados y los partidos jugados.
+// Final Master: aparece en el tablero solo mientras está en juego (status
+// "active"; "upcoming" y "finished" no). Cuenta las categorías con cuadros armados y los partidos jugados.
 export function buildFinalMasterEnJuego(
   edition: { name: string; slug: string; status: string } | null,
   summaries: { hasDraw: boolean; playedMatches: number }[],

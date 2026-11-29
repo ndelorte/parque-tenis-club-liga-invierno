@@ -126,7 +126,7 @@ describe("buildFinalMasterEnJuego", () => {
     })
   })
 
-  it("borrador, finalizado o sin edición: no aparece", () => {
+  it("próxima (upcoming), finalizada o sin edición: no aparece", () => {
     expect(buildFinalMasterEnJuego(edition("upcoming"), summaries)).toBeNull()
     expect(buildFinalMasterEnJuego(edition("finished"), summaries)).toBeNull()
     expect(buildFinalMasterEnJuego(null, [])).toBeNull()
