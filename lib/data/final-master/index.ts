@@ -67,6 +67,8 @@ export interface FinalMasterCategorySummary {
   // Armado completo: todos con zona, fixture de zonas, 2 semis y final.
   drawComplete: boolean
   playedMatches: number
+  // La final (cuadro final, fase "final") está jugada.
+  finalPlayed: boolean
 }
 
 export async function getFinalMasterCategorySummaries(editionId: string): Promise<FinalMasterCategorySummary[]> {
@@ -122,6 +124,7 @@ export async function getFinalMasterCategorySummaries(editionId: string): Promis
         finals: ms.filter((m) => m.group_id === null && m.phase === "final").length,
       }),
       playedMatches: ms.filter(isPlayedMatch).length,
+      finalPlayed: ms.some((m) => m.group_id === null && m.phase === "final" && isPlayedMatch(m)),
     }
   })
 }

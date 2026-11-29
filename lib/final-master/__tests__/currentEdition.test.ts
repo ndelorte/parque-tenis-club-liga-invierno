@@ -17,6 +17,10 @@ describe("pickCurrentFinalMasterEdition", () => {
     const list = [ed(2026, "active")]
     expect(pickCurrentFinalMasterEdition(list, { override: null, arYear: 2027 })?.year).toBe(2026)
   })
+  it("terminado en el año AR: el panel lo sigue mostrando (para reabrirlo) aunque haya una del año siguiente", () => {
+    const list = [ed(2026, "finished"), ed(2027, "upcoming")]
+    expect(pickCurrentFinalMasterEdition(list, { override: null, arYear: 2026 })?.year).toBe(2026)
+  })
   it("ignora las terminadas y las demasiado viejas", () => {
     const list = [ed(2026, "finished"), ed(2024, "active")]
     expect(pickCurrentFinalMasterEdition(list, { override: null, arYear: 2027 })).toBeNull()

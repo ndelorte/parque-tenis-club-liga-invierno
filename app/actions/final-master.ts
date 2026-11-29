@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { createAdminClient } from "@/lib/supabase/admin"
 import {
@@ -17,6 +18,7 @@ import {
   roundRobinPairs,
 } from "@/lib/final-master/draw"
 import { rankFinalMasterEntries, getFinalMasterCategorySummaries } from "@/lib/data/final-master"
+import { FINAL_MASTER_FINISHED_LOCK_MESSAGE } from "@/lib/final-master/finish"
 import { normalizeType } from "@/lib/data/mid-master/types"
 import type { DbMmCategory, DbMmEdition, DbMmGroup, DbMmParticipant } from "@/lib/data/mid-master/types"
 
@@ -34,6 +36,9 @@ function revalidateAll() {
   // El tablero "En juego" de la home nombra al Final Master mientras está publicado.
   revalidatePath("/")
 }
+
+const INVALID_EDITION: ActionResult = { ok: false, error: "Torneo inválido; recargá la página." }
+const isEditionId = (id: unknown): id is string => z.string().uuid().safeParse(id).success
 
 const CONCURRENT_ERROR = "Otro cambio se hizo al mismo tiempo; recargá la página."
 const READ_ERROR = "No se pudo verificar el estado de los cuadros; probá de nuevo."
@@ -90,6 +95,7 @@ export async function createFinalMasterEditionAction(year: number): Promise<Acti
 
   const { data: existingEdition, error: edReadError } = await sb.from("mid_master_editions").select("*").eq("slug", slug).maybeSingle()
   if (edReadError) return fail("No se pudo leer la edición.", edReadError)
+  if (existingEdition?.status === "finished") return { ok: false, error: FINAL_MASTER_FINISHED_LOCK_MESSAGE }
   let edition = existingEdition
   if (!edition) {
     const { data, error } = await sb
@@ -162,7 +168,8 @@ export async function addFinalMasterEntryAction(
   const sb = db()
   const loaded = await loadCategory(categoryId)
   if ("error" in loaded) return { ok: false, error: loaded.error }
-  const { category } = loaded
+  const { category, edition } = loaded
+  if (edition.status === "finished") return { ok: false, error: FINAL_MASTER_FINISHED_LOCK_MESSAGE }
 
   const isDouble = normalizeType(category.type) === "doubles"
   if (!playerId) return { ok: false, error: "Elegí un jugador." }
@@ -235,7 +242,8 @@ export async function setFinalMasterPartnerAction(participantId: string, player2
   if (!participant) return { ok: false, error: "No se encontró al inscripto." }
   const loaded = await loadCategory(participant.category_id)
   if ("error" in loaded) return { ok: false, error: loaded.error }
-  const { category } = loaded
+  const { category, edition } = loaded
+  if (edition.status === "finished") return { ok: false, error: FINAL_MASTER_FINISHED_LOCK_MESSAGE }
   const completingPending = !participant.player_2_id
   if (normalizeType(category.type) !== "doubles") {
     return { ok: false, error: "Solo las categorías de dobles tienen compañero." }
@@ -309,6 +317,7 @@ export async function removeFinalMasterEntryAction(participantId: string): Promi
   if (!participant) return { ok: false, error: "No se encontró al inscripto." }
   const loaded = await loadCategory(participant.category_id)
   if ("error" in loaded) return { ok: false, error: loaded.error }
+  if (loaded.edition.status === "finished") return { ok: false, error: FINAL_MASTER_FINISHED_LOCK_MESSAGE }
   const drawn = await hasDraw(participant.category_id)
   if (drawn === null) return { ok: false, error: READ_ERROR }
   if (drawn) return { ok: false, error: "Los cuadros ya están armados. Primero deshacé los cuadros." }
@@ -339,6 +348,7 @@ export async function drawFinalMasterCategoryAction(categoryId: string): Promise
   const loaded = await loadCategory(categoryId)
   if ("error" in loaded) return { ok: false, error: loaded.error }
   const { category, edition } = loaded
+  if (edition.status === "finished") return { ok: false, error: FINAL_MASTER_FINISHED_LOCK_MESSAGE }
 
   const played = await hasPlayedMatches(categoryId)
   if (played === null) return { ok: false, error: READ_ERROR }
@@ -441,6 +451,7 @@ export async function undoFinalMasterDrawAction(categoryId: string): Promise<Act
   const sb = db()
   const loaded = await loadCategory(categoryId)
   if ("error" in loaded) return { ok: false, error: loaded.error }
+  if (loaded.edition.status === "finished") return { ok: false, error: FINAL_MASTER_FINISHED_LOCK_MESSAGE }
   const played = await hasPlayedMatches(categoryId)
   if (played === null) return { ok: false, error: READ_ERROR }
   if (played) return { ok: false, error: "Ya hay partidos jugados: no se pueden deshacer los cuadros." }
@@ -459,10 +470,13 @@ export async function undoFinalMasterDrawAction(categoryId: string): Promise<Act
 
 export async function publishFinalMasterAction(editionId: string): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!isEditionId(editionId)) return INVALID_EDITION
   const sb = db()
   const { data: edition, error: edError } = await sb.from("mid_master_editions").select("*").eq("id", editionId).maybeSingle()
   if (edError) return fail("No se pudo leer el Final Master.", edError)
   if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
+  if (edition.status === "finished") return { ok: false, error: "El torneo ya está finalizado; recargá la página." }
+  if (edition.status !== "upcoming") return { ok: false, error: CONCURRENT_ERROR }
 
   let summaries
   try {
@@ -492,20 +506,88 @@ export async function publishFinalMasterAction(editionId: string): Promise<Actio
     }
   }
 
-  const { error } = await sb.from("mid_master_editions").update({ status: "active" }).eq("id", editionId)
+  // Solo pasa de borrador a publicado si nadie lo cambió mientras tanto.
+  const { data: published, error } = await sb
+    .from("mid_master_editions")
+    .update({ status: "active" })
+    .eq("id", editionId)
+    .eq("status", "upcoming")
+    .select("id")
   if (error) return fail("No se pudo publicar el torneo.", error)
+  if (!published || published.length === 0) return { ok: false, error: CONCURRENT_ERROR }
   revalidateAll()
   return { ok: true }
 }
 
 export async function unpublishFinalMasterAction(editionId: string): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!isEditionId(editionId)) return INVALID_EDITION
   const sb = db()
-  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug").eq("id", editionId).maybeSingle()
+  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status").eq("id", editionId).maybeSingle()
   if (edError) return fail("No se pudo leer el Final Master.", edError)
   if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
-  const { error } = await sb.from("mid_master_editions").update({ status: "upcoming" }).eq("id", editionId)
+  if (edition.status === "finished") {
+    return { ok: false, error: "El torneo está finalizado: no se puede despublicar. Reabrilo primero." }
+  }
+  if (edition.status !== "active") return { ok: false, error: CONCURRENT_ERROR }
+  const { data: updated, error } = await sb
+    .from("mid_master_editions")
+    .update({ status: "upcoming" })
+    .eq("id", editionId)
+    .eq("status", "active")
+    .select("id")
   if (error) return fail("No se pudo despublicar el torneo.", error)
+  if (!updated || updated.length === 0) return { ok: false, error: CONCURRENT_ERROR }
+  revalidateAll()
+  return { ok: true }
+}
+
+// ── Cierre ───────────────────────────────────────────────────
+
+// Finalizar: publicado (active) → finalizado (finished). Advertir pero permitir:
+// el panel muestra las categorías sin final jugada antes de confirmar, la action
+// no las bloquea. El torneo sigue visible con sus resultados; solo deja de figurar
+// como "en juego" en la home y en el Circuito.
+export async function finishFinalMasterAction(editionId: string): Promise<ActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!isEditionId(editionId)) return INVALID_EDITION
+  const sb = db()
+  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status").eq("id", editionId).maybeSingle()
+  if (edError) return fail("No se pudo leer el Final Master.", edError)
+  if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
+  if (edition.status === "finished") return { ok: false, error: "El torneo ya está finalizado; recargá la página." }
+  if (edition.status !== "active") {
+    return { ok: false, error: "Solo se puede finalizar un torneo publicado. Publicalo primero." }
+  }
+  const { data: updated, error } = await sb
+    .from("mid_master_editions")
+    .update({ status: "finished" })
+    .eq("id", editionId)
+    .eq("status", "active")
+    .select("id")
+  if (error) return fail("No se pudo finalizar el torneo.", error)
+  if (!updated || updated.length === 0) return { ok: false, error: CONCURRENT_ERROR }
+  revalidateAll()
+  return { ok: true }
+}
+
+// Reabrir: finalizado (finished) → publicado (active).
+export async function reopenFinalMasterAction(editionId: string): Promise<ActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!isEditionId(editionId)) return INVALID_EDITION
+  const sb = db()
+  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status").eq("id", editionId).maybeSingle()
+  if (edError) return fail("No se pudo leer el Final Master.", edError)
+  if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
+  if (edition.status !== "finished") return { ok: false, error: "El torneo no está finalizado; recargá la página." }
+  const { data: updated, error } = await sb
+    .from("mid_master_editions")
+    .update({ status: "active" })
+    .eq("id", editionId)
+    .eq("status", "finished")
+    .select("id")
+  if (error) return fail("No se pudo reabrir el torneo.", error)
+  if (!updated || updated.length === 0) return { ok: false, error: CONCURRENT_ERROR }
   revalidateAll()
   return { ok: true }
 }

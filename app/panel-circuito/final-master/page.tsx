@@ -5,7 +5,7 @@ import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 import { EmptyState, Notice } from "@/components/admin/states"
 import {
   CreateFinalMasterButton,
-  PublishFinalMasterButton,
+  FinalMasterStatusButtons,
 } from "@/components/admin/final-master/FinalMasterActions"
 import {
   FinalMasterSchemaError,
@@ -16,6 +16,12 @@ import {
 import { normalizeType } from "@/lib/data/mid-master/types"
 import { FINAL_MASTER_MAX_ENTRIES } from "@/lib/final-master/draw"
 import { getFinalMasterYear } from "@/lib/final-master/year"
+import {
+  FINAL_MASTER_STATUS_HINT,
+  categoriesWithoutPlayedFinal,
+  finalMasterStatusLabel,
+  type FinalMasterStatus,
+} from "@/lib/final-master/finish"
 
 export const metadata: Metadata = { title: "Final Master | Panel Circuito del Parque" }
 export const dynamic = "force-dynamic"
@@ -75,14 +81,17 @@ export default async function PanelFinalMasterPage() {
     }
   }
 
-  const published = edition ? edition.status !== "upcoming" : false
+  const status = (edition?.status ?? "upcoming") as FinalMasterStatus
+  const statusLabel = finalMasterStatusLabel(status)
+  const published = status !== "upcoming"
+  const categoriesWithoutFinal = categoriesWithoutPlayedFinal(summaries)
   const singles = summaries.filter((s) => normalizeType(s.category.type) === "singles")
   const doubles = summaries.filter((s) => normalizeType(s.category.type) === "doubles")
 
   return (
     <AdminShell
       panel="circuito"
-      context={edition ? `Final Master ${year} · ${published ? "Publicado" : "Borrador"}` : `Final Master ${year}`}
+      context={edition ? `Final Master ${year} · ${statusLabel}` : `Final Master ${year}`}
       currentSection="final-master"
       publicHref={
         edition && published
@@ -92,7 +101,7 @@ export default async function PanelFinalMasterPage() {
     >
       <AdminPageHeader
         title="Final Master"
-        lede="Cargá hasta 8 jugadores por categoría, armá los cuadros y publicá el torneo cuando esté listo."
+        lede="Cargá hasta 8 jugadores por categoría, armá los cuadros, publicá el torneo cuando esté listo y finalizalo cuando termine."
       />
 
       {!edition ? (
@@ -105,17 +114,20 @@ export default async function PanelFinalMasterPage() {
         </EmptyState>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
+          <div className="mb-4 grid gap-3 rounded-lg border border-border bg-card p-4">
             <div className="grid">
               <span className="text-sm text-muted-foreground">Estado</span>
-              <span className="font-heading text-xl font-bold uppercase">
-                {published ? "Publicado" : "Borrador"}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {published ? "Se ve en la web pública." : "No se ve en la web pública."}
-              </span>
+              <span className="font-heading text-xl font-bold uppercase">{statusLabel}</span>
+              <span className="text-sm text-muted-foreground">{FINAL_MASTER_STATUS_HINT[status]}</span>
             </div>
-            {!missingMigration && <PublishFinalMasterButton editionId={edition.id} published={published} />}
+            {!missingMigration && (
+              <FinalMasterStatusButtons
+                editionId={edition.id}
+                status={status}
+                categoriesWithoutFinal={categoriesWithoutFinal}
+                finalsUnknown={!!readError}
+              />
+            )}
           </div>
 
           {missingMigration && (
