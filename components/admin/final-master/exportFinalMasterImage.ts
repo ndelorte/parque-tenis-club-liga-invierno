@@ -129,11 +129,12 @@ function drawCourtLines(ctx: CanvasRenderingContext2D, x: number, y: number, w: 
   return h
 }
 
-async function setupCanvas(format: IgFormat, year: number, categoryName: string) {
+async function setupCanvas(format: IgFormat, year: number, categoryName: string, displayFont: string) {
   const { width: W, height: H } = IG_FORMATS[format]
   const sans = fontFamily("--font-barlow", "system-ui, sans-serif")
   const heading = fontFamily("--font-barlow-condensed", sans)
-  const display = fontFamily("--font-playfair", "Georgia, serif")
+  // Playfair llega por parámetro (playfair.style.fontFamily): ya no es una variable de <html>.
+  const display = `${displayFont}, Georgia, serif`
 
   await Promise.all([
     document.fonts.load(`700 40px ${display}`),
@@ -390,10 +391,12 @@ interface Options {
   year: number
   categoryName: string
   format: IgFormat
+  // `playfair.style.fontFamily` (lib/fonts/playfair.ts), pasado desde la página del panel.
+  displayFont: string
 }
 
-export async function renderFinalMasterJpeg({ data, year, categoryName, format }: Options): Promise<Blob> {
-  const { canvas, ctx, area, fonts } = await setupCanvas(format, year, categoryName)
+export async function renderFinalMasterJpeg({ data, year, categoryName, format, displayFont }: Options): Promise<Blob> {
+  const { canvas, ctx, area, fonts } = await setupCanvas(format, year, categoryName, displayFont)
   const plan = planLayout(area.w, area.h, data.zones.map((z) => z.rows.length), !!data.champion)
 
   ctx.save()

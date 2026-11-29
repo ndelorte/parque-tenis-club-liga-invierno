@@ -2,20 +2,56 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
+import { Suspense } from "react"
+import { isViewingPastRankingYear } from "@/lib/circuito/rankingYear"
 
 interface CircuitoNavProps {
   year: number
   midMasterSlug: string | null
+  // Slug del Final Master ya publicado: enlaza directo y evita la redirección 307.
+  finalMasterSlug: string | null
 }
 
 interface NavLink {
   label: string
   href: string
   current: boolean
+  // Solo el link del ranking: no es la página actual si se ve el de otro año (?anio=).
+  rankingYear?: boolean
 }
 
-export function CircuitoNav({ year, midMasterSlug }: CircuitoNavProps) {
+const DESKTOP_LINK_CLASS =
+  "flex items-center text-[15px] font-semibold hover:underline underline-offset-[6px] focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-board-foreground aria-[current=page]:shadow-[inset_0_-4px_0_var(--color-clay)]"
+const MOBILE_LINK_CLASS =
+  "flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold hover:underline underline-offset-[6px] focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-board-foreground aria-[current=page]:shadow-[inset_0_-4px_0_var(--color-clay)]"
+
+function NavAnchor({ link, className, current }: { link: NavLink; className: string; current: boolean }) {
+  return (
+    <Link href={link.href} aria-current={current ? "page" : undefined} className={className}>
+      {link.label}
+    </Link>
+  )
+}
+
+// useSearchParams solo acá y dentro de Suspense: las páginas ISR que comparten
+// este layout siguen prerenderizadas (el link se ve igual en el HTML inicial y
+// se ajusta al hidratar).
+function RankingYearAnchor({ link, className, currentYear }: { link: NavLink; className: string; currentYear: number }) {
+  const anio = useSearchParams().get("anio")
+  return <NavAnchor link={link} className={className} current={link.current && !isViewingPastRankingYear(anio, currentYear)} />
+}
+
+function NavItem({ link, className, currentYear }: { link: NavLink; className: string; currentYear: number }) {
+  if (!link.rankingYear) return <NavAnchor link={link} className={className} current={link.current} />
+  return (
+    <Suspense fallback={<NavAnchor link={link} className={className} current={link.current} />}>
+      <RankingYearAnchor link={link} className={className} currentYear={currentYear} />
+    </Suspense>
+  )
+}
+
+export function CircuitoNav({ year, midMasterSlug, finalMasterSlug }: CircuitoNavProps) {
   const pathname = usePathname()
 
   // Mid Master / Final Master especiales tienen identidad propia, siempre
@@ -32,10 +68,11 @@ export function CircuitoNav({ year, midMasterSlug }: CircuitoNavProps) {
       label: `Ranking ${year}`,
       href: "/circuito-del-parque/ranking",
       current: pathname.startsWith("/circuito-del-parque/ranking"),
+      rankingYear: true,
     },
     {
       label: "Final Master",
-      href: "/circuito-del-parque/final-master",
+      href: finalMasterSlug ? `/circuito-del-parque/especiales/${finalMasterSlug}` : "/circuito-del-parque/final-master",
       current: pathname.startsWith("/circuito-del-parque/final-master"),
     },
   ]
@@ -63,14 +100,7 @@ export function CircuitoNav({ year, midMasterSlug }: CircuitoNavProps) {
 
         <div className="hidden items-stretch gap-8 lg:flex">
           {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-current={link.current ? "page" : undefined}
-              className="flex items-center text-[15px] font-semibold hover:underline underline-offset-[6px] focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-board-foreground aria-[current=page]:shadow-[inset_0_-4px_0_var(--color-clay)]"
-            >
-              {link.label}
-            </Link>
+            <NavItem key={link.href} link={link} className={DESKTOP_LINK_CLASS} currentYear={year} />
           ))}
         </div>
       </div>
@@ -80,14 +110,7 @@ export function CircuitoNav({ year, midMasterSlug }: CircuitoNavProps) {
       <div className="overflow-x-auto overscroll-x-contain lg:hidden">
         <div className="mx-auto flex max-w-7xl gap-6 px-4 sm:px-6">
           {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-current={link.current ? "page" : undefined}
-              className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold hover:underline underline-offset-[6px] focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-board-foreground aria-[current=page]:shadow-[inset_0_-4px_0_var(--color-clay)]"
-            >
-              {link.label}
-            </Link>
+            <NavItem key={link.href} link={link} className={MOBILE_LINK_CLASS} currentYear={year} />
           ))}
         </div>
       </div>

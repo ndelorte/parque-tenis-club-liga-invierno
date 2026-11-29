@@ -1,9 +1,9 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
+import { MAX_IMAGE_BYTES, MAX_IMAGE_LABEL } from "@/lib/uploads/imageUpload"
 
 const BUCKET = "liga-sponsors"
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const IMAGE_EXTENSIONS: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -49,7 +49,7 @@ export async function getTournamentSponsors(tournamentId: string): Promise<Tourn
 
 export async function validateSponsorImage(file: File): Promise<string | null> {
   if (!IMAGE_EXTENSIONS[file.type]) return "Usá una imagen PNG, JPG o WebP"
-  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) return "La imagen debe pesar menos de 5 MB"
+  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) return `La imagen debe pesar hasta ${MAX_IMAGE_LABEL}`
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer())
   const isPng = bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)
   const isJpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255

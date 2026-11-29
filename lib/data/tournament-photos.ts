@@ -1,8 +1,17 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { validateSponsorImage } from "@/lib/data/tournament-sponsors"
 import type { Database } from "@/lib/supabase/types"
 
 const BUCKET = "premiaciones"
+// SEC-10: la extensión del archivo guardado sale del tipo ya validado, no del
+// nombre que manda el navegador (antes un "x.html" quedaba servido desde el
+// bucket público).
+const PHOTO_EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+}
 
 type PhotoRow = Database["public"]["Tables"]["tournament_photos"]["Row"]
 
@@ -54,6 +63,13 @@ export async function getPhotos(
   return (data as PhotoRow[]).map(mapPhotoRow)
 }
 
+// Misma validación que los logos de sponsors: PNG, JPG o WebP reales (firma
+// de los primeros bytes, no solo el tipo declarado) de hasta MAX_IMAGE_LABEL
+// (lib/uploads/imageUpload.ts). null si está bien.
+export async function validatePhotoFile(file: File): Promise<string | null> {
+  return validateSponsorImage(file)
+}
+
 export async function addPhoto(params: {
   tournamentId: string
   categoryId: string | null
@@ -62,7 +78,9 @@ export async function addPhoto(params: {
 }): Promise<{ success: boolean; error?: string }> {
   const supabase = createAdminClient()
 
-  const ext = params.file.name.split(".").pop()?.toLowerCase() || "jpg"
+  const invalid = await validatePhotoFile(params.file)
+  if (invalid) return { success: false, error: invalid }
+  const ext = PHOTO_EXTENSIONS[params.file.type]
   const storagePath = `${params.tournamentId}/${crypto.randomUUID()}.${ext}`
 
   const { error: uploadError } = await supabase.storage

@@ -19,7 +19,10 @@ export function PodiumBanner({
         <span className="liga-podium-cat">{categoryName}</span>
         {hasPodium ? (
           <>
-            <strong>{championName ?? "A confirmar"}</strong>
+            <span className="liga-podium-champion-name">
+              <span className="liga-podium-medal liga-podium-gold" aria-hidden="true">1</span>
+              <strong>{championName ?? "A confirmar"}</strong>
+            </span>
             <span className="sr-only">Campeón</span>
             <Trophy size={22} strokeWidth={1.8} aria-hidden="true" className="liga-podium-trophy" />
           </>

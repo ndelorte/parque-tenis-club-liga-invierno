@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { teamsToDeactivate } from "@/lib/liga/registration/protectedTeams"
+import { fetchActivePlayers } from "@/lib/players/fetchActivePlayers"
 import { revalidatePath } from "next/cache"
 import { findLigaNameConflicts, type LigaNameConflict } from "@/lib/players/ligaNameConflicts"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -17,14 +18,21 @@ import { recalculateAndPersistStandings } from "@/lib/data/standings"
 import { resolveScheduleChange } from "@/lib/liga/fixture/resolveScheduleChange"
 import { isCategoryReadyToClose } from "@/lib/tournament/isCategoryReadyToClose"
 import { getAllTournaments } from "@/lib/data/tournaments"
+import { isUuid } from "@/lib/uuid"
 import { getCategoriesForTournament } from "@/lib/data/categories"
 import {
   getPhotos,
   addPhoto,
+  validatePhotoFile,
   deletePhoto,
   reorderPhotos,
   type TournamentPhoto,
 } from "@/lib/data/tournament-photos"
+import {
+  validateFinalists,
+  validatePlayoffTeamIds,
+  type SemifinalResultRow,
+} from "@/lib/playoffs/validatePlayoffTeams"
 
 // ——— Public types ———
 
@@ -268,10 +276,16 @@ export async function saveTeamPlayers(
   try {
     // Antes de escribir nada: ¿algún nombre nuevo (o renombrado) se parece a un
     // jugador ya cargado? Una ficha repetida parte los puntos del ranking.
-    const { data: activePlayers } = await supabase.from("players").select("id, display_name").eq("active", true)
+    let activePlayers: Awaited<ReturnType<typeof fetchActivePlayers>>
+    try {
+      activePlayers = await fetchActivePlayers(supabase)
+    } catch (e) {
+      console.error("saveTeamPlayers: error leyendo jugadores", categoryId, e)
+      return { success: false, error: "No se pudieron leer los jugadores. Probá de nuevo." }
+    }
     const conflicts = findLigaNameConflicts(
       teams,
-      ((activePlayers ?? []) as Array<{ id: string; display_name: string }>).map((p) => ({ id: p.id, displayName: p.display_name })),
+      activePlayers.map((p) => ({ id: p.id, displayName: p.display_name })),
     )
     if (conflicts.length > 0) {
       return { success: false, error: "Hay nombres que se parecen a jugadores ya cargados.", conflicts }
@@ -763,6 +777,39 @@ export async function getPlayoffSeriesForAdmin(
   return result
 }
 
+// COR-01 / COR-17: antes de crear una serie de playoffs, los dos equipos tienen
+// que ser ids válidos, distintos y de la categoría; la final y el 3.er puesto,
+// además, los ganadores y perdedores de las semifinales ya cargadas.
+// Devuelve el mensaje de error para el admin, o null si está todo bien.
+async function validateNewPlayoffSeries(
+  supabase: ReturnType<typeof createAdminClient>,
+  categoryId: string,
+  phase: "quarterfinal" | "semifinal" | "final" | "third_place",
+  homeTeamId: string,
+  awayTeamId: string,
+): Promise<string | null> {
+  const idsError = validatePlayoffTeamIds(homeTeamId, awayTeamId)
+  if (idsError) return idsError
+
+  const { data: teamRows, error: teamsError } = await supabase
+    .from("teams")
+    .select("id")
+    .eq("category_id", categoryId)
+    .in("id", [homeTeamId, awayTeamId])
+  if (teamsError) return "No se pudieron leer los equipos. Probá de nuevo."
+  if ((teamRows ?? []).length !== 2) return "Los equipos no son de esta categoría."
+
+  if (phase !== "final" && phase !== "third_place") return null
+
+  const { data: semis, error: semisError } = await supabase
+    .from("series")
+    .select("home_team_id, away_team_id, winner_team_id, status, rounds!inner(phase)")
+    .eq("category_id", categoryId)
+    .eq("rounds.phase", "semifinal")
+  if (semisError) return "No se pudieron leer las semifinales. Probá de nuevo."
+  return validateFinalists(phase, homeTeamId, awayTeamId, (semis ?? []) as unknown as SemifinalResultRow[])
+}
+
 export async function createQuarterFinalSeries(
   categoryId: string,
   homeTeamId: string,
@@ -781,6 +828,9 @@ export async function createQuarterFinalSeries(
   const supabase = createAdminClient()
 
   try {
+    const teamsError = await validateNewPlayoffSeries(supabase, categoryId, "quarterfinal", homeTeamId, awayTeamId)
+    if (teamsError) return { success: false, error: teamsError }
+
     // Check if a QF round already exists for this category (use limit(1) to handle duplicates)
     const { data: existingRounds } = await supabase
       .from("rounds")
@@ -908,6 +958,12 @@ export async function upsertPlayoffSeries(params: {
   const supabase = createAdminClient()
 
   try {
+    // Una serie existente solo cambia de fecha (abajo); los equipos se validan al crearla.
+    if (!existingSeriesId) {
+      const teamsError = await validateNewPlayoffSeries(supabase, categoryId, phase, homeTeamId, awayTeamId)
+      if (teamsError) return { success: false, error: teamsError }
+    }
+
     if (existingSeriesId) {
       // Validate that the series actually belongs to this category AND this phase
       const { data: seriesCheck } = await supabase
@@ -1224,15 +1280,24 @@ export async function uploadTournamentPhotos(
     return { success: false, error: "No autorizado" }
   }
 
-  const tournamentId = formData.get("tournamentId") as string | null
+  // tournamentId entra en la ruta del storage: tiene que ser un uuid.
+  const tournamentId = formData.get("tournamentId")
   if (!tournamentId) return { success: false, error: "Falta la temporada" }
+  if (!isUuid(tournamentId)) return { success: false, error: "Temporada inválida" }
 
-  const categoryIdRaw = formData.get("categoryId") as string | null
-  const categoryId = categoryIdRaw ? categoryIdRaw : null
+  const categoryIdRaw = formData.get("categoryId")
+  if (categoryIdRaw && !isUuid(categoryIdRaw)) return { success: false, error: "Categoría inválida" }
+  const categoryId: string | null = categoryIdRaw ? categoryIdRaw : null
   const caption = (formData.get("caption") as string | null) || null
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0)
 
   if (files.length === 0) return { success: false, error: "Elegí al menos una foto" }
+
+  // Se validan todas antes de subir ninguna: una inválida no deja el lote a medias.
+  for (const file of files) {
+    const invalid = await validatePhotoFile(file)
+    if (invalid) return { success: false, error: `${file.name}: ${invalid}` }
+  }
 
   for (const file of files) {
     const result = await addPhoto({ tournamentId, categoryId, file, caption })

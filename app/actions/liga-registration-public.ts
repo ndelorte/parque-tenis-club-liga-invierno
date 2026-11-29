@@ -13,6 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
 import { buildRegistrationSchema } from "@/lib/liga/registration/schema"
 import { insertRegistration } from "@/lib/liga/registration/insertRegistration"
+import { hasLiveRegistrationWithDni } from "@/lib/liga/registration/duplicateDni"
 import type { Tournament } from "@/lib/tournament/types"
 
 export type SubmitRegistrationResult =
@@ -72,6 +73,22 @@ export async function submitLigaRegistration(
     .maybeSingle()
   if (!category) {
     return { success: false, error: "Revisá los datos marcados en el formulario.", fieldErrors: { categoryId: "Elegí una categoría válida" } }
+  }
+
+  // Un DNI que ya está en una solicitud pendiente o aprobada de esta edición y
+  // categoría no se vuelve a anotar (reenvíos y spam con los mismos DNI).
+  const duplicate = await hasLiveRegistrationWithDni(
+    supabase,
+    row.id,
+    data.categoryId,
+    data.players.map((player) => player.dni),
+  )
+  if (duplicate === "error") return { success: false, error: generic }
+  if (duplicate) {
+    return {
+      success: false,
+      error: "Alguno de estos jugadores ya figura en una inscripción de esta categoría. Si es un error, escribinos por WhatsApp.",
+    }
   }
 
   // Sin jugadores la solicitud no sirve: insertRegistration la borra si fallan.

@@ -1,4 +1,5 @@
 import { categoryStatus, type CategoryStatusMatch } from "./categoryStatus"
+import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 
 export type EditionStatus = "finished" | "active" | "upcoming"
 
@@ -28,10 +29,14 @@ export function deriveEditionStatus(
 // ya pasado = finished, todavía no llegó = upcoming) — no de si ya tenemos
 // datos/resultados cargados. Un mes ya jugado sigue siendo "finished" aunque
 // la carga de resultados vaya atrasada.
-export function statusForMonth(year: number, month: number): "finished" | "active" | "upcoming" {
-  const now = new Date()
-  const currentYear = now.getFullYear()
-  const currentMonth = now.getMonth() + 1
+export function statusForMonth(
+  year: number,
+  month: number,
+  now: Date = new Date(),
+): "finished" | "active" | "upcoming" {
+  // Año y mes en hora argentina: el servidor corre en UTC.
+  const currentYear = getArgentinaYear(now)
+  const currentMonth = getArgentinaMonth(now)
   if (year < currentYear || (year === currentYear && month < currentMonth)) return "finished"
   if (year === currentYear && month === currentMonth) return "active"
   return "upcoming"

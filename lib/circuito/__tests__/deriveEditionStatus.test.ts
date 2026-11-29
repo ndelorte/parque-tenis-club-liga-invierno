@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { deriveEditionStatus } from "../editionStatus"
+import { deriveEditionStatus, statusForMonth } from "../editionStatus"
 import type { CategoryStatusMatch } from "../categoryStatus"
 
 // Categoría de 5 (todos contra todos): 10 partidos, sin final.
@@ -44,5 +44,22 @@ describe("deriveEditionStatus", () => {
   it("sin ningún cuadro no decide (se conserva el estado guardado)", () => {
     expect(deriveEditionStatus([{ drawSize: null, matches: [] }])).toBeNull()
     expect(deriveEditionStatus([])).toBeNull()
+  })
+})
+
+describe("statusForMonth (hora argentina)", () => {
+  it("el 31/12 a las 21 h en Argentina (00:00 UTC del 1/1) todavía es diciembre", () => {
+    const now = new Date("2027-01-01T00:00:00Z")
+    expect(statusForMonth(2026, 12, now)).toBe("active")
+    expect(statusForMonth(2026, 11, now)).toBe("finished")
+    expect(statusForMonth(2027, 1, now)).toBe("upcoming")
+  })
+  it("el 31/12 a las 23 h en Argentina (02:00 UTC) sigue siendo diciembre", () => {
+    expect(statusForMonth(2026, 12, new Date("2027-01-01T02:00:00Z"))).toBe("active")
+  })
+  it("a las 00 h del 1/1 en Argentina (03:00 UTC) ya es enero", () => {
+    const now = new Date("2027-01-01T03:00:00Z")
+    expect(statusForMonth(2026, 12, now)).toBe("finished")
+    expect(statusForMonth(2027, 1, now)).toBe("active")
   })
 })

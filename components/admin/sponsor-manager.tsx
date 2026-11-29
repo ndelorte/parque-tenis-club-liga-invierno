@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { AdminTournamentOption } from "@/app/actions/admin"
 import type { TournamentSponsor } from "@/lib/data/tournament-sponsors"
+import { MAX_IMAGE_LABEL, imageFileProblem, requestFailureMessage } from "@/lib/uploads/imageUpload"
 import { createSponsor, editSponsor, getSponsorsForAdmin, moveSponsors, removeSponsor } from "@/app/actions/sponsors"
 
 export function SponsorManager({ tournaments }: { tournaments: AdminTournamentOption[] }) {
@@ -53,6 +54,11 @@ export function SponsorManager({ tournaments }: { tournaments: AdminTournamentOp
       setError("Ingresá el nombre y elegí una imagen")
       return
     }
+    const problem = imageFileProblem(file)
+    if (problem) {
+      setError(`${file.name}: ${problem}`)
+      return
+    }
     const data = new FormData()
     data.set("tournamentId", tournamentId)
     data.set("name", name)
@@ -60,11 +66,16 @@ export function SponsorManager({ tournaments }: { tournaments: AdminTournamentOp
     setError(null)
     const targetTournamentId = tournamentId
     startTransition(async () => {
-      const result = await createSponsor(data)
-      if (!result.success) return setError(result.error ?? "No se pudo agregar el sponsor")
-      setName("")
-      if (fileRef.current) fileRef.current.value = ""
-      await reload(targetTournamentId)
+      try {
+        const result = await createSponsor(data)
+        if (!result.success) return setError(result.error ?? "No se pudo agregar el sponsor")
+        setName("")
+        if (fileRef.current) fileRef.current.value = ""
+        await reload(targetTournamentId)
+      } catch {
+        // Un corte de red o un pedido rechazado por tamaño no debe llegar al error boundary.
+        setError(requestFailureMessage())
+      }
     })
   }
 
@@ -134,7 +145,7 @@ export function SponsorManager({ tournaments }: { tournaments: AdminTournamentOp
               Agregar
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">PNG, JPG o WebP de hasta 5 MB. Los sponsors cargados se muestran en el carrusel de la edición activa.</p>
+          <p className="text-xs text-muted-foreground">PNG, JPG o WebP de hasta {MAX_IMAGE_LABEL}. Los sponsors cargados se muestran en el carrusel de la edición activa.</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </CardContent>
       </Card>
@@ -182,13 +193,24 @@ function SponsorRow({ sponsor, isPending, first, last, onMove, onRemove, onSaved
     data.set("tournamentId", sponsor.tournamentId)
     data.set("name", name)
     const file = fileRef.current?.files?.[0]
-    if (file) data.set("file", file)
+    if (file) {
+      const problem = imageFileProblem(file)
+      if (problem) {
+        onError(`${file.name}: ${problem}`)
+        return
+      }
+      data.set("file", file)
+    }
     onError(null)
     startSaving(async () => {
-      const result = await editSponsor(data)
-      if (!result.success) return onError(result.error ?? "No se pudo guardar el sponsor")
-      if (fileRef.current) fileRef.current.value = ""
-      await onSaved()
+      try {
+        const result = await editSponsor(data)
+        if (!result.success) return onError(result.error ?? "No se pudo guardar el sponsor")
+        if (fileRef.current) fileRef.current.value = ""
+        await onSaved()
+      } catch {
+        onError(requestFailureMessage())
+      }
     })
   }
 

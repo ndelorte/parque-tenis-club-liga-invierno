@@ -10,6 +10,8 @@ interface Props {
   // Categorías a mostrar (por defecto, las 13 fijas). El ranking y la Final
   // Master pasan solo las que tienen jugadores con puntos en el año.
   categories?: typeof CIRCUITO_FIXED_CATEGORIES
+  // Parámetros que se conservan al cambiar de categoría (p. ej. "anio=2026").
+  extraQuery?: string
   className?: string
   // "especiales": piel dorado/negro de Final Master (identidad Especiales,
   // ver components/mid-master/). Reusa este mismo componente en vez de
@@ -26,10 +28,13 @@ export function CategoryFilterPills({
   basePath,
   selectedSlug,
   categories = CIRCUITO_FIXED_CATEGORIES,
+  extraQuery,
   className,
   variant = "circuito",
 }: Props) {
   const router = useRouter()
+  const select = (slug: string) =>
+    router.push(`${basePath}?${extraQuery ? `${extraQuery}&` : ""}categoria=${slug}`, { scroll: false })
 
   const singles = categories.filter((c) => c.type === "single")
   const dobles = categories.filter((c) => c.type === "dobles")
@@ -41,14 +46,14 @@ export function CategoryFilterPills({
         items={singles}
         selectedSlug={selectedSlug}
         variant={variant}
-        onSelect={(slug) => router.push(`${basePath}?categoria=${slug}`, { scroll: false })}
+        onSelect={select}
       />
       <CategoryRow
         label="Dobles"
         items={dobles}
         selectedSlug={selectedSlug}
         variant={variant}
-        onSelect={(slug) => router.push(`${basePath}?categoria=${slug}`, { scroll: false })}
+        onSelect={select}
       />
     </nav>
   )
@@ -89,7 +94,7 @@ function CategoryRow({
                   // sobre bg-mm-bg, casi idéntico a --color-mm-border (contraste ~1.4:1);
                   // border-strong llega a ~3:1, mínimo para el borde de un control (WCAG 1.4.11).
                   "rounded-sm border-mm-border-strong text-mm-text focus-visible:outline-mm-gold-light aria-[current=page]:border-mm-gold aria-[current=page]:bg-mm-gold-wash aria-[current=page]:font-bold aria-[current=page]:text-mm-gold-light"
-                : "rounded border-input text-foreground focus-visible:outline-ring aria-[current=page]:border-court-net aria-[current=page]:bg-court-net aria-[current=page]:text-board-foreground",
+                : "rounded border-border-strong text-foreground focus-visible:outline-ring aria-[current=page]:border-court-net aria-[current=page]:bg-court-net aria-[current=page]:text-board-foreground",
             )}
           >
             {c.name}

@@ -4,6 +4,7 @@ import { getCircuitoEditions } from "@/lib/data/circuito/editions"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getMmActiveEdition } from "@/lib/data/mid-master"
 import { buildSeasonCalendar } from "@/lib/circuito/seasonCalendar"
+import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 import { SeasonCalendar } from "@/components/circuito/season-calendar"
 import { pageMetadata } from "@/lib/seo/metadata"
 
@@ -16,7 +17,8 @@ export const metadata: Metadata = pageMetadata({
 
 export default async function CircuitoDelParquePage() {
   const now = new Date()
-  const year = now.getFullYear()
+  // Año y mes en hora argentina (el servidor corre en UTC).
+  const year = getArgentinaYear(now)
 
   const [editions, midMaster, finalMaster] = await Promise.all([
     getCircuitoEditions(),
@@ -24,7 +26,7 @@ export default async function CircuitoDelParquePage() {
     getCurrentFinalMasterEdition(),
   ])
   const finalMasterPublished = !!finalMaster && finalMaster.status !== "upcoming"
-  const months = buildSeasonCalendar(editions, year, now.getMonth() + 1)
+  const months = buildSeasonCalendar(editions, year, getArgentinaMonth(now))
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -71,7 +73,7 @@ export default async function CircuitoDelParquePage() {
               : "El cierre de la temporada. Hoy, la clasificación provisoria de cada categoría."
           }
           cta={finalMasterPublished ? "Ver torneo" : "Ver clasificados"}
-          href="/circuito-del-parque/final-master"
+          href={finalMaster && finalMasterPublished ? `/circuito-del-parque/especiales/${finalMaster.slug}` : "/circuito-del-parque/final-master"}
         />
         {midMaster && (
           <LandingRow

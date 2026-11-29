@@ -9,6 +9,7 @@
 // Puramente presentacional: no calcula puntaje ni resultados deportivos, solo
 // agrupa partidos ya calculados por fecha.
 
+import { getArgentinaDateKey } from "@/lib/dates/argentina"
 import { editionSundays } from "@/lib/interparque/editions"
 
 export type SeasonDateStatus = "done" | "next" | "later"
@@ -34,14 +35,15 @@ export interface SeasonEditionLike {
  * es la primera fecha que no pasó todavía; el resto queda "later".
  */
 export function buildSeasonCalendar(edition: SeasonEditionLike, now: Date = new Date()): SeasonDate[] {
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  // "Hoy" en Argentina (el servidor corre en UTC); las claves ISO se comparan como texto.
+  const today = getArgentinaDateKey(now)
 
   // Mediodía local: el `Date` solo se usa para mostrar día y mes sin corrimientos.
   const sundays = editionSundays(edition.start_date, edition.sundays_count).map((key) => {
     const [y, m, d] = key.split("-").map(Number)
     return { key, date: new Date(y, m - 1, d, 12) }
   })
-  const doneFlags = sundays.map(({ date }) => date < todayStart)
+  const doneFlags = sundays.map(({ key }) => key < today)
   const nextIndex = doneFlags.findIndex((done) => !done)
 
   return sundays.map(({ key, date }, i) => ({

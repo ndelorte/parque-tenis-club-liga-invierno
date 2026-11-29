@@ -68,27 +68,31 @@ describe("editionLastSunday", () => {
   })
 })
 
-describe("deriveEditionStatus", () => {
+describe("deriveEditionStatus (hora argentina, UTC-3)", () => {
   const edition = { start_date: "2026-09-06", sundays_count: 8 }
 
   it("próxima antes del primer domingo", () => {
-    expect(deriveEditionStatus(edition, new Date(2026, 8, 5, 23, 59))).toBe("upcoming")
+    // sábado 5/9 23:59 en Argentina
+    expect(deriveEditionStatus(edition, new Date("2026-09-06T02:59:00Z"))).toBe("upcoming")
   })
 
   it("en juego el primer domingo", () => {
-    expect(deriveEditionStatus(edition, new Date(2026, 8, 6, 0, 0))).toBe("active")
+    // domingo 6/9 00:00 en Argentina
+    expect(deriveEditionStatus(edition, new Date("2026-09-06T03:00:00Z"))).toBe("active")
   })
 
   it("en juego durante la edición", () => {
-    expect(deriveEditionStatus(edition, new Date(2026, 9, 1, 12))).toBe("active")
+    expect(deriveEditionStatus(edition, new Date("2026-10-01T15:00:00Z"))).toBe("active")
   })
 
-  it("el último domingo todavía está en juego", () => {
-    expect(deriveEditionStatus(edition, new Date(2026, 9, 25, 23, 59))).toBe("active")
+  it("el último domingo todavía está en juego, también de noche (21 h y 23:59 en Argentina)", () => {
+    // 21:00 AR del domingo 25/10 ya es lunes 26/10 en UTC
+    expect(deriveEditionStatus(edition, new Date("2026-10-26T00:00:00Z"))).toBe("active")
+    expect(deriveEditionStatus(edition, new Date("2026-10-26T02:59:00Z"))).toBe("active")
   })
 
-  it("finalizada desde el día siguiente al último domingo", () => {
-    expect(deriveEditionStatus(edition, new Date(2026, 9, 26, 0, 0))).toBe("finished")
+  it("finalizada desde el día siguiente al último domingo (00:00 en Argentina)", () => {
+    expect(deriveEditionStatus(edition, new Date("2026-10-26T03:00:00Z"))).toBe("finished")
   })
 })
 

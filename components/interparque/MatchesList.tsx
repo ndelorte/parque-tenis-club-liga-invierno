@@ -1,5 +1,6 @@
 import Link from "next/link"
 import type { InterparqueMatch, InterparquePlayerRow } from "@/lib/data/interparque"
+import { orientMatch } from "@/lib/interparque/orientMatch"
 
 interface Props {
   matches: InterparqueMatch[]
@@ -81,19 +82,20 @@ export function MatchesList({ matches, players, page, totalPages, basePath }: Pr
 }
 
 function MatchRow({ match, players }: { match: InterparqueMatch; players: InterparquePlayerRow[] }) {
-  const winnerA = match.winner_player_id === match.player_a_id
-  const scoreParts = (match.score ?? "").trim().split(/\s+/).filter(Boolean)
+  // El ganador siempre a la izquierda y el score leído desde su lado (como dice la leyenda).
+  const { left, right, score, hasWinner } = orientMatch(match)
+  const scoreParts = score.split(/\s+/).filter(Boolean)
 
   return (
     <li className="grid gap-1.5 border-[1.5px] border-border bg-card px-3.5 py-3">
       <p className="text-[12.5px] font-semibold text-muted-foreground">{dateLabel(match.match_date)}</p>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <div className="grid min-w-0 gap-0.5">
-          <span className={`truncate ${winnerA ? "font-bold text-foreground" : "text-muted-foreground"}`}>
-            {playerName(players, match.player_a_id)}
+          <span className={`truncate ${hasWinner ? "font-bold text-foreground" : "text-muted-foreground"}`}>
+            {playerName(players, left.playerId)}
           </span>
-          <span className={`font-heading text-sm font-bold tabular-nums ${winnerA ? "text-ip-ink" : "text-muted-foreground"}`}>
-            +{match.points_a} pts
+          <span className={`font-heading text-sm font-bold tabular-nums ${hasWinner ? "text-ip-ink" : "text-muted-foreground"}`}>
+            +{left.points} pts
           </span>
         </div>
         <div className="flex gap-2 border-x border-border px-2 font-heading text-lg font-bold tabular-nums">
@@ -104,12 +106,10 @@ function MatchRow({ match, players }: { match: InterparqueMatch; players: Interp
           ))}
         </div>
         <div className="grid min-w-0 justify-items-end gap-0.5 text-right">
-          <span className={`truncate ${!winnerA ? "font-bold text-foreground" : "text-muted-foreground"}`}>
-            {playerName(players, match.player_b_id)}
-          </span>
-          <span className={`font-heading text-sm font-bold tabular-nums ${!winnerA ? "text-ip-ink" : "text-muted-foreground"}`}>
-            +{match.points_b} pts
-          </span>
+          {/* max-w-full: con justify-items-end el span no ocupa el ancho de la celda y
+              `truncate` no recortaba (el nombre pisaba el score a 375 px). */}
+          <span className="max-w-full truncate text-muted-foreground">{playerName(players, right.playerId)}</span>
+          <span className="font-heading text-sm font-bold tabular-nums text-muted-foreground">+{right.points} pts</span>
         </div>
       </div>
     </li>

@@ -79,7 +79,6 @@ export function RoundsView({ tree, championLabel }: Props) {
             key={r.roundNumber}
             type="button"
             aria-pressed={i === selected}
-            aria-label={r.label}
             onClick={() => setSelected(i)}
             className="press min-h-12 flex-1 whitespace-nowrap text-[15px] font-semibold text-muted-foreground shadow-[inset_0_-2px_0_var(--color-border)] focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-pressed:text-foreground aria-pressed:shadow-[inset_0_-4px_0_var(--color-clay)]"
           >

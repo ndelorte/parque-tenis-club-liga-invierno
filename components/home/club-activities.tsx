@@ -15,7 +15,7 @@ export function ClubActivities() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <h2 className="font-heading text-[clamp(2.75rem,6vw,4.75rem)] font-extrabold uppercase leading-[0.9]">El club</h2>
 
-        <div className="mt-10 grid gap-x-6 gap-y-8 md:grid-cols-2">
+        <div className="mt-10 grid gap-x-6 gap-y-8 lg:grid-cols-2">
           {ACTIVITIES.map((act) => (
             <article key={act.id} className="flex gap-5 border-t-2 border-board pt-5 dark:border-border">
               <Image

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import Image from "next/image"
 import { PodiumBanner } from "@/components/liga/PodiumBanner"
 import { getSeasonTheme } from "@/components/liga/season-theme"
@@ -40,6 +41,15 @@ function PhotoGrid({ photos, emptyMessage }: { photos: TournamentPhoto[]; emptyM
   )
 }
 
+// En escritorio la grilla se llena por columnas de a pares (6 categorías → 3
+// columnas de 2: A arriba y B abajo). Hasta 3 categorías, una sola fila. Nunca
+// menos de 3 columnas, para que las tarjetas no cambien de ancho.
+function podiumGridStyle(count: number): CSSProperties {
+  const rows = count > 3 ? 2 : 1
+  const cols = Math.max(3, Math.ceil(count / rows))
+  return { "--podium-rows": rows, "--podium-cols": cols } as CSSProperties
+}
+
 export function ClosedSeasonView({
   tournament,
   bundles,
@@ -59,7 +69,7 @@ export function ClosedSeasonView({
         <p>Los equipos que llegaron más lejos en esta temporada.</p>
       </div>
       {bundles.length === 0 ? <p className="liga-empty">Todavía no hay categorías cargadas para esta edición.</p> : (
-        <div className="liga-podium-grid">
+        <div className="liga-podium-grid" style={podiumGridStyle(bundles.length)}>
           {bundles.map(({ category, championName, runnerUpName, thirdPlaceName, photos }) => (
             <article className="liga-podium-card" key={category.id} aria-label={category.name}>
               <PodiumBanner

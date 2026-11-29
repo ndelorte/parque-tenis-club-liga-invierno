@@ -17,6 +17,7 @@ import { isPlayedMatch } from "@/lib/final-master/draw"
 import { FINAL_MASTER_FINISHED_LOCK_MESSAGE, finalMasterStatusLabel } from "@/lib/final-master/finish"
 import { buildFinalMasterExport } from "@/lib/final-master/exportImage"
 import { ExportFinalMasterButton } from "@/components/admin/final-master/ExportFinalMasterButton"
+import { playfair } from "@/lib/fonts/playfair"
 
 export const dynamic = "force-dynamic"
 
@@ -154,6 +155,7 @@ export default async function PanelFinalMasterCategoryPage({ params }: Props) {
               year={year}
               categoryName={category.name}
               fileName={`final-master-${year}-${slug}`}
+              displayFont={playfair.style.fontFamily}
             />
           )}
           <section className="mb-8">

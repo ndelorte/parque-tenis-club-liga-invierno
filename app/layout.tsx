@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next"
-import { Barlow, Barlow_Condensed, Playfair_Display } from "next/font/google"
+import { Barlow, Barlow_Condensed } from "next/font/google"
 import "./globals.css"
 import { CLUB } from "@/lib/site"
 import { siteSocialBase } from "@/lib/seo/metadata"
 import { ThemeProvider } from "@/components/theme-provider"
 
 // Tipografía (plan-refactor-visual.md §3.3): Barlow para texto, Barlow
-// Condensed para títulos y marcadores. Playfair queda solo para Mid Master.
+// Condensed para títulos y marcadores. Playfair (solo Especiales) vive en lib/fonts/playfair.ts.
 const barlow = Barlow({
   variable: "--font-barlow",
   subsets: ["latin"],
@@ -17,12 +17,6 @@ const barlowCondensed = Barlow_Condensed({
   variable: "--font-barlow-condensed",
   subsets: ["latin"],
   weight: ["600", "700", "800"],
-})
-
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
-  subsets: ["latin"],
-  weight: ["400", "700"],
 })
 
 export const metadata: Metadata = {
@@ -58,7 +52,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${barlow.variable} ${barlowCondensed.variable} ${playfair.variable} h-full`}
+      className={`${barlow.variable} ${barlowCondensed.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="min-h-full font-sans antialiased">

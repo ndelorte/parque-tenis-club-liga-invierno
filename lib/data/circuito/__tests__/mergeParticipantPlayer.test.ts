@@ -33,39 +33,43 @@ vi.mock("../ranking", () => ({ recalculateAndPersistCircuitRanking: (id: string)
 
 import { mergeParticipantIntoExistingPlayer } from "../participants"
 
+// uuid: participants.ts valida los ids que interpola en los filtros .or() (SEC-13).
+const TYPO = "11111111-1111-4111-8111-111111111111"
+const REAL = "22222222-2222-4222-8222-222222222222"
+
 beforeEach(() => {
   merge.mockClear()
   recalc.mockClear()
-  db.players = [{ id: "typo" }, { id: "real" }, { id: "p3" }]
+  db.players = [{ id: TYPO }, { id: REAL }, { id: "p3" }]
   db.circuito_participants = [
-    { id: "x", category_id: "c1", player_id: "typo", player_2_id: null },
+    { id: "x", category_id: "c1", player_id: TYPO, player_2_id: null },
     { id: "y", category_id: "c1", player_id: "p3", player_2_id: null },
-    { id: "z", category_id: "c0", player_id: "typo", player_2_id: null }, // mes anterior
+    { id: "z", category_id: "c0", player_id: TYPO, player_2_id: null }, // mes anterior
   ]
 })
 
 describe("mergeParticipantIntoExistingPlayer", () => {
   it("unifica la ficha mal escrita con la existente y recalcula el ranking de sus categorías", async () => {
-    await mergeParticipantIntoExistingPlayer("x", 0, "real")
-    expect(merge).toHaveBeenCalledWith(expect.anything(), "real", "typo")
+    await mergeParticipantIntoExistingPlayer("x", 0, REAL)
+    expect(merge).toHaveBeenCalledWith(expect.anything(), REAL, TYPO)
     expect(recalc.mock.calls.map((c) => c[0]).sort()).toEqual(["c0", "c1"])
   })
 
   it("dobles: usa el jugador del lugar indicado", async () => {
-    db.circuito_participants = [{ id: "d", category_id: "c1", player_id: "p3", player_2_id: "typo" }]
-    await mergeParticipantIntoExistingPlayer("d", 1, "real")
-    expect(merge).toHaveBeenCalledWith(expect.anything(), "real", "typo")
+    db.circuito_participants = [{ id: "d", category_id: "c1", player_id: "p3", player_2_id: TYPO }]
+    await mergeParticipantIntoExistingPlayer("d", 1, REAL)
+    expect(merge).toHaveBeenCalledWith(expect.anything(), REAL, TYPO)
   })
 
   it("si la jugadora existente ya está en la categoría, no hace nada", async () => {
-    db.circuito_participants.push({ id: "w", category_id: "c1", player_id: "real", player_2_id: null })
-    await expect(mergeParticipantIntoExistingPlayer("x", 0, "real")).rejects.toThrow(/ya está inscripta/)
+    db.circuito_participants.push({ id: "w", category_id: "c1", player_id: REAL, player_2_id: null })
+    await expect(mergeParticipantIntoExistingPlayer("x", 0, REAL)).rejects.toThrow(/ya está inscripta/)
     expect(merge).not.toHaveBeenCalled()
   })
 
   it("rechaza jugadora inexistente o la misma ficha", async () => {
     await expect(mergeParticipantIntoExistingPlayer("x", 0, "nadie")).rejects.toThrow(/No se encontró/)
-    await expect(mergeParticipantIntoExistingPlayer("x", 0, "typo")).rejects.toThrow(/Ya es esa/)
+    await expect(mergeParticipantIntoExistingPlayer("x", 0, TYPO)).rejects.toThrow(/Ya es esa/)
     expect(merge).not.toHaveBeenCalled()
   })
 })
