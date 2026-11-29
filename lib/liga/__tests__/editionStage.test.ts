@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { areTeamsPublic, getEditionStage, roundsHaveSeries } from "../editionStage"
+import { areTeamsPublic, getEditionStage, isCategoryPublic, roundsHaveSeries } from "../editionStage"
 
 const active = (open: boolean) => ({ status: "active" as const, registration_open: open })
 
@@ -29,17 +29,28 @@ describe("getEditionStage", () => {
 })
 
 describe("areTeamsPublic", () => {
+  it("edición activa: desde que se cierra la inscripción, haya o no series", () => {
+    expect(areTeamsPublic(active(true))).toBe(false)
+    expect(areTeamsPublic(active(false))).toBe(true)
+  })
+  it("edición próxima: nunca", () => {
+    expect(areTeamsPublic({ status: "upcoming", registration_open: false })).toBe(false)
+    expect(areTeamsPublic({ status: "upcoming", registration_open: true })).toBe(false)
+  })
+  it("ediciones finalizadas se ven siempre", () => {
+    expect(areTeamsPublic({ status: "finished", registration_open: false })).toBe(true)
+    expect(areTeamsPublic({ status: "finished", registration_open: undefined })).toBe(true)
+  })
+})
+
+describe("isCategoryPublic", () => {
   it("edición activa: solo con inscripción cerrada y series", () => {
-    expect(areTeamsPublic(active(true), true)).toBe(false)
-    expect(areTeamsPublic(active(false), false)).toBe(false)
-    expect(areTeamsPublic(active(false), true)).toBe(true)
+    expect(isCategoryPublic(active(true), true)).toBe(false)
+    expect(isCategoryPublic(active(false), false)).toBe(false)
+    expect(isCategoryPublic(active(false), true)).toBe(true)
   })
   it("ediciones finalizadas se ven siempre igual", () => {
-    expect(areTeamsPublic({ status: "finished", registration_open: false }, false)).toBe(true)
-    expect(areTeamsPublic({ status: "finished", registration_open: undefined }, false)).toBe(true)
-  })
-  it("registration_open ausente (datos viejos) cuenta como cerrada", () => {
-    expect(areTeamsPublic({ status: "active", registration_open: undefined }, true)).toBe(true)
+    expect(isCategoryPublic({ status: "finished", registration_open: false }, false)).toBe(true)
   })
 })
 

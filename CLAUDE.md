@@ -158,10 +158,10 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 |------|-------------|
 | `/` | Home institucional |
 | `/ligas-invierno-verano` | Selector de ediciones (Invierno/Verano, pasada/activa/próxima) |
-| `/ligas-invierno-verano/[season]` | Vista de una edición según su status y etapa (`lib/liga/editionStage.ts`): inscripción abierta → formulario embebido + resumen del reglamento; cerrada sin series → "estamos armando los cuadros"; con series → vista activa. Ediciones finalizadas, sin cambios |
+| `/ligas-invierno-verano/[season]` | Vista de una edición según su status y etapa (`lib/liga/editionStage.ts`): inscripción abierta → formulario embebido + resumen del reglamento; cerrada sin series → "estamos armando los cuadros" más la lista de equipos inscriptos por categoría, con link a la página de cada equipo (desde que se destilda la inscripción; la fecha de cierre sola cierra el formulario pero no publica nada); con series → vista activa. Ediciones finalizadas, sin cambios |
 | `/ligas-invierno-verano/[season]/categorias/[slug]` | Tabla, fixture y equipos de categoría en esa edición |
 | `/ligas-invierno-verano/[season]/equipos/[catSlug]/[teamSlug]` | Página de equipo con historial en esa edición y bloque "Palmarés en la Liga" (fichas de medallas de podios anteriores). En listados, fixture, cuadros, resultados y tabla, el nombre del equipo lleva solo el logo de cada medalla, que abre la ficha al pasar el mouse, tocar o enfocar |
-| `/ligas-invierno-verano/[season]/inscripcion` | Acceso directo al mismo formulario de inscripción (si está cerrada: "La inscripción está cerrada"). Categoría y equipo de una edición en curso dan 404 hasta cerrar la inscripción y cargar series |
+| `/ligas-invierno-verano/[season]/inscripcion` | Acceso directo al mismo formulario de inscripción (si está cerrada: "La inscripción está cerrada"). La categoría de una edición en curso da 404 hasta cerrar la inscripción y cargar series; la página de equipo se ve desde que se cierra la inscripción |
 | `/ligas-invierno-verano/reglamento` | Reglamento resumido |
 | `/interparque` | Selector de ediciones de Interparque (estado, fechas, campeones) |
 | `/interparque/[edicion]` | Una edición (número: `/interparque/1`): fechas, reglas, tabla y partidos jugados |

@@ -7,7 +7,8 @@ import { LigaReglamento } from "@/components/liga/liga-reglamento"
 import { SponsorsBanner } from "@/components/liga/sponsors-banner"
 import { WhatsappFab } from "@/components/whatsapp-fab"
 import { RegistrationSection } from "@/components/liga/RegistrationSection"
-import { getEditionStage, areTeamsPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
+import { getEditionStage, areTeamsPublic, isCategoryPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
+import { RegisteredTeams } from "@/components/liga/RegisteredTeams"
 import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
 import { ClosedSeasonView } from "@/components/liga/ClosedSeasonView"
 import { ComingSoonView } from "@/components/liga/ComingSoonView"
@@ -155,16 +156,32 @@ export default async function SeasonPage({ params, searchParams }: Props) {
 
   const stage = getEditionStage(tournament, bundles.some((b) => roundsHaveSeries(b.rounds)), registration.open)
 
-  // Cuadros sin sortear: nada de tablas vacías ni equipos.
+  // Cuadros sin sortear: nada de tablas vacías. Los equipos inscriptos se
+  // listan recién cuando el organizador destilda la inscripción.
   if (stage === "drawing") {
+    const showTeams = areTeamsPublic(tournament)
     return (
       <main className="min-h-dvh bg-background" data-identity={theme.identity}>
         <SectionHero tournament={tournament} />
         <div className="liga-container liga-registration-page" data-identity={theme.identity}>
           <section role="status" aria-labelledby="liga-drawing-title" className="liga-registration-closed">
             <h2 id="liga-drawing-title" className="liga-registration-closed-title">Inscripción cerrada — estamos armando los cuadros</h2>
-            <p>Cuando estén sorteados, vas a encontrar acá las categorías, los equipos, la tabla y el fixture.</p>
+            <p>
+              {showTeams
+                ? "Cuando estén sorteados, vas a encontrar acá la tabla y el fixture de cada categoría."
+                : "Cuando estén sorteados, vas a encontrar acá las categorías, los equipos, la tabla y el fixture."}
+            </p>
           </section>
+          {showTeams && (
+            <RegisteredTeams
+              seasonSlug={tournament.slug}
+              groups={bundles.map((b) => ({
+                categoryName: b.category.name,
+                categorySlug: b.category.slug,
+                teams: b.teams.map((t) => ({ name: t.name, slug: t.slug })),
+              }))}
+            />
+          )}
         </div>
         <LigaReglamento />
         <WhatsappFab />
@@ -174,8 +191,21 @@ export default async function SeasonPage({ params, searchParams }: Props) {
 
   // Una categoría sin series todavía no muestra sus equipos.
   const visibleBundles = bundles.map((b) =>
-    areTeamsPublic(tournament, roundsHaveSeries(b.rounds)) ? b : { ...b, standings: [], teams: [], bracket: null, playoffSeries: [] },
+    isCategoryPublic(tournament, roundsHaveSeries(b.rounds)) ? b : { ...b, standings: [], teams: [], bracket: null, playoffSeries: [] },
   )
+
+  // Categorías todavía sin fixture dentro de una edición ya en juego: sus
+  // equipos se siguen viendo como lista de inscriptos, debajo del tablero.
+  const pendingGroups = areTeamsPublic(tournament)
+    ? bundles
+        .filter((b) => !roundsHaveSeries(b.rounds))
+        .map((b) => ({
+          categoryName: b.category.name,
+          categorySlug: b.category.slug,
+          teams: b.teams.map((t) => ({ name: t.name, slug: t.slug })),
+        }))
+    : []
+  const hasPendingTeams = pendingGroups.some((g) => g.teams.length > 0)
 
   // Una sola consulta para las medallas de todos los equipos de la edición.
   const medals = await getMedalsForTeams(
@@ -190,6 +220,11 @@ export default async function SeasonPage({ params, searchParams }: Props) {
     <main className="min-h-dvh bg-background" data-identity={theme.identity}>
       <SectionHero tournament={tournament} />
       <LigaBoard bundles={visibleBundles} initialCategory={categoria} seasonSlug={tournament.slug} season={theme.season} />
+      {hasPendingTeams && (
+        <div className="liga-container liga-registration-page" data-identity={theme.identity}>
+          <RegisteredTeams seasonSlug={tournament.slug} groups={pendingGroups} title="Categorías todavía sin fixture" />
+        </div>
+      )}
       <LigaReglamento />
       <SponsorsBanner sponsors={sponsors} />
       <WhatsappFab />

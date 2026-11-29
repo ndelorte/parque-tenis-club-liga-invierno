@@ -99,6 +99,8 @@ export async function updateRegistrationSettings(input: z.input<typeof settingsS
 
   revalidatePath("/panel-liga")
   revalidatePath("/ligas-invierno-verano", "layout")
+  // El tablero "En juego" de la home también depende de la etapa de la edición.
+  revalidatePath("/")
   return { success: true }
 }
 

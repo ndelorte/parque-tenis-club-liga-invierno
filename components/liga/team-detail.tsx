@@ -28,7 +28,7 @@ export function TeamDetailView({ team }: { team: TeamDetail }) {
   return <main data-identity={season === "neutro" ? undefined : `liga-${season}`} className="min-h-screen bg-background">
     <header className="liga-team-header" data-identity={season === "neutro" ? undefined : `liga-${season}`}>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <Link href={categoryHref(team.seasonSlug, team.categorySlug)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"><ArrowLeft aria-hidden="true" className="size-4" /> {team.categoryLabel}</Link>
+        <Link href={team.back?.href ?? categoryHref(team.seasonSlug, team.categorySlug)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"><ArrowLeft aria-hidden="true" className="size-4" /> {team.back?.label ?? team.categoryLabel}</Link>
         <p className="liga-team-kicker mt-5 text-xs font-bold uppercase tracking-[0.2em]">Temporada de {season === "neutro" ? "Liga" : season} · Equipo</p>
         <h1 className="mt-1 font-heading text-4xl font-extrabold text-balance text-foreground sm:text-6xl">{team.name}</h1>
         <p className="mt-3 inline-flex items-center gap-2 text-sm text-muted-foreground"><Crown aria-hidden="true" className="size-4 text-primary" /> Capitán: <strong className="text-foreground">{team.captain}</strong></p>

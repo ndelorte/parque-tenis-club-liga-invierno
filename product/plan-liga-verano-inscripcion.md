@@ -83,6 +83,10 @@
   no se cumpla.
   *Decisión (06/11/2026):* el ocultamiento es solo en las páginas. No se restringe por RLS la lectura
   pública de `teams` y `team_players` antes del sorteo; el organizador lo aceptó así.
+  *Decisión (29/11/2026):* al cerrar la inscripción (flag destildado) la página de la edición lista
+  los equipos inscriptos por categoría y cada equipo enlaza a su página (plantel y palmarés, nunca DNI
+  ni teléfono), aunque todavía no haya series. La página de la categoría (tabla y fixture) sigue
+  requiriendo series cargadas. Ver `areTeamsPublic` e `isCategoryPublic` en `lib/liga/editionStage.ts`.
 - La ruta `/ligas-invierno-verano/[season]/inscripcion` también existe como acceso directo y muestra el
   mismo formulario. Si la inscripción está cerrada o ya pasó la fecha de cierre, muestra
   "La inscripción está cerrada".
