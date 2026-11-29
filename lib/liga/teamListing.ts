@@ -30,7 +30,8 @@ export function initials(name: string): string {
 
 // El capitán va primero y aparte; el resto, en orden alfabético.
 export function splitRoster(roster: string[], captain: string): { captain: string | null; players: string[] } {
-  const index = roster.indexOf(captain)
+  // "—" es el relleno de un capitán (o jugador) sin nombre: no se destaca.
+  const index = captain.trim() === "" || captain === "—" ? -1 : roster.indexOf(captain)
   const players = roster.filter((_, i) => i !== index).sort((a, b) => a.localeCompare(b, "es"))
   return { captain: index >= 0 ? roster[index] : null, players }
 }

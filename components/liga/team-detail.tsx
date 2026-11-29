@@ -66,7 +66,7 @@ export function TeamDetailView({ team }: { team: TeamDetail }) {
         <aside>
           <section aria-labelledby="buena-fe-titulo" className="overflow-hidden rounded-lg border-[1.5px] border-border bg-card shadow-[0_1px_2px_rgb(19_36_26/0.06),0_6px_16px_rgb(19_36_26/0.06)]">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b-4 border-section-accent bg-board px-4 py-3.5 text-board-foreground">
-              <h2 id="buena-fe-titulo" className="whitespace-nowrap font-heading text-2xl font-extrabold uppercase leading-none">Lista de buena fe</h2>
+              <h2 id="buena-fe-titulo" className="max-w-full shrink-0 font-heading text-2xl font-extrabold uppercase leading-none">Lista de buena fe</h2>
               <span className="shrink-0 rounded-full bg-board-foreground/15 px-2.5 py-0.5 text-[13px] font-semibold tabular-nums">
                 {team.roster.length} {team.roster.length === 1 ? "jugador" : "jugadores"}
               </span>

@@ -46,6 +46,9 @@ describe("splitRoster", () => {
   it("sin capitán en la lista, todos quedan como jugadores", () => {
     expect(splitRoster(["B", "A"], "—")).toEqual({ captain: null, players: ["A", "B"] })
   })
+  it("un capitán sin nombre (\"—\") no se destaca aunque haya un jugador sin nombre", () => {
+    expect(splitRoster(["—", "Ana"], "—")).toEqual({ captain: null, players: ["—", "Ana"] })
+  })
   it("un homónimo del capitán no se pierde", () => {
     expect(splitRoster(["Ana", "Ana"], "Ana")).toEqual({ captain: "Ana", players: ["Ana"] })
   })
