@@ -11,7 +11,16 @@ export interface RegisteredTeamsGroup {
   teams: { name: string; slug: string }[]
 }
 
-export function RegisteredTeams({ seasonSlug, groups }: { seasonSlug: string; groups: RegisteredTeamsGroup[] }) {
+export function RegisteredTeams({
+  seasonSlug,
+  groups,
+  title = "Equipos inscriptos",
+}: {
+  seasonSlug: string
+  groups: RegisteredTeamsGroup[]
+  // Con la edición ya en juego se usa para las categorías que todavía no tienen fixture.
+  title?: string
+}) {
   const withTeams = groups.filter((g) => g.teams.length > 0)
   if (withTeams.length === 0) return null
   const total = withTeams.reduce((sum, g) => sum + g.teams.length, 0)
@@ -19,7 +28,7 @@ export function RegisteredTeams({ seasonSlug, groups }: { seasonSlug: string; gr
   return (
     <section aria-labelledby="liga-inscriptos-title" className="grid gap-5">
       <div className="grid gap-1">
-        <h2 id="liga-inscriptos-title">Equipos inscriptos</h2>
+        <h2 id="liga-inscriptos-title">{title}</h2>
         <p className="text-sm text-muted-foreground">
           {total} {total === 1 ? "equipo" : "equipos"} en {withTeams.length}{" "}
           {withTeams.length === 1 ? "categoría" : "categorías"}. Tocá un equipo para ver su plantel.
@@ -32,7 +41,7 @@ export function RegisteredTeams({ seasonSlug, groups }: { seasonSlug: string; gr
               id={`inscriptos-${group.categorySlug}`}
               className="flex items-baseline justify-between gap-3 border-b-2 border-border pb-2 font-heading text-xl font-bold uppercase text-foreground"
             >
-              {group.categoryName}
+              {group.categoryName}{" "}
               <span className="text-sm font-semibold normal-case tabular-nums text-muted-foreground">
                 {group.teams.length} {group.teams.length === 1 ? "equipo" : "equipos"}
               </span>

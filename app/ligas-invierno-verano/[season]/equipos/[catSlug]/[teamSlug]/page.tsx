@@ -29,6 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { season, catSlug, teamSlug } = await params
   const tournament = await getTournamentBySlug(season)
   if (!tournament) return {}
+  // Sin el nombre del equipo en el <title> mientras la página no es pública.
+  if (!areTeamsPublic(tournament)) return {}
   const category = await getCategoryBySlugForTournament(tournament.id, catSlug)
   if (!category) return {}
   const team = await getTeamBySlugAndCategory(teamSlug, category.id)

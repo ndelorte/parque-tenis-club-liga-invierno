@@ -194,6 +194,19 @@ export default async function SeasonPage({ params, searchParams }: Props) {
     isCategoryPublic(tournament, roundsHaveSeries(b.rounds)) ? b : { ...b, standings: [], teams: [], bracket: null, playoffSeries: [] },
   )
 
+  // Categorías todavía sin fixture dentro de una edición ya en juego: sus
+  // equipos se siguen viendo como lista de inscriptos, debajo del tablero.
+  const pendingGroups = areTeamsPublic(tournament)
+    ? bundles
+        .filter((b) => !roundsHaveSeries(b.rounds))
+        .map((b) => ({
+          categoryName: b.category.name,
+          categorySlug: b.category.slug,
+          teams: b.teams.map((t) => ({ name: t.name, slug: t.slug })),
+        }))
+    : []
+  const hasPendingTeams = pendingGroups.some((g) => g.teams.length > 0)
+
   // Una sola consulta para las medallas de todos los equipos de la edición.
   const medals = await getMedalsForTeams(
     visibleBundles.flatMap((b) => [
@@ -207,6 +220,11 @@ export default async function SeasonPage({ params, searchParams }: Props) {
     <main className="min-h-dvh bg-background" data-identity={theme.identity}>
       <SectionHero tournament={tournament} />
       <LigaBoard bundles={visibleBundles} initialCategory={categoria} seasonSlug={tournament.slug} season={theme.season} />
+      {hasPendingTeams && (
+        <div className="liga-container liga-registration-page" data-identity={theme.identity}>
+          <RegisteredTeams seasonSlug={tournament.slug} groups={pendingGroups} title="Categorías todavía sin fixture" />
+        </div>
+      )}
       <LigaReglamento />
       <SponsorsBanner sponsors={sponsors} />
       <WhatsappFab />
