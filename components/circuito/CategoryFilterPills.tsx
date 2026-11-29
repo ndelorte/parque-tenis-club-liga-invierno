@@ -89,7 +89,7 @@ function CategoryRow({
                   // sobre bg-mm-bg, casi idéntico a --color-mm-border (contraste ~1.4:1);
                   // border-strong llega a ~3:1, mínimo para el borde de un control (WCAG 1.4.11).
                   "rounded-sm border-mm-border-strong text-mm-text focus-visible:outline-mm-gold-light aria-[current=page]:border-mm-gold aria-[current=page]:bg-mm-gold-wash aria-[current=page]:font-bold aria-[current=page]:text-mm-gold-light"
-                : "rounded border-input text-foreground focus-visible:outline-ring aria-[current=page]:border-court-net aria-[current=page]:bg-court-net aria-[current=page]:text-board-foreground",
+                : "rounded border-border-strong text-foreground focus-visible:outline-ring aria-[current=page]:border-court-net aria-[current=page]:bg-court-net aria-[current=page]:text-board-foreground",
             )}
           >
             {c.name}

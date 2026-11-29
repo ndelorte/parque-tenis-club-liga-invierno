@@ -3,9 +3,11 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
 import { findSimilarPlayers, SimilarPlayersError } from "@/lib/players/similarNames"
 import { mergePlayers } from "@/lib/players/mergePlayers"
+import { fetchActivePlayers } from "@/lib/players/fetchActivePlayers"
 import { recalculateAndPersistCircuitRanking } from "./ranking"
 import { assertBracketResettable, regenerateCircuitoBracket } from "./bracket"
 import { pairDisplayName } from "@/lib/circuito/pairDisplayName"
+import { assertUuids } from "@/lib/uuid"
 import type { CircuitoParticipantRow } from "./types"
 
 type PlayerRow = Database["public"]["Tables"]["players"]["Row"]
@@ -43,9 +45,9 @@ export async function createPlayerByName(fullName: string, force = false): Promi
   // se pregunta antes de crear una ficha repetida (partiría los puntos del
   // ranking de la misma persona en dos).
   if (!force) {
-    const { data: all } = await supabase.from("players").select("id, display_name").eq("active", true)
+    const all = await fetchActivePlayers(supabase)
     const similar = findSimilarPlayers(
-      (all ?? []).map((p) => ({ id: p.id, displayName: p.display_name })),
+      all.map((p) => ({ id: p.id, displayName: p.display_name })),
       displayName,
     )
     if (similar.length > 0) {
@@ -217,8 +219,8 @@ export async function renameCircuitoParticipant(participantId: string, names: st
     throw new Error("Completá el nombre de todos los jugadores.")
   }
 
-  const { data: allPlayers } = await supabase.from("players").select("id, display_name").eq("active", true)
-  const everyone = (allPlayers ?? []).map((p) => ({ id: p.id, displayName: p.display_name }))
+  const allPlayers = await fetchActivePlayers(supabase)
+  const everyone = allPlayers.map((p) => ({ id: p.id, displayName: p.display_name }))
 
   if (!force) {
     // Un nombre igual o parecido al de OTRO jugador: se pregunta antes de guardar.
@@ -242,6 +244,7 @@ export async function renameCircuitoParticipant(participantId: string, names: st
 
   // Recalcula el nombre de toda inscripción (de cualquier torneo) que incluya
   // a estos jugadores.
+  assertUuids("renameCircuitoParticipant", ...playerIds) // se interpolan en el filtro .or()
   const idList = playerIds.join(",")
   const { data: affected, error: affectedError } = await supabase
     .from("circuito_participants")
@@ -300,6 +303,7 @@ export async function mergeParticipantIntoExistingPlayer(
   }
 
   // Categorías donde figura la ficha repetida: su ranking cambia de dueña.
+  assertUuids("mergeParticipantIntoExistingPlayer", dropId) // se interpola en el filtro .or()
   const { data: affected } = await supabase
     .from("circuito_participants")
     .select("category_id")

@@ -25,13 +25,24 @@ export function RankingByTournamentTable({ ranking, categoryLabel, highlightTop 
   }
 
   return (
-    <div className="overflow-x-auto">
+    <>
+      {/* UX-07: el texto va fuera de la región con scroll (como caption se
+          cortaba a 375 px: "…arriba de la línea, clas"). */}
+      <p className="pb-3 text-sm text-muted-foreground">
+        {categoryLabel}
+        {highlightTop !== undefined &&
+          `. Los ${highlightTop} primeros, arriba de la línea, clasifican al Final Master.`}
+      </p>
+      {/* La región con scroll horizontal es enfocable y tiene nombre (axe
+          scrollable-region-focusable): con teclado se puede desplazar. */}
+      <div
+        role="region"
+        aria-label={`Ranking de ${categoryLabel}`}
+        tabIndex={0}
+        className="overflow-x-auto focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
       <table className="w-full border-collapse border-[1.5px] border-draw-line bg-card text-sm">
-        <caption className="caption-top pb-3 text-left text-sm text-muted-foreground">
-          {categoryLabel}
-          {highlightTop !== undefined &&
-            `. Los ${highlightTop} primeros, arriba de la línea, clasifican al Final Master.`}
-        </caption>
+        <caption className="sr-only">Ranking anual de {categoryLabel}, puntos por torneo</caption>
         <thead>
           <tr className="border-b-2 border-draw-line text-xs font-semibold text-muted-foreground">
             <th scope="col" className="px-2 py-2.5 text-left">
@@ -52,7 +63,7 @@ export function RankingByTournamentTable({ ranking, categoryLabel, highlightTop 
                 }`}
               >
                 {monthAbbr(t.month)}
-                <span className="block text-[11px] font-normal">{t.name}</span>
+                <span className="block text-xs font-normal">{t.name}</span>
               </th>
             ))}
           </tr>
@@ -82,6 +93,7 @@ export function RankingByTournamentTable({ ranking, categoryLabel, highlightTop 
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   )
 }

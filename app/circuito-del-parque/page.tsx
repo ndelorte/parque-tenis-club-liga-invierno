@@ -71,7 +71,7 @@ export default async function CircuitoDelParquePage() {
               : "El cierre de la temporada. Hoy, la clasificación provisoria de cada categoría."
           }
           cta={finalMasterPublished ? "Ver torneo" : "Ver clasificados"}
-          href="/circuito-del-parque/final-master"
+          href={finalMaster && finalMasterPublished ? `/circuito-del-parque/especiales/${finalMaster.slug}` : "/circuito-del-parque/final-master"}
         />
         {midMaster && (
           <LandingRow

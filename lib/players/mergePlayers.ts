@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { pairName } from "@/lib/final-master/partner"
 import { mergeRankingPoints } from "@/lib/data/circuito/ranking"
+import { assertUuids } from "@/lib/uuid"
 
 // Cliente de servicio, tipado o no (lo usan la app y los scripts).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,6 +32,7 @@ async function must<T>(op: PromiseLike<{ data: T | null; error: { message: strin
 // puede volver a correr si algo falla a mitad).
 export async function mergePlayers(db: Db, keepId: string, dropId: string, finalName?: string): Promise<MergeSummary> {
   if (keepId === dropId) throw new Error("No se puede unificar un jugador consigo mismo.")
+  assertUuids("mergePlayers", keepId, dropId) // se interpolan en filtros .or()
   const summary: MergeSummary = { keepId, dropId, circuitoParticipants: 0, rankingRows: 0, teamPlayers: 0, courtMatches: 0, finalMasterParticipants: 0 }
 
   // Final Master: índices únicos (category_id, player_id) y (category_id, player_2_id). Si

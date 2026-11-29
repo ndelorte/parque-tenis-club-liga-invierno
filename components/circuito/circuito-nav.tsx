@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation"
 interface CircuitoNavProps {
   year: number
   midMasterSlug: string | null
+  // Slug del Final Master ya publicado: enlaza directo y evita la redirección 307.
+  finalMasterSlug: string | null
 }
 
 interface NavLink {
@@ -15,7 +17,7 @@ interface NavLink {
   current: boolean
 }
 
-export function CircuitoNav({ year, midMasterSlug }: CircuitoNavProps) {
+export function CircuitoNav({ year, midMasterSlug, finalMasterSlug }: CircuitoNavProps) {
   const pathname = usePathname()
 
   // Mid Master / Final Master especiales tienen identidad propia, siempre
@@ -35,7 +37,7 @@ export function CircuitoNav({ year, midMasterSlug }: CircuitoNavProps) {
     },
     {
       label: "Final Master",
-      href: "/circuito-del-parque/final-master",
+      href: finalMasterSlug ? `/circuito-del-parque/especiales/${finalMasterSlug}` : "/circuito-del-parque/final-master",
       current: pathname.startsWith("/circuito-del-parque/final-master"),
     },
   ]
