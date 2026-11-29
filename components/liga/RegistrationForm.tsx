@@ -1,13 +1,31 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { Controller, useFieldArray, useForm } from "react-hook-form"
+import { useMemo, useState, type ComponentProps, type ComponentType, type ReactNode } from "react"
+import { Controller, useFieldArray, useForm, useWatch, type Control } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { submitLigaRegistration, type SubmitRegistrationResult } from "@/app/actions/liga-registration-public"
 import { BIRTH_DATE_MIN, buildRegistrationSchema, LIMITS, type RegistrationInput } from "@/lib/liga/registration/schema"
+import { findRepeatedPlayers, type PlayerFill, type PlayerFormRow } from "@/lib/liga/registration/playerLookup"
+
+// Autocompletado opcional de cada jugador (solo la carga manual del panel). El
+// formulario no sabe de dónde salen los datos: el panel le pasa un componente
+// que reemplaza el <Input> de nombre, apellido y DNI. Así el formulario
+// público no importa la búsqueda (que trae DNI y fecha de nacimiento) y no
+// la incluye en su bundle.
+export interface PlayerInputSlotProps {
+  field: "firstName" | "lastName" | "dni"
+  // Todo lo que llevaría el <Input> común (id, register, aria-*, clases).
+  inputProps: ComponentProps<"input">
+  // Valores actuales de la fila de este jugador.
+  getRow: () => PlayerFormRow
+  // Completa la fila con los datos de un jugador de la base.
+  onFill: (fill: PlayerFill, playerId: string) => void
+  // El organizador tocó a mano nombre, apellido o DNI: ya no es "el de la base".
+  onEdited: () => void
+}
 
 interface Props {
   seasonSlug: string
@@ -19,6 +37,9 @@ interface Props {
   submit?: (values: RegistrationInput) => Promise<SubmitRegistrationResult>
   onSent?: (teamName: string) => void
   buttonClassName?: string
+  // Autocompletado de jugadores (ver PlayerInputSlotProps). Sin esto el
+  // formulario se comporta exactamente igual que el público.
+  playerInput?: ComponentType<PlayerInputSlotProps>
 }
 
 const field = "min-h-11 text-base"
@@ -33,7 +54,29 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   )
 }
 
-export function RegistrationForm({ seasonSlug, categories, min, max, submit, onSent, buttonClassName }: Props) {
+// Aviso de jugador repetido dentro de la inscripción (solo con autocompletado).
+function RepeatedNotice({
+  control,
+  index,
+  fieldIds,
+  picked,
+}: {
+  control: Control<RegistrationInput>
+  index: number
+  fieldIds: string[]
+  picked: Record<string, string>
+}) {
+  const rows = useWatch({ control, name: "players" })
+  const repeated = findRepeatedPlayers((rows ?? []).map((row, i) => ({ dni: row?.dni ?? "", playerId: picked[fieldIds[i]] ?? null })))[index]
+  if (repeated === null || repeated === undefined) return null
+  return (
+    <p role="status" className="rounded-lg border-l-4 border-loss bg-loss-soft px-3 py-2 text-sm font-semibold">
+      Este jugador ya está cargado como Jugador {repeated + 1} en esta inscripción. No puede estar dos veces: revisá los datos.
+    </p>
+  )
+}
+
+export function RegistrationForm({ seasonSlug, categories, min, max, submit, onSent, buttonClassName, playerInput: PlayerInput }: Props) {
   const schema = useMemo(() => buildRegistrationSchema({ min, max }), [min, max])
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [sentTeam, setSentTeam] = useState<string | null>(null)
@@ -44,6 +87,8 @@ export function RegistrationForm({ seasonSlug, categories, min, max, submit, onS
     handleSubmit,
     setError,
     reset,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<RegistrationInput>({
     resolver: zodResolver(schema),
@@ -58,6 +103,43 @@ export function RegistrationForm({ seasonSlug, categories, min, max, submit, onS
     },
   })
   const { fields, append, remove } = useFieldArray({ control, name: "players" })
+  // Jugador de la base elegido en cada fila (por id de la fila), solo con autocompletado.
+  const [picked, setPicked] = useState<Record<string, string>>({})
+
+  function fillPlayer(index: number, rowId: string, fill: PlayerFill, playerId: string) {
+    const options = { shouldDirty: true, shouldValidate: true }
+    setValue(`players.${index}.firstName`, fill.firstName, options)
+    setValue(`players.${index}.lastName`, fill.lastName, options)
+    setValue(`players.${index}.dni`, fill.dni, options)
+    setValue(`players.${index}.birthDate`, fill.birthDate, options)
+    setPicked((current) => ({ ...current, [rowId]: playerId }))
+  }
+
+  function forgetPicked(rowId: string) {
+    setPicked((current) => {
+      if (!(rowId in current)) return current
+      const next = { ...current }
+      delete next[rowId]
+      return next
+    })
+  }
+
+  // El <Input> común o, con autocompletado, el que pone el panel.
+  function playerField(index: number, rowId: string, name: "firstName" | "lastName" | "dni", inputProps: ComponentProps<"input">): ReactNode {
+    if (!PlayerInput) return <Input {...inputProps} />
+    return (
+      <PlayerInput
+        field={name}
+        inputProps={inputProps}
+        getRow={() => {
+          const row = getValues(`players.${index}`)
+          return { firstName: row?.firstName ?? "", lastName: row?.lastName ?? "", dni: row?.dni ?? "", birthDate: row?.birthDate ?? "" }
+        }}
+        onFill={(fill, playerId) => fillPlayer(index, rowId, fill, playerId)}
+        onEdited={() => forgetPicked(rowId)}
+      />
+    )
+  }
 
   async function onSubmit(values: RegistrationInput) {
     setSubmitError(null)
@@ -163,42 +245,42 @@ export function RegistrationForm({ seasonSlug, categories, min, max, submit, onS
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="grid gap-1.5">
                     <Label htmlFor={`reg-p${index}-first`}>Nombre</Label>
-                    <Input
-                      id={`reg-p${index}-first`}
-                      autoComplete="off"
-                      maxLength={LIMITS.personName}
-                      className={field}
-                      aria-invalid={!!e?.firstName}
-                      aria-describedby={e?.firstName ? `reg-p${index}-first-error` : undefined}
-                      {...register(`players.${index}.firstName`)}
-                    />
+                    {playerField(index, item.id, "firstName", {
+                      id: `reg-p${index}-first`,
+                      autoComplete: "off",
+                      maxLength: LIMITS.personName,
+                      className: field,
+                      "aria-invalid": !!e?.firstName,
+                      "aria-describedby": e?.firstName ? `reg-p${index}-first-error` : undefined,
+                      ...register(`players.${index}.firstName`),
+                    })}
                     <FieldError id={`reg-p${index}-first-error`} message={e?.firstName?.message} />
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor={`reg-p${index}-last`}>Apellido</Label>
-                    <Input
-                      id={`reg-p${index}-last`}
-                      autoComplete="off"
-                      maxLength={LIMITS.personName}
-                      className={field}
-                      aria-invalid={!!e?.lastName}
-                      aria-describedby={e?.lastName ? `reg-p${index}-last-error` : undefined}
-                      {...register(`players.${index}.lastName`)}
-                    />
+                    {playerField(index, item.id, "lastName", {
+                      id: `reg-p${index}-last`,
+                      autoComplete: "off",
+                      maxLength: LIMITS.personName,
+                      className: field,
+                      "aria-invalid": !!e?.lastName,
+                      "aria-describedby": e?.lastName ? `reg-p${index}-last-error` : undefined,
+                      ...register(`players.${index}.lastName`),
+                    })}
                     <FieldError id={`reg-p${index}-last-error`} message={e?.lastName?.message} />
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor={`reg-p${index}-dni`}>DNI</Label>
-                    <Input
-                      id={`reg-p${index}-dni`}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={12}
-                      className={field}
-                      aria-invalid={!!e?.dni}
-                      aria-describedby={e?.dni ? `reg-p${index}-dni-error` : undefined}
-                      {...register(`players.${index}.dni`)}
-                    />
+                    {playerField(index, item.id, "dni", {
+                      id: `reg-p${index}-dni`,
+                      inputMode: "numeric",
+                      autoComplete: "off",
+                      maxLength: 12,
+                      className: field,
+                      "aria-invalid": !!e?.dni,
+                      "aria-describedby": e?.dni ? `reg-p${index}-dni-error` : undefined,
+                      ...register(`players.${index}.dni`),
+                    })}
                     <FieldError id={`reg-p${index}-dni-error`} message={e?.dni?.message} />
                   </div>
                   <div className="grid gap-1.5">
@@ -217,6 +299,7 @@ export function RegistrationForm({ seasonSlug, categories, min, max, submit, onS
                     <FieldError id={`reg-p${index}-birth-error`} message={e?.birthDate?.message} />
                   </div>
                 </div>
+                {PlayerInput && <RepeatedNotice control={control} index={index} fieldIds={fields.map((f) => f.id)} picked={picked} />}
                 <Controller
                   control={control}
                   name="captainIndex"
