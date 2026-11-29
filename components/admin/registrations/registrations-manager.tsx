@@ -12,6 +12,7 @@ import { RegistrationDetailView } from "@/components/admin/registrations/registr
 import { updateRegistrationSettings } from "@/app/actions/liga-registrations"
 import { createManualRegistration, exportRegistrationsCsv } from "@/app/actions/liga-registration-team"
 import { RegistrationForm } from "@/components/liga/RegistrationForm"
+import { PlayerLookupInput } from "@/components/admin/registrations/PlayerLookupInput"
 import type {
   RegistrationListItem,
   RegistrationSettings,
@@ -152,7 +153,8 @@ function ExportButton({ tournamentId }: { tournamentId: string }) {
 
 // Carga de una inscripción que el capitán mandó por otro medio (WhatsApp).
 // Mismo formulario y misma validación que el público; entra como pendiente y
-// puede saltear el cierre de la inscripción.
+// puede saltear el cierre de la inscripción. Cada jugador se autocompleta con
+// los que ya están en la base (nombre, apellido, DNI y fecha de nacimiento).
 function ManualEntry({ settings, onSaved }: { settings: RegistrationSettings; onSaved: () => void }) {
   const [open, setOpen] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
@@ -180,6 +182,7 @@ function ManualEntry({ settings, onSaved }: { settings: RegistrationSettings; on
             min={settings.effectiveMin}
             max={settings.effectiveMax}
             submit={createManualRegistration}
+            playerInput={PlayerLookupInput}
             onSent={(team) => {
               setSent(team)
               onSaved()

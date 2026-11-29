@@ -1,0 +1,184 @@
+import { describe, expect, it } from "vitest"
+import {
+  buildFillPatch,
+  classifyLookupQuery,
+  dniFillReplacesTypedName,
+  findRepeatedPlayers,
+  formatDni,
+  LOOKUP_LIMIT,
+  matchPlayersByText,
+  toLookupPlayer,
+  type LookupPlayer,
+  type LookupPlayerRow,
+} from "../playerLookup"
+
+const row = (id: string, display: string, first: string | null = null, last: string | null = null): LookupPlayerRow => ({
+  id,
+  display_name: display,
+  first_name: first,
+  last_name: last,
+})
+
+const perez: LookupPlayer = { id: "1", firstName: "Juan", lastName: "Pérez", displayName: "Pérez Juan", dni: "12345678", birthDate: "1990-05-04" }
+const sinDatos: LookupPlayer = { id: "2", firstName: "María", lastName: "Gómez", displayName: "Gómez María", dni: null, birthDate: null }
+const empty = { firstName: "", lastName: "", dni: "", birthDate: "" }
+
+describe("classifyLookupQuery", () => {
+  it("texto desde 2 caracteres", () => {
+    expect(classifyLookupQuery("Pe")).toEqual({ kind: "text", text: "Pe" })
+    expect(classifyLookupQuery("  perez   juan ")).toEqual({ kind: "text", text: "perez juan" })
+  })
+  it("menos de 2 caracteres no consulta", () => {
+    expect(classifyLookupQuery("")).toBeNull()
+    expect(classifyLookupQuery(" a ")).toBeNull()
+  })
+  it("un DNI completo (7 u 8 dígitos, con o sin puntos) es búsqueda por DNI", () => {
+    expect(classifyLookupQuery("12345678")).toEqual({ kind: "dni", dni: "12345678" })
+    expect(classifyLookupQuery("12.345.678")).toEqual({ kind: "dni", dni: "12345678" })
+    expect(classifyLookupQuery("1234567")).toEqual({ kind: "dni", dni: "1234567" })
+  })
+  it("un DNI incompleto o de más es texto, no DNI", () => {
+    expect(classifyLookupQuery("123456")).toEqual({ kind: "text", text: "123456" })
+    expect(classifyLookupQuery("123456789")).toEqual({ kind: "text", text: "123456789" })
+  })
+})
+
+describe("formatDni", () => {
+  it("separa los miles", () => {
+    expect(formatDni("12345678")).toBe("12.345.678")
+    expect(formatDni("1234567")).toBe("1.234.567")
+  })
+})
+
+describe("toLookupPlayer", () => {
+  it("usa nombre y apellido de la base y el DNI normalizado", () => {
+    const p = toLookupPlayer(row("1", "Pérez Juan", "Juan", "Pérez"), { dni: "12345678", birth_date: "1990-05-04" })
+    expect(p).toEqual(perez)
+  })
+  it("sin datos privados: DNI y fecha en null", () => {
+    const p = toLookupPlayer(row("2", "Gómez María", "María", "Gómez"), null)
+    expect(p.dni).toBeNull()
+    expect(p.birthDate).toBeNull()
+  })
+  it("sin apellido separado deja el nombre completo en Nombre y el apellido vacío", () => {
+    const p = toLookupPlayer(row("3", "Lopez Ana", "Lopez Ana", ""), null)
+    expect(p.firstName).toBe("Lopez Ana")
+    expect(p.lastName).toBe("")
+  })
+})
+
+describe("matchPlayersByText", () => {
+  const rows = [
+    row("1", "Pérez Juan", "Juan", "Pérez"),
+    row("2", "Gómez María", "María", "Gómez"),
+    row("3", "Pereyra Pedro", "Pedro", "Pereyra"),
+    row("4", "Juarez Perez Luis", "Luis", "Juarez Perez"),
+    row("5", "Esperanza Ana", "Ana", "Esperanza"),
+  ]
+  it("sin distinguir mayúsculas ni tildes", () => {
+    expect(matchPlayersByText(rows, "gomez").map((r) => r.id)).toEqual(["2"])
+    expect(matchPlayersByText(rows, "PÉREZ").map((r) => r.id)).toContain("1")
+  })
+  it("en cualquier orden de nombre y apellido", () => {
+    expect(matchPlayersByText(rows, "juan perez").map((r) => r.id)).toEqual(["1"])
+    expect(matchPlayersByText(rows, "perez juan").map((r) => r.id)).toEqual(["1"])
+  })
+  it("primero los que empiezan con lo escrito", () => {
+    // "Esperanza" contiene "per" en el medio: va al final aunque sea la primera por orden alfabético.
+    expect(matchPlayersByText(rows, "per").map((r) => r.id)).toEqual(["4", "3", "1", "5"])
+    expect(matchPlayersByText(rows, "erez").map((r) => r.id)).toEqual(["4", "1"])
+  })
+  it("como mucho 8", () => {
+    const many = Array.from({ length: 30 }, (_, i) => row(`p${i}`, `Garcia Jugador${String(i).padStart(2, "0")}`))
+    expect(matchPlayersByText(many, "garcia")).toHaveLength(LOOKUP_LIMIT)
+    expect(matchPlayersByText(many, "garcia", 3)).toHaveLength(3)
+  })
+  it("sin coincidencias devuelve vacío", () => {
+    expect(matchPlayersByText(rows, "zzz")).toEqual([])
+  })
+})
+
+describe("buildFillPatch", () => {
+  it("por nombre: completa todo con la base", () => {
+    expect(buildFillPatch(perez, { firstName: "Jua", lastName: "", dni: "999", birthDate: "2000-01-01" }, "name")).toEqual({
+      firstName: "Juan",
+      lastName: "Pérez",
+      dni: "12345678",
+      birthDate: "1990-05-04",
+    })
+  })
+  it("por nombre: lo que la base no tiene queda vacío (no queda el dato de otra persona)", () => {
+    expect(buildFillPatch(sinDatos, { firstName: "Mar", lastName: "", dni: "40111222", birthDate: "2001-02-03" }, "name")).toEqual({
+      firstName: "María",
+      lastName: "Gómez",
+      dni: "",
+      birthDate: "",
+    })
+  })
+  it("por DNI: conserva el DNI escrito y completa el nombre", () => {
+    expect(buildFillPatch(perez, { firstName: "", lastName: "", dni: "12.345.678", birthDate: "" }, "dni")).toEqual({
+      firstName: "Juan",
+      lastName: "Pérez",
+      dni: "12.345.678",
+      birthDate: "1990-05-04",
+    })
+  })
+  it("por DNI: la fecha escrita se mantiene si la base no tiene una", () => {
+    const p = { ...perez, birthDate: null }
+    expect(buildFillPatch(p, { firstName: "", lastName: "", dni: "12345678", birthDate: "1991-01-01" }, "dni").birthDate).toBe("1991-01-01")
+  })
+  it("por DNI: si la base no tiene apellido, no borra el escrito", () => {
+    const legacy = { ...perez, firstName: "Lopez Ana", lastName: "" }
+    expect(buildFillPatch(legacy, { firstName: "", lastName: "Lopez", dni: "12345678", birthDate: "" }, "dni").lastName).toBe("Lopez")
+  })
+})
+
+describe("dniFillReplacesTypedName", () => {
+  it("sin nada escrito no pisa nada", () => {
+    expect(dniFillReplacesTypedName(perez, empty)).toBe(false)
+  })
+  it("el mismo nombre (otro orden, sin tildes) no cuenta como pisar", () => {
+    expect(dniFillReplacesTypedName(perez, { ...empty, firstName: "juan", lastName: "perez" })).toBe(false)
+  })
+  it("otro nombre escrito sí se pisaría", () => {
+    expect(dniFillReplacesTypedName(perez, { ...empty, firstName: "Pedro", lastName: "Gómez" })).toBe(true)
+  })
+})
+
+describe("findRepeatedPlayers", () => {
+  it("avisa en la fila posterior con el mismo DNI (con o sin puntos)", () => {
+    expect(
+      findRepeatedPlayers([
+        { dni: "12345678", playerId: null },
+        { dni: "30111222", playerId: null },
+        { dni: "12.345.678", playerId: null },
+      ]),
+    ).toEqual([null, null, 0])
+  })
+  it("avisa con el mismo jugador de la base aunque no tenga DNI cargado", () => {
+    expect(
+      findRepeatedPlayers([
+        { dni: "", playerId: "p1" },
+        { dni: "", playerId: "p1" },
+      ]),
+    ).toEqual([null, 0])
+  })
+  it("los DNI incompletos o vacíos no cuentan como repetidos", () => {
+    expect(
+      findRepeatedPlayers([
+        { dni: "", playerId: null },
+        { dni: "", playerId: null },
+        { dni: "123", playerId: null },
+        { dni: "123", playerId: null },
+      ]),
+    ).toEqual([null, null, null, null])
+  })
+  it("jugadores distintos no se avisan", () => {
+    expect(
+      findRepeatedPlayers([
+        { dni: "12345678", playerId: "a" },
+        { dni: "87654321", playerId: "b" },
+      ]),
+    ).toEqual([null, null])
+  })
+})
