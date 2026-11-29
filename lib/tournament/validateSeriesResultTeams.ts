@@ -3,8 +3,8 @@
 // general y el ganador de cada cancha vienen del navegador: se contrastan con
 // la serie leída de la base antes de escribir nada.
 //
-// No valida el formato del score ni quién debería ganar cada cancha: el
-// ganador lo elige el admin (decisión del organizador).
+// No valida el formato del score ni quién debería ganar cada cancha: eso lo
+// hace resolveCourtWinnersFromScores (COR-03), que corre después de esta.
 
 export interface SeriesTeamsInput {
   homeTeamId: string

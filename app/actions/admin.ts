@@ -11,6 +11,7 @@ import { isAdminUser } from "@/lib/auth/admin"
 import { generalWalkoverCourts } from "@/lib/tournament/generalWalkoverCourts"
 import { validateCourtWalkovers } from "@/lib/tournament/courtWalkoverRule"
 import { validateSeriesResultTeams } from "@/lib/tournament/validateSeriesResultTeams"
+import { resolveCourtWinnersFromScores } from "@/lib/tournament/resolveCourtWinners"
 import { resolveSeriesWinner } from "@/lib/tournament/calculateSeriesResult"
 import { recalculateAndPersistStandings } from "@/lib/data/standings"
 import { resolveScheduleChange } from "@/lib/liga/fixture/resolveScheduleChange"
@@ -475,6 +476,16 @@ export async function saveSeriesResult(
     const teamsError = validateSeriesResultTeams(input, { homeTeamId, awayTeamId })
     if (teamsError) return { success: false, error: teamsError }
 
+    // COR-03: el ganador de cada cancha sale del score (que es lo que lee la
+    // tabla): uno que lo contradice, o un score ilegible fuera de un W.O., se rechaza.
+    const courtWinners = resolveCourtWinnersFromScores(
+      input.courts,
+      { homeTeamId, awayTeamId },
+      { isGeneralWalkover: input.isGeneralWalkover },
+    )
+    if (!courtWinners.ok) return { success: false, error: courtWinners.error }
+    const courts = courtWinners.courts
+
     const categoryId = seriesRow.category_id
     const isRegularPhase = seriesRow.rounds?.phase === "regular"
 
@@ -518,7 +529,7 @@ export async function saveSeriesResult(
       return finishSeriesSave(categoryId, isRegularPhase)
     }
 
-    for (const court of input.courts) {
+    for (const court of courts) {
       // Normalizar el score del WO de cancha: si es placeholder "W.O." o vacío,
       // guardarlo como score real según quién gana (desde perspectiva del local).
       const normalizedScore = court.isWalkover
@@ -547,7 +558,7 @@ export async function saveSeriesResult(
     }
 
     const { winnerId, homeCourtsWon, awayCourtsWon } = resolveSeriesWinner(
-      input.courts.map((c) => ({ winnerTeamId: c.winnerTeamId })),
+      courts.map((c) => ({ winnerTeamId: c.winnerTeamId })),
       homeTeamId,
       awayTeamId,
     )
