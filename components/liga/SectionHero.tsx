@@ -5,14 +5,14 @@ import { getSeasonTheme } from "@/components/liga/season-theme"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import type { Tournament } from "@/lib/tournament/types"
 import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
+import { editionChip } from "@/lib/liga/editionChip"
+import type { EditionStage } from "@/lib/liga/editionStage"
 
-const STATUS_LABEL = { active: "En juego", upcoming: "Próxima", finished: "Finalizada" } satisfies Record<Tournament["status"], string>
-
-export function SectionHero({ tournament }: { tournament: Tournament }) {
+// `stage`: la etapa de la edición si la página ya la calculó (con las series
+// leídas); sin ella, una edición activa figura "En juego".
+export function SectionHero({ tournament, stage }: { tournament: Tournament; stage?: EditionStage }) {
   const theme = getSeasonTheme(tournament)
-  const registrationOpen = getRegistrationAvailability(tournament).open
-  const statusClass = registrationOpen ? "upcoming" : tournament.status
-  const statusLabel = registrationOpen ? "Inscripción abierta" : STATUS_LABEL[tournament.status]
+  const chip = editionChip(tournament, getRegistrationAvailability(tournament).open, stage)
   return (
     <header className="liga-section-hero" data-identity={theme.identity}>
       <div className="liga-hero-grid liga-container">
@@ -23,7 +23,7 @@ export function SectionHero({ tournament }: { tournament: Tournament }) {
             <span className="liga-hero-kicker">{theme.label}</span>
           </div>
           <h1>{formatTournamentTitle(tournament)}</h1>
-          <div className="liga-hero-meta"><span className={`liga-status liga-status-${statusClass}`}>{statusLabel}</span>{tournament.description && <p>{tournament.description}</p>}</div>
+          <div className="liga-hero-meta"><span className={`liga-status liga-status-${chip.tone}`}>{chip.label}</span>{tournament.description && <p>{tournament.description}</p>}</div>
         </div>
         <SeasonAtmosphere decoration={theme.decoration} animated={tournament.status !== "finished"} />
       </div>

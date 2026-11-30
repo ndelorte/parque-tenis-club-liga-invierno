@@ -3,6 +3,9 @@ import { WhatsappFab } from "@/components/whatsapp-fab"
 import { getAllTournaments } from "@/lib/data/tournaments"
 import { getCategoriesForTournament } from "@/lib/data/categories"
 import { getPodiumForCategory } from "@/lib/data/playoffs"
+import { getRoundsWithSeries } from "@/lib/data/series"
+import { getEditionStage, roundsHaveSeries, type EditionStage } from "@/lib/liga/editionStage"
+import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 export const revalidate = 60
@@ -42,9 +45,27 @@ export default async function LigaInviernoSelectorPage() {
     summaries.filter((entry): entry is [string, string] => entry[1] !== null),
   )
 
+  // Etapa de las ediciones activas (inscripción, armando los cuadros o en
+  // juego), para que la tarjeta no diga "En juego" antes de que haya fixture.
+  const stages = await Promise.all(
+    tournaments
+      .filter((t) => t.status === "active")
+      .map(async (tournament) => {
+        const categories = await getCategoriesForTournament(tournament.id)
+        const rounds = await Promise.all(categories.map((category) => getRoundsWithSeries(category.id)))
+        const hasSeries = rounds.some((r) => roundsHaveSeries(r))
+        return [tournament.id, getEditionStage(tournament, hasSeries, getRegistrationAvailability(tournament).open)] as const
+      }),
+  )
+  const stageByTournamentId: Record<string, EditionStage> = Object.fromEntries(stages)
+
   return (
     <main className="min-h-dvh bg-background">
-      <SeasonSelector tournaments={tournaments} championsByTournamentId={championsByTournamentId} />
+      <SeasonSelector
+        tournaments={tournaments}
+        championsByTournamentId={championsByTournamentId}
+        stageByTournamentId={stageByTournamentId}
+      />
       <WhatsappFab />
     </main>
   )
