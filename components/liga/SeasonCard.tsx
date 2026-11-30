@@ -5,30 +5,24 @@ import { seasonHref } from "@/lib/tournament/seasonRoutes"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import type { Tournament } from "@/lib/tournament/types"
 import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
-
-const STATUS_LABEL = {
-  active: "En juego",
-  upcoming: "Próxima",
-  finished: "Finalizada",
-} satisfies Record<Tournament["status"], string>
+import { editionChip } from "@/lib/liga/editionChip"
+import type { EditionStage } from "@/lib/liga/editionStage"
 
 export function SeasonCard({
   tournament,
   championsSummary,
+  stage,
 }: {
   tournament: Tournament
   championsSummary?: string | null
+  // Etapa de la edición, si el selector la calculó (ediciones activas).
+  stage?: EditionStage
 }) {
   const theme = getSeasonTheme(tournament)
   const featured = tournament.status !== "finished"
-  // Con la inscripción abierta la edición todavía no está "en juego": el chip y el
-  // CTA tienen que llevar a inscribirse (UXP-06).
-  const registrationOpen = getRegistrationAvailability(tournament).open
-  const statusClass = registrationOpen ? "upcoming" : tournament.status
-  const statusLabel = registrationOpen ? "Inscripción abierta" : STATUS_LABEL[tournament.status]
-  const goLabel = registrationOpen
-    ? "Inscribí tu equipo"
-    : tournament.status === "active" ? "Ver tabla y fixture" : tournament.status === "upcoming" ? "Ver edición" : "Ver podio"
+  // El cartel y el link salen de la etapa real: inscripción abierta, armando
+  // los cuadros o en juego (UXP-06).
+  const chip = editionChip(tournament, getRegistrationAvailability(tournament).open, stage)
 
   return (
     <li className={`liga-timeline-item${featured ? " liga-timeline-item-featured" : ""}`} data-identity={theme.identity}>
@@ -36,11 +30,11 @@ export function SeasonCard({
       <Link href={seasonHref(tournament.slug)} className="liga-season-link">
         <span className="liga-season-name">
           {formatTournamentTitle(tournament)}
-          <span className={`liga-status liga-status-${statusClass}`}>{statusLabel}</span>
+          <span className={`liga-status liga-status-${chip.tone}`}>{chip.label}</span>
         </span>
         {tournament.description && <span className="liga-season-description">{tournament.description}</span>}
         {!featured && championsSummary && <span className="liga-season-description">{championsSummary}</span>}
-        <span className="liga-season-go">{goLabel}<ArrowUpRight aria-hidden="true" size={16} /></span>
+        <span className="liga-season-go">{chip.cta}<ArrowUpRight aria-hidden="true" size={16} /></span>
       </Link>
     </li>
   )

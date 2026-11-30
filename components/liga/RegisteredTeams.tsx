@@ -61,7 +61,7 @@ export function RegisteredTeams({
                   <section
                     key={group.categorySlug}
                     aria-labelledby={headingId}
-                    className="min-w-0 rounded-lg border-[1.5px] border-t-[5px] border-border border-t-board bg-card p-3.5 shadow-[0_1px_2px_rgb(19_36_26/0.06),0_6px_16px_rgb(19_36_26/0.05)] sm:p-4"
+                    className="min-w-0 rounded-lg border-[1.5px] border-t-[5px] border-border border-t-board bg-card dark:border-t-primary p-3.5 shadow-[0_1px_2px_rgb(19_36_26/0.06),0_6px_16px_rgb(19_36_26/0.05)] sm:p-4"
                   >
                     <div className="mb-3 flex items-center justify-between gap-3">
                       <Heading id={headingId} className="font-heading text-2xl font-extrabold uppercase leading-none text-foreground">

@@ -174,7 +174,7 @@ export default async function SeasonPage({ params }: Props) {
     const showTeams = areTeamsPublic(tournament)
     return (
       <main className="min-h-dvh bg-background" data-identity={theme.identity}>
-        <SectionHero tournament={tournament} />
+        <SectionHero tournament={tournament} stage={stage} />
         <div className="liga-container liga-registration-page" data-identity={theme.identity}>
           <section role="status" aria-labelledby="liga-drawing-title" className="liga-registration-closed">
             <h2 id="liga-drawing-title" className="liga-registration-closed-title">Inscripción cerrada — estamos armando los cuadros</h2>
@@ -230,7 +230,7 @@ export default async function SeasonPage({ params }: Props) {
   return (
     <TeamMedalsProvider medals={medals}>
     <main className="min-h-dvh bg-background" data-identity={theme.identity}>
-      <SectionHero tournament={tournament} />
+      <SectionHero tournament={tournament} stage={stage} />
       <LigaBoard bundles={visibleBundles} seasonSlug={tournament.slug} season={theme.season} />
       {hasPendingTeams && (
         <div className="liga-container liga-registration-page" data-identity={theme.identity}>
