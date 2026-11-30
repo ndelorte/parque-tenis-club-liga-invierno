@@ -22,7 +22,7 @@ const POINTS_KEYNUMS = [
 
 const sections = [
   { id: "formato", title: "Formato del torneo", items: [
-    "Categorías Damas, Caballeros y Mixto, para mayores de 19 años, cada una en dos divisiones: A y B.",
+    "Categorías Damas, Caballeros y Mixto, +19 años, cada una en dos divisiones: A y B.",
     "Para que una categoría y división se dispute tienen que inscribirse al menos tres equipos.",
     "Según la cantidad de equipos inscriptos, la organización define cuántas zonas tiene cada categoría. Los equipos se reparten en zonas de cantidades parejas, por sorteo en la sede y con cabezas de serie.",
     "Ronda Base: dentro de cada zona, los equipos juegan todos contra todos, según el cronograma de partidos que establece la organización.",
@@ -48,15 +48,15 @@ const sections = [
     "La programación de partidos se publica en la página web la semana previa al inicio. Para la Ronda Campeonato y los Repechajes, está disponible desde el miércoles anterior de cada semana.",
   ] },
   { id: "puntos", title: "Sistema de puntos", keynums: POINTS_KEYNUMS, items: [
-    "Los puntos se asignan por serie, no por cancha.",
+    "Los puntos se suman por serie, es decir, por cada encuentro entre dos equipos.",
   ] },
   { id: "desempates", title: "Desempates", items: [
     "Al terminar la Ronda Base, el orden de clasificación se define primero por la mayor cantidad de puntos.",
-    "En caso de empate se toma la diferencia entre partidos ganados y perdidos; después, la diferencia entre sets ganados y perdidos y, por último, la diferencia entre games ganados y perdidos.",
+    "En caso de empate se toma la diferencia entre partidos ganados y perdidos, contando cada una de las tres canchas de la serie; después, la diferencia entre sets ganados y perdidos y, por último, la diferencia entre games ganados y perdidos.",
   ] },
   { id: "wo", title: "Walkover", items: [
     "WO de cancha: si un equipo no puede presentar pareja para las tres canchas, se da por WO la cancha 3 y se juegan las canchas 1 y 2. El equipo que da el WO pierde la cancha 3 por 6-0 6-0.",
-    "WO general: si un equipo no se presenta, o presenta pareja en menos de dos canchas, pierde la serie y las tres canchas quedan 6-0 6-0 a favor del rival. El ausente recibe 0 puntos.",
+    "WO general: si un equipo no se presenta, o presenta pareja en menos de dos canchas, pierde la serie y las tres canchas quedan 6-0 6-0 a favor del rival. El equipo que da el WO general suma 0 puntos.",
     "Si un WO, de cancha o general, se avisa con menos de 24 hs de anticipación al partido, el equipo debe abonar la totalidad del valor de la fecha.",
   ] },
   { id: "listas", title: "Inscripción y lista de buena fe", items: [
@@ -76,7 +76,7 @@ const sections = [
   ] },
   { id: "ronda-campeonato", title: "Ronda Campeonato", items: [
     "Los equipos mejor clasificados de cada zona juegan una o más rondas de eliminación para definir al campeón.",
-    "Los cabezas de serie del cuadro se eligen por la mejor suma de clasificaciones de los primeros jugadores de cada equipo; el resto del cuadro se completa por sorteo.",
+    "Los cabezas de serie del cuadro se eligen por la mejor suma de clasificaciones de los cuatro, cinco o seis primeros jugadores de cada equipo, según corresponda; el resto del cuadro se completa por sorteo.",
     "Al terminar cada partido, los ganadores entregan la planilla de resultados para que la organización la controle antes de programar la ronda siguiente. Si no la entregan, pierden el partido.",
   ] },
 ]
