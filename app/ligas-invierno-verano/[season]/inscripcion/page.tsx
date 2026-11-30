@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { SectionHero } from "@/components/liga/SectionHero"
 import { RegistrationSection } from "@/components/liga/RegistrationSection"
 import { WhatsappFab } from "@/components/whatsapp-fab"
@@ -37,6 +37,9 @@ export default async function RegistrationPage({ params }: Props) {
   const data = await getRegistrationPageData(season)
   if (!data) notFound()
   const { tournament, categories, availability } = data
+  // Con la inscripción cerrada, el link viejo lleva a la edición, que muestra el
+  // estado real (armando los cuadros, equipos inscriptos o la liga en juego).
+  if (!availability.open) redirect(`/ligas-invierno-verano/${tournament.slug}`)
   const theme = getSeasonTheme(tournament)
 
   return (
