@@ -48,7 +48,7 @@ const sections = [
     "La programación de partidos se publica en la página web la semana previa al inicio. Para la Ronda Campeonato y los Repechajes, está disponible desde el miércoles anterior de cada semana.",
   ] },
   { id: "puntos", title: "Sistema de puntos", keynums: POINTS_KEYNUMS, items: [
-    "Los puntos se suman por serie, es decir, por cada encuentro entre dos equipos.",
+    "Los puntos se suman por serie (el enfrentamiento completo entre dos equipos en las tres canchas), no por cancha.",
   ] },
   { id: "desempates", title: "Desempates", items: [
     "Al terminar la Ronda Base, el orden de clasificación se define primero por la mayor cantidad de puntos.",
