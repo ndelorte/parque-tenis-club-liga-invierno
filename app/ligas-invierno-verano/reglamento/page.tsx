@@ -72,7 +72,7 @@ const sections = [
     "Cada fecha: $108.000 por equipo, a pagar en su totalidad el mismo día del partido y antes de comenzar.",
     "La Liga de Verano se disputa de diciembre a febrero y la Liga de Invierno de julio a septiembre.",
     "Liga de Verano 26/27: sorteo el 2 de diciembre de 2026; se juega del 9 de diciembre de 2026 al 28 de febrero de 2027.",
-    "El equipo que no cumpla con los pagos o incurra en conductas antideportivas pierde los puntos obtenidos y es expulsado del torneo.",
+    "El equipo que no cumpla con el pago de la inscripción o incurra en conductas antideportivas pierde los puntos obtenidos y es expulsado del torneo.",
   ] },
   { id: "ronda-campeonato", title: "Ronda Campeonato", items: [
     "Los equipos mejor clasificados de cada zona juegan una o más rondas de eliminación para definir al campeón.",
