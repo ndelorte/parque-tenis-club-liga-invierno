@@ -4,6 +4,7 @@
 import { teamsToDeactivate } from "@/lib/liga/registration/protectedTeams"
 import { fetchActivePlayers } from "@/lib/players/fetchActivePlayers"
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 import { findLigaNameConflicts, type LigaNameConflict } from "@/lib/players/ligaNameConflicts"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
@@ -30,9 +31,14 @@ import {
 } from "@/lib/data/tournament-photos"
 import {
   validateFinalists,
+  validatePlacementSpec,
   validatePlayoffTeamIds,
+  placementRoundNumber,
   type SemifinalResultRow,
 } from "@/lib/playoffs/validatePlayoffTeams"
+import { parsePlacementMode, parsePlayoffFormat, placementLabel } from "@/lib/playoffs/generateProvisionalBracket"
+import { PLACEMENT_MODES, PLAYOFF_FORMATS, type PlacementMode, type PlayoffFormat } from "@/lib/playoffs/types"
+import { isCheckViolation, isMissingColumnError, MIGRATION_021_MESSAGE } from "@/lib/playoffs/migration021"
 
 // ——— Public types ———
 
@@ -40,6 +46,10 @@ export type CategoryForAdmin = {
   id: string
   name: string
   slug: string
+  // Formato de la fase final (migración 021). Opcionales: otros paneles arman
+  // categorías sin estos datos, y sin la migración no existen en la base.
+  playoffFormat?: PlayoffFormat | null
+  placementMode?: PlacementMode
 }
 
 export type PlayerInfo = {
@@ -102,13 +112,21 @@ export async function getAdminCategories(): Promise<CategoryForAdmin[]> {
 
   if (!tournament) return []
 
+  // select("*") a propósito: listar playoff_format fallaría si la migración 021
+  // todavía no está corrida; así la columna ausente simplemente no viene.
   const { data } = await supabase
     .from("categories")
-    .select("id, name, slug")
+    .select("*")
     .eq("tournament_id", (tournament as any).id)
     .order("sort_order")
 
-  return (data ?? []) as CategoryForAdmin[]
+  return ((data ?? []) as any[]).map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    playoffFormat: parsePlayoffFormat(row.playoff_format) ?? null,
+    placementMode: parsePlacementMode(row.placement_mode),
+  }))
 }
 
 export async function getTeamsForAdmin(categoryId: string): Promise<TeamForAdmin[]> {
@@ -660,7 +678,7 @@ export type StandingForAdmin = {
 export type PlayoffSeriesForAdmin = {
   id: string
   roundId: string
-  phase: "quarterfinal" | "semifinal" | "final" | "third_place"
+  phase: "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
   homeTeam: { id: string; name: string; players: PlayerInfo[] }
   awayTeam: { id: string; name: string; players: PlayerInfo[] }
   scheduledDate: string | null
@@ -760,7 +778,7 @@ export async function getPlayoffSeriesForAdmin(
       result.push({
         id: s.id,
         roundId: round.id,
-        phase: round.phase as "quarterfinal" | "semifinal" | "final" | "third_place",
+        phase: round.phase as PlayoffSeriesForAdmin["phase"],
         homeTeam,
         awayTeam,
         scheduledDate: s.scheduled_date ?? null,
@@ -784,7 +802,7 @@ export async function getPlayoffSeriesForAdmin(
 async function validateNewPlayoffSeries(
   supabase: ReturnType<typeof createAdminClient>,
   categoryId: string,
-  phase: "quarterfinal" | "semifinal" | "final" | "third_place",
+  phase: "quarterfinal" | "semifinal" | "final" | "third_place" | "placement",
   homeTeamId: string,
   awayTeamId: string,
 ): Promise<string | null> {
@@ -800,6 +818,16 @@ async function validateNewPlayoffSeries(
   if ((teamRows ?? []).length !== 2) return "Los equipos no son de esta categoría."
 
   if (phase !== "final" && phase !== "third_place") return null
+
+  // Final directa: no hay semifinales; alcanza con que sean de la categoría.
+  // select("*") por si la migración 021 todavía no está corrida.
+  const { data: category, error: categoryError } = await supabase
+    .from("categories")
+    .select("*")
+    .eq("id", categoryId)
+    .maybeSingle()
+  if (categoryError) return "No se pudo leer la categoría. Probá de nuevo."
+  if (parsePlayoffFormat((category as any)?.playoff_format) === "final") return null
 
   const { data: semis, error: semisError } = await supabase
     .from("series")
@@ -937,9 +965,21 @@ const PHASE_CONFIG: Record<"semifinal" | "final" | "third_place", { roundNumber:
   third_place: { roundNumber: 103, name: "Tercer y Cuarto Puesto" },
 }
 
+// La fase llega del cliente: se valida en runtime para que un valor inválido
+// dé un mensaje legible y no un TypeError al buscar la configuración de la ronda.
+const upsertPhaseSchema = z.enum(["semifinal", "final", "third_place", "placement"])
+const UPSERT_PLAYOFF_ERROR = "No se pudo guardar el cruce. Revisá la conexión y probá de nuevo."
+
+const DUPLICATE_PHASE_ERROR: Record<"final" | "third_place", string> = {
+  final: "Ya hay una final cargada en esta categoría.",
+  third_place: "Ya hay un 3.er puesto cargado en esta categoría.",
+}
+
 export async function upsertPlayoffSeries(params: {
   categoryId: string
-  phase: "semifinal" | "final" | "third_place"
+  phase: "semifinal" | "final" | "third_place" | "placement"
+  // Solo en "placement": grupo de puestos (un partido o un triangular).
+  placement?: { fromPosition: number; size: 2 | 3 }
   homeTeamId: string
   awayTeamId: string
   scheduledDate: string | null
@@ -954,14 +994,43 @@ export async function upsertPlayoffSeries(params: {
     return { success: false, error: "No autorizado" }
   }
 
-  const { categoryId, phase, homeTeamId, awayTeamId, scheduledDate, scheduledTime, existingSeriesId } = params
+  const phaseParsed = upsertPhaseSchema.safeParse(params?.phase)
+  if (!phaseParsed.success) {
+    return { success: false, error: "La fase del partido no es válida." }
+  }
+  const phase = phaseParsed.data
+  const { categoryId, placement, homeTeamId, awayTeamId, scheduledDate, scheduledTime, existingSeriesId } = params
   const supabase = createAdminClient()
 
   try {
+    if (phase === "placement" && !existingSeriesId) {
+      const placementError = validatePlacementSpec(placement)
+      if (placementError) return { success: false, error: placementError }
+    }
+
     // Una serie existente solo cambia de fecha (abajo); los equipos se validan al crearla.
     if (!existingSeriesId) {
       const teamsError = await validateNewPlayoffSeries(supabase, categoryId, phase, homeTeamId, awayTeamId)
       if (teamsError) return { success: false, error: teamsError }
+    }
+
+    // Una sola final y un solo 3.er puesto por categoría, en todos los formatos:
+    // crear otra con un par de equipos distinto se rechaza (el mismo par solo
+    // reprograma la que ya está, más abajo).
+    if (!existingSeriesId && (phase === "final" || phase === "third_place")) {
+      const { data: sameRows, error: sameError } = await supabase
+        .from("series")
+        .select("id, home_team_id, away_team_id, rounds!inner(phase)")
+        .eq("category_id", categoryId)
+        .eq("rounds.phase", phase)
+      if (sameError) return { success: false, error: "No se pudieron leer los partidos cargados. Probá de nuevo." }
+      const samePair = (r: { home_team_id: string; away_team_id: string }) =>
+        (r.home_team_id === homeTeamId && r.away_team_id === awayTeamId) ||
+        (r.home_team_id === awayTeamId && r.away_team_id === homeTeamId)
+      const rows = (sameRows ?? []) as Array<{ home_team_id: string; away_team_id: string }>
+      if (rows.length > 0 && !rows.some(samePair)) {
+        return { success: false, error: DUPLICATE_PHASE_ERROR[phase] }
+      }
     }
 
     if (existingSeriesId) {
@@ -993,29 +1062,47 @@ export async function upsertPlayoffSeries(params: {
       return { success: true, seriesId: existingSeriesId }
     }
 
-    const cfg = PHASE_CONFIG[phase]
+    // Los partidos por puesto son una ronda por grupo (round_number según el
+    // puesto de arranque); las demás fases tienen una sola ronda.
+    const cfg =
+      phase === "placement" && placement
+        ? { roundNumber: placementRoundNumber(placement.fromPosition), name: placementLabel(placement.fromPosition, placement.size) }
+        : PHASE_CONFIG[phase as keyof typeof PHASE_CONFIG]
     // Use limit(1) instead of maybeSingle() to handle duplicate rounds gracefully
-    const { data: existingRounds } = await supabase
-      .from("rounds")
-      .select("id")
-      .eq("category_id", categoryId)
-      .eq("phase", phase)
-      .order("round_number")
-      .limit(1)
+    const findRound = async () => {
+      let roundQuery = supabase
+        .from("rounds")
+        .select("id, name")
+        .eq("category_id", categoryId)
+        .eq("phase", phase)
+      if (phase === "placement") roundQuery = roundQuery.eq("round_number", cfg.roundNumber)
+      const { data } = await roundQuery.order("round_number").limit(1)
+      return ((data as Array<{ id: string; name?: string | null }> | null)?.[0]) ?? null
+    }
 
-    const existingRound = existingRounds?.[0] ?? null
+    let existingRound = await findRound()
 
     let roundId: string
     if (existingRound) {
-      roundId = (existingRound as any).id
+      roundId = existingRound.id
     } else {
       const { data: newRound, error: roundError } = await supabase
         .from("rounds")
         .insert({ category_id: categoryId, phase, round_number: cfg.roundNumber, name: cfg.name, status: "scheduled" })
         .select("id")
         .single()
-      if (roundError || !newRound) return { success: false, error: roundError?.message ?? "Error al crear la ronda" }
-      roundId = (newRound as any).id
+      if (isCheckViolation(roundError) && phase === "placement") {
+        return { success: false, error: MIGRATION_021_MESSAGE }
+      }
+      if (roundError?.code === "23505") {
+        // Otra carga creó la misma ronda a la vez (unique categoría+fase+número): se usa esa.
+        existingRound = await findRound()
+        if (!existingRound) return { success: false, error: roundError.message ?? "Error al crear la ronda" }
+        roundId = existingRound.id
+      } else {
+        if (roundError || !newRound) return { success: false, error: roundError?.message ?? "Error al crear la ronda" }
+        roundId = (newRound as any).id
+      }
     }
 
     // Check if a series for this pair already exists
@@ -1033,6 +1120,13 @@ export async function upsertPlayoffSeries(params: {
       revalidatePath("/panel-liga")
       revalidatePath("/ligas-invierno-verano", "layout")
       return { success: true, seriesId: (existingSeries as any).id }
+    }
+
+    // La ronda por puesto puede haberse creado con otro nombre (por ejemplo,
+    // cuando era un partido y ahora es un triangular): se deja con el del grupo actual.
+    if (phase === "placement" && existingRound && existingRound.name !== cfg.name) {
+      const { error: renameError } = await supabase.from("rounds").update({ name: cfg.name }).eq("id", roundId)
+      if (renameError) console.error("No se pudo actualizar el nombre de la ronda por puesto", renameError)
     }
 
     const { data: newSeries, error: seriesError } = await supabase
@@ -1055,7 +1149,54 @@ export async function upsertPlayoffSeries(params: {
     revalidatePath("/ligas-invierno-verano", "layout")
     return { success: true, seriesId: (newSeries as any).id }
   } catch (e) {
-    return { success: false, error: String(e) }
+    console.error("No se pudo guardar el cruce de la fase final", e)
+    return { success: false, error: UPSERT_PLAYOFF_ERROR }
+  }
+}
+
+const playoffFormatSchema = z.object({
+  categoryId: z.string().uuid(),
+  format: z.enum(PLAYOFF_FORMATS).nullable(),
+  placementMode: z.enum(PLACEMENT_MODES),
+})
+
+// Formato de la fase final de una categoría (null = automático). No toca los
+// cruces ya cargados.
+export async function setCategoryPlayoffFormat(params: {
+  categoryId: string
+  format: PlayoffFormat | null
+  placementMode: PlacementMode
+}): Promise<{ success: boolean; error?: string }> {
+  const authClient = await createClient()
+  const {
+    data: { user },
+  } = await authClient.auth.getUser()
+  if (!isAdminUser(user)) {
+    return { success: false, error: "No autorizado" }
+  }
+
+  const parsed = playoffFormatSchema.safeParse(params)
+  if (!parsed.success) return { success: false, error: "Los datos del formato no son válidos." }
+  const { categoryId, format, placementMode } = parsed.data
+
+  try {
+    const supabase = createAdminClient()
+    const { data, error } = await supabase
+      .from("categories")
+      .update({ playoff_format: format, placement_mode: placementMode })
+      .eq("id", categoryId)
+      .select("id")
+
+    if (isMissingColumnError(error)) return { success: false, error: MIGRATION_021_MESSAGE }
+    if (error) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+    if (!data || data.length === 0) return { success: false, error: "No se encontró la categoría." }
+
+    revalidatePath("/panel-liga")
+    revalidatePath("/ligas-invierno-verano", "layout")
+    return { success: true }
+  } catch (e) {
+    console.error("No se pudo guardar el formato de la fase final", e)
+    return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
   }
 }
 

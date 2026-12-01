@@ -3,10 +3,12 @@ import { getTeamById } from "@/lib/data/teams"
 import { getCategoryById } from "@/lib/data/categories"
 import type { Team } from "@/lib/tournament/types"
 
+export type PlayoffPhase = "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
+
 export type PlayoffSeriesSimple = {
   id: string
   round_id: string
-  phase: "quarterfinal" | "semifinal" | "final" | "third_place"
+  phase: PlayoffPhase
   home_team_id: string
   away_team_id: string
   scheduled_date?: string
@@ -28,7 +30,7 @@ type SeriesRow = {
 
 type RoundWithSeriesRow = {
   id: string
-  phase: "quarterfinal" | "semifinal" | "final" | "third_place"
+  phase: PlayoffPhase
   series: SeriesRow[]
 }
 

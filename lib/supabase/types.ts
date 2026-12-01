@@ -67,6 +67,8 @@ export type Database = {
           manual_champion_name: string | null
           manual_runner_up_name: string | null
           manual_third_place_name: string | null
+          playoff_format?: string | null
+          placement_mode?: string | null
           created_at: string
           updated_at: string
         }
@@ -84,6 +86,8 @@ export type Database = {
           manual_champion_name?: string | null
           manual_runner_up_name?: string | null
           manual_third_place_name?: string | null
+          playoff_format?: string | null
+          placement_mode?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -101,6 +105,8 @@ export type Database = {
           manual_champion_name?: string | null
           manual_runner_up_name?: string | null
           manual_third_place_name?: string | null
+          playoff_format?: string | null
+          placement_mode?: string | null
           updated_at?: string
         }
       }
@@ -220,7 +226,7 @@ export type Database = {
         Row: {
           id: string
           category_id: string
-          phase: "regular" | "quarterfinal" | "semifinal" | "final"
+          phase: "regular" | "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
           round_number: number
           name: string
           scheduled_date: string | null
@@ -231,7 +237,7 @@ export type Database = {
         Insert: {
           id?: string
           category_id: string
-          phase?: "regular" | "quarterfinal" | "semifinal" | "final"
+          phase?: "regular" | "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
           round_number: number
           name: string
           scheduled_date?: string | null
@@ -242,7 +248,7 @@ export type Database = {
         Update: {
           id?: string
           category_id?: string
-          phase?: "regular" | "quarterfinal" | "semifinal" | "final"
+          phase?: "regular" | "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
           round_number?: number
           name?: string
           scheduled_date?: string | null

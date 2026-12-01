@@ -158,7 +158,7 @@ export default async function SeasonPage({ params }: Props) {
           standings,
           rounds,
           teams,
-          bracket: buildBracketOrNull(effectiveStandings, playoffSeries),
+          bracket: buildBracketOrNull(effectiveStandings, playoffSeries, { format: category.playoff_format, placementMode: category.placement_mode }),
           playoffSeries,
         }
       }),

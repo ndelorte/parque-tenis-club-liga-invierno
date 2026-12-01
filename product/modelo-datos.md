@@ -134,7 +134,7 @@ Representa una fecha del torneo dentro de una categoría.
 |-------|------|-------------|
 | id | uuid PK | |
 | category_id | uuid FK → categories | |
-| phase | text | `regular`, `quarterfinal`, `semifinal`, `final` |
+| phase | text | `regular`, `quarterfinal`, `semifinal`, `final`, `third_place`, `placement` (partidos por puesto, migración 021) |
 | round_number | integer | Número de fecha (1, 2, 3...) |
 | name | text | Ej: "Fecha 1" |
 | scheduled_date | date nullable | Fecha planificada de la ronda |

@@ -1,3 +1,4 @@
+import type { PlacementMode, PlayoffFormat } from "@/lib/playoffs/types";
 export interface TournamentRules {
   courtsPerSeries: number;
   courtsToWinSeries: number;
@@ -28,7 +29,7 @@ export type SeriesStatus =
   | "walkover"
   | "cancelled";
 
-export type Phase = "regular" | "quarterfinal" | "semifinal" | "final";
+export type Phase = "regular" | "quarterfinal" | "semifinal" | "final" | "third_place" | "placement";
 
 export type RoundStatus = "scheduled" | "completed" | "cancelled";
 
@@ -65,6 +66,10 @@ export interface Category {
   manual_champion_name?: string;
   manual_runner_up_name?: string;
   manual_third_place_name?: string;
+  // Formato de la fase final elegido en el panel (migración 021). Sin
+  // elegir, cuartos con 5 o 6 equipos según la cantidad.
+  playoff_format?: PlayoffFormat;
+  placement_mode?: PlacementMode;
 }
 
 export interface Team {

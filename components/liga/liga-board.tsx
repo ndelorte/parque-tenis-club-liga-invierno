@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useSyncExternalStore } from "react"
+import { Fragment, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -19,7 +19,9 @@ import {
 } from "lucide-react"
 import type { Category, Team, StandingsRow, CourtMatch } from "@/lib/tournament/types"
 import type { RoundWithSeries } from "@/lib/data/series"
-import type { ProvisionalBracket } from "@/lib/playoffs/types"
+import type { ProvisionalBracket, SemifinalSide } from "@/lib/playoffs/types"
+import { resolveSemifinalSide } from "@/lib/playoffs/generateProvisionalBracket"
+import { matchSemifinalSeries, placementView, quarterfinalDisplayOrder } from "@/lib/playoffs/bracketView"
 import type { PlayoffSeriesSimple } from "@/lib/data/playoffs"
 import { teamHref } from "@/lib/tournament/seasonRoutes"
 import { pickBoardCategory } from "@/lib/liga/boardCategory"
@@ -446,6 +448,16 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
   )
 }
 
+const COL_START = ["", "col-start-1", "col-start-2", "col-start-3", "col-start-4", "col-start-5"]
+
+// Tres variantes según qué rondas tiene el formato: con cuartos (5 columnas),
+// sin cuartos (semifinales y final) o solo la final.
+const BOARD_GRID: Record<1 | 3 | 5, { grid: string; min: string }> = {
+  5: { grid: "grid-cols-[minmax(250px,1fr)_56px_minmax(250px,1fr)_56px_minmax(250px,1fr)]", min: "min-w-[780px]" },
+  3: { grid: "grid-cols-[minmax(250px,1fr)_56px_minmax(250px,1fr)]", min: "min-w-[560px]" },
+  1: { grid: "grid-cols-[minmax(250px,1fr)]", min: "min-w-[250px]" },
+}
+
 function BracketCard({
   bracket,
   playoffSeries,
@@ -453,47 +465,71 @@ function BracketCard({
   bracket: ProvisionalBracket
   playoffSeries: PlayoffSeriesSimple[]
 }) {
-  const isFiveTeam = bracket.format === "five_team"
+  const hasQuarterfinals = bracket.quarterfinals.length > 0
+  const hasSemifinals = bracket.semifinals.length > 0
+  const totalCols = hasQuarterfinals ? 5 : hasSemifinals ? 3 : 1
+  const sfCol = hasQuarterfinals ? 3 : 1
+  const finalCol = totalCols
+  const layout = BOARD_GRID[totalCols]
 
-  // 6 equipos: qfTop = QF[1] (4°vs5°) feed SF1, qfBottom = QF[0] (3°vs6°) feed SF2
-  // 5 equipos: qfTop = QF[0] (4°vs5°) feed SF1, no hay qfBottom (SF2 = bye[1] vs bye[2])
-  const qfTop = isFiveTeam ? bracket.quarterfinals[0] : bracket.quarterfinals[1]
-  const qfBottom = isFiveTeam ? null : bracket.quarterfinals[0]
-
-  const allTeams = [
-    ...bracket.byes.map((b) => b.team),
-    ...bracket.quarterfinals.flatMap((qf) => [qf.home.team, qf.away.team]),
+  const allSlots = [
+    ...bracket.byes,
+    ...bracket.quarterfinals.flatMap((qf) => [qf.home, qf.away]),
+    ...(bracket.directFinal ? [bracket.directFinal.home, bracket.directFinal.away] : []),
+    ...(bracket.directThirdPlace ? [bracket.directThirdPlace.home, bracket.directThirdPlace.away] : []),
+    ...bracket.placements.flatMap((g) => g.teams),
   ]
-  const teamName = (id?: string) => allTeams.find((t) => t.id === id)?.name
+  const teamName = (id?: string) => allSlots.find((s) => s.team.id === id)?.team.name
 
-  const qfTopWinnerName = qfTop.winnerTeamId ? teamName(qfTop.winnerTeamId) : undefined
-  const qfBottomWinnerName = qfBottom?.winnerTeamId ? teamName(qfBottom.winnerTeamId) : undefined
+  // "Ganador CF n": los cuartos se numeran en el orden en que aparecen, de arriba abajo.
+  const cfOrder = quarterfinalDisplayOrder(bracket)
+  const cfNumber = (matchNumber: number) => cfOrder.indexOf(matchNumber) + 1
 
-  // Series SF y Final
-  const sfSeries = playoffSeries.filter((s) => s.phase === "semifinal")
+  // Series de SF, Final y 3.er puesto
+  const sfSeries = matchSemifinalSeries(bracket, playoffSeries.filter((s) => s.phase === "semifinal"))
   const finalSeries = playoffSeries.find((s) => s.phase === "final")
   const thirdPlaceSeries = playoffSeries.find((s) => s.phase === "third_place")
+  const placementSeries = playoffSeries.filter((s) => s.phase === "placement")
+  const [sf1, sf2] = sfSeries
 
-  // SF1: la serie donde el local es el 1° seed (bye[0])
-  const sf1 = sfSeries.find((s) => s.home_team_id === bracket.byes[0].team.id || s.away_team_id === bracket.byes[0].team.id)
-  // SF2: la serie donde el visitante es el 2° seed (bye[1])
-  const sf2 = sfSeries.find(
-    (s) => s.id !== sf1?.id && (s.home_team_id === bracket.byes[1].team.id || s.away_team_id === bracket.byes[1].team.id),
-  ) ?? sfSeries.find((s) => s.id !== sf1?.id)
+  const sideInfo = (side: SemifinalSide): SlotInfo => {
+    if (side.kind === "team") {
+      return { name: side.slot.team.name, id: side.slot.team.id, seed: side.slot.seed, known: true }
+    }
+    const known = resolveSemifinalSide(bracket, side)
+    if (known) return { name: known.team.name, id: known.team.id, known: true }
+    return { name: `Ganador CF ${cfNumber(side.matchNumber)}`, known: false }
+  }
 
   // Ganadores de SF para mostrar en Final
   const sf1WinnerName = sf1?.winner_team_id ? teamName(sf1.winner_team_id) : undefined
   const sf2WinnerName = sf2?.winner_team_id ? teamName(sf2.winner_team_id) : undefined
 
-  // Perdedores de SF para mostrar en 3er puesto
-  const sf1LoserId = sf1?.winner_team_id
-    ? (sf1.home_team_id === sf1.winner_team_id ? sf1.away_team_id : sf1.home_team_id)
-    : undefined
-  const sf2LoserId = sf2?.winner_team_id
-    ? (sf2.home_team_id === sf2.winner_team_id ? sf2.away_team_id : sf2.home_team_id)
-    : undefined
-  const sf1LoserName = sf1LoserId ? teamName(sf1LoserId) : undefined
-  const sf2LoserName = sf2LoserId ? teamName(sf2LoserId) : undefined
+  // Perdedores de SF para mostrar en 3.er puesto
+  const loserOf = (s?: PlayoffSeriesSimple) =>
+    s?.winner_team_id ? (s.home_team_id === s.winner_team_id ? s.away_team_id : s.home_team_id) : undefined
+  const sf1LoserName = teamName(loserOf(sf1))
+  const sf2LoserName = teamName(loserOf(sf2))
+
+  const direct = bracket.directFinal
+  const directThird = bracket.directThirdPlace
+  const showThirdPlace = direct ? !!(directThird || thirdPlaceSeries) : hasSemifinals
+
+  const finalHome: SlotInfo = direct
+    ? { name: direct.home.team.name, id: direct.home.team.id, seed: direct.home.seed, known: true }
+    : { name: sf1WinnerName ?? "Ganador SF 1", id: sf1?.winner_team_id ?? undefined, known: !!sf1WinnerName }
+  const finalAway: SlotInfo = direct
+    ? { name: direct.away.team.name, id: direct.away.team.id, seed: direct.away.seed, known: true }
+    : { name: sf2WinnerName ?? "Ganador SF 2", id: sf2?.winner_team_id ?? undefined, known: !!sf2WinnerName }
+
+  const thirdHome: SlotInfo = directThird
+    ? { name: directThird.home.team.name, id: directThird.home.team.id, seed: directThird.home.seed, known: true }
+    : { name: sf1LoserName ?? "Perdedor SF 1", known: !!sf1LoserName }
+  const thirdAway: SlotInfo = directThird
+    ? { name: directThird.away.team.name, id: directThird.away.team.id, seed: directThird.away.seed, known: true }
+    : { name: sf2LoserName ?? "Perdedor SF 2", known: !!sf2LoserName }
+
+  const rowStart = ["", "", "row-start-2", "row-start-3"]
 
   return (
     <div className="liga-board-panel mt-6 border-t-4 border-t-accent p-6">
@@ -502,97 +538,147 @@ function BracketCard({
         Fase Final — Cuadro provisorio
       </h3>
       <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-        <div className="mx-auto min-w-[780px] max-w-5xl">
-          {/* Bracket principal: QF → SF → Final */}
-          <div className="grid grid-cols-[minmax(250px,1fr)_56px_minmax(250px,1fr)_56px_minmax(250px,1fr)] grid-rows-[auto_1fr_1fr] gap-y-5">
-            <div className="col-start-1 row-start-1">
-              <RoundLabel label="Cuartos de Final" />
-            </div>
-            <div className="col-start-3 row-start-1">
-              <RoundLabel label="Semifinales" />
-            </div>
-            <div className="col-start-5 row-start-1">
+        <div className={cn("mx-auto max-w-5xl", layout.min)}>
+          {/* Bracket principal: QF → SF → Final (según el formato) */}
+          <div className={cn("grid grid-rows-[auto_1fr_1fr] gap-y-5", layout.grid)}>
+            {hasQuarterfinals && (
+              <div className="col-start-1 row-start-1">
+                <RoundLabel label="Cuartos de Final" />
+              </div>
+            )}
+            {hasSemifinals && (
+              <div className={cn("row-start-1", COL_START[sfCol])}>
+                <RoundLabel label="Semifinales" />
+              </div>
+            )}
+            <div className={cn("row-start-1", COL_START[finalCol])}>
               <RoundLabel label="Final" />
             </div>
 
-            <div className="col-start-1 row-start-2 flex min-h-[176px] flex-col justify-center gap-1.5">
-              <ByePill slot={bracket.byes[0]} />
-              <QFMatchup qf={qfTop} />
-            </div>
-            <BracketConnector className="col-start-2 row-start-2" />
-            <div className="col-start-3 row-start-2 flex min-h-[176px] items-center">
-              <SFMatchup
-                label="SF 1"
-                home={{ name: bracket.byes[0].team.name, id: bracket.byes[0].team.id, seed: 1, known: true }}
-                away={{ name: qfTopWinnerName ?? "Ganador CF 1", id: qfTop.winnerTeamId, known: !!qfTopWinnerName }}
-                series={sf1}
-              />
-            </div>
+            {bracket.semifinals.map((sf, index) => (
+              <Fragment key={sf.matchNumber}>
+                {hasQuarterfinals && (
+                  <>
+                    <div className={cn("col-start-1 flex min-h-[176px] flex-col justify-center gap-1.5", rowStart[index + 2])}>
+                      {[sf.home, sf.away].map((side) =>
+                        side.kind === "team" ? (
+                          <ByePill key={`bye-${side.slot.team.id}`} slot={side.slot} />
+                        ) : (
+                          <QFMatchup
+                            key={`qf-${side.matchNumber}`}
+                            qf={bracket.quarterfinals.find((q) => q.matchNumber === side.matchNumber)!}
+                            number={bracket.quarterfinals.length > 2 ? cfNumber(side.matchNumber) : undefined}
+                          />
+                        ),
+                      )}
+                    </div>
+                    <BracketConnector className={cn("col-start-2", rowStart[index + 2])} />
+                  </>
+                )}
+                <div className={cn("flex min-h-[176px] items-center", COL_START[sfCol], rowStart[index + 2])}>
+                  <SFMatchup
+                    label={`SF ${sf.matchNumber}`}
+                    home={sideInfo(sf.home)}
+                    away={sideInfo(sf.away)}
+                    series={sfSeries[index]}
+                  />
+                </div>
+              </Fragment>
+            ))}
 
-            <div className="col-start-1 row-start-3 flex min-h-[176px] flex-col justify-center gap-1.5">
-              {isFiveTeam ? (
-                <>
-                  <ByePill slot={bracket.byes[1]} />
-                  <ByePill slot={bracket.byes[2]} />
-                </>
-              ) : (
-                <>
-                  <QFMatchup qf={qfBottom!} />
-                  <ByePill slot={bracket.byes[1]} />
-                </>
-              )}
-            </div>
-            <BracketConnector className="col-start-2 row-start-3" />
-            <div className="col-start-3 row-start-3 flex min-h-[176px] items-center">
-              <SFMatchup
-                label="SF 2"
-                home={
-                  isFiveTeam
-                    ? { name: bracket.byes[1].team.name, id: bracket.byes[1].team.id, seed: 2, known: true }
-                    : { name: qfBottomWinnerName ?? "Ganador CF 2", id: qfBottom?.winnerTeamId, known: !!qfBottomWinnerName }
-                }
-                away={
-                  isFiveTeam
-                    ? { name: bracket.byes[2].team.name, id: bracket.byes[2].team.id, seed: 3, known: true }
-                    : { name: bracket.byes[1].team.name, id: bracket.byes[1].team.id, seed: 2, known: true }
-                }
-                series={sf2}
-              />
-            </div>
-
-            <div className="col-start-4 row-span-2 row-start-2 flex items-center">
-              <div className="h-px w-full border-t-2 border-dashed border-border" />
-            </div>
-            <div className="col-start-5 row-span-2 row-start-2 flex items-center">
-              <SFMatchup
-                label="Final"
-                home={{ name: sf1WinnerName ?? "Ganador SF 1", id: sf1?.winner_team_id ?? undefined, known: !!sf1WinnerName }}
-                away={{ name: sf2WinnerName ?? "Ganador SF 2", id: sf2?.winner_team_id ?? undefined, known: !!sf2WinnerName }}
-                series={finalSeries}
-              />
-            </div>
-          </div>
-
-          {/* 3er y 4to puesto — desconectado, alineado a la derecha */}
-          <div className="mt-6 flex justify-end">
-            <div className="w-[minmax(250px,1fr)] min-w-[250px] max-w-[calc(100%/3-38px)]">
-              <div className="mb-2 flex items-center gap-2">
-                <Medal aria-hidden="true" className="size-3.5 text-pending" />
-                <RoundLabel label="3er y 4to Puesto" />
+            {hasSemifinals && (
+              <div className={cn("row-span-2 row-start-2 flex items-center", COL_START[finalCol - 1])}>
+                <div className="h-px w-full border-t-2 border-dashed border-border" />
               </div>
-              <SFMatchup
-                label="3° / 4°"
-                home={{ name: sf1LoserName ?? "Perdedor SF 1", known: !!sf1LoserName }}
-                away={{ name: sf2LoserName ?? "Perdedor SF 2", known: !!sf2LoserName }}
-                series={thirdPlaceSeries}
-              />
+            )}
+            <div className={cn("row-span-2 row-start-2 flex items-center", COL_START[finalCol])}>
+              <SFMatchup label="Final" home={finalHome} away={finalAway} series={finalSeries} />
             </div>
           </div>
+
+          {/* 3.º y 4.º puesto — desconectado, alineado a la derecha */}
+          {showThirdPlace && (
+            <div className="mt-6 flex justify-end">
+              <div className="w-[minmax(250px,1fr)] min-w-[250px] max-w-[calc(100%/3-38px)]">
+                <div className="mb-2 flex items-center gap-2">
+                  <Medal aria-hidden="true" className="size-3.5 text-pending" />
+                  <RoundLabel label="3.º y 4.º puesto" />
+                </div>
+                <SFMatchup label="3.º / 4.º" home={thirdHome} away={thirdAway} series={thirdPlaceSeries} />
+              </div>
+            </div>
+          )}
         </div>
       </div>
+      <PlacementList bracket={bracket} placementSeries={placementSeries} />
       <p className="mt-4 text-xs text-muted-foreground">
         Cuadro provisorio según posiciones actuales. Se actualiza con cada resultado.
       </p>
+    </div>
+  )
+}
+
+// Partidos por puesto de los equipos que quedan fuera del cuadro. En un
+// triangular se aclara que juegan todos contra todos; no se calculan posiciones.
+function PlacementList({
+  bracket,
+  placementSeries,
+}: {
+  bracket: ProvisionalBracket
+  placementSeries: PlayoffSeriesSimple[]
+}) {
+  const groups = placementView(bracket, placementSeries)
+  if (groups.length === 0) return null
+  return (
+    <div className="mt-6 border-t border-border pt-4">
+      <RoundLabel label="Partidos por puesto" />
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        {groups.map((group) => (
+          <div key={group.fromPosition} className="min-w-0">
+            <p className="mb-1.5 text-sm font-bold text-foreground">
+              {group.label}
+              {group.triangular && <span className="ml-2 text-xs font-normal text-muted-foreground">Todos contra todos</span>}
+            </p>
+            <ul className="space-y-1.5">
+              {group.matches.map((m) => {
+                const done = m.series?.status === "completed" || m.series?.status === "walkover"
+                const winnerName = m.series?.winner_team_id
+                  ? [m.home, m.away].find((slot) => slot.team.id === m.series?.winner_team_id)?.team.name
+                  : undefined
+                return (
+                  <li key={`${m.home.team.id}-${m.away.team.id}`} className="rounded-md border border-border bg-card px-3 py-2 text-sm">
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-foreground">
+                        <SeedBadge seed={m.home.seed} small />
+                        <span className="break-words">{m.home.team.name}</span>
+                        <TeamMedals teamId={m.home.team.id} />
+                      </span>
+                      <span className="text-xs text-muted-foreground">vs</span>
+                      <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-foreground">
+                        <SeedBadge seed={m.away.seed} small />
+                        <span className="break-words">{m.away.team.name}</span>
+                        <TeamMedals teamId={m.away.team.id} />
+                      </span>
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                      {m.series?.scheduled_date ? (
+                        <span className="tabular-nums">
+                          {m.series.scheduled_date.split("-").reverse().join("/")}
+                          {m.series.scheduled_time ? ` · ${m.series.scheduled_time.slice(0, 5)} hs` : ""}
+                        </span>
+                      ) : (
+                        <span className="italic">Fecha a confirmar</span>
+                      )}
+                      {done && <span className="font-medium text-primary">Jugado</span>}
+                      {winnerName && <span className="font-medium text-primary">Ganó {winnerName}</span>}
+                    </p>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -695,7 +781,7 @@ function ByePill({ slot }: { slot: ProvisionalBracket["byes"][0] }) {
   )
 }
 
-function QFMatchup({ qf }: { qf: ProvisionalBracket["quarterfinals"][0] }) {
+function QFMatchup({ qf, number }: { qf: ProvisionalBracket["quarterfinals"][0]; number?: number }) {
   const isCompleted = qf.status === "completed" || qf.status === "walkover"
   const isScheduled = qf.status === "scheduled"
 
@@ -716,7 +802,7 @@ function QFMatchup({ qf }: { qf: ProvisionalBracket["quarterfinals"][0] }) {
       {/* Info */}
       <div className="flex w-28 shrink-0 flex-col items-start justify-center gap-0.5 pl-2">
         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-          Cuartos
+          Cuartos{number ? ` ${number}` : ""}
         </span>
         {isCompleted ? (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">

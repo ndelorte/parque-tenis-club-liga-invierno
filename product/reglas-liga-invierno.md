@@ -250,39 +250,61 @@ Reprogramado por lluvia
 
 El cuadro base es de 8 lugares. Con 6 equipos reales:
 
-- **1°** → bye directo a semifinal
-- **2°** → bye directo a semifinal
-- **CF1**: 3° vs 6° → ganador juega semifinal contra 1°
-- **CF2**: 4° vs 5° → ganador juega semifinal contra 2°
+- **1.º** → bye directo a semifinal
+- **2.º** → bye directo a semifinal
+- **CF1**: 3.º vs 6.º → el ganador juega semifinal contra el **2.º**
+- **CF2**: 4.º vs 5.º → el ganador juega semifinal contra el **1.º**
 
 ```
-1° — BYE — Semifinal
-         ↑
-CF1: 3° vs 6°
-
-CF2: 4° vs 5°
-         ↓
-2° — BYE — Semifinal
+1.º — BYE ── Semifinal 1 ──┐
+              ↑            │
+CF2: 4.º vs 5.º            ├── Final
+                           │
+CF1: 3.º vs 6.º            │
+              ↓            │
+2.º — BYE ── Semifinal 2 ──┘
 ```
+
+Este es el cruce de la fase final automática y del formato "cuartos con 6 equipos" (decidido por el club). Con más de 6 equipos, el automático arma el mismo cuadro con los 6 primeros.
 
 ### Formato del cuadro con 5 equipos (Mixto B)
 
 Con 5 equipos reales:
 
-- **1°** → bye directo a semifinal
-- **2°** → bye directo a semifinal
-- **3°** → bye directo a semifinal
-- **CF**: 4° vs 5° → ganador juega semifinal contra 3°
+- **1.º**, **2.º** y **3.º** → bye directo a semifinal
+- **CF**: 4.º vs 5.º → el ganador juega semifinal contra el **1.º**
+- La otra semifinal es **2.º vs 3.º**
 
 ```
-1° — BYE ────┐
-             Semifinal 1
-2° — BYE ────┘
+1.º — BYE ───────┐
+                 Semifinal 1
+CF: 4.º vs 5.º ──┘
 
-CF: 4° vs 5°
-         ↓
-3° — BYE ── Semifinal 2
+2.º — BYE ────┐
+              Semifinal 2
+3.º — BYE ────┘
 ```
+
+Este es el cruce de la fase final automática y del formato "cuartos con 5 equipos" (decidido por el club).
+
+### Formatos elegibles de la fase final
+
+Cada categoría puede elegir el formato en el panel (`/panel-liga?seccion=playoffs`). Sin elegir, vale el automático (cuartos con 5 o 6 equipos, según cuántos haya). Los formatos son:
+
+| Formato | Entran al cuadro | Cruces |
+|---------|------------------|--------|
+| Final directa | 2 | 1.º vs 2.º |
+| Semifinales | 4 | 1.º vs 4.º y 2.º vs 3.º |
+| Cuartos con 5 equipos | 5 | Como el cuadro de 5 equipos de arriba |
+| Cuartos con 6 equipos | 6 | Como el cuadro de 6 equipos de arriba |
+| Cuartos con 8 equipos | 8 | Cuartos 1.º-8.º, 4.º-5.º, 3.º-6.º y 2.º-7.º; los ganadores de 1-8 y 4-5 juegan una semifinal, y los de 3-6 y 2-7 la otra |
+
+### Partidos por puesto
+
+- Con semifinales o cuartos, los perdedores de semifinal juegan por el 3.º y 4.º puesto.
+- Con **final directa**, el 3.º y el 4.º de la tabla juegan por el tercer puesto.
+- Los equipos que quedan **fuera del cuadro** juegan por puesto **de a dos**, en el orden de la tabla (5.º-6.º, 7.º-8.º, etc.).
+- Si quedan equipos **impares** fuera del cuadro, el club elige: el último queda **sin partido**, o los últimos tres juegan un **triangular** (todos contra todos). En el triangular no se calculan posiciones finales: no hay regla de desempate.
 
 ### Reglas de playoffs
 

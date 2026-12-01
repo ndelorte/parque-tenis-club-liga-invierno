@@ -57,3 +57,29 @@ export function validateFinalists(
     ? "La final la juegan los ganadores de las semifinales."
     : "El 3.er puesto lo juegan los perdedores de las semifinales."
 }
+
+// Partidos por puesto: cada grupo (un partido, o un triangular de tres) es una
+// ronda propia, con round_number = 110 + puesto de arranque.
+export const PLACEMENT_ROUND_BASE = 110
+export const PLACEMENT_MIN_POSITION = 3
+export const PLACEMENT_MAX_POSITION = 40
+
+export function placementRoundNumber(fromPosition: number): number {
+  return PLACEMENT_ROUND_BASE + fromPosition
+}
+
+// null si está bien; si no, el mensaje para el admin.
+export function validatePlacementSpec(spec: { fromPosition: unknown; size: unknown } | undefined): string | null {
+  if (!spec) return "Falta indicar qué puestos se juegan."
+  const { fromPosition, size } = spec
+  if (
+    typeof fromPosition !== "number" ||
+    !Number.isInteger(fromPosition) ||
+    fromPosition < PLACEMENT_MIN_POSITION ||
+    fromPosition > PLACEMENT_MAX_POSITION
+  ) {
+    return "El puesto de arranque tiene que ser un número entero entre 3 y 40."
+  }
+  if (size !== 2 && size !== 3) return "Un grupo de puestos es de 2 equipos (un partido) o de 3 (triangular)."
+  return null
+}

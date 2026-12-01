@@ -1,6 +1,7 @@
 import { isRegistrationPreview, getPreviewCategories, PREVIEW_TOURNAMENT_ID } from "@/lib/liga/registration/preview"
 import { createPublicClient } from "@/lib/supabase/public"
 import type { Category } from "@/lib/tournament/types"
+import { parsePlacementMode, parsePlayoffFormat } from "@/lib/playoffs/generateProvisionalBracket"
 import type { Database } from "@/lib/supabase/types"
 
 type CategoryRow = Database["public"]["Tables"]["categories"]["Row"]
@@ -20,6 +21,8 @@ function mapCategoryRow(row: CategoryRow): Category {
     manual_champion_name: row.manual_champion_name ?? undefined,
     manual_runner_up_name: row.manual_runner_up_name ?? undefined,
     manual_third_place_name: row.manual_third_place_name ?? undefined,
+    playoff_format: parsePlayoffFormat(row.playoff_format),
+    placement_mode: parsePlacementMode(row.placement_mode),
   }
 }
 

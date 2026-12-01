@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, useEffect } from "react"
+import { useState, useTransition, useEffect, useMemo } from "react"
 import Link from "next/link"
 import {
   Trophy,
@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Clock,
   Plus,
+  TriangleAlert,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -43,12 +44,29 @@ import {
   saveSeriesResult,
   updateSeriesSchedule,
   upsertPlayoffSeries,
+  setCategoryPlayoffFormat,
 } from "@/app/actions/admin"
 import {
-  generateProvisionalBracket,
-  mergeProvisionalBracketWithScheduledMatches,
+  PLAYOFF_FORMAT_LABEL,
+  resolveSemifinalSide,
+  semifinalSideLabel,
 } from "@/lib/playoffs/generateProvisionalBracket"
-import type { ProvisionalBracket, QuarterFinalMatchup } from "@/lib/playoffs/types"
+import {
+  adminSemifinalSeries,
+  buildAdminBracket,
+  findPlacementSeries,
+  hasPlayoffSeries,
+  playoffFormatHelp,
+  seriesOutcome,
+  unmatchedPlayoffSeries,
+} from "@/lib/playoffs/adminBracket"
+import {
+  PLAYOFF_FORMATS,
+  type PlacementMode,
+  type PlayoffFormat,
+  type ProvisionalBracket,
+  type QuarterFinalMatchup,
+} from "@/lib/playoffs/types"
 import type { StandingsRow } from "@/lib/tournament/types"
 import { canMarkCourtWalkover } from "@/lib/tournament/courtWalkoverRule"
 
@@ -169,17 +187,41 @@ function playoffSeriesToForm(s: PlayoffSeriesForAdmin): SeriesForm {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function PlayoffManager({ categories }: { categories: CategoryForAdmin[] }) {
-  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "")
+const AUTO_FORMAT = "auto"
+const AUTO_FORMAT_LABEL = "Automático (cuartos con 5 o 6 equipos)"
+const PLACEMENT_MODE_LABEL: Record<PlacementMode, string> = {
+  pairs: "De a dos, el último sin partido",
+  triangular: "Triangular entre los últimos tres",
+}
+const UNEXPECTED_FORMAT_ERROR = "No se pudo guardar el formato. Revisá la conexión y probá de nuevo."
+
+export function PlayoffManager({ categories: initialCategories }: { categories: CategoryForAdmin[] }) {
+  // Estado local: llega por props pero cambia al guardar el formato.
+  const [categories, setCategories] = useState(initialCategories)
+  const [categoryId, setCategoryId] = useState(initialCategories[0]?.id ?? "")
   const [playoffSeries, setPlayoffSeries] = useState<PlayoffSeriesForAdmin[]>([])
   const [teams, setTeams] = useState<TeamForAdmin[]>([])
+  const [standingRows, setStandingRows] = useState<StandingsRow[] | null>(null)
+  const [loadedCategoryId, setLoadedCategoryId] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
-  const [bracket, setBracket] = useState<ProvisionalBracket | null>(null)
-  const [bracketError, setBracketError] = useState<string | null>(null)
   // Vive acá (no en BracketSection) porque guardar recarga los datos y
   // desmonta la sección: así el aviso de guardado sobrevive al refresh.
   const [feedback, setFeedback] = useState<Record<string, SaveFeedback | undefined>>({})
   const [announcement, setAnnouncement] = useState("")
+
+  const category = categories.find((c) => c.id === categoryId)
+  const savedFormat = category?.playoffFormat ?? null
+  const savedMode = category?.placementMode ?? "pairs"
+  const loaded = loadedCategoryId === categoryId
+
+  // El cuadro se arma con el formato guardado: cambiarlo lo recalcula sin recargar.
+  const built = useMemo(
+    () =>
+      loaded && standingRows
+        ? buildAdminBracket(standingRows, playoffSeries, { format: savedFormat, placementMode: savedMode })
+        : null,
+    [loaded, standingRows, playoffSeries, savedFormat, savedMode],
+  )
 
   function handleFeedback(seriesId: string, next: SaveFeedback | undefined) {
     setFeedback((prev) => ({ ...prev, [seriesId]: next }))
@@ -188,6 +230,13 @@ export function PlayoffManager({ categories }: { categories: CategoryForAdmin[] 
     } else if (next === undefined) {
       setAnnouncement("")
     }
+  }
+
+  function handleFormatSaved(format: PlayoffFormat | null, placementMode: PlacementMode) {
+    setCategories((prev) =>
+      prev.map((c) => (c.id === categoryId ? { ...c, playoffFormat: format, placementMode } : c)),
+    )
+    setAnnouncement("Formato de la fase final guardado.")
   }
 
   function loadData(catId: string) {
@@ -206,30 +255,8 @@ export function PlayoffManager({ categories }: { categories: CategoryForAdmin[] 
         s.length >= teamCount
           ? s
           : teams.map((t, i) => ({ teamId: t.id, teamName: t.name, position: i + 1 }))
-
-      try {
-        const rows = standingsToRows(effectiveStandings)
-        const generated = generateProvisionalBracket(rows, rows.length)
-        const merged = mergeProvisionalBracketWithScheduledMatches(
-          generated,
-          ps
-            .filter((p) => p.phase === "quarterfinal")
-            .map((p) => ({
-              id: p.id,
-              home_team_id: p.homeTeam.id,
-              away_team_id: p.awayTeam.id,
-              scheduled_date: p.scheduledDate ?? undefined,
-              scheduled_time: p.scheduledTime ?? undefined,
-              status: p.status,
-              winner_team_id: p.winnerTeamId,
-            }))
-        )
-        setBracket(merged)
-        setBracketError(null)
-      } catch (e) {
-        setBracket(null)
-        setBracketError(e instanceof Error ? e.message : String(e))
-      }
+      setStandingRows(standingsToRows(effectiveStandings))
+      setLoadedCategoryId(catId)
     })
   }
 
@@ -264,6 +291,18 @@ export function PlayoffManager({ categories }: { categories: CategoryForAdmin[] 
         </CardContent>
       </Card>
 
+      {categoryId && (
+        <PlayoffFormatCard
+          key={categoryId}
+          categoryId={categoryId}
+          savedFormat={savedFormat}
+          savedMode={savedMode}
+          teamCount={loaded ? teams.length : null}
+          hasSeries={loaded && hasPlayoffSeries(playoffSeries)}
+          onSaved={handleFormatSaved}
+        />
+      )}
+
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -272,16 +311,16 @@ export function PlayoffManager({ categories }: { categories: CategoryForAdmin[] 
         <div className="flex items-center justify-center py-12">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
-      ) : bracketError ? (
+      ) : built && "error" in built ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {bracketError}
+            {built.error}
           </CardContent>
         </Card>
-      ) : bracket ? (
+      ) : built ? (
         <BracketSection
           key={categoryId}
-          bracket={bracket}
+          bracket={built.bracket}
           categoryId={categoryId}
           playoffSeries={playoffSeries}
           teams={teams}
@@ -291,6 +330,152 @@ export function PlayoffManager({ categories }: { categories: CategoryForAdmin[] 
         />
       ) : null}
     </div>
+  )
+}
+
+// ─── Formato de la fase final ─────────────────────────────────────────────────
+
+function PlayoffFormatCard({
+  categoryId,
+  savedFormat,
+  savedMode,
+  teamCount,
+  hasSeries,
+  onSaved,
+}: {
+  categoryId: string
+  savedFormat: PlayoffFormat | null
+  savedMode: PlacementMode
+  teamCount: number | null
+  hasSeries: boolean
+  onSaved: (format: PlayoffFormat | null, placementMode: PlacementMode) => void
+}) {
+  const [formatValue, setFormatValue] = useState<PlayoffFormat | typeof AUTO_FORMAT>(savedFormat ?? AUTO_FORMAT)
+  const [mode, setMode] = useState<PlacementMode>(savedMode)
+  const [saving, startSaving] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  const [justSaved, setJustSaved] = useState(false)
+
+  const format = formatValue === AUTO_FORMAT ? null : formatValue
+  // El modo solo cuenta con un formato elegido.
+  const dirty = format !== savedFormat || (format !== null && mode !== savedMode)
+
+  function handleSave() {
+    setError(null)
+    setJustSaved(false)
+    startSaving(async () => {
+      let result: ActionResult
+      try {
+        result = await setCategoryPlayoffFormat({ categoryId, format, placementMode: mode })
+      } catch (e) {
+        console.error("No se pudo guardar el formato de la fase final", e)
+        result = { success: false, error: UNEXPECTED_FORMAT_ERROR }
+      }
+      if (!result.success) {
+        setError(result.error ?? UNEXPECTED_FORMAT_ERROR)
+        return
+      }
+      setJustSaved(true)
+      onSaved(format, mode)
+    })
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="font-heading text-base">Formato de la fase final</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="playoff-format" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Formato
+            </Label>
+            <Select
+              value={formatValue}
+              onValueChange={(v: string | null) => {
+                if (!v) return
+                setFormatValue(v as PlayoffFormat | typeof AUTO_FORMAT)
+                setJustSaved(false)
+              }}
+            >
+              <SelectTrigger id="playoff-format" aria-describedby="playoff-format-help" className="h-11 w-full">
+                <SelectValue>
+                  {formatValue === AUTO_FORMAT ? AUTO_FORMAT_LABEL : PLAYOFF_FORMAT_LABEL[formatValue]}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={AUTO_FORMAT}>{AUTO_FORMAT_LABEL}</SelectItem>
+                {PLAYOFF_FORMATS.map((f) => (
+                  <SelectItem key={f} value={f}>
+                    {PLAYOFF_FORMAT_LABEL[f]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {format && (
+            <div className="space-y-1.5">
+              <Label htmlFor="placement-mode" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Si quedan equipos impares fuera del cuadro
+              </Label>
+              <Select
+                value={mode}
+                onValueChange={(v: string | null) => {
+                  if (!v) return
+                  setMode(v as PlacementMode)
+                  setJustSaved(false)
+                }}
+              >
+                <SelectTrigger id="placement-mode" aria-describedby="playoff-format-help" className="h-11 w-full">
+                  <SelectValue>{PLACEMENT_MODE_LABEL[mode]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(PLACEMENT_MODE_LABEL) as PlacementMode[]).map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {PLACEMENT_MODE_LABEL[m]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+
+        {/* Siempre en el DOM: los selectores lo referencian con aria-describedby. */}
+        <p id="playoff-format-help" className="text-sm text-muted-foreground">
+          {teamCount !== null ? playoffFormatHelp(format, mode, teamCount) : "Cargando los equipos de la categoría…"}
+        </p>
+
+        {hasSeries && (
+          <p id="playoff-format-warning" className="flex items-start gap-1.5 text-sm font-medium text-foreground">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-pending" aria-hidden />
+            <span>Ya hay cruces cargados. Cambiar el formato no los borra: los que no encajen quedan listados abajo.</span>
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            className="h-11"
+            disabled={!dirty || saving}
+            onClick={handleSave}
+            aria-describedby={hasSeries ? "playoff-format-warning" : undefined}
+          >
+            {saving ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : justSaved ? (
+              <Check className="size-4" aria-hidden />
+            ) : (
+              <Save className="size-4" aria-hidden />
+            )}
+            {saving ? "Guardando…" : justSaved ? "Guardado" : "Guardar formato"}
+          </Button>
+          {error && <ActionErrorMessage message={error} />}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -391,6 +576,26 @@ function BracketSection({
     if (saved) onRefresh()
   }
 
+  const matchContext: MatchContext = {
+    categoryId,
+    teams,
+    forms,
+    savingId,
+    feedback,
+    onFormChange: updateForm,
+    onSaveSeries: handleSaveSeries,
+    scheduleSeries: async (params) => {
+      const result = await upsertPlayoffSeries(params)
+      if (result.success) onRefresh()
+      return result
+    },
+    rescheduleSeries: async (seriesId, date, time) => {
+      const result = await updateSeriesSchedule(seriesId, date, time)
+      if (result.success) onRefresh()
+      return result
+    },
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
@@ -398,9 +603,8 @@ function BracketSection({
         <Badge variant="outline" className="text-muted-foreground text-xs">Provisorio</Badge>
       </div>
 
-      {bracket.byes.map((bye) => (
-        <ByeCard key={bye.seed} seed={bye.seed} teamName={bye.team.name} />
-      ))}
+      {bracket.quarterfinals.length > 0 &&
+        bracket.byes.map((bye) => <ByeCard key={bye.seed} seed={bye.seed} teamName={bye.team.name} />)}
 
       {bracket.quarterfinals.map((qf) => (
         <QFCard
@@ -428,19 +632,12 @@ function BracketSection({
         />
       ))}
 
-      {/* Semifinales y final */}
-      <SemiFinalAndFinalSection
-        bracket={bracket}
-        categoryId={categoryId}
-        playoffSeries={playoffSeries}
-        teams={teams}
-        onRefresh={onRefresh}
-        forms={forms}
-        savingId={savingId}
-        feedback={feedback}
-        onFormChange={updateForm}
-        onSaveSeries={handleSaveSeries}
-      />
+      {/* Semifinales, final y 3.er puesto */}
+      <SemiFinalAndFinalSection bracket={bracket} playoffSeries={playoffSeries} ctx={matchContext} />
+
+      <PlacementSection bracket={bracket} playoffSeries={playoffSeries} ctx={matchContext} />
+
+      <OrphanSeriesSection bracket={bracket} playoffSeries={playoffSeries} ctx={matchContext} />
     </div>
   )
 }
@@ -645,253 +842,307 @@ function QFCard({
   )
 }
 
-// ─── Semifinal / Final scheduling ────────────────────────────────────────────
+// ─── Semifinales, final, 3.er puesto y partidos por puesto ───────────────────
 
-function SemiFinalAndFinalSection({
-  bracket,
-  categoryId,
-  playoffSeries,
-  teams,
-  onRefresh,
-  forms,
-  savingId,
-  feedback,
-  onFormChange,
-  onSaveSeries,
-}: {
-  bracket: ProvisionalBracket
+// Lo que comparten todas las tarjetas de partido de esta sección.
+type MatchContext = {
   categoryId: string
-  playoffSeries: PlayoffSeriesForAdmin[]
   teams: TeamForAdmin[]
-  onRefresh: () => void
   forms: Record<string, SeriesForm>
   savingId: string | null
   feedback: Record<string, SaveFeedback | undefined>
   onFormChange: (seriesId: string, updater: (prev: SeriesForm) => SeriesForm) => void
   onSaveSeries: (seriesId: string, homeTeamId: string, awayTeamId: string) => void
+  // Crea o reprograma la serie; refresca solo si salió bien y devuelve el
+  // resultado para que la tarjeta muestre el error.
+  scheduleSeries: (params: Parameters<typeof upsertPlayoffSeries>[0]) => Promise<ActionResult>
+  // Cambia la fecha de una serie ya cargada de cuartos (que no pasa por upsertPlayoffSeries).
+  rescheduleSeries: (seriesId: string, date: string, time: string) => Promise<ActionResult>
+}
+
+function blankSeriesForm(): SeriesForm {
+  return {
+    isGeneralWalkover: false,
+    walkoverWinnerId: null,
+    courts: [blankCourt(), blankCourt(), blankCourt()],
+    saved: false,
+  }
+}
+
+type PlayoffPhase = PlayoffSeriesForAdmin["phase"]
+
+function PlayoffMatchCard({
+  ctx,
+  label,
+  description,
+  existing,
+  defaultHomeTeamId,
+  defaultAwayTeamId,
+  phase,
+  placement,
+}: {
+  ctx: MatchContext
+  label: string
+  description: string
+  existing?: PlayoffSeriesForAdmin
+  defaultHomeTeamId: string
+  defaultAwayTeamId: string
+  phase: PlayoffPhase
+  placement?: { fromPosition: number; size: 2 | 3 }
 }) {
-  const isFiveTeam = bracket.format === "five_team"
-
-  // SF1: siempre involucra al 1° (byes[0])
-  const sf1Existing = playoffSeries.find(
-    (s) => s.phase === "semifinal" &&
-      (s.homeTeam.id === bracket.byes[0].team.id || s.awayTeam.id === bracket.byes[0].team.id),
+  return (
+    <SFOrFinalCard
+      label={label}
+      description={description}
+      existing={existing}
+      // En los partidos por puesto el par sale del cuadro: no se eligen equipos.
+      lockTeams={phase === "placement"}
+      defaultHomeTeamId={defaultHomeTeamId}
+      defaultAwayTeamId={defaultAwayTeamId}
+      homePlayers={existing?.homeTeam.players ?? []}
+      awayPlayers={existing?.awayTeam.players ?? []}
+      teams={ctx.teams}
+      form={ctx.forms[existing?.id ?? ""] ?? blankSeriesForm()}
+      saving={existing !== undefined && ctx.savingId === existing.id}
+      feedback={existing ? ctx.feedback[existing.id] : undefined}
+      onFormChange={(updater) => {
+        if (existing) ctx.onFormChange(existing.id, updater)
+      }}
+      onScheduleSave={(date, time, homeId, awayId) => {
+        // Una serie de cuartos que quedó fuera del cuadro solo cambia de fecha.
+        if (phase === "quarterfinal") {
+          return existing
+            ? ctx.rescheduleSeries(existing.id, date, time)
+            : Promise.resolve({ success: false, error: "Los cuartos se crean desde su tarjeta del cuadro." })
+        }
+        return ctx.scheduleSeries({
+          categoryId: ctx.categoryId,
+          phase,
+          placement,
+          homeTeamId: homeId,
+          awayTeamId: awayId,
+          scheduledDate: date,
+          scheduledTime: time,
+          existingSeriesId: existing?.id,
+        })
+      }}
+      onResultSave={() => {
+        if (existing) ctx.onSaveSeries(existing.id, existing.homeTeam.id, existing.awayTeam.id)
+      }}
+    />
   )
-  // SF2: involucra al 2° (byes[1]) en ambos formatos
-  const sf2Existing = playoffSeries.find(
-    (s) => s.phase === "semifinal" && s.id !== sf1Existing?.id &&
-      (s.homeTeam.id === bracket.byes[1].team.id || s.awayTeam.id === bracket.byes[1].team.id),
-  ) ?? playoffSeries.find((s) => s.phase === "semifinal" && s.id !== sf1Existing?.id)
+}
 
-  // QF que alimenta SF1: para 5 equipos es quarterfinals[0]; para 6 equipos es quarterfinals[1] (4°vs5°)
-  const qfForSF1 = isFiveTeam ? bracket.quarterfinals[0] : bracket.quarterfinals[1]
-  // QF que alimenta SF2: solo existe en formato 6 equipos (quarterfinals[0] = 3°vs6°)
-  const qfForSF2 = isFiveTeam ? null : bracket.quarterfinals[0]
+const vs = (s: PlayoffSeriesForAdmin) => `${s.homeTeam.name} vs ${s.awayTeam.name}`
 
-  // Ganadores reales de cuartos (derivados de winnerTeamId, no del equipo local)
-  const qfForSF1WinnerTeam = qfForSF1?.winnerTeamId
-    ? (qfForSF1.home.team.id === qfForSF1.winnerTeamId ? qfForSF1.home.team : qfForSF1.away.team)
-    : null
-  const qfForSF2WinnerTeam = qfForSF2?.winnerTeamId
-    ? (qfForSF2.home.team.id === qfForSF2.winnerTeamId ? qfForSF2.home.team : qfForSF2.away.team)
-    : null
-
+function SemiFinalAndFinalSection({
+  bracket,
+  playoffSeries,
+  ctx,
+}: {
+  bracket: ProvisionalBracket
+  playoffSeries: PlayoffSeriesForAdmin[]
+  ctx: MatchContext
+}) {
+  const semis = adminSemifinalSeries(bracket, playoffSeries)
   const finalExisting = playoffSeries.find((s) => s.phase === "final")
   const thirdPlaceExisting = playoffSeries.find((s) => s.phase === "third_place")
 
-  // Ganadores de semifinales (para asignar correctamente a la final)
-  const sf1WinnerId = sf1Existing?.winnerTeamId ?? null
-  const sf1WinnerName = sf1WinnerId
-    ? (sf1Existing?.homeTeam.id === sf1WinnerId ? sf1Existing?.homeTeam.name : sf1Existing?.awayTeam.name) ?? "?"
-    : null
-  const sf1WinnerPlayers: PlayerInfo[] = sf1WinnerId
-    ? (sf1Existing?.homeTeam.id === sf1WinnerId ? sf1Existing?.homeTeam.players : sf1Existing?.awayTeam.players) ?? []
-    : []
+  // Ganadores y perdedores de las semis; en final directa salen del cuadro.
+  const sf1 = seriesOutcome(semis[0])
+  const sf2 = seriesOutcome(semis[1])
+  const { directFinal, directThirdPlace } = bracket
 
-  const sf2WinnerId = sf2Existing?.winnerTeamId ?? null
-  const sf2WinnerName = sf2WinnerId
-    ? (sf2Existing?.homeTeam.id === sf2WinnerId ? sf2Existing?.homeTeam.name : sf2Existing?.awayTeam.name) ?? "?"
-    : null
-  const sf2WinnerPlayers: PlayerInfo[] = sf2WinnerId
-    ? (sf2Existing?.homeTeam.id === sf2WinnerId ? sf2Existing?.homeTeam.players : sf2Existing?.awayTeam.players) ?? []
-    : []
+  const finalHomeId = directFinal ? directFinal.home.team.id : (sf1.winner?.id ?? "")
+  const finalAwayId = directFinal ? directFinal.away.team.id : (sf2.winner?.id ?? "")
+  const thirdHomeId = directThirdPlace ? directThirdPlace.home.team.id : (sf1.loser?.id ?? "")
+  const thirdAwayId = directThirdPlace ? directThirdPlace.away.team.id : (sf2.loser?.id ?? "")
 
-  // Perdedores de semifinales
-  const sf1LoserId = sf1Existing?.winnerTeamId
-    ? (sf1Existing.homeTeam.id === sf1Existing.winnerTeamId ? sf1Existing.awayTeam.id : sf1Existing.homeTeam.id)
-    : null
-  const sf1LoserName = sf1LoserId
-    ? (sf1Existing?.homeTeam.id === sf1LoserId ? sf1Existing?.homeTeam.name : sf1Existing?.awayTeam.name) ?? "?"
-    : null
-  const sf1LoserPlayers: PlayerInfo[] = sf1LoserId
-    ? (sf1Existing?.homeTeam.id === sf1LoserId ? sf1Existing?.homeTeam.players : sf1Existing?.awayTeam.players) ?? []
-    : []
+  const finalDescription = finalExisting
+    ? vs(finalExisting)
+    : directFinal
+      ? `${directFinal.home.team.name} vs ${directFinal.away.team.name}`
+      : sf1.winner && sf2.winner
+        ? `${sf1.winner.name} vs ${sf2.winner.name}`
+        : "Ganador SF 1 vs Ganador SF 2"
+  const thirdDescription = thirdPlaceExisting
+    ? vs(thirdPlaceExisting)
+    : directThirdPlace
+      ? `${directThirdPlace.home.team.name} vs ${directThirdPlace.away.team.name}`
+      : sf1.loser && sf2.loser
+        ? `${sf1.loser.name} vs ${sf2.loser.name}`
+        : "Perdedor SF 1 vs Perdedor SF 2"
 
-  const sf2LoserId = sf2Existing?.winnerTeamId
-    ? (sf2Existing.homeTeam.id === sf2Existing.winnerTeamId ? sf2Existing.awayTeam.id : sf2Existing.homeTeam.id)
-    : null
-  const sf2LoserName = sf2LoserId
-    ? (sf2Existing?.homeTeam.id === sf2LoserId ? sf2Existing?.homeTeam.name : sf2Existing?.awayTeam.name) ?? "?"
-    : null
-  const sf2LoserPlayers: PlayerInfo[] = sf2LoserId
-    ? (sf2Existing?.homeTeam.id === sf2LoserId ? sf2Existing?.homeTeam.players : sf2Existing?.awayTeam.players) ?? []
-    : []
-
-  // Crea o reprograma la serie; refresca solo si salió bien y devuelve el
-  // resultado para que la tarjeta muestre el error.
-  async function scheduleSeries(params: Parameters<typeof upsertPlayoffSeries>[0]): Promise<ActionResult> {
-    const result = await upsertPlayoffSeries(params)
-    if (result.success) onRefresh()
-    return result
-  }
-
-  const blankForm: SeriesForm = {
-    isGeneralWalkover: false,
-    walkoverWinnerId: null,
-    courts: [blankCourt(), blankCourt(), blankCourt()] as [CourtForm, CourtForm, CourtForm],
-    saved: false,
-  }
+  // En final directa con menos de 4 equipos no hay 3.er puesto.
+  const showThirdPlace = bracket.format !== "two_team" || !!directThirdPlace || !!thirdPlaceExisting
 
   return (
     <div className="space-y-4">
-      <Separator />
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Semifinales</p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <SFOrFinalCard
-          label="SF 1"
-          description={sf1Existing
-            ? `${sf1Existing.homeTeam.name} vs ${sf1Existing.awayTeam.name}`
-            : `${bracket.byes[0].team.name} vs Ganador CF`
-          }
-          existing={sf1Existing}
-          defaultHomeTeamId={sf1Existing?.homeTeam.id ?? bracket.byes[0].team.id}
-          defaultAwayTeamId={sf1Existing?.awayTeam.id ?? (qfForSF1WinnerTeam?.id ?? "")}
-          homePlayers={sf1Existing?.homeTeam.players ?? []}
-          awayPlayers={sf1Existing?.awayTeam.players ?? []}
-          teams={teams}
-          form={forms[sf1Existing?.id ?? ""] ?? blankForm}
-          saving={savingId === sf1Existing?.id}
-          feedback={sf1Existing ? feedback[sf1Existing.id] : undefined}
-          onFormChange={(updater) => { if (sf1Existing) onFormChange(sf1Existing.id, updater) }}
-          onScheduleSave={(date, time, homeId, awayId) =>
-            scheduleSeries({
-              categoryId,
-              phase: "semifinal",
-              homeTeamId: homeId,
-              awayTeamId: awayId,
-              scheduledDate: date,
-              scheduledTime: time,
-              existingSeriesId: sf1Existing?.id,
-            })
-          }
-          onResultSave={() => {
-            if (sf1Existing) onSaveSeries(sf1Existing.id, sf1Existing.homeTeam.id, sf1Existing.awayTeam.id)
-          }}
-        />
-        <SFOrFinalCard
-          label="SF 2"
-          description={sf2Existing
-            ? `${sf2Existing.homeTeam.name} vs ${sf2Existing.awayTeam.name}`
-            : isFiveTeam
-              ? `${bracket.byes[1].team.name} vs ${bracket.byes[2]?.team.name ?? "A definir"}`
-              : `Ganador CF 2 vs ${bracket.byes[1].team.name}`
-          }
-          existing={sf2Existing}
-          defaultHomeTeamId={sf2Existing?.homeTeam.id ?? (isFiveTeam ? bracket.byes[1].team.id : (qfForSF2WinnerTeam?.id ?? ""))}
-          defaultAwayTeamId={sf2Existing?.awayTeam.id ?? (isFiveTeam ? (bracket.byes[2]?.team.id ?? "") : bracket.byes[1].team.id)}
-          homePlayers={sf2Existing?.homeTeam.players ?? []}
-          awayPlayers={sf2Existing?.awayTeam.players ?? []}
-          teams={teams}
-          form={forms[sf2Existing?.id ?? ""] ?? blankForm}
-          saving={savingId === sf2Existing?.id}
-          feedback={sf2Existing ? feedback[sf2Existing.id] : undefined}
-          onFormChange={(updater) => { if (sf2Existing) onFormChange(sf2Existing.id, updater) }}
-          onScheduleSave={(date, time, homeId, awayId) =>
-            scheduleSeries({
-              categoryId,
-              phase: "semifinal",
-              homeTeamId: homeId,
-              awayTeamId: awayId,
-              scheduledDate: date,
-              scheduledTime: time,
-              existingSeriesId: sf2Existing?.id,
-            })
-          }
-          onResultSave={() => {
-            if (sf2Existing) onSaveSeries(sf2Existing.id, sf2Existing.homeTeam.id, sf2Existing.awayTeam.id)
-          }}
-        />
-      </div>
+      {bracket.semifinals.length > 0 && (
+        <>
+          <Separator />
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Semifinales</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {bracket.semifinals.map((sf) => {
+              const existing = semis[sf.matchNumber - 1]
+              const homeId = existing?.homeTeam.id ?? resolveSemifinalSide(bracket, sf.home)?.team.id ?? ""
+              const awayId = existing?.awayTeam.id ?? resolveSemifinalSide(bracket, sf.away)?.team.id ?? ""
+              return (
+                <PlayoffMatchCard
+                  key={`sf${sf.matchNumber}-${homeId}-${awayId}`}
+                  ctx={ctx}
+                  label={`SF ${sf.matchNumber}`}
+                  description={
+                    existing
+                      ? vs(existing)
+                      : `${semifinalSideLabel(bracket, sf.home)} vs ${semifinalSideLabel(bracket, sf.away)}`
+                  }
+                  existing={existing}
+                  defaultHomeTeamId={homeId}
+                  defaultAwayTeamId={awayId}
+                  phase="semifinal"
+                />
+              )
+            })}
+          </div>
+        </>
+      )}
       <Separator />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Final</p>
-          <SFOrFinalCard
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Final</h3>
+          <PlayoffMatchCard
+            key={`final-${finalExisting?.homeTeam.id ?? finalHomeId}-${finalExisting?.awayTeam.id ?? finalAwayId}`}
+            ctx={ctx}
             label="Final"
-            description={sf1WinnerName && sf2WinnerName
-              ? `${sf1WinnerName} vs ${sf2WinnerName}`
-              : "Ganador SF 1 vs Ganador SF 2"
-            }
+            description={finalDescription}
             existing={finalExisting}
-            defaultHomeTeamId={finalExisting?.homeTeam.id ?? sf1WinnerId ?? ""}
-            defaultAwayTeamId={finalExisting?.awayTeam.id ?? sf2WinnerId ?? ""}
-            homePlayers={finalExisting?.homeTeam.players ?? sf1WinnerPlayers}
-            awayPlayers={finalExisting?.awayTeam.players ?? sf2WinnerPlayers}
-            teams={teams}
-            form={forms[finalExisting?.id ?? ""] ?? blankForm}
-            saving={savingId === finalExisting?.id}
-            feedback={finalExisting ? feedback[finalExisting.id] : undefined}
-            onFormChange={(updater) => { if (finalExisting) onFormChange(finalExisting.id, updater) }}
-            onScheduleSave={(date, time, homeId, awayId) =>
-              scheduleSeries({
-                categoryId,
-                phase: "final",
-                homeTeamId: homeId,
-                awayTeamId: awayId,
-                scheduledDate: date,
-                scheduledTime: time,
-                existingSeriesId: finalExisting?.id,
-              })
-            }
-            onResultSave={() => {
-              if (finalExisting) onSaveSeries(finalExisting.id, finalExisting.homeTeam.id, finalExisting.awayTeam.id)
-            }}
+            defaultHomeTeamId={finalExisting?.homeTeam.id ?? finalHomeId}
+            defaultAwayTeamId={finalExisting?.awayTeam.id ?? finalAwayId}
+            phase="final"
           />
         </div>
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">3er y 4to Puesto</p>
-          <SFOrFinalCard
-            label="3° / 4°"
-            description={sf1LoserName && sf2LoserName
-              ? `${sf1LoserName} vs ${sf2LoserName}`
-              : "Perdedor SF 1 vs Perdedor SF 2"
-            }
-            existing={thirdPlaceExisting}
-            defaultHomeTeamId={thirdPlaceExisting?.homeTeam.id ?? sf1LoserId ?? ""}
-            defaultAwayTeamId={thirdPlaceExisting?.awayTeam.id ?? sf2LoserId ?? ""}
-            homePlayers={thirdPlaceExisting?.homeTeam.players ?? sf1LoserPlayers}
-            awayPlayers={thirdPlaceExisting?.awayTeam.players ?? sf2LoserPlayers}
-            teams={teams}
-            form={forms[thirdPlaceExisting?.id ?? ""] ?? blankForm}
-            saving={savingId === thirdPlaceExisting?.id}
-            feedback={thirdPlaceExisting ? feedback[thirdPlaceExisting.id] : undefined}
-            onFormChange={(updater) => { if (thirdPlaceExisting) onFormChange(thirdPlaceExisting.id, updater) }}
-            onScheduleSave={(date, time, homeId, awayId) =>
-              scheduleSeries({
-                categoryId,
-                phase: "third_place",
-                homeTeamId: homeId,
-                awayTeamId: awayId,
-                scheduledDate: date,
-                scheduledTime: time,
-                existingSeriesId: thirdPlaceExisting?.id,
-              })
-            }
-            onResultSave={() => {
-              if (thirdPlaceExisting) onSaveSeries(thirdPlaceExisting.id, thirdPlaceExisting.homeTeam.id, thirdPlaceExisting.awayTeam.id)
-            }}
+        {showThirdPlace && (
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">3.º y 4.º puesto</h3>
+            <PlayoffMatchCard
+              key={`third-${thirdPlaceExisting?.homeTeam.id ?? thirdHomeId}-${thirdPlaceExisting?.awayTeam.id ?? thirdAwayId}`}
+              ctx={ctx}
+              label="3.º / 4.º"
+              description={thirdDescription}
+              existing={thirdPlaceExisting}
+              defaultHomeTeamId={thirdPlaceExisting?.homeTeam.id ?? thirdHomeId}
+              defaultAwayTeamId={thirdPlaceExisting?.awayTeam.id ?? thirdAwayId}
+              phase="third_place"
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Partidos por puesto de los equipos que quedan fuera del cuadro. En un
+// triangular no se calculan posiciones finales: no hay regla de desempate.
+function PlacementSection({
+  bracket,
+  playoffSeries,
+  ctx,
+}: {
+  bracket: ProvisionalBracket
+  playoffSeries: PlayoffSeriesForAdmin[]
+  ctx: MatchContext
+}) {
+  if (bracket.placements.length === 0) return null
+  return (
+    <div className="space-y-4">
+      <Separator />
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Partidos por puesto</h3>
+      {bracket.placements.map((group) => {
+        const size = group.teams.length === 3 ? 3 : 2
+        return (
+          <div key={group.fromPosition} className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-foreground">{group.label}</p>
+              {size === 3 && <Badge variant="outline" className="text-xs">Todos contra todos</Badge>}
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {group.matches.map((m) => {
+                const existing = findPlacementSeries(playoffSeries, m.home.team.id, m.away.team.id)
+                const homeId = existing?.homeTeam.id ?? m.home.team.id
+                const awayId = existing?.awayTeam.id ?? m.away.team.id
+                return (
+                  <PlayoffMatchCard
+                    key={`placement-${group.fromPosition}-${m.home.team.id}-${m.away.team.id}`}
+                    ctx={ctx}
+                    label={`${m.home.seed}.º vs ${m.away.seed}.º`}
+                    description={existing ? vs(existing) : `${m.home.team.name} vs ${m.away.team.name}`}
+                    existing={existing}
+                    defaultHomeTeamId={homeId}
+                    defaultAwayTeamId={awayId}
+                    phase="placement"
+                    placement={{ fromPosition: group.fromPosition, size }}
+                  />
+                )
+              })}
+            </div>
+            {size === 3 && (
+              <p className="text-xs text-muted-foreground">
+                Cada equipo juega con los otros dos. El panel no calcula las posiciones finales del triangular.
+              </p>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// Series de fase final que no encajan en el cuadro actual (cambió la tabla o el
+// formato después de crearlas, o hay una segunda final o 3.er puesto). Se
+// pueden reprogramar y cargar o corregir su resultado, pero no crear de nuevo.
+const ORPHAN_PHASE_LABEL: Record<PlayoffPhase, string> = {
+  quarterfinal: "Cuartos de final",
+  semifinal: "Semifinal",
+  final: "Final",
+  third_place: "3.º y 4.º puesto",
+  placement: "Partido por puesto",
+}
+
+function OrphanSeriesSection({
+  bracket,
+  playoffSeries,
+  ctx,
+}: {
+  bracket: ProvisionalBracket
+  playoffSeries: PlayoffSeriesForAdmin[]
+  ctx: MatchContext
+}) {
+  const orphans = unmatchedPlayoffSeries(bracket, playoffSeries)
+  if (orphans.length === 0) return null
+  return (
+    <div className="space-y-4">
+      <Separator />
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Series cargadas que no corresponden al cuadro actual
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        Esto puede pasar si cambió la tabla de posiciones o el formato después de crear el partido. Podés
+        cambiarles la fecha y cargar o corregir el resultado.
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {orphans.map((s) => (
+          <PlayoffMatchCard
+            key={s.id}
+            ctx={ctx}
+            label={ORPHAN_PHASE_LABEL[s.phase]}
+            description={vs(s)}
+            existing={s}
+            defaultHomeTeamId={s.homeTeam.id}
+            defaultAwayTeamId={s.awayTeam.id}
+            phase={s.phase}
           />
-        </div>
+        ))}
       </div>
     </div>
   )
@@ -903,6 +1154,7 @@ function SFOrFinalCard({
   label,
   description,
   existing,
+  lockTeams = false,
   defaultHomeTeamId,
   defaultAwayTeamId,
   homePlayers,
@@ -918,6 +1170,8 @@ function SFOrFinalCard({
   label: string
   description: string
   existing?: PlayoffSeriesForAdmin
+  // El par sale del cuadro: no se muestran los selectores de equipos.
+  lockTeams?: boolean
   defaultHomeTeamId: string
   defaultAwayTeamId: string
   homePlayers: PlayerInfo[]
@@ -995,7 +1249,7 @@ function SFOrFinalCard({
         )}
       </div>
 
-      {existing ? (
+      {existing || lockTeams ? (
         <p className="text-sm text-muted-foreground">{description}</p>
       ) : (
         <div className="space-y-2">
@@ -1072,7 +1326,7 @@ function SFOrFinalCard({
         {existing ? "Actualizar fecha" : "Crear partido"}
       </Button>
       {scheduleError && <ActionErrorMessage message={scheduleError} />}
-      {!existing && !canCreate && (
+      {!existing && !lockTeams && !canCreate && (
         <p className="text-xs text-muted-foreground">Seleccioná dos equipos distintos para crear el partido.</p>
       )}
       {existing?.scheduledDate && (
