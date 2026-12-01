@@ -32,9 +32,6 @@ interface Props {
   thirdPlace?: ThirdPlace
   placementSeries?: PlacementSeries[]
   provisional?: boolean
-  // Categoría sin formato elegido (5 o 6 equipos históricos): se dibuja con
-  // los textos y el orden de siempre.
-  legacyLayout?: boolean
 }
 
 const GRID_COLS: Record<number, string> = { 1: "", 2: "md:grid-cols-2", 3: "md:grid-cols-3" }
@@ -60,10 +57,10 @@ function MatchCard({ label, home, away, date, time, status, winnerId, homeId, aw
 }
 
 function Quarterfinal({ qf, note }: { qf: QuarterFinalMatchup; note: string }) {
-  return <MatchCard label="Cuartos de final" home={`${qf.home.seed}° ${qf.home.team.name}`} away={`${qf.away.seed}° ${qf.away.team.name}`} homeId={qf.home.team.id} awayId={qf.away.team.id} winnerId={qf.winnerTeamId} date={qf.scheduledDate} time={qf.scheduledTime} status={qf.status} note={note} />
+  return <MatchCard label="Cuartos de final" home={slotLabel(qf.home)} away={slotLabel(qf.away)} homeId={qf.home.team.id} awayId={qf.away.team.id} winnerId={qf.winnerTeamId} date={qf.scheduledDate} time={qf.scheduledTime} status={qf.status} note={note} />
 }
 function Bye({ slot, note }: { slot: PlayoffSlot; note: string }) {
-  return <li className="rounded-md border border-primary/30 bg-primary/5 p-3"><p className="text-xs font-bold uppercase tracking-wide text-primary">Pasa directo a semifinal</p><p className="mt-2 font-heading text-base font-semibold text-foreground">{slot.seed}° {slot.team.name}<TeamMedals teamId={slot.team.id} /></p><p className="mt-2 text-xs text-muted-foreground">{note}</p></li>
+  return <li className="rounded-md border border-primary/30 bg-primary/5 p-3"><p className="text-xs font-bold uppercase tracking-wide text-primary">Pasa directo a semifinal</p><p className="mt-2 font-heading text-base font-semibold text-foreground">{slotLabel(slot)}<TeamMedals teamId={slot.team.id} /></p><p className="mt-2 text-xs text-muted-foreground">{note}</p></li>
 }
 
 function PlacementSection({ bracket, placementSeries }: { bracket: ProvisionalBracket; placementSeries: PlacementSeries[] }) {
@@ -87,10 +84,10 @@ function PlacementSection({ bracket, placementSeries }: { bracket: ProvisionalBr
   </section>
 }
 
-export function PlayoffBracket({ bracket, semifinals, final, thirdPlace, placementSeries, provisional = true, legacyLayout = false }: Props) {
+export function PlayoffBracket({ bracket, semifinals, final, thirdPlace, placementSeries, provisional = true }: Props) {
   const [round, setRound] = useState(0)
-  const quarterItems = quarterColumnItems(bracket, legacyLayout)
-  const projected = projectedSemifinals(bracket, legacyLayout)
+  const quarterItems = quarterColumnItems(bracket)
+  const projected = projectedSemifinals(bracket)
   const columns: { key: string; label: string }[] = []
   if (bracket.quarterfinals.length > 0) columns.push({ key: "quarterfinals", label: "Cuartos" })
   if (bracket.semifinals.length > 0) columns.push({ key: "semifinals", label: "Semifinales" })

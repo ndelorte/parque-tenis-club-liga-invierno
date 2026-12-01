@@ -17,10 +17,27 @@ export function bracketColumns(bracket: ProvisionalBracket) {
 }
 
 // Empareja las series de semifinal cargadas con las semifinales del cuadro
-// (mismo orden que `bracket.semifinals`). Primero por equipos que ambas
-// comparten con los candidatos del cruce; si el club cargó otro cruce, por el
-// equipo que espera; y lo que sobre, en orden.
-export function matchSemifinalSeries<T extends TeamPair>(bracket: ProvisionalBracket, series: T[]): (T | undefined)[] {
+// (mismo orden que `bracket.semifinals`). Es la única implementación: la usan
+// el panel, el tablero y la página, así que no depende del orden de las series.
+// Pasadas, de la más a la menos segura: series con los dos equipos entre los
+// candidatos del cruce; si el club cargó otro cruce, por el equipo que espera;
+// por cualquier candidato; y lo que sobre, en orden.
+// Para series con otra forma (el panel guarda `homeTeam.id`), se pasa cómo
+// leer los dos equipos.
+export function matchSemifinalSeries<T extends TeamPair>(bracket: ProvisionalBracket, series: T[]): (T | undefined)[]
+export function matchSemifinalSeries<T>(
+  bracket: ProvisionalBracket,
+  series: T[],
+  teamIds: (s: T) => readonly [string, string],
+): (T | undefined)[]
+export function matchSemifinalSeries<T>(
+  bracket: ProvisionalBracket,
+  series: T[],
+  teamIds: (s: T) => readonly [string, string] = (s) => {
+    const pair = s as unknown as TeamPair
+    return [pair.home_team_id, pair.away_team_id]
+  },
+): (T | undefined)[] {
   const result: (T | undefined)[] = bracket.semifinals.map(() => undefined)
   const used = new Set<T>()
   const candidates = bracket.semifinals.map((sf) => semifinalCandidateIds(bracket, sf.matchNumber))
@@ -28,19 +45,23 @@ export function matchSemifinalSeries<T extends TeamPair>(bracket: ProvisionalBra
     [sf.home, sf.away].flatMap((side) => (side.kind === "team" ? [side.slot.team.id] : [])),
   )
 
-  const pass = (belongs: (s: T, index: number) => boolean) => {
+  const pass = (belongs: (home: string, away: string, index: number) => boolean) => {
     bracket.semifinals.forEach((_, index) => {
       if (result[index]) return
-      const found = series.find((s) => !used.has(s) && belongs(s, index))
+      const found = series.find((s) => {
+        if (used.has(s)) return false
+        const [home, away] = teamIds(s)
+        return belongs(home, away, index)
+      })
       if (found) {
         result[index] = found
         used.add(found)
       }
     })
   }
-  pass((s, i) => candidates[i].includes(s.home_team_id) && candidates[i].includes(s.away_team_id))
-  pass((s, i) => fixed[i].includes(s.home_team_id) || fixed[i].includes(s.away_team_id))
-  pass((s, i) => candidates[i].includes(s.home_team_id) || candidates[i].includes(s.away_team_id))
+  pass((h, a, i) => candidates[i].includes(h) && candidates[i].includes(a))
+  pass((h, a, i) => fixed[i].includes(h) || fixed[i].includes(a))
+  pass((h, a, i) => candidates[i].includes(h) || candidates[i].includes(a))
   pass(() => true)
   return result
 }
@@ -96,64 +117,21 @@ export type ProjectedSemifinal = {
 }
 
 // Texto de un rival en una oración ("Semifinal contra ..."): el equipo, o
-// "ganador de 4° vs 5°" mientras el cuarto no tenga ganador.
+// "ganador de 4.º vs 5.º" mientras el cuarto no tenga ganador.
 function opponentText(bracket: ProvisionalBracket, side: SemifinalSide): string {
   const known = resolveSemifinalSide(bracket, side)
   if (known) return known.team.name
   if (side.kind === "quarterfinal") {
     const q = bracket.quarterfinals.find((m) => m.matchNumber === side.matchNumber)
-    return q ? `ganador de ${q.home.seed}° vs ${q.away.seed}°` : "ganador de cuartos"
+    return q ? `ganador de ${q.home.seed}.º vs ${q.away.seed}.º` : "ganador de cuartos"
   }
   return semifinalSideLabel(bracket, side)
 }
 
-// Cuadros históricos (categorías sin formato elegido) de 5 y 6 equipos: se
-// dibujan igual que antes de que existieran los formatos, con sus textos y su
-// orden de tarjetas.
-export function isLegacyFormat(bracket: ProvisionalBracket): boolean {
-  return bracket.format === "five_team" || bracket.format === "six_team"
-}
-
-function legacyQuarterItems(bracket: ProvisionalBracket): QuarterColumnItem[] {
-  const [first, second, third] = bracket.byes
-  const q = bracket.quarterfinals
-  if (bracket.format === "five_team") {
-    return [
-      { kind: "bye", slot: first, note: `Semifinal contra ${second?.team.name ?? "2°"}` },
-      { kind: "bye", slot: second, note: `Semifinal contra ${first?.team.name ?? "1°"}` },
-      { kind: "quarterfinal", qf: q[0], note: `Ganador contra ${third?.team.name ?? "3°"}` },
-      { kind: "bye", slot: third, note: "Semifinal contra ganador de 4° vs 5°" },
-    ]
-  }
-  return [
-    { kind: "bye", slot: first, note: "Semifinal contra ganador de 3° vs 6°" },
-    { kind: "quarterfinal", qf: q[0], note: `Ganador contra ${first?.team.name ?? "1°"}` },
-    { kind: "quarterfinal", qf: q[1], note: `Ganador contra ${second?.team.name ?? "2°"}` },
-    { kind: "bye", slot: second, note: "Semifinal contra ganador de 4° vs 5°" },
-  ]
-}
-
-function legacySemifinals(bracket: ProvisionalBracket): ProjectedSemifinal[] {
-  const [first, second, third] = bracket.byes
-  const note = "Ganador a la final"
-  if (bracket.format === "five_team") {
-    return [
-      { key: "sf1", homeName: first?.team.name ?? "1°", homeId: first?.team.id, awayName: second?.team.name ?? "2°", awayId: second?.team.id, note },
-      { key: "sf2", homeName: third?.team.name ?? "3°", homeId: third?.team.id, awayName: "Ganador de cuartos", note },
-    ]
-  }
-  return [
-    { key: "sf1", homeName: first?.team.name ?? "1°", homeId: first?.team.id, awayName: "Ganador 3° vs 6°", note },
-    { key: "sf2", homeName: second?.team.name ?? "2°", homeId: second?.team.id, awayName: "Ganador de cuartos", note },
-  ]
-}
-
 // Tarjetas de la columna de cuartos: cada cuarto y cada equipo que pasa directo
-// a semifinal, agrupados por la semifinal a la que van. Con `legacy` conserva
-// el orden y los textos del formato histórico. Sin cuartos no hay columna.
-export function quarterColumnItems(bracket: ProvisionalBracket, legacy = false): QuarterColumnItem[] {
+// a semifinal, agrupados por la semifinal a la que van. Sin cuartos no hay columna.
+export function quarterColumnItems(bracket: ProvisionalBracket): QuarterColumnItem[] {
   if (bracket.quarterfinals.length === 0) return []
-  if (legacy && isLegacyFormat(bracket)) return legacyQuarterItems(bracket)
 
   const items: QuarterColumnItem[] = []
   const seen = new Set<string>()
@@ -178,15 +156,14 @@ export function quarterColumnItems(bracket: ProvisionalBracket, legacy = false):
   return items
 }
 
-// Semifinales proyectadas: ambos lados resueltos o su etiqueta ("Ganador 4° vs 5°").
-export function projectedSemifinals(bracket: ProvisionalBracket, legacy = false): ProjectedSemifinal[] {
-  if (legacy && isLegacyFormat(bracket)) return legacySemifinals(bracket)
+// Semifinales proyectadas: ambos lados resueltos o su etiqueta ("Ganador 4.º vs 5.º").
+export function projectedSemifinals(bracket: ProvisionalBracket): ProjectedSemifinal[] {
   // Sin cuartos no hay otra columna que muestre la posición de cada equipo.
   const withSeed = bracket.quarterfinals.length === 0
   const describe = (side: SemifinalSide) => {
     const known = resolveSemifinalSide(bracket, side)
     return {
-      name: known ? (withSeed ? `${known.seed}° ${known.team.name}` : known.team.name) : semifinalSideLabel(bracket, side),
+      name: known ? (withSeed ? slotLabel(known) : known.team.name) : semifinalSideLabel(bracket, side),
       id: known?.team.id,
     }
   }
@@ -209,5 +186,5 @@ export function quarterfinalDisplayOrder(bracket: ProvisionalBracket): number[] 
 }
 
 export function slotLabel(slot: PlayoffSlot): string {
-  return `${slot.seed}° ${slot.team.name}`
+  return `${slot.seed}.º ${slot.team.name}`
 }

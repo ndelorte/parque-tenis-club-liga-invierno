@@ -211,13 +211,13 @@ export function resolveSemifinalSide(bracket: ProvisionalBracket, side: Semifina
   return q.home.team.id === q.winnerTeamId ? q.home : q.away
 }
 
-// Texto de un lado todavía sin definir: "Ganador 4° vs 5°".
+// Texto de un lado todavía sin definir: "Ganador 4.º vs 5.º".
 export function semifinalSideLabel(bracket: ProvisionalBracket, side: SemifinalSide): string {
   const known = resolveSemifinalSide(bracket, side)
   if (known) return known.team.name
   if (side.kind === "team") return side.slot.team.name
   const q = bracket.quarterfinals.find((m) => m.matchNumber === side.matchNumber)
-  return q ? `Ganador ${q.home.seed}° vs ${q.away.seed}°` : "Ganador de cuartos"
+  return q ? `Ganador ${q.home.seed}.º vs ${q.away.seed}.º` : "Ganador de cuartos"
 }
 
 type ScheduledSeriesStub = {

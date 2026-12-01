@@ -73,7 +73,7 @@ describe("cuartos con 8 equipos", () => {
   it("el lado de la semifinal se resuelve cuando el cuarto tiene ganador", () => {
     const side = b.semifinals[0].home
     expect(resolveSemifinalSide(b, side)).toBeNull()
-    expect(semifinalSideLabel(b, side)).toBe("Ganador 1° vs 8°")
+    expect(semifinalSideLabel(b, side)).toBe("Ganador 1.º vs 8.º")
     const played = { ...b, quarterfinals: b.quarterfinals.map((q) => (q.matchNumber === 1 ? { ...q, winnerTeamId: "t8" } : q)) }
     expect(resolveSemifinalSide(played, side)?.team.id).toBe("t8")
     expect(semifinalSideLabel(played, side)).toBe("Equipo 8")
@@ -107,6 +107,32 @@ describe("cuartos con 6 y 5 elegidos", () => {
     expect(b.quarterfinals.map(pair)).toEqual(["4-5"])
     expect(b.byes.map((s) => s.seed)).toEqual([1, 2, 3])
     expect(b.placements).toEqual([])
+  })
+})
+
+describe("cruce de semifinales con cuartos de 5 y 6 (decidido por el club)", () => {
+  // Cada lado: el equipo que ya está o "ganador de cuarto" (con sus dos equipos).
+  const sides = (b: ReturnType<typeof generateBracket>) =>
+    b.semifinals.map((sf) =>
+      [sf.home, sf.away].map((side) => {
+        if (side.kind === "team") return `${side.slot.seed}`
+        const q = b.quarterfinals.find((m) => m.matchNumber === side.matchNumber)!
+        return `ganador ${pair(q)}`
+      }),
+    )
+  const six = [["1", "ganador 4-5"], ["ganador 3-6", "2"]]
+  const five = [["1", "ganador 4-5"], ["2", "3"]]
+
+  it("6 equipos: 1.º vs ganador de 4.º-5.º y 2.º vs ganador de 3.º-6.º", () => {
+    expect(sides(generateBracketForFormat(standings(6), "quarterfinal_6"))).toEqual(six)
+  })
+  it("5 equipos: 1.º vs ganador de 4.º-5.º y 2.º vs 3.º", () => {
+    expect(sides(generateBracketForFormat(standings(5), "quarterfinal_5"))).toEqual(five)
+  })
+  it("el automático (sin formato) cruza igual que el elegido", () => {
+    expect(sides(generateBracket(standings(6)))).toEqual(six)
+    expect(sides(generateBracket(standings(7)))).toEqual(six)
+    expect(sides(generateBracket(standings(5)))).toEqual(five)
   })
 })
 

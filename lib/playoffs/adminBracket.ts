@@ -8,8 +8,8 @@ import {
   generateBracket,
   generateBracketForFormat,
   mergeProvisionalBracketWithScheduledMatches,
-  semifinalCandidateIds,
 } from "./generateProvisionalBracket"
+import { matchSemifinalSeries } from "./bracketView"
 import type { PlacementMode, PlayoffFormat, ProvisionalBracket } from "./types"
 
 type TeamRef = { id: string; name: string }
@@ -54,23 +54,15 @@ export function buildAdminBracket(
   }
 }
 
-// Serie cargada de cada semifinal: la `semifinal` que incluye a algún equipo
-// que puede jugarla (los que ya están o los del cuarto que la alimenta). Si
-// una semifinal quedó reconocida y la otra no, la otra es la serie restante.
-export function matchSemifinalSeries<T extends AdminSeriesLike>(
-  bracket: ProvisionalBracket,
-  series: T[],
-): { 1: T | undefined; 2: T | undefined } {
-  if (bracket.semifinals.length === 0) return { 1: undefined, 2: undefined }
-  const semis = series.filter((s) => s.phase === "semifinal")
-  const includesAny = (s: T, ids: string[]) => ids.includes(s.homeTeam.id) || ids.includes(s.awayTeam.id)
-
-  let sf1 = semis.find((s) => includesAny(s, semifinalCandidateIds(bracket, 1)))
-  let sf2 = semis.find((s) => s !== sf1 && includesAny(s, semifinalCandidateIds(bracket, 2)))
-  if (!sf1 && sf2) sf1 = semis.find((s) => s !== sf2 && includesAny(s, semifinalCandidateIds(bracket, 1)))
-  if (sf1 && !sf2) sf2 = semis.find((s) => s !== sf1)
-  else if (sf2 && !sf1) sf1 = semis.find((s) => s !== sf2)
-  return { 1: sf1, 2: sf2 }
+// Serie cargada de cada semifinal, en el orden de `bracket.semifinals` (SF1,
+// SF2). Solo mira las series de fase `semifinal`; el emparejado es el mismo del
+// tablero y de la página (`matchSemifinalSeries` de bracketView).
+export function adminSemifinalSeries<T extends AdminSeriesLike>(bracket: ProvisionalBracket, series: T[]): (T | undefined)[] {
+  return matchSemifinalSeries(
+    bracket,
+    series.filter((s) => s.phase === "semifinal"),
+    (s) => [s.homeTeam.id, s.awayTeam.id],
+  )
 }
 
 // Serie de partido por puesto entre dos equipos, sin importar el orden.
@@ -102,6 +94,38 @@ export function seriesOutcome<T extends AdminSeriesLike>(
 // Cualquier serie de fase final (cuartos, semis, final, 3.er puesto, puestos).
 export function hasPlayoffSeries(series: ReadonlyArray<{ phase: string }>): boolean {
   return series.length > 0
+}
+
+const PLAYOFF_PHASES = ["quarterfinal", "semifinal", "final", "third_place", "placement"]
+
+// Series de fase final que no quedaron emparejadas con ninguna tarjeta del
+// cuadro actual: pasa si cambió la tabla o el formato después de crearlas, o si
+// hay una segunda final o un segundo 3.er puesto. Usa los mismos criterios que
+// el panel para cada tarjeta (cuartos y partidos por puesto por par de
+// equipos, semifinales por `adminSemifinalSeries`, final y 3.er puesto la
+// primera que haya).
+export function unmatchedPlayoffSeries<T extends AdminSeriesLike>(bracket: ProvisionalBracket, series: T[]): T[] {
+  const matched = new Set<T>()
+  const quarters = series.filter((s) => s.phase === "quarterfinal")
+  const samePair = (s: T, a: string, b: string) =>
+    (s.homeTeam.id === a && s.awayTeam.id === b) || (s.homeTeam.id === b && s.awayTeam.id === a)
+
+  for (const qf of bracket.quarterfinals) {
+    const found = quarters.find((s) => samePair(s, qf.home.team.id, qf.away.team.id))
+    if (found) matched.add(found)
+  }
+  for (const sf of adminSemifinalSeries(bracket, series)) if (sf) matched.add(sf)
+  for (const phase of ["final", "third_place"]) {
+    const found = series.find((s) => s.phase === phase)
+    if (found) matched.add(found)
+  }
+  for (const group of bracket.placements) {
+    for (const m of group.matches) {
+      const found = findPlacementSeries(series, m.home.team.id, m.away.team.id)
+      if (found) matched.add(found)
+    }
+  }
+  return series.filter((s) => PLAYOFF_PHASES.includes(s.phase) && !matched.has(s))
 }
 
 const pos = (n: number) => `${n}.º`

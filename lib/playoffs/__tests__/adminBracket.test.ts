@@ -1,11 +1,12 @@
 import { describe, it, expect } from "vitest"
 import {
+  adminSemifinalSeries,
   buildAdminBracket,
   findPlacementSeries,
   hasPlayoffSeries,
-  matchSemifinalSeries,
   playoffFormatHelp,
   seriesOutcome,
+  unmatchedPlayoffSeries,
   type AdminSeriesLike,
 } from "../adminBracket"
 import { generateBracket } from "../generateProvisionalBracket"
@@ -65,49 +66,139 @@ describe("buildAdminBracket", () => {
   })
 })
 
-describe("matchSemifinalSeries", () => {
+describe("adminSemifinalSeries", () => {
   it("formato semifinal: reconoce cada semi por sus equipos", () => {
     const b = generateBracket(rows(4), { format: "semifinal" })
     const a = serie("a", "semifinal", 2, 3)
     const c = serie("c", "semifinal", 4, 1)
-    expect(matchSemifinalSeries(b, [a, c])).toEqual({ 1: c, 2: a })
+    expect(adminSemifinalSeries(b, [a, c])).toEqual([c, a])
   })
 
   it("cuartos con 6: SF1 incluye al 1.º o a los del cuarto 4.º-5.º; SF2 al 2.º o 3.º-6.º", () => {
     const b = generateBracket(rows(6))
     const sf1 = serie("sf1", "semifinal", 1, 5)
     const sf2 = serie("sf2", "semifinal", 6, 2)
-    expect(matchSemifinalSeries(b, [sf2, sf1])).toEqual({ 1: sf1, 2: sf2 })
+    expect(adminSemifinalSeries(b, [sf2, sf1])).toEqual([sf1, sf2])
   })
 
   it("cuartos con 5: SF1 con el 1.º, SF2 con 2.º y 3.º", () => {
     const b = generateBracket(rows(5))
     const sf1 = serie("sf1", "semifinal", 1, 4)
     const sf2 = serie("sf2", "semifinal", 2, 3)
-    expect(matchSemifinalSeries(b, [sf1, sf2])).toEqual({ 1: sf1, 2: sf2 })
+    expect(adminSemifinalSeries(b, [sf1, sf2])).toEqual([sf1, sf2])
+  })
+
+  it("con 5 y 6 equipos sin formato, cualquier orden da la misma SF1 y SF2 (SF1 es la del 1.º)", () => {
+    for (const [n, a, b2] of [
+      [6, serie("a", "semifinal", 1, 5), serie("b", "semifinal", 6, 2)],
+      [5, serie("a", "semifinal", 1, 4), serie("b", "semifinal", 2, 3)],
+    ] as const) {
+      const bracket = generateBracket(rows(n))
+      const direct = adminSemifinalSeries(bracket, [a, b2])
+      expect(direct).toEqual([a, b2])
+      expect(adminSemifinalSeries(bracket, [b2, a])).toEqual(direct)
+      expect([direct[0]?.homeTeam.id, direct[0]?.awayTeam.id]).toContain("t1")
+    }
   })
 
   it("cuartos con 8: las semis salen de los ganadores de cuartos", () => {
     const b = generateBracket(rows(8), { format: "quarterfinal_8" })
     const sf1 = serie("sf1", "semifinal", 1, 4)
     const sf2 = serie("sf2", "semifinal", 3, 2)
-    expect(matchSemifinalSeries(b, [sf2, sf1])).toEqual({ 1: sf1, 2: sf2 })
+    expect(adminSemifinalSeries(b, [sf2, sf1])).toEqual([sf1, sf2])
   })
 
   it("si una semi no se reconoce, la otra es la serie restante", () => {
     const b = generateBracket(rows(4), { format: "semifinal" })
     const known = serie("k", "semifinal", 1, 4)
     const odd = serie("o", "semifinal", 7, 8)
-    expect(matchSemifinalSeries(b, [known, odd])).toEqual({ 1: known, 2: odd })
+    expect(adminSemifinalSeries(b, [known, odd])).toEqual([known, odd])
   })
 
   it("ignora series de otras fases y no hay semis en final directa", () => {
     const direct = generateBracket(rows(4), { format: "final" })
-    expect(matchSemifinalSeries(direct, [serie("s", "semifinal", 1, 2)])).toEqual({ 1: undefined, 2: undefined })
+    expect(adminSemifinalSeries(direct, [serie("s", "semifinal", 1, 2)])).toEqual([])
     const b = generateBracket(rows(4), { format: "semifinal" })
-    expect(matchSemifinalSeries(b, [serie("f", "final", 1, 2)])).toEqual({ 1: undefined, 2: undefined })
+    expect(adminSemifinalSeries(b, [serie("f", "final", 1, 2)])).toEqual([undefined, undefined])
   })
 })
+
+describe("unmatchedPlayoffSeries", () => {
+  const ids = (list: AdminSeriesLike[]) => list.map((s) => s.id)
+
+  it("sin series o con todas emparejadas no hay huérfanas", () => {
+    const b = buildAdminBracketOrThrow(rows(8), [], { format: "quarterfinal_8", placementMode: "pairs" })
+    expect(unmatchedPlayoffSeries(b, [])).toEqual([])
+    const all = [
+      serie("q1", "quarterfinal", 1, 8),
+      serie("sf", "semifinal", 1, 4),
+      serie("f", "final", 1, 2),
+      serie("t", "third_place", 3, 4),
+    ]
+    expect(unmatchedPlayoffSeries(b, all)).toEqual([])
+  })
+
+  it("al pasar a final directa, cuartos y semis cargados quedan fuera del cuadro", () => {
+    const b = buildAdminBracketOrThrow(rows(8), [], { format: "final", placementMode: "pairs" })
+    const series = [
+      serie("q", "quarterfinal", 4, 5),
+      serie("s1", "semifinal", 1, 4),
+      serie("s2", "semifinal", 2, 3),
+      serie("f", "final", 1, 2),
+    ]
+    expect(ids(unmatchedPlayoffSeries(b, series))).toEqual(["q", "s1", "s2"])
+  })
+
+  it("un cuarto cuyo par ya no es del cuadro, y las semis de más, quedan sin emparejar", () => {
+    const b = buildAdminBracketOrThrow(rows(6), [], {})
+    const series = [
+      serie("q-ok", "quarterfinal", 3, 6),
+      serie("q-old", "quarterfinal", 4, 6),
+      serie("s1", "semifinal", 1, 5),
+      serie("s2", "semifinal", 6, 2),
+      serie("s3", "semifinal", 1, 2),
+    ]
+    expect(ids(unmatchedPlayoffSeries(b, series))).toEqual(["q-old", "s3"])
+  })
+
+  it("segunda final, segundo 3.er puesto y un cuarto repetido quedan sin emparejar", () => {
+    const b = buildAdminBracketOrThrow(rows(6), [], {})
+    const series = [
+      serie("f1", "final", 1, 2),
+      serie("f2", "final", 1, 3),
+      serie("t1", "third_place", 3, 4),
+      serie("t2", "third_place", 5, 6),
+      serie("q1", "quarterfinal", 3, 6),
+      serie("q2", "quarterfinal", 6, 3),
+    ]
+    expect(ids(unmatchedPlayoffSeries(b, series))).toEqual(["f2", "t2", "q2"])
+  })
+
+  it("partidos por puesto: el par que ya no figura en los grupos queda sin emparejar", () => {
+    const b = buildAdminBracketOrThrow(rows(8), [], { format: "semifinal", placementMode: "pairs" })
+    const series = [
+      serie("p-ok", "placement", 6, 5),
+      serie("p-old", "placement", 5, 7),
+      serie("p-dup", "placement", 5, 6),
+    ]
+    expect(ids(unmatchedPlayoffSeries(b, series))).toEqual(["p-old", "p-dup"])
+  })
+
+  it("ignora series de la fase regular", () => {
+    const b = buildAdminBracketOrThrow(rows(6), [], {})
+    expect(unmatchedPlayoffSeries(b, [serie("r", "regular", 1, 2)])).toEqual([])
+  })
+})
+
+function buildAdminBracketOrThrow(
+  r: StandingsRow[],
+  series: AdminSeriesLike[],
+  options: Parameters<typeof buildAdminBracket>[2],
+) {
+  const built = buildAdminBracket(r, series, options)
+  if (!("bracket" in built)) throw new Error("debería armar el cuadro")
+  return built.bracket
+}
 
 describe("findPlacementSeries", () => {
   const series = [serie("p", "placement", 6, 5), serie("q", "semifinal", 5, 6)]

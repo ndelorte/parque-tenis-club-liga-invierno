@@ -33,34 +33,30 @@ describe("columnas", () => {
 })
 
 describe("columna de cuartos", () => {
-  it("histórico de 6: mismo orden y textos de siempre", () => {
-    const items = quarterColumnItems(generateBracket(standings(6)), true)
-    expect(items.map((i) => (i.kind === "bye" ? `bye${i.slot.seed}` : `qf${i.qf.matchNumber}`))).toEqual(["bye1", "qf1", "qf2", "bye2"])
+  it("automático de 6: 1.º espera al ganador de 4.º vs 5.º y 2.º al de 3.º vs 6.º", () => {
+    const items = quarterColumnItems(generateBracket(standings(6)))
+    expect(items.map((i) => (i.kind === "bye" ? `bye${i.slot.seed}` : `qf${i.qf.matchNumber}`))).toEqual(["bye1", "qf2", "qf1", "bye2"])
     expect(items.map((i) => i.note)).toEqual([
-      "Semifinal contra ganador de 3° vs 6°",
+      "Semifinal contra ganador de 4.º vs 5.º",
       "Ganador contra Equipo 1",
       "Ganador contra Equipo 2",
-      "Semifinal contra ganador de 4° vs 5°",
+      "Semifinal contra ganador de 3.º vs 6.º",
     ])
   })
-  it("histórico de 5: mismo orden y textos de siempre", () => {
-    const items = quarterColumnItems(generateBracket(standings(5)), true)
-    expect(items.map((i) => (i.kind === "bye" ? `bye${i.slot.seed}` : `qf${i.qf.matchNumber}`))).toEqual(["bye1", "bye2", "qf1", "bye3"])
+  it("automático de 5: 1.º espera al ganador de 4.º vs 5.º y 2.º juega contra 3.º", () => {
+    const items = quarterColumnItems(generateBracket(standings(5)))
+    expect(items.map((i) => (i.kind === "bye" ? `bye${i.slot.seed}` : `qf${i.qf.matchNumber}`))).toEqual(["bye1", "qf1", "bye2", "bye3"])
     expect(items.map((i) => i.note)).toEqual([
+      "Semifinal contra ganador de 4.º vs 5.º",
+      "Ganador contra Equipo 1",
+      "Semifinal contra Equipo 3",
       "Semifinal contra Equipo 2",
-      "Semifinal contra Equipo 1",
-      "Ganador contra Equipo 3",
-      "Semifinal contra ganador de 4° vs 5°",
     ])
   })
   it("cuartos con 8: cuatro cuartos con la nota del rival de semifinal", () => {
     const items = quarterColumnItems(generateBracketForFormat(standings(8), "quarterfinal_8"))
     expect(items.map((i) => i.kind)).toEqual(["quarterfinal", "quarterfinal", "quarterfinal", "quarterfinal"])
-    expect(items[0].note).toBe("Ganador contra ganador de 4° vs 5°")
-  })
-  it("cuartos con 6 elegidos: 1.º espera al ganador de 4.º vs 5.º", () => {
-    const items = quarterColumnItems(generateBracketForFormat(standings(6), "quarterfinal_6"))
-    expect(items[0]).toMatchObject({ kind: "bye", note: "Semifinal contra ganador de 4° vs 5°" })
+    expect(items[0].note).toBe("Ganador contra ganador de 4.º vs 5.º")
   })
   it("sin cuartos no hay columna", () => {
     expect(quarterColumnItems(generateBracketForFormat(standings(8), "semifinal"))).toEqual([])
@@ -68,19 +64,26 @@ describe("columna de cuartos", () => {
 })
 
 describe("semifinales proyectadas", () => {
-  it("histórico de 6 conserva sus textos", () => {
-    const sf = projectedSemifinals(generateBracket(standings(6)), true)
-    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["Equipo 1", "Ganador 3° vs 6°"], ["Equipo 2", "Ganador de cuartos"]])
+  it("los cruces de 5 y 6 equipos (elegidos o automáticos) son los mismos", () => {
+    const names = (b: ReturnType<typeof generateBracket>) =>
+      projectedSemifinals(b).map((c) => [c.homeName, c.awayName])
+    const six = [["Equipo 1", "Ganador 4.º vs 5.º"], ["Ganador 3.º vs 6.º", "Equipo 2"]]
+    const five = [["Equipo 1", "Ganador 4.º vs 5.º"], ["Equipo 2", "Equipo 3"]]
+    expect(names(generateBracket(standings(6)))).toEqual(six)
+    expect(names(generateBracket(standings(6), { format: "quarterfinal_6" }))).toEqual(six)
+    expect(names(generateBracket(standings(7)))).toEqual(six)
+    expect(names(generateBracket(standings(5)))).toEqual(five)
+    expect(names(generateBracket(standings(5), { format: "quarterfinal_5" }))).toEqual(five)
   })
   it("con semifinales directas muestra posición y nombre", () => {
     const sf = projectedSemifinals(generateBracketForFormat(standings(8), "semifinal"))
-    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1° Equipo 1", "4° Equipo 4"], ["2° Equipo 2", "3° Equipo 3"]])
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º Equipo 1", "4.º Equipo 4"], ["2.º Equipo 2", "3.º Equipo 3"]])
   })
   it("con cuartos resuelve al ganador cuando ya se jugó", () => {
     const b = generateBracketForFormat(standings(8), "quarterfinal_8")
-    expect(projectedSemifinals(b)[0].homeName).toBe("Ganador 1° vs 8°")
+    expect(projectedSemifinals(b)[0].homeName).toBe("Ganador 1.º vs 8.º")
     const played = { ...b, quarterfinals: b.quarterfinals.map((q) => (q.matchNumber === 1 ? { ...q, winnerTeamId: "t8" } : q)) }
-    expect(projectedSemifinals(played)[0]).toMatchObject({ homeName: "Equipo 8", homeId: "t8", awayName: "Ganador 4° vs 5°" })
+    expect(projectedSemifinals(played)[0]).toMatchObject({ homeName: "Equipo 8", homeId: "t8", awayName: "Ganador 4.º vs 5.º" })
   })
   it("orden de cuartos para el tablero", () => {
     expect(quarterfinalDisplayOrder(generateBracket(standings(6)))).toEqual([2, 1])
@@ -104,6 +107,27 @@ describe("series de semifinal", () => {
   })
   it("sin series devuelve huecos", () => {
     expect(matchSemifinalSeries(b, [])).toEqual([undefined, undefined])
+  })
+  it("con 5 y 6 equipos sin formato, el orden de las series no cambia SF1 y SF2 (SF1 es la del 1.º)", () => {
+    const cases: Array<[number, ReturnType<typeof s>, ReturnType<typeof s>]> = [
+      [6, s("t1", "t5"), s("t6", "t2")],
+      [5, s("t1", "t4"), s("t2", "t3")],
+      // una serie cargada con candidatos de las dos mitades: la completa gana
+      [6, s("t4", "t1"), s("t3", "t2")],
+    ]
+    for (const [n, sf1, sf2] of cases) {
+      const auto = generateBracket(standings(n))
+      expect(matchSemifinalSeries(auto, [sf1, sf2])).toEqual([sf1, sf2])
+      expect(matchSemifinalSeries(auto, [sf2, sf1])).toEqual([sf1, sf2])
+      expect(sf1.home_team_id === "t1" || sf1.away_team_id === "t1").toBe(true)
+    }
+  })
+  it("acepta series con otra forma si se indica cómo leer los equipos", () => {
+    const six = generateBracket(standings(6))
+    const sf1 = { homeTeam: { id: "t1" }, awayTeam: { id: "t5" } }
+    const sf2 = { homeTeam: { id: "t6" }, awayTeam: { id: "t2" } }
+    const ids = (x: typeof sf1) => [x.homeTeam.id, x.awayTeam.id] as const
+    expect(matchSemifinalSeries(six, [sf2, sf1], ids)).toEqual([sf1, sf2])
   })
 })
 

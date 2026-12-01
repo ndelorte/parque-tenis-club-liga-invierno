@@ -485,7 +485,7 @@ function BracketCard({
   const cfOrder = quarterfinalDisplayOrder(bracket)
   const cfNumber = (matchNumber: number) => cfOrder.indexOf(matchNumber) + 1
 
-  // Series de SF, Final y 3er puesto
+  // Series de SF, Final y 3.er puesto
   const sfSeries = matchSemifinalSeries(bracket, playoffSeries.filter((s) => s.phase === "semifinal"))
   const finalSeries = playoffSeries.find((s) => s.phase === "final")
   const thirdPlaceSeries = playoffSeries.find((s) => s.phase === "third_place")
@@ -505,7 +505,7 @@ function BracketCard({
   const sf1WinnerName = sf1?.winner_team_id ? teamName(sf1.winner_team_id) : undefined
   const sf2WinnerName = sf2?.winner_team_id ? teamName(sf2.winner_team_id) : undefined
 
-  // Perdedores de SF para mostrar en 3er puesto
+  // Perdedores de SF para mostrar en 3.er puesto
   const loserOf = (s?: PlayoffSeriesSimple) =>
     s?.winner_team_id ? (s.home_team_id === s.winner_team_id ? s.away_team_id : s.home_team_id) : undefined
   const sf1LoserName = teamName(loserOf(sf1))
@@ -596,15 +596,15 @@ function BracketCard({
             </div>
           </div>
 
-          {/* 3er y 4to puesto — desconectado, alineado a la derecha */}
+          {/* 3.º y 4.º puesto — desconectado, alineado a la derecha */}
           {showThirdPlace && (
             <div className="mt-6 flex justify-end">
               <div className="w-[minmax(250px,1fr)] min-w-[250px] max-w-[calc(100%/3-38px)]">
                 <div className="mb-2 flex items-center gap-2">
                   <Medal aria-hidden="true" className="size-3.5 text-pending" />
-                  <RoundLabel label="3er y 4to Puesto" />
+                  <RoundLabel label="3.º y 4.º puesto" />
                 </div>
-                <SFMatchup label="3° / 4°" home={thirdHome} away={thirdAway} series={thirdPlaceSeries} />
+                <SFMatchup label="3.º / 4.º" home={thirdHome} away={thirdAway} series={thirdPlaceSeries} />
               </div>
             </div>
           )}

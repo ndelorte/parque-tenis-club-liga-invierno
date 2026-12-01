@@ -226,7 +226,7 @@ export type Database = {
         Row: {
           id: string
           category_id: string
-          phase: "regular" | "quarterfinal" | "semifinal" | "final"
+          phase: "regular" | "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
           round_number: number
           name: string
           scheduled_date: string | null
@@ -237,7 +237,7 @@ export type Database = {
         Insert: {
           id?: string
           category_id: string
-          phase?: "regular" | "quarterfinal" | "semifinal" | "final"
+          phase?: "regular" | "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
           round_number: number
           name: string
           scheduled_date?: string | null
@@ -248,7 +248,7 @@ export type Database = {
         Update: {
           id?: string
           category_id?: string
-          phase?: "regular" | "quarterfinal" | "semifinal" | "final"
+          phase?: "regular" | "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
           round_number?: number
           name?: string
           scheduled_date?: string | null

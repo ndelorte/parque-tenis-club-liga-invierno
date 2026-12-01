@@ -113,7 +113,7 @@ export default async function CategoriaPage({ params }: Props) {
           </section>
           {bracket && (
             <section>
-              <PlayoffBracket bracket={bracket} semifinals={semifinalMatches} final={finalMatch} thirdPlace={thirdPlace} placementSeries={placementSeries} legacyLayout={!category.playoff_format} provisional={false} />
+              <PlayoffBracket bracket={bracket} semifinals={semifinalMatches} final={finalMatch} thirdPlace={thirdPlace} placementSeries={placementSeries} provisional={false} />
             </section>
           )}
         </div>
@@ -251,7 +251,7 @@ export default async function CategoriaPage({ params }: Props) {
             final={finalMatch}
             thirdPlace={thirdPlace}
             placementSeries={playoffSeries.filter((s) => s.phase === "placement")}
-            legacyLayout={!category.playoff_format}
+           
           />
           </section>
         )}
