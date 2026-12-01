@@ -67,6 +67,8 @@ export type Database = {
           manual_champion_name: string | null
           manual_runner_up_name: string | null
           manual_third_place_name: string | null
+          playoff_format?: string | null
+          placement_mode?: string | null
           created_at: string
           updated_at: string
         }
@@ -84,6 +86,8 @@ export type Database = {
           manual_champion_name?: string | null
           manual_runner_up_name?: string | null
           manual_third_place_name?: string | null
+          playoff_format?: string | null
+          placement_mode?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -101,6 +105,8 @@ export type Database = {
           manual_champion_name?: string | null
           manual_runner_up_name?: string | null
           manual_third_place_name?: string | null
+          playoff_format?: string | null
+          placement_mode?: string | null
           updated_at?: string
         }
       }
