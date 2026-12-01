@@ -251,7 +251,6 @@ export default async function CategoriaPage({ params }: Props) {
             final={finalMatch}
             thirdPlace={thirdPlace}
             placementSeries={playoffSeries.filter((s) => s.phase === "placement")}
-           
           />
           </section>
         )}

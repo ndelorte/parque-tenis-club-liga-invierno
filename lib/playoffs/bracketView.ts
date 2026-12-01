@@ -18,7 +18,7 @@ export function bracketColumns(bracket: ProvisionalBracket) {
 
 // Empareja las series de semifinal cargadas con las semifinales del cuadro
 // (mismo orden que `bracket.semifinals`). Es la única implementación: la usan
-// el panel, el tablero y la página, así que no depende del orden de las series.
+// el panel y el tablero, así que no depende del orden de las series.
 // Pasadas, de la más a la menos segura: series con los dos equipos entre los
 // candidatos del cruce; si el club cargó otro cruce, por el equipo que espera;
 // por cualquier candidato; y lo que sobre, en orden.
