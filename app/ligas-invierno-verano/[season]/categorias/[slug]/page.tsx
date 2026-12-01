@@ -53,6 +53,9 @@ export default async function CategoriaPage({ params }: Props) {
   const category = await getCategoryBySlugForTournament(tournament.id, slug)
   if (!category) notFound()
 
+  // Formato de fase final elegido por el organizador; sin elegir vale el histórico.
+  const bracketOptions = { format: category.playoff_format, placementMode: category.placement_mode }
+
   if (tournament.status === "finished") {
     const [categories, teams, standings, playoffSeries, podium] = await Promise.all([
       getCategoriesForTournament(tournament.id),
@@ -61,8 +64,10 @@ export default async function CategoriaPage({ params }: Props) {
       getPlayoffSeries(category.id),
       getPodiumForCategory(category.id),
     ])
-    const bracket = buildBracketOrNull(standings, playoffSeries)
+    const bracket = buildBracketOrNull(standings, playoffSeries, bracketOptions)
     const semifinalMatches = playoffSeries.filter((s) => s.phase === "semifinal").map((s) => ({
+      homeTeamId: s.home_team_id,
+      awayTeamId: s.away_team_id,
       homeTeamName: teams.find((t) => t.id === s.home_team_id)?.name ?? "A definir",
       awayTeamName: teams.find((t) => t.id === s.away_team_id)?.name ?? "A definir",
       scheduledDate: s.scheduled_date,
@@ -71,12 +76,25 @@ export default async function CategoriaPage({ params }: Props) {
     }))
     const finalSeries = playoffSeries.find((s) => s.phase === "final")
     const finalMatch = finalSeries ? {
+      homeTeamId: finalSeries.home_team_id,
+      awayTeamId: finalSeries.away_team_id,
       homeTeamName: teams.find((t) => t.id === finalSeries.home_team_id)?.name ?? "A definir",
       awayTeamName: teams.find((t) => t.id === finalSeries.away_team_id)?.name ?? "A definir",
       scheduledDate: finalSeries.scheduled_date,
       scheduledTime: finalSeries.scheduled_time,
       status: finalSeries.status,
     } : undefined
+    const thirdPlaceSeries = playoffSeries.find((s) => s.phase === "third_place")
+    const thirdPlace = thirdPlaceSeries ? {
+      homeTeamId: thirdPlaceSeries.home_team_id,
+      awayTeamId: thirdPlaceSeries.away_team_id,
+      homeTeamName: teams.find((t) => t.id === thirdPlaceSeries.home_team_id)?.name ?? "A definir",
+      awayTeamName: teams.find((t) => t.id === thirdPlaceSeries.away_team_id)?.name ?? "A definir",
+      scheduledDate: thirdPlaceSeries.scheduled_date,
+      scheduledTime: thirdPlaceSeries.scheduled_time,
+      status: thirdPlaceSeries.status,
+    } : undefined
+    const placementSeries = playoffSeries.filter((s) => s.phase === "placement")
 
     const medals = await getMedalsForTeams(teams.map((t) => t.id))
 
@@ -95,7 +113,7 @@ export default async function CategoriaPage({ params }: Props) {
           </section>
           {bracket && (
             <section>
-              <PlayoffBracket bracket={bracket} semifinals={semifinalMatches} final={finalMatch} provisional={false} />
+              <PlayoffBracket bracket={bracket} semifinals={semifinalMatches} final={finalMatch} thirdPlace={thirdPlace} placementSeries={placementSeries} legacyLayout={!category.playoff_format} provisional={false} />
             </section>
           )}
         </div>
@@ -165,14 +183,13 @@ export default async function CategoriaPage({ params }: Props) {
           position: i + 1,
         }))
 
-  const bracket = buildBracketOrNull(
-    bracketStandings,
-    playoffSeries.filter((s) => s.phase === "quarterfinal"),
-  )
+  const bracket = buildBracketOrNull(bracketStandings, playoffSeries, bracketOptions)
 
   const thirdPlaceSeries = playoffSeries.find((s) => s.phase === "third_place")
   const thirdPlace = thirdPlaceSeries
     ? {
+        homeTeamId: thirdPlaceSeries.home_team_id,
+        awayTeamId: thirdPlaceSeries.away_team_id,
         homeTeamName: teams.find((t) => t.id === thirdPlaceSeries.home_team_id)?.name ?? "Equipo",
         awayTeamName: teams.find((t) => t.id === thirdPlaceSeries.away_team_id)?.name ?? "Equipo",
         scheduledDate: thirdPlaceSeries.scheduled_date,
@@ -184,6 +201,8 @@ export default async function CategoriaPage({ params }: Props) {
   const semifinalMatches = playoffSeries
     .filter((s) => s.phase === "semifinal")
     .map((s) => ({
+      homeTeamId: s.home_team_id,
+      awayTeamId: s.away_team_id,
       homeTeamName: teams.find((t) => t.id === s.home_team_id)?.name ?? "A definir",
       awayTeamName: teams.find((t) => t.id === s.away_team_id)?.name ?? "A definir",
       scheduledDate: s.scheduled_date ?? null,
@@ -194,6 +213,8 @@ export default async function CategoriaPage({ params }: Props) {
   const finalSeries = playoffSeries.find((s) => s.phase === "final")
   const finalMatch = finalSeries
     ? {
+        homeTeamId: finalSeries.home_team_id,
+        awayTeamId: finalSeries.away_team_id,
         homeTeamName: teams.find((t) => t.id === finalSeries.home_team_id)?.name ?? "A definir",
         awayTeamName: teams.find((t) => t.id === finalSeries.away_team_id)?.name ?? "A definir",
         scheduledDate: finalSeries.scheduled_date ?? null,
@@ -229,6 +250,8 @@ export default async function CategoriaPage({ params }: Props) {
             semifinals={semifinalMatches.length > 0 ? semifinalMatches : undefined}
             final={finalMatch}
             thirdPlace={thirdPlace}
+            placementSeries={playoffSeries.filter((s) => s.phase === "placement")}
+            legacyLayout={!category.playoff_format}
           />
           </section>
         )}

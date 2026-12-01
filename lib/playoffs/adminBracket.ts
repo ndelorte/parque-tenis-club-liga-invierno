@@ -1,0 +1,160 @@
+// Lógica pura del panel de playoffs (components/admin/playoff-manager.tsx):
+// armar el cuadro con series ya cargadas, reconocer qué serie es cada
+// semifinal o partido por puesto, y el texto de ayuda del formato elegido.
+
+import type { StandingsRow } from "@/lib/tournament/types"
+import {
+  BRACKET_SIZE,
+  generateBracket,
+  generateBracketForFormat,
+  mergeProvisionalBracketWithScheduledMatches,
+  semifinalCandidateIds,
+} from "./generateProvisionalBracket"
+import type { PlacementMode, PlayoffFormat, ProvisionalBracket } from "./types"
+
+type TeamRef = { id: string; name: string }
+
+export type AdminSeriesLike = {
+  id: string
+  phase: string
+  homeTeam: TeamRef
+  awayTeam: TeamRef
+  scheduledDate?: string | null
+  scheduledTime?: string | null
+  status: string
+  winnerTeamId: string | null
+}
+
+// Cuadro del panel: el formato elegido (o el histórico) con los cuartos ya
+// cargados mezclados. Si no alcanzan los equipos, devuelve el mensaje.
+export function buildAdminBracket(
+  rows: StandingsRow[],
+  series: AdminSeriesLike[],
+  options: { format?: PlayoffFormat | null; placementMode?: PlacementMode } = {},
+): { bracket: ProvisionalBracket } | { error: string } {
+  try {
+    const generated = generateBracket(rows, options)
+    const merged = mergeProvisionalBracketWithScheduledMatches(
+      generated,
+      series
+        .filter((p) => p.phase === "quarterfinal")
+        .map((p) => ({
+          id: p.id,
+          home_team_id: p.homeTeam.id,
+          away_team_id: p.awayTeam.id,
+          scheduled_date: p.scheduledDate ?? undefined,
+          scheduled_time: p.scheduledTime ?? undefined,
+          status: p.status,
+          winner_team_id: p.winnerTeamId,
+        })),
+    )
+    return { bracket: merged }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+// Serie cargada de cada semifinal: la `semifinal` que incluye a algún equipo
+// que puede jugarla (los que ya están o los del cuarto que la alimenta). Si
+// una semifinal quedó reconocida y la otra no, la otra es la serie restante.
+export function matchSemifinalSeries<T extends AdminSeriesLike>(
+  bracket: ProvisionalBracket,
+  series: T[],
+): { 1: T | undefined; 2: T | undefined } {
+  if (bracket.semifinals.length === 0) return { 1: undefined, 2: undefined }
+  const semis = series.filter((s) => s.phase === "semifinal")
+  const includesAny = (s: T, ids: string[]) => ids.includes(s.homeTeam.id) || ids.includes(s.awayTeam.id)
+
+  let sf1 = semis.find((s) => includesAny(s, semifinalCandidateIds(bracket, 1)))
+  let sf2 = semis.find((s) => s !== sf1 && includesAny(s, semifinalCandidateIds(bracket, 2)))
+  if (!sf1 && sf2) sf1 = semis.find((s) => s !== sf2 && includesAny(s, semifinalCandidateIds(bracket, 1)))
+  if (sf1 && !sf2) sf2 = semis.find((s) => s !== sf1)
+  else if (sf2 && !sf1) sf1 = semis.find((s) => s !== sf2)
+  return { 1: sf1, 2: sf2 }
+}
+
+// Serie de partido por puesto entre dos equipos, sin importar el orden.
+export function findPlacementSeries<T extends AdminSeriesLike>(
+  series: T[],
+  teamAId: string,
+  teamBId: string,
+): T | undefined {
+  return series.find(
+    (s) =>
+      s.phase === "placement" &&
+      ((s.homeTeam.id === teamAId && s.awayTeam.id === teamBId) ||
+        (s.homeTeam.id === teamBId && s.awayTeam.id === teamAId)),
+  )
+}
+
+// Ganador y perdedor de una serie ya decidida (null mientras no hay ganador).
+export function seriesOutcome<T extends AdminSeriesLike>(
+  series: T | undefined,
+): { winner: T["homeTeam"] | null; loser: T["homeTeam"] | null } {
+  if (!series?.winnerTeamId) return { winner: null, loser: null }
+  const homeWon = series.homeTeam.id === series.winnerTeamId
+  return {
+    winner: homeWon ? series.homeTeam : series.awayTeam,
+    loser: homeWon ? series.awayTeam : series.homeTeam,
+  }
+}
+
+// Cualquier serie de fase final (cuartos, semis, final, 3.er puesto, puestos).
+export function hasPlayoffSeries(series: ReadonlyArray<{ phase: string }>): boolean {
+  return series.length > 0
+}
+
+const pos = (n: number) => `${n}.º`
+
+function fakeRows(count: number): StandingsRow[] {
+  return Array.from({ length: count }, (_, i) => {
+    const team = { id: `t${i + 1}`, name: `Equipo ${i + 1}`, slug: "", category_id: "", active: true }
+    return {
+      team_id: team.id, team, played: 0, won: 0, lost: 0, points: 0,
+      courts_won: 0, courts_lost: 0, courts_diff: 0, sets_won: 0, sets_lost: 0, sets_diff: 0,
+      games_won: 0, games_lost: 0, games_diff: 0, position: i + 1,
+    }
+  })
+}
+
+// Texto de ayuda del formato elegido: cuántos equipos entran y quiénes juegan
+// por puesto, según la cantidad actual de equipos de la categoría.
+export function playoffFormatHelp(
+  format: PlayoffFormat | null,
+  placementMode: PlacementMode,
+  teamCount: number,
+): string {
+  if (!format) {
+    if (teamCount < 5) {
+      return `Con ${teamCount} equipos todavía no se puede armar el cuadro automático: hacen falta 5 o más.`
+    }
+    if (teamCount === 5) {
+      return "Automático con 5 equipos: juegan cuartos 4.º y 5.º, y 1.º, 2.º y 3.º esperan en semifinales. No hay partidos por puesto."
+    }
+    return `Automático con ${teamCount} equipos: entran los 6 primeros (3.º vs 6.º y 4.º vs 5.º en cuartos; 1.º y 2.º esperan). Los demás no juegan partidos por puesto.`
+  }
+
+  const size = BRACKET_SIZE[format]
+  if (teamCount < size) return `Este formato necesita ${size} equipos y hay ${teamCount}.`
+
+  const bracket = generateBracketForFormat(fakeRows(teamCount), format, placementMode)
+  const parts: string[] = [format === "final" ? "Entran 1.º y 2.º a la final." : `Entran al cuadro los primeros ${size} equipos.`]
+  let covered = size
+  if (bracket.directThirdPlace) {
+    parts.push("3.º y 4.º juegan por el tercer puesto.")
+    covered += 2
+  }
+  if (bracket.placements.length > 0) {
+    const groups = bracket.placements.map((g) => (g.teams.length === 3 ? `${g.label} (todos contra todos)` : g.label))
+    parts.push(`Juegan por puesto: ${groups.join("; ")}.`)
+    covered += bracket.placements.reduce((n, g) => n + g.teams.length, 0)
+  }
+  if (covered < teamCount) {
+    parts.push(
+      covered + 1 === teamCount
+        ? `El ${pos(teamCount)} queda sin partido.`
+        : `Del ${pos(covered + 1)} al ${pos(teamCount)} quedan sin partido.`,
+    )
+  }
+  return parts.join(" ")
+}
