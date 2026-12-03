@@ -13,6 +13,7 @@ import {
 } from "../adminBracket"
 import { generateBracket } from "../generateProvisionalBracket"
 import { isCheckViolation, isMissingColumnError, MIGRATION_021_MESSAGE } from "../migration021"
+import { MIGRATION_023_MESSAGE } from "../migration023"
 import { placementRoundNumber, validatePlacementSpec } from "../validatePlayoffTeams"
 import type { StandingsRow } from "@/lib/tournament/types"
 
@@ -258,6 +259,26 @@ describe("playoffFormatHelp", () => {
   })
   it("cuartos con 8 y 8 equipos: nadie queda afuera", () => {
     expect(playoffFormatHelp("quarterfinal_8", "pairs", 8)).toBe("Entran al cuadro los primeros 8 equipos.")
+  })
+})
+
+describe("formato cuartos con 7 equipos (ayuda y bloqueo)", () => {
+  it("explica el cuadro y avisa si faltan equipos", () => {
+    expect(playoffFormatHelp("quarterfinal_7", "pairs", 7)).toBe(
+      "Entran al cuadro los primeros 7 equipos: el 1.º pasa directo a semifinales y juegan cuartos 2.º vs 7.º, 3.º vs 6.º y 4.º vs 5.º.",
+    )
+    expect(playoffFormatHelp("quarterfinal_7", "pairs", 6)).toBe("Este formato necesita 7 equipos y hay 6.")
+  })
+  it("con 10 equipos suma los partidos por puesto desde el 8.º", () => {
+    expect(playoffFormatHelp("quarterfinal_7", "pairs", 10)).toMatch(/Juegan por puesto: 8\.º y 9\.º puesto\. El 10\.º queda sin partido\.$/)
+  })
+  it("con fixture y menos de 7 equipos no se puede guardar; con 7 sí", () => {
+    const base = { format: "quarterfinal_7" as const, savedFormat: null, hasRegularFixture: true }
+    expect(formatNeedsMoreTeams({ ...base, teamCount: 6 })).toBe(true)
+    expect(formatNeedsMoreTeams({ ...base, teamCount: 7 })).toBe(false)
+  })
+  it("el mensaje de la migración 023 es legible", () => {
+    expect(MIGRATION_023_MESSAGE).toMatch(/migración 023/)
   })
 })
 

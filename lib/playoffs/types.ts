@@ -1,12 +1,12 @@
 import type { Team } from "@/lib/tournament/types"
 
 // Forma del cuadro: cuántos equipos entran.
-export type BracketFormat = "two_team" | "four_team" | "five_team" | "six_team" | "eight_team"
+export type BracketFormat = "two_team" | "four_team" | "five_team" | "six_team" | "seven_team" | "eight_team"
 
 // Lo que el organizador elige por categoría (categories.playoff_format,
 // migración 021). Sin elegir (null) vale el comportamiento histórico:
 // cuartos con 5 o 6 equipos según cuántos haya, sin partidos por puesto.
-export const PLAYOFF_FORMATS = ["final", "semifinal", "quarterfinal_5", "quarterfinal_6", "quarterfinal_8"] as const
+export const PLAYOFF_FORMATS = ["final", "semifinal", "quarterfinal_5", "quarterfinal_6", "quarterfinal_7", "quarterfinal_8"] as const
 export type PlayoffFormat = (typeof PLAYOFF_FORMATS)[number]
 
 // Qué juegan los equipos que quedan fuera del cuadro cuando son impares:

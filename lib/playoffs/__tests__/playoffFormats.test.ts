@@ -167,3 +167,47 @@ describe("parseo de lo guardado en la base", () => {
     expect(buildPlacementGroups([], "triangular")).toEqual([])
   })
 })
+
+describe("formato cuartos con 7 equipos", () => {
+  it("1.º pasa directo; cuartos 2v7, 3v6, 4v5 numerados 1, 2, 3", () => {
+    const b = generateBracketForFormat(standings(7), "quarterfinal_7")
+    expect(b.format).toBe("seven_team")
+    expect(b.byes.map((x) => x.seed)).toEqual([1])
+    expect(b.quarterfinals.map((q) => [q.matchNumber, pair(q)])).toEqual([[1, "2-7"], [2, "3-6"], [3, "4-5"]])
+    expect(b.placements).toEqual([])
+    expect(b.directFinal).toBeUndefined()
+  })
+  it("semifinal 1: 1.º vs ganador 4.º-5.º; semifinal 2: ganador 2.º-7.º vs ganador 3.º-6.º", () => {
+    const b = generateBracketForFormat(standings(7), "quarterfinal_7")
+    expect(b.semifinals.map((sf) => [sf.home, sf.away].map((x) => (x.kind === "team" ? `t${x.slot.seed}` : `q${x.matchNumber}`)))).toEqual([["t1", "q3"], ["q1", "q2"]])
+    expect(semifinalCandidateIds(b, 1)).toEqual(["t1", "t4", "t5"])
+    expect(semifinalCandidateIds(b, 2)).toEqual(["t2", "t7", "t3", "t6"])
+    expect(semifinalSideLabel(b, b.semifinals[0].away)).toBe("Ganador 4.º vs 5.º")
+    expect(semifinalSideLabel(b, b.semifinals[1].home)).toBe("Ganador 2.º vs 7.º")
+  })
+  it("las semifinales se resuelven al cargar los cuartos", () => {
+    const b = generateBracketForFormat(standings(7), "quarterfinal_7")
+    const played = {
+      ...b,
+      quarterfinals: b.quarterfinals.map((q) => ({ ...q, winnerTeamId: q.away.team.id })),
+    }
+    expect(resolveSemifinalSide(played, played.semifinals[0].away)?.team.id).toBe("t5")
+    expect(resolveSemifinalSide(played, played.semifinals[1].home)?.team.id).toBe("t7")
+    expect(resolveSemifinalSide(played, played.semifinals[1].away)?.team.id).toBe("t6")
+    expect(resolveSemifinalSide(b, b.semifinals[1].home)).toBeNull()
+  })
+  it("con 8 o más equipos, del 8.º en adelante juegan por puesto", () => {
+    const b8 = generateBracketForFormat(standings(8), "quarterfinal_7")
+    expect(b8.placements).toEqual([])
+    const b9 = generateBracketForFormat(standings(9), "quarterfinal_7", "pairs")
+    expect(b9.placements.map((g) => g.label)).toEqual(["8.º y 9.º puesto"])
+    const b10 = generateBracketForFormat(standings(10), "quarterfinal_7", "triangular")
+    expect(b10.placements.map((g) => g.label)).toEqual(["8.º a 10.º puesto"])
+    expect(generateBracketForFormat(standings(10), "quarterfinal_7", "pairs").placements.map((g) => g.label)).toEqual(["8.º y 9.º puesto"])
+  })
+  it("falla con menos de 7 equipos y se reconoce como formato", () => {
+    expect(() => generateBracketForFormat(standings(6), "quarterfinal_7")).toThrow(/7 equipos/)
+    expect(parsePlayoffFormat("quarterfinal_7")).toBe("quarterfinal_7")
+    expect(buildBracketOrNull(standings(6), [], { format: "quarterfinal_7" })).toBeNull()
+  })
+})

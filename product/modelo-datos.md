@@ -467,6 +467,10 @@ Los cruces reutilizan el modelo existente; el horario del cruce usa una tabla ap
 | `semifinal` | 101 | "Semifinal" |
 | `final` | 102 | "Final" |
 
+### categories.playoff_format (migraciones 021 y 023)
+
+Formato elegido de la fase final: `final`, `semifinal`, `quarterfinal_5`, `quarterfinal_6`, `quarterfinal_7`, `quarterfinal_8` o null (automático). La migración 021 crea la columna con un CHECK y la **023** (`023_liga_formato_cuartos_7.sql`, idempotente, se corre a mano) lo reemplaza para sumar `quarterfinal_7` (cuartos con 7 equipos). Sin la 023, guardar ese formato da `check_violation` (23514) y `setCategoryPlayoffFormat` devuelve un aviso legible. En `quarterfinal_7` el `match_number` de cuartos es 1 = 2.º-7.º, 2 = 3.º-6.º, 3 = 4.º-5.º; el de semifinal, 1 = 1.º vs ganador del cuarto 3 y 2 = ganador del cuarto 1 vs ganador del cuarto 2.
+
 ### Bracket provisorio
 
 Se calcula en runtime desde `standings_snapshot` (no se persiste). La lógica está en `lib/playoffs/generateProvisionalBracket.ts`.

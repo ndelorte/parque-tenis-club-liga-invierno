@@ -120,6 +120,27 @@ describe("setCategoryPlayoffFormat", () => {
     expect(writes).toEqual([])
   })
 
+  it("cuartos con 7 con fixture y 6 equipos: rechaza sin escribir; con 7 guarda", async () => {
+    results["teams.select"] = SIX_TEAMS
+    results["rounds.select"] = { data: [{ id: "r1" }] }
+    results["categories.select"] = { data: { playoff_format: null } }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "quarterfinal_7", placementMode: "pairs" })
+    expect(r).toEqual({ success: false, error: "Este formato necesita 7 equipos y la categoría tiene 6. Elegí otro formato." })
+    expect(writes).toEqual([])
+    results["teams.select"] = { data: Array.from({ length: 7 }, (_, i) => ({ id: `t${i}` })) }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    expect((await setCategoryPlayoffFormat({ categoryId: CAT, format: "quarterfinal_7", placementMode: "pairs" })).success).toBe(true)
+  })
+
+  it("sin la migración 023 (check_violation) devuelve el aviso legible", async () => {
+    results["teams.select"] = { data: [] }
+    results["rounds.select"] = { data: [] }
+    results["categories.select"] = { data: { playoff_format: null } }
+    results["categories.update"] = { error: { code: "23514", message: "violates check constraint" } }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "quarterfinal_7", placementMode: "pairs" })
+    expect(r).toEqual({ success: false, error: "Falta correr la migración 023 en Supabase antes de elegir «Cuartos con 7 equipos»." })
+  })
+
   it("sin fixture regular permite cualquier formato, aun sin equipos", async () => {
     results["teams.select"] = { data: [] }
     results["rounds.select"] = { data: [] }

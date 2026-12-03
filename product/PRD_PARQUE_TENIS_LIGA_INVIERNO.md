@@ -480,6 +480,8 @@ Bye para 2°
 
 Actualización (2026-12-03): el panel de playoffs permite publicar el día y la hora de cada cruce (cuartos, semifinales, final y 3.er puesto) antes de saber los rivales (tabla `playoff_slot_schedules`, migración 022). En las vistas públicas, el cuadro no muestra nombres de equipos hasta que termina la fase regular de la categoría (o el cruce tiene serie cargada): hasta entonces solo posiciones. Además, un partido de fase final nuevo solo se puede crear cuando terminó la fase regular, la tabla de posiciones está completa (sus filas son exactamente los equipos activos) y los dos equipos del cruce ya se conocen y son los del cuadro; mientras tanto el panel no muestra la opción de crear (solo el horario del cruce) y el servidor rechaza la creación. Reprogramar o cargar el resultado de una serie ya creada no se bloquea. Para cerrar una fase regular con series sin jugar, el panel ofrece "Dar por terminada la fase regular" (decisión 2026-12-03): cancela de una todas las series regulares sin resultado, solo si hay al menos un resultado cargado; una serie cancelada cuenta como terminada y no suma en la tabla. Ver `reglas-liga-invierno.md` y `modelo-datos.md`.
 
+Actualización (2026-12-03): nuevo formato elegible de fase final, **cuartos con 7 equipos** (`quarterfinal_7`). El 1.º pasa directo a semifinales; cuartos 2.º vs 7.º, 3.º vs 6.º y 4.º vs 5.º; semifinal 1: 1.º vs ganador de 4.º-5.º; semifinal 2: ganador de 2.º-7.º vs ganador de 3.º-6.º; final y 3.er puesto como en los demás formatos con semifinales. Del 8.º en adelante aplican los partidos por puesto. El formato Automático no cambia. Requiere la migración 023 (se corre a mano).
+
 Primera versión:
 
 ```txt
