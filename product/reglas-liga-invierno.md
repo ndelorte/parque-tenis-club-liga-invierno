@@ -322,6 +322,8 @@ Cada categoría puede elegir el formato en el panel (`/panel-liga?seccion=playof
 - Se muestra en cada página de categoría, debajo de la tabla de posiciones.
 - Título: **"Fase Final"**. Subtítulo: con la fase regular en juego, *"Los equipos se confirman al terminar la fase regular"*; con la fase regular completa, *"Con las posiciones actuales provisorias"*. En ediciones finalizadas no cambia: cuadro final con los equipos.
 - Con la fase regular en juego solo se ven posiciones, sin nombres de equipo, medallas ni links de equipo, salvo en los cruces que ya tienen serie.
+- Los lugares sin definir se nombran distinto según la vista: la página de categoría dice "Ganador semifinal 1" / "Perdedor semifinal 1"; el tablero de la edición, por espacio, "Ganador SF 1" / "Perdedor SF 1" (y "Ganador CF n" para los cuartos).
+- La página de categoría muestra el partido por el 3.º y 4.º puesto cuando el cuadro tiene semifinales, cuando hay 3.º y 4.º directo de la tabla (final directa) o cuando el partido ya está cargado, con su horario de cruce si lo hay.
 - Si hay fecha cargada por admin (en la serie o, si todavía no hay serie, en el horario del cruce) → se muestra.
 - Si no hay fecha → se muestra *"Fecha a confirmar"*.
 

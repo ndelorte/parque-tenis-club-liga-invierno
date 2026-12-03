@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   findSlotSchedule,
   isValidSlotMatchNumber,
+  nextPrefill,
   resolveDisplayedSchedule,
   slotScheduleInputSchema,
   type PlayoffSlotSchedule,
@@ -82,5 +83,19 @@ describe("isMissingTableError", () => {
   })
   it("el mensaje nombra la migración 022", () => {
     expect(MIGRATION_022_MESSAGE).toContain("022")
+  })
+})
+
+describe("nextPrefill", () => {
+  it("campo vacío o con lo precargado: sigue al nuevo horario", () => {
+    expect(nextPrefill({ current: "", lastDefault: "", nextDefault: "2026-09-12" })).toBe("2026-09-12")
+    expect(nextPrefill({ current: "2026-09-12", lastDefault: "2026-09-12", nextDefault: "2026-09-13" })).toBe("2026-09-13")
+  })
+  it("horario del cruce borrado: el campo precargado se vacía", () => {
+    expect(nextPrefill({ current: "2026-09-12", lastDefault: "2026-09-12", nextDefault: "" })).toBe("")
+  })
+  it("lo que tipeó el admin se respeta", () => {
+    expect(nextPrefill({ current: "2026-10-01", lastDefault: "2026-09-12", nextDefault: "2026-09-13" })).toBe("2026-10-01")
+    expect(nextPrefill({ current: "2026-10-01", lastDefault: "2026-09-12", nextDefault: "" })).toBe("2026-10-01")
   })
 })

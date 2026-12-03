@@ -450,7 +450,7 @@ snapshot.
 
 ## Playoffs (Sprint 12)
 
-No se crearon tablas nuevas. Los playoffs reutilizan el modelo existente:
+Los cruces reutilizan el modelo existente; el horario del cruce usa una tabla aparte (ver `playoff_slot_schedules` más abajo):
 
 | Tabla | Uso en playoffs |
 |-------|----------------|
@@ -491,6 +491,7 @@ Día y hora de un cruce de la fase final antes de que se conozcan los rivales. S
 
 - Cuando el cruce ya tiene una **serie** cargada, **manda la fecha de la serie** y este horario se ignora (`resolveDisplayedSchedule`). Al crear la serie desde el panel se precarga la fecha y la hora del cruce.
 - **Por qué no se hicieron nullable `series.home_team_id` / `away_team_id`**: toda la lógica de resultados, tabla y semifinales (emparejado por equipos) asume que una serie tiene los dos equipos; relajar el NOT NULL obligaría a revisar todo eso por un dato que es solo de calendario. Una tabla aparte no toca `series` ni la tabla de posiciones.
+- **Cambio de formato**: `match_number` significa otro cruce según el formato elegido, así que cuando `categories.playoff_format` cambia de verdad (se compara con el valor guardado; cambiar solo `placement_mode` no cuenta) `setCategoryPlayoffFormat` borra todos los horarios de cruce de la categoría (tolera que la tabla no exista) y devuelve cuántos borró. El panel avisa antes de guardar si hay horarios cargados y muestra cuántos se borraron. Las series ya creadas no se tocan.
 - RLS: lectura pública (`public_select_playoff_slot_schedules`), sin policies de escritura; escribe solo el service role desde `setPlayoffSlotSchedule` (guardia admin). Sin la migración, el sitio sigue andando (la lectura devuelve vacío) y el panel avisa al guardar.
 
 ---

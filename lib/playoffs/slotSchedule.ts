@@ -47,6 +47,14 @@ export function resolveDisplayedSchedule(
   return { date: slot?.scheduledDate ?? null, time: slot?.scheduledTime ?? null }
 }
 
+// Precarga de un campo del formulario de la serie con el horario del cruce:
+// si el campo todavía tiene lo último que se precargó (no lo tocó el admin),
+// pasa al nuevo valor, incluido vacío (horario corregido o borrado); si el
+// admin escribió otra cosa, se respeta.
+export function nextPrefill({ current, lastDefault, nextDefault }: { current: string; lastDefault: string; nextDefault: string }): string {
+  return current === lastDefault ? nextDefault : current
+}
+
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 

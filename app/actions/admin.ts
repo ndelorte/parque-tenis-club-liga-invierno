@@ -1163,12 +1163,14 @@ const playoffFormatSchema = z.object({
 })
 
 // Formato de la fase final de una categoría (null = automático). No toca los
-// cruces ya cargados.
+// cruces ya cargados (series). Si el formato cambia de verdad, borra los
+// horarios de cruce de la categoría (playoff_slot_schedules): su `match_number`
+// significa otro cruce en cada formato. Cambiar solo `placement_mode` no cuenta.
 export async function setCategoryPlayoffFormat(params: {
   categoryId: string
   format: PlayoffFormat | null
   placementMode: PlacementMode
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{ success: boolean; error?: string; clearedSlotSchedules?: number; warning?: string }> {
   const authClient = await createClient()
   const {
     data: { user },
@@ -1183,6 +1185,14 @@ export async function setCategoryPlayoffFormat(params: {
 
   try {
     const supabase = createAdminClient()
+    const { data: before, error: readError } = await supabase
+      .from("categories")
+      .select("playoff_format")
+      .eq("id", categoryId)
+      .maybeSingle()
+    if (isMissingColumnError(readError)) return { success: false, error: MIGRATION_021_MESSAGE }
+    if (readError) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+
     const { data, error } = await supabase
       .from("categories")
       .update({ playoff_format: format, placement_mode: placementMode })
@@ -1193,9 +1203,25 @@ export async function setCategoryPlayoffFormat(params: {
     if (error) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
     if (!data || data.length === 0) return { success: false, error: "No se encontró la categoría." }
 
+    let clearedSlotSchedules = 0
+    let warning: string | undefined
+    if (before && (before.playoff_format ?? null) !== format) {
+      const { data: cleared, error: clearError } = await supabase
+        .from("playoff_slot_schedules")
+        .delete()
+        .eq("category_id", categoryId)
+        .select("id")
+      if (clearError && !isMissingTableError(clearError)) {
+        console.error("No se pudieron borrar los horarios de cruce al cambiar el formato", clearError)
+        warning = "El formato se guardó, pero no se pudieron borrar los horarios de cruce cargados: revisalos."
+      } else {
+        clearedSlotSchedules = cleared?.length ?? 0
+      }
+    }
+
     revalidatePath("/panel-liga")
     revalidatePath("/ligas-invierno-verano", "layout")
-    return { success: true }
+    return { success: true, clearedSlotSchedules, warning }
   } catch (e) {
     console.error("No se pudo guardar el formato de la fase final", e)
     return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
