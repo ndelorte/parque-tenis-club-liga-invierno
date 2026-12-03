@@ -166,6 +166,37 @@ export type Database = {
           place?: number
         }
       }
+      playoff_slot_schedules: {
+        Row: {
+          id: string
+          category_id: string
+          phase: "quarterfinal" | "semifinal" | "final" | "third_place"
+          match_number: number
+          scheduled_date: string | null
+          scheduled_time: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          category_id: string
+          phase: "quarterfinal" | "semifinal" | "final" | "third_place"
+          match_number: number
+          scheduled_date?: string | null
+          scheduled_time?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          category_id?: string
+          phase?: "quarterfinal" | "semifinal" | "final" | "third_place"
+          match_number?: number
+          scheduled_date?: string | null
+          scheduled_time?: string | null
+          updated_at?: string
+        }
+      }
       players: {
         Row: {
           id: string

@@ -8,6 +8,8 @@ import {
   projectedSemifinals,
   quarterColumnItems,
   quarterfinalDisplayOrder,
+  slotDisplay,
+  slotLabel,
 } from "../bracketView"
 import type { StandingsRow } from "@/lib/tournament/types"
 
@@ -147,5 +149,52 @@ describe("partidos por puesto", () => {
   })
   it("histórico no tiene partidos por puesto", () => {
     expect(placementView(generateBracket(standings(8)), [])).toEqual([])
+  })
+})
+
+describe("máscara de nombres (fase regular sin terminar)", () => {
+  it("cuartos de 6: los que pasan directo muestran solo la posición", () => {
+    const items = quarterColumnItems(generateBracket(standings(6)), false)
+    expect(items.map((i) => i.note)).toEqual([
+      "Semifinal contra ganador de 4.º vs 5.º",
+      "Ganador contra 1.º",
+      "Ganador contra 2.º",
+      "Semifinal contra ganador de 3.º vs 6.º",
+    ])
+  })
+  it("cuartos de 5: la nota del bye no nombra equipos", () => {
+    const items = quarterColumnItems(generateBracket(standings(5)), false)
+    expect(items.map((i) => i.note)).toEqual([
+      "Semifinal contra ganador de 4.º vs 5.º",
+      "Ganador contra 1.º",
+      "Semifinal contra 3.º",
+      "Semifinal contra 2.º",
+    ])
+  })
+  it("semifinales proyectadas: 1.º vs Ganador 4.º vs 5.º, sin ids", () => {
+    const sf = projectedSemifinals(generateBracket(standings(6)), false)
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º", "Ganador 4.º vs 5.º"], ["Ganador 3.º vs 6.º", "2.º"]])
+    expect(sf.every((c) => c.homeId === undefined && c.awayId === undefined)).toBe(true)
+  })
+  it("semifinales directas sin nombres: solo posiciones", () => {
+    const sf = projectedSemifinals(generateBracketForFormat(standings(8), "semifinal"), false)
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º", "4.º"], ["2.º", "3.º"]])
+  })
+  it("un cuarto con ganador cargado sigue resolviendo su lado, el bye queda enmascarado", () => {
+    const b = generateBracketForFormat(standings(8), "quarterfinal_8")
+    const played = { ...b, quarterfinals: b.quarterfinals.map((q) => (q.matchNumber === 1 ? { ...q, winnerTeamId: "t8" } : q)) }
+    expect(projectedSemifinals(played, false)[0]).toMatchObject({ homeName: "Equipo 8", homeId: "t8", awayName: "Ganador 4.º vs 5.º" })
+  })
+  it("una semifinal con serie cargada muestra los equipos aunque la regular no terminó", () => {
+    const sf = projectedSemifinals(generateBracketForFormat(standings(8), "semifinal"), false, [true, false])
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º Equipo 1", "4.º Equipo 4"], ["2.º", "3.º"]])
+    expect(sf[0].homeId).toBe("t1")
+  })
+  it("slotLabel y slotDisplay", () => {
+    const slot = generateBracket(standings(6)).byes[0]
+    expect(slotLabel(slot)).toBe("1.º Equipo 1")
+    expect(slotLabel(slot, false)).toBe("1.º")
+    expect(slotDisplay(slot, false)).toEqual({ label: "1.º", teamId: undefined })
+    expect(slotDisplay(slot, true)).toEqual({ label: "1.º Equipo 1", teamId: "t1" })
   })
 })

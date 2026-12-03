@@ -2,6 +2,7 @@ import { createPublicClient } from "@/lib/supabase/public"
 import { getTeamById } from "@/lib/data/teams"
 import { getCategoryById } from "@/lib/data/categories"
 import type { Team } from "@/lib/tournament/types"
+import { SLOT_PHASES, isValidSlotMatchNumber, type PlayoffSlotSchedule } from "@/lib/playoffs/slotSchedule"
 
 export type PlayoffPhase = "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
 
@@ -69,6 +70,39 @@ export async function getPlayoffSeries(
   }
 
   return result
+}
+
+type SlotScheduleRow = {
+  phase: string
+  match_number: number
+  scheduled_date: string | null
+  scheduled_time: string | null
+}
+
+// Horarios de cruce cargados antes de conocer los rivales (migración 022). Ante
+// cualquier error, incluida la tabla inexistente, devuelve [] para que el sitio
+// no se rompa si la migración todavía no se corrió.
+export async function getPlayoffSlotSchedules(categoryId: string): Promise<PlayoffSlotSchedule[]> {
+  try {
+    const supabase = createPublicClient()
+    const { data, error } = await supabase
+      .from("playoff_slot_schedules")
+      .select("phase, match_number, scheduled_date, scheduled_time")
+      .eq("category_id", categoryId)
+    if (error || !data) return []
+    return (data as SlotScheduleRow[]).flatMap((row) => {
+      const phase = SLOT_PHASES.find((p) => p === row.phase)
+      if (!phase || !isValidSlotMatchNumber(phase, row.match_number)) return []
+      return [{
+        phase,
+        matchNumber: row.match_number,
+        scheduledDate: row.scheduled_date,
+        scheduledTime: row.scheduled_time ? row.scheduled_time.slice(0, 5) : null,
+      }]
+    })
+  } catch {
+    return []
+  }
 }
 
 // Campeón derivado: gana la serie de fase "final" (no se guarda como campo

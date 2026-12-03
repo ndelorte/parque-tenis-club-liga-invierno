@@ -471,6 +471,28 @@ No se crearon tablas nuevas. Los playoffs reutilizan el modelo existente:
 
 Se calcula en runtime desde `standings_snapshot` (no se persiste). La lógica está en `lib/playoffs/generateProvisionalBracket.ts`.
 
+En las vistas públicas los nombres de equipo del cuadro se muestran solo con la fase regular completa o en los cruces que ya tienen serie (`lib/playoffs/regularPhase.ts`; decisión del club, 2026-12-03). No hay columna ni tabla para eso: se deriva de `series` regulares.
+
+### playoff_slot_schedules (migración 022)
+
+Día y hora de un cruce de la fase final antes de que se conozcan los rivales. Se corre a mano en el SQL editor de Supabase.
+
+| Campo | Tipo | Notas |
+|-------|------|-------|
+| id | uuid PK | |
+| category_id | uuid FK → categories | `on delete cascade` |
+| phase | text | `quarterfinal \| semifinal \| final \| third_place` (los partidos por puesto quedan fuera) |
+| match_number | integer | 1 a 4 |
+| scheduled_date | date nullable | |
+| scheduled_time | time nullable | |
+| created_at / updated_at | timestamptz | |
+
+`unique (category_id, phase, match_number)`. **Clave del cruce**: cuartos usa el `matchNumber` de `bracket.quarterfinals` (1 a 4), semifinal el de `bracket.semifinals` (1 o 2), final y 3.er puesto siempre 1 (`lib/playoffs/slotSchedule.ts`).
+
+- Cuando el cruce ya tiene una **serie** cargada, **manda la fecha de la serie** y este horario se ignora (`resolveDisplayedSchedule`). Al crear la serie desde el panel se precarga la fecha y la hora del cruce.
+- **Por qué no se hicieron nullable `series.home_team_id` / `away_team_id`**: toda la lógica de resultados, tabla y semifinales (emparejado por equipos) asume que una serie tiene los dos equipos; relajar el NOT NULL obligaría a revisar todo eso por un dato que es solo de calendario. Una tabla aparte no toca `series` ni la tabla de posiciones.
+- RLS: lectura pública (`public_select_playoff_slot_schedules`), sin policies de escritura; escribe solo el service role desde `setPlayoffSlotSchedule` (guardia admin). Sin la migración, el sitio sigue andando (la lectura devuelve vacío) y el panel avisa al guardar.
+
 ---
 
 ## tournament_photos (Sprint L6)

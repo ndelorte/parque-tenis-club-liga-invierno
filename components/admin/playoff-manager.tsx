@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, useEffect, useMemo } from "react"
+import { useState, useTransition, useEffect, useMemo, type ReactNode } from "react"
 import Link from "next/link"
 import {
   Trophy,
@@ -45,7 +45,10 @@ import {
   updateSeriesSchedule,
   upsertPlayoffSeries,
   setCategoryPlayoffFormat,
+  getPlayoffSlotSchedulesForAdmin,
+  setPlayoffSlotSchedule,
 } from "@/app/actions/admin"
+import { findSlotSchedule, type PlayoffSlotSchedule, type SlotPhase } from "@/lib/playoffs/slotSchedule"
 import {
   PLAYOFF_FORMAT_LABEL,
   resolveSemifinalSide,
@@ -201,6 +204,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   const [categoryId, setCategoryId] = useState(initialCategories[0]?.id ?? "")
   const [playoffSeries, setPlayoffSeries] = useState<PlayoffSeriesForAdmin[]>([])
   const [teams, setTeams] = useState<TeamForAdmin[]>([])
+  const [slotSchedules, setSlotSchedules] = useState<PlayoffSlotSchedule[]>([])
   const [standingRows, setStandingRows] = useState<StandingsRow[] | null>(null)
   const [loadedCategoryId, setLoadedCategoryId] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -239,14 +243,25 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
     setAnnouncement("Formato de la fase final guardado.")
   }
 
+  // El horario del cruce se actualiza en el lugar: no hace falta recargar todo.
+  function handleSlotSaved(slot: PlayoffSlotSchedule) {
+    setSlotSchedules((prev) => {
+      const rest = prev.filter((x) => !(x.phase === slot.phase && x.matchNumber === slot.matchNumber))
+      return slot.scheduledDate ? [...rest, slot] : rest
+    })
+    setAnnouncement(slot.scheduledDate ? "Horario del cruce guardado." : "Horario del cruce borrado.")
+  }
+
   function loadData(catId: string) {
     startTransition(async () => {
-      const [s, ps, teams] = await Promise.all([
+      const [s, ps, teams, slots] = await Promise.all([
         getStandingsForAdmin(catId),
         getPlayoffSeriesForAdmin(catId),
         getTeamsForAdmin(catId),
+        getPlayoffSlotSchedulesForAdmin(catId),
       ])
       setPlayoffSeries(ps)
+      setSlotSchedules(slots)
       setTeams(teams)
 
       // Usar standings reales si hay tantos como equipos, sino usar equipos en orden como provisional
@@ -324,6 +339,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           categoryId={categoryId}
           playoffSeries={playoffSeries}
           teams={teams}
+          slotSchedules={slotSchedules}
+          onSlotSaved={handleSlotSaved}
           feedback={feedback}
           onFeedback={handleFeedback}
           onRefresh={() => loadData(categoryId)}
@@ -486,6 +503,8 @@ function BracketSection({
   categoryId,
   playoffSeries,
   teams,
+  slotSchedules,
+  onSlotSaved,
   feedback,
   onFeedback,
   onRefresh,
@@ -494,6 +513,8 @@ function BracketSection({
   categoryId: string
   playoffSeries: PlayoffSeriesForAdmin[]
   teams: TeamForAdmin[]
+  slotSchedules: PlayoffSlotSchedule[]
+  onSlotSaved: (slot: PlayoffSlotSchedule) => void
   feedback: Record<string, SaveFeedback | undefined>
   onFeedback: (seriesId: string, next: SaveFeedback | undefined) => void
   onRefresh: () => void
@@ -579,6 +600,8 @@ function BracketSection({
   const matchContext: MatchContext = {
     categoryId,
     teams,
+    slotSchedules,
+    onSlotSaved,
     forms,
     savingId,
     feedback,
@@ -621,6 +644,8 @@ function BracketSection({
                       (s.homeTeam.id === qf.away.team.id && s.awayTeam.id === qf.home.team.id)),
                 )
           }
+          slotSchedule={findSlotSchedule(slotSchedules, "quarterfinal", qf.matchNumber)}
+          onSlotSaved={onSlotSaved}
           form={forms[qf.seriesId ?? ""] ?? null}
           saving={savingId === qf.seriesId}
           feedback={qf.seriesId ? feedback[qf.seriesId] : undefined}
@@ -660,6 +685,8 @@ function QFCard({
   qf,
   categoryId,
   existingSeries,
+  slotSchedule,
+  onSlotSaved,
   form,
   saving,
   feedback,
@@ -670,6 +697,8 @@ function QFCard({
   qf: QuarterFinalMatchup
   categoryId: string
   existingSeries?: PlayoffSeriesForAdmin
+  slotSchedule?: PlayoffSlotSchedule
+  onSlotSaved: (slot: PlayoffSlotSchedule) => void
   form: SeriesForm | null
   saving: boolean
   feedback?: SaveFeedback
@@ -677,8 +706,11 @@ function QFCard({
   onSaveSeries: (seriesId: string, homeTeamId: string, awayTeamId: string) => void
   onRefresh: () => void
 }) {
-  const [scheduleDate, setScheduleDate] = useState(existingSeries?.scheduledDate ?? "")
-  const [scheduleTime, setScheduleTime] = useState(existingSeries?.scheduledTime ?? "")
+  // Sin serie, se precarga el horario del cruce (si lo hay).
+  const defaultDate = existingSeries?.scheduledDate ?? slotSchedule?.scheduledDate ?? ""
+  const defaultTime = existingSeries?.scheduledTime ?? slotSchedule?.scheduledTime ?? ""
+  const [scheduleDate, setScheduleDate] = useState(defaultDate)
+  const [scheduleTime, setScheduleTime] = useState(defaultTime)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [isScheduling, startScheduling] = useTransition()
   const [showResult, setShowResult] = useState(false)
@@ -686,9 +718,9 @@ function QFCard({
   // Sync inputs cuando existingSeries llega o cambia después de un refresh
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setScheduleDate(existingSeries?.scheduledDate ?? "")
-    setScheduleTime(existingSeries?.scheduledTime ?? "")
-  }, [existingSeries?.scheduledDate, existingSeries?.scheduledTime])
+    setScheduleDate(defaultDate)
+    setScheduleTime(defaultTime)
+  }, [defaultDate, defaultTime])
 
   // If series already exists (from DB), use its home/away — otherwise use bracket order
   const homeTeamId = existingSeries?.homeTeam.id ?? qf.home.team.id
@@ -807,6 +839,16 @@ function QFCard({
           )}
         </div>
 
+        {!existingSeries && (
+          <SlotScheduleControl
+            categoryId={categoryId}
+            phase="quarterfinal"
+            matchNumber={qf.matchNumber}
+            saved={slotSchedule}
+            onSaved={onSlotSaved}
+          />
+        )}
+
         {/* Result section — only if series exists */}
         {existingSeries && (
           <>
@@ -848,6 +890,8 @@ function QFCard({
 type MatchContext = {
   categoryId: string
   teams: TeamForAdmin[]
+  slotSchedules: PlayoffSlotSchedule[]
+  onSlotSaved: (slot: PlayoffSlotSchedule) => void
   forms: Record<string, SeriesForm>
   savingId: string | null
   feedback: Record<string, SaveFeedback | undefined>
@@ -880,6 +924,7 @@ function PlayoffMatchCard({
   defaultAwayTeamId,
   phase,
   placement,
+  matchNumber,
 }: {
   ctx: MatchContext
   label: string
@@ -889,9 +934,26 @@ function PlayoffMatchCard({
   defaultAwayTeamId: string
   phase: PlayoffPhase
   placement?: { fromPosition: number; size: 2 | 3 }
+  // Lugar del cuadro (semifinal 1 o 2; final y 3.er puesto, 1): habilita el
+  // horario del cruce. Los partidos por puesto no lo tienen.
+  matchNumber?: number
 }) {
+  const slotPhase = phase === "semifinal" || phase === "final" || phase === "third_place" ? phase : null
+  const slot = slotPhase && matchNumber ? findSlotSchedule(ctx.slotSchedules, slotPhase, matchNumber) : undefined
   return (
     <SFOrFinalCard
+      slotControl={
+        !existing && slotPhase && matchNumber ? (
+          <SlotScheduleControl
+            categoryId={ctx.categoryId}
+            phase={slotPhase}
+            matchNumber={matchNumber}
+            saved={slot}
+            onSaved={ctx.onSlotSaved}
+          />
+        ) : undefined
+      }
+      slotSchedule={slot}
       label={label}
       description={description}
       existing={existing}
@@ -1001,6 +1063,7 @@ function SemiFinalAndFinalSection({
                   defaultHomeTeamId={homeId}
                   defaultAwayTeamId={awayId}
                   phase="semifinal"
+                  matchNumber={sf.matchNumber}
                 />
               )
             })}
@@ -1020,6 +1083,7 @@ function SemiFinalAndFinalSection({
             defaultHomeTeamId={finalExisting?.homeTeam.id ?? finalHomeId}
             defaultAwayTeamId={finalExisting?.awayTeam.id ?? finalAwayId}
             phase="final"
+            matchNumber={1}
           />
         </div>
         {showThirdPlace && (
@@ -1034,6 +1098,7 @@ function SemiFinalAndFinalSection({
               defaultHomeTeamId={thirdPlaceExisting?.homeTeam.id ?? thirdHomeId}
               defaultAwayTeamId={thirdPlaceExisting?.awayTeam.id ?? thirdAwayId}
               phase="third_place"
+              matchNumber={1}
             />
           </div>
         )}
@@ -1166,7 +1231,12 @@ function SFOrFinalCard({
   onFormChange,
   onScheduleSave,
   onResultSave,
+  slotControl,
+  slotSchedule,
 }: {
+  // Horario del cruce (solo sin serie): control y valor para precargar la fecha.
+  slotControl?: ReactNode
+  slotSchedule?: PlayoffSlotSchedule
   label: string
   description: string
   existing?: PlayoffSeriesForAdmin
@@ -1184,8 +1254,10 @@ function SFOrFinalCard({
   onScheduleSave: (date: string, time: string, homeTeamId: string, awayTeamId: string) => Promise<ActionResult>
   onResultSave: () => void
 }) {
-  const [date, setDate] = useState(existing?.scheduledDate ?? "")
-  const [time, setTime] = useState(existing?.scheduledTime ?? "")
+  const defaultDate = existing?.scheduledDate ?? slotSchedule?.scheduledDate ?? ""
+  const defaultTime = existing?.scheduledTime ?? slotSchedule?.scheduledTime ?? ""
+  const [date, setDate] = useState(defaultDate)
+  const [time, setTime] = useState(defaultTime)
   const [selectedHomeId, setSelectedHomeId] = useState(defaultHomeTeamId)
   const [selectedAwayId, setSelectedAwayId] = useState(defaultAwayTeamId)
   const [scheduleSaving, setScheduleSaving] = useState(false)
@@ -1194,9 +1266,9 @@ function SFOrFinalCard({
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDate(existing?.scheduledDate ?? "")
-    setTime(existing?.scheduledTime ?? "")
-  }, [existing?.scheduledDate, existing?.scheduledTime])
+    setDate(defaultDate)
+    setTime(defaultTime)
+  }, [defaultDate, defaultTime])
 
   // When series is created, sync selected IDs from DB data. Depende solo de
   // existing?.id (no del objeto completo) a propósito: re-sincroniza cuando
@@ -1336,6 +1408,7 @@ function SFOrFinalCard({
           {existing.scheduledTime ? ` ${formatTime(existing.scheduledTime)}` : ""}
         </p>
       )}
+      {slotControl}
 
       {existing && (
         <>
@@ -1366,6 +1439,97 @@ function SFOrFinalCard({
           )}
         </>
       )}
+    </div>
+  )
+}
+
+// ─── Horario del cruce (antes de conocer los rivales) ────────────────────────
+
+// Guarda el día y la hora de un lugar del cuadro que todavía no tiene serie.
+// Fecha y hora vacías borran el horario. Al crear la serie se precargan.
+function SlotScheduleControl({
+  categoryId,
+  phase,
+  matchNumber,
+  saved,
+  onSaved,
+}: {
+  categoryId: string
+  phase: SlotPhase
+  matchNumber: number
+  saved?: PlayoffSlotSchedule
+  onSaved: (slot: PlayoffSlotSchedule) => void
+}) {
+  const savedDate = saved?.scheduledDate ?? ""
+  const savedTime = saved?.scheduledTime ?? ""
+  const [date, setDate] = useState(savedDate)
+  const [time, setTime] = useState(savedTime)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [justSaved, setJustSaved] = useState(false)
+  const idBase = `slot-${phase}-${matchNumber}`
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDate(savedDate)
+    setTime(savedTime)
+  }, [savedDate, savedTime])
+
+  const changed = date !== savedDate || time !== savedTime
+  const timeWithoutDate = !!time && !date
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    setJustSaved(false)
+    const scheduledDate = date || null
+    const scheduledTime = time || null
+    try {
+      const result = await setPlayoffSlotSchedule({ categoryId, phase, matchNumber, scheduledDate, scheduledTime })
+      if (!result.success) {
+        setError(result.error ?? UNEXPECTED_SCHEDULE_ERROR)
+        return
+      }
+      onSaved({ phase, matchNumber, scheduledDate, scheduledTime })
+      setJustSaved(true)
+    } catch (e) {
+      console.error("No se pudo guardar el horario del cruce", e)
+      setError(UNEXPECTED_SCHEDULE_ERROR)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div role="group" aria-labelledby={`${idBase}-title`} className="space-y-2 rounded-xl border border-dashed border-border p-3">
+      <p id={`${idBase}-title`} className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <CalendarDays className="size-3.5" />
+        Día y hora del cruce (rivales a confirmar)
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <Label htmlFor={`${idBase}-date`} className="text-xs text-muted-foreground">Fecha</Label>
+          <Input id={`${idBase}-date`} type="date" value={date} onChange={(e) => { setDate(e.target.value); setJustSaved(false) }} className="h-9" />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${idBase}-time`} className="text-xs text-muted-foreground">Hora</Label>
+          <Input id={`${idBase}-time`} type="time" value={time} onChange={(e) => { setTime(e.target.value); setJustSaved(false) }} className="h-9" />
+        </div>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="w-full"
+        disabled={saving || !changed || timeWithoutDate}
+        onClick={save}
+      >
+        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+        {saving ? "Guardando…" : !date && !time && saved ? "Borrar horario del cruce" : "Guardar horario del cruce"}
+      </Button>
+      {timeWithoutDate && <p className="text-xs text-muted-foreground">Para cargar una hora hace falta el día.</p>}
+      {error && <ActionErrorMessage message={error} />}
+      <p role="status" className="text-xs text-primary empty:hidden">{justSaved ? "Horario del cruce guardado." : ""}</p>
     </div>
   )
 }
