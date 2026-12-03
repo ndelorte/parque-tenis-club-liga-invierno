@@ -471,7 +471,7 @@ Los cruces reutilizan el modelo existente; el horario del cruce usa una tabla ap
 
 Se calcula en runtime desde `standings_snapshot` (no se persiste). La lógica está en `lib/playoffs/generateProvisionalBracket.ts`.
 
-En las vistas públicas los nombres de equipo del cuadro se muestran solo con la fase regular completa o en los cruces que ya tienen serie (`lib/playoffs/regularPhase.ts`; decisión del club, 2026-12-03). No hay columna ni tabla para eso: se deriva de `series` regulares.
+En las vistas públicas los nombres de equipo del cuadro se muestran solo con la fase regular completa o en los cruces que ya tienen serie (`lib/playoffs/regularPhase.ts`; decisión del club, 2026-12-03). No hay columna ni tabla para eso: se deriva de `series` regulares (completa = hay series y todas están `completed`, `walkover` o `cancelled`; OQ-V3-03).
 
 ### playoff_slot_schedules (migración 022)
 

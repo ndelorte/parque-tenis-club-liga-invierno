@@ -314,7 +314,7 @@ Cada categoría puede elegir el formato en el panel (`/panel-liga?seccion=playof
 - Los playoffs usan las mismas tablas `rounds` (phase ≠ "regular"), `series` y `court_matches`.
 - El bracket provisorio se calcula desde los standings actuales de la fase regular.
 - La visualización pública es siempre "provisoria" hasta que la fase regular esté completa.
-- **Los equipos no se muestran hasta terminar la fase regular.** Decisión del club, 2026-12-03. En las vistas públicas, un lugar del cuadro muestra el nombre del equipo solo si (a) la fase regular de la categoría está completa (hay series regulares y todas están jugadas o con WO) o (b) ese cruce ya tiene una serie cargada. Si no, se muestra solo la posición (`4.º vs 5.º`, `1.º`, `Ganador 4.º vs 5.º`, `Ganador semifinal 1`). El panel admin sigue mostrando los equipos proyectados, porque los necesita para cargar series.
+- **Los equipos no se muestran hasta terminar la fase regular.** Decisión del club, 2026-12-03. En las vistas públicas, un lugar del cuadro muestra el nombre del equipo solo si (a) la fase regular de la categoría está completa (hay series regulares y todas están jugadas, con WO o canceladas; una serie cancelada cuenta como terminada, OQ-V3-03) o (b) ese cruce ya tiene una serie cargada. Si no, se muestra solo la posición (`4.º vs 5.º`, `1.º`, `Ganador 4.º vs 5.º`, `Ganador semifinal 1`). El panel admin sigue mostrando los equipos proyectados, porque los necesita para cargar series.
 - El organizador puede cargar el **día y la hora de un cruce antes de saber los rivales** (cuartos, semifinales, final y 3.er puesto; no los partidos por puesto). Cuando el cruce tiene serie cargada, manda la fecha de la serie.
 
 ### Vista pública

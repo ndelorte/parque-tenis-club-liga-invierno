@@ -6,11 +6,14 @@
 
 type RoundLike = { phase: string; series: ReadonlyArray<{ status: string }> }
 
-const FINISHED_STATUSES = ["completed", "walkover"]
+// Una serie cancelada cuenta como terminada (decisión del club, 2026-12-03,
+// OQ-V3-03): no bloquea la confirmación de equipos. Mismo criterio que
+// lib/home/enJuego.ts.
+const FINISHED_STATUSES = ["completed", "walkover", "cancelled"]
 
-// Fase regular completa: hay series regulares y todas están jugadas
-// (completed o walkover). Sin series, o con una pendiente, cancelada o en
-// juego, no está completa.
+// Fase regular completa: hay series regulares y todas están terminadas
+// (completed, walkover o cancelled). Sin series, o con una pendiente,
+// reprogramada o en juego, no está completa.
 export function isRegularPhaseComplete(rounds: ReadonlyArray<RoundLike>): boolean {
   const regularSeries = rounds.filter((r) => r.phase === "regular").flatMap((r) => r.series)
   return regularSeries.length > 0 && regularSeries.every((s) => FINISHED_STATUSES.includes(s.status))

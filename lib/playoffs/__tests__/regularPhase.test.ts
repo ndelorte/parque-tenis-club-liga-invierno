@@ -9,13 +9,17 @@ describe("isRegularPhaseComplete", () => {
     expect(isRegularPhaseComplete([round("regular")])).toBe(false)
     expect(isRegularPhaseComplete([round("quarterfinal", "completed")])).toBe(false)
   })
-  it("completa cuando todas están completed o walkover", () => {
+  it("completa cuando todas están jugadas o con walkover", () => {
     expect(isRegularPhaseComplete([round("regular", "completed", "walkover"), round("regular", "completed")])).toBe(true)
   })
-  it("una serie pendiente, reprogramada, en juego o cancelada la deja incompleta", () => {
-    for (const status of ["scheduled", "rescheduled", "in_progress", "cancelled"]) {
+  it("una serie pendiente, reprogramada o en juego la deja incompleta", () => {
+    for (const status of ["scheduled", "rescheduled", "in_progress"]) {
       expect(isRegularPhaseComplete([round("regular", "completed", status)])).toBe(false)
     }
+  })
+  it("una serie cancelada cuenta como terminada (OQ-V3-03)", () => {
+    expect(isRegularPhaseComplete([round("regular", "completed", "cancelled")])).toBe(true)
+    expect(isRegularPhaseComplete([round("regular", "cancelled", "scheduled")])).toBe(false)
   })
   it("las series de playoffs no cuentan", () => {
     expect(isRegularPhaseComplete([round("regular", "completed"), round("semifinal", "scheduled")])).toBe(true)
