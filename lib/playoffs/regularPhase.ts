@@ -30,3 +30,9 @@ export function bracketSubtitle(provisional: boolean, regularPhaseComplete: bool
   if (!provisional) return "Cuadro final"
   return regularPhaseComplete ? "Con las posiciones actuales provisorias" : "Los equipos se confirman al terminar la fase regular"
 }
+
+// Misma regla sobre las rondas que devuelve el panel (getRoundsForAdmin, que
+// trae solo la fase regular y no marca la fase en cada ronda).
+export function isRegularPhaseCompleteForRounds(rounds: ReadonlyArray<{ series: ReadonlyArray<{ status: string }> }>): boolean {
+  return isRegularPhaseComplete(rounds.map((r) => ({ phase: "regular", series: r.series })))
+}

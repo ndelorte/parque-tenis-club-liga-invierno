@@ -1,5 +1,7 @@
+import Link from "next/link"
 import { AlertCircle, CheckCircle2, Inbox } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { UNAUTHORIZED_ERROR } from "@/lib/liga/fixture/pendingChanges"
 
 // Estados comunes de los paneles (maqueta Fase 5, "Estados comunes"):
 // vacío y avisos de error / confirmación. Solo tokens semánticos.
@@ -77,4 +79,29 @@ export function InlineError({ children, className }: { children: React.ReactNode
       <span>{children}</span>
     </p>
   )
+}
+
+// Error de una action del panel; "No autorizado" = la sesión venció.
+export function ActionErrorMessage({ message, className }: { message: string; className?: string }) {
+  return (
+    <InlineError className={className}>
+      {message === UNAUTHORIZED_ERROR ? (
+        <>
+          Tu sesión venció.{" "}
+          <Link href="/panel-liga/login" className="underline underline-offset-2">
+            Volvé a ingresar.
+          </Link>
+        </>
+      ) : (
+        message
+      )}
+    </InlineError>
+  )
+}
+
+// Texto de un selector sin valor elegido. Con un valor centinela (por ejemplo
+// "__null__") el SelectValue de base-ui imprimiría el centinela: se pasa esto
+// como contenido para que se vea el placeholder.
+export function SelectPlaceholder({ children }: { children: React.ReactNode }) {
+  return <span className="text-muted-foreground">{children}</span>
 }

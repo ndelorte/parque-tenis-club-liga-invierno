@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { InlineError } from "@/components/admin/states"
+import { InlineError, SelectPlaceholder } from "@/components/admin/states"
 import { canMarkCourtWalkover } from "@/lib/tournament/courtWalkoverRule"
 import {
   type CategoryForAdmin,
@@ -646,9 +646,9 @@ function PlayerPair({
           >
             <SelectTrigger className="h-9 w-full">
               <SelectValue placeholder="Sin asignar">
-                {value[idx] != null
-                  ? players.find((p) => p.id === value[idx])?.displayName
-                  : undefined}
+                {(value[idx] != null ? players.find((p) => p.id === value[idx])?.displayName : undefined) ?? (
+                  <SelectPlaceholder>Sin asignar</SelectPlaceholder>
+                )}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
