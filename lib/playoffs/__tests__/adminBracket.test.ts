@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest"
 import {
   adminSemifinalSeries,
   buildAdminBracket,
+  bracketUnavailableHint,
   findPlacementSeries,
+  formatNeedsMoreTeams,
   hasPlayoffSeries,
   playoffFormatHelp,
   seriesOutcome,
@@ -287,5 +289,40 @@ describe("validatePlacementSpec", () => {
   })
   it("el número de ronda es 110 + puesto", () => {
     expect(placementRoundNumber(5)).toBe(115)
+  })
+})
+
+describe("formatNeedsMoreTeams", () => {
+  const base = { format: "quarterfinal_8" as const, savedFormat: null, teamCount: 6, hasRegularFixture: true }
+  it("bloquea un formato nuevo que no alcanza cuando ya hay fixture regular", () => {
+    expect(formatNeedsMoreTeams(base)).toBe(true)
+  })
+  it("sin fixture regular permite cualquier formato", () => {
+    expect(formatNeedsMoreTeams({ ...base, hasRegularFixture: false, teamCount: 0 })).toBe(false)
+  })
+  it("el mismo formato (solo cambia el modo) nunca se bloquea", () => {
+    expect(formatNeedsMoreTeams({ ...base, savedFormat: "quarterfinal_8" })).toBe(false)
+  })
+  it("volver a automático permite", () => {
+    expect(formatNeedsMoreTeams({ ...base, format: null, savedFormat: "quarterfinal_8" })).toBe(false)
+  })
+  it("con equipos suficientes permite", () => {
+    expect(formatNeedsMoreTeams({ ...base, teamCount: 8 })).toBe(false)
+  })
+})
+
+describe("bracketUnavailableHint", () => {
+  it("con 4 o más sugiere final directa o semifinales", () => {
+    expect(bracketUnavailableHint(4)).toMatch(/Final directa.*Semifinales/)
+  })
+  it("con 2 o 3 solo final directa", () => {
+    for (const n of [2, 3]) {
+      expect(bracketUnavailableHint(n)).toMatch(/Final directa/)
+      expect(bracketUnavailableHint(n)).not.toMatch(/Semifinales/)
+    }
+  })
+  it("con menos de 2 no sugiere nada", () => {
+    expect(bracketUnavailableHint(1)).toBe("Hacen falta al menos 2 equipos para armar la fase final.")
+    expect(bracketUnavailableHint(0)).not.toMatch(/Elegí/)
   })
 })

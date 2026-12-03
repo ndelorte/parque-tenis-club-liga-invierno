@@ -50,15 +50,16 @@ import {
 } from "@/app/actions/admin"
 import { findSlotSchedule, nextPrefill, type PlayoffSlotSchedule, type SlotPhase } from "@/lib/playoffs/slotSchedule"
 import {
-  BRACKET_SIZE,
   PLAYOFF_FORMAT_LABEL,
   resolveSemifinalSide,
   semifinalSideLabel,
 } from "@/lib/playoffs/generateProvisionalBracket"
 import {
   adminSemifinalSeries,
+  bracketUnavailableHint,
   buildAdminBracket,
   findPlacementSeries,
+  formatNeedsMoreTeams,
   hasPlayoffSeries,
   playoffFormatHelp,
   seriesOutcome,
@@ -101,6 +102,11 @@ function standingsToRows(standings: StandingForAdmin[]): StandingsRow[] {
 function formatDate(date: string): string {
   const [year, month, day] = date.split("-")
   return `${day}/${month}/${year}`
+}
+
+// La base devuelve la hora con segundos ("20:00:00"); el campo de hora usa "20:00".
+function hhmm(t: string | null | undefined): string {
+  return t ? t.slice(0, 5) : ""
 }
 
 function formatTime(t: string): string {
@@ -214,7 +220,7 @@ function ScheduleBox({ title, children }: { title: string; children: ReactNode }
   )
 }
 
-// Día y hora: en una columna en anchos chicos (el campo de fecha se recorta al
+// Día y hora: en una columna en anchos chicos (el campo de día se recorta al
 // ir lado a lado) y en dos desde `sm`.
 function DayTimeFields({
   id,
@@ -269,6 +275,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   const [loadError, setLoadError] = useState<string | null>(null)
   // La fase regular terminó (el sitio ya muestra los equipos de cada cruce).
   const [regularComplete, setRegularComplete] = useState(false)
+  // La categoría ya tiene fixture de fase regular: los equipos están definidos.
+  const [hasRegularFixture, setHasRegularFixture] = useState(false)
   // La tabla no tiene a todos los equipos: el cuadro sale en orden alfabético.
   const [alphabetical, setAlphabetical] = useState(false)
   // Tarjetas con algo sin guardar (formato, horarios de cruce). No hace falta
@@ -373,6 +381,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
       // El admin ya cambió de categoría: esta respuesta es vieja.
       if (currentCategoryRef.current !== catId) return
       setRegularComplete(isRegularPhaseCompleteForRounds(rounds))
+      setHasRegularFixture(rounds.length > 0)
       setPlayoffSeries(ps)
       setSlotSchedules(slots)
       setTeams(teams)
@@ -464,6 +473,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           savedFormat={savedFormat}
           savedMode={savedMode}
           teamCount={loaded ? teams.length : null}
+          loadFailed={loadError !== null}
+          hasRegularFixture={hasRegularFixture}
           hasSeries={loaded && hasPlayoffSeries(playoffSeries)}
           slotCount={loaded ? slotSchedules.length : 0}
           slotsLoaded={settledCategoryId === categoryId}
@@ -495,7 +506,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
         </div>
       ) : built && "error" in built ? (
         <EmptyState title="Todavía no se puede armar el cuadro" icon={Trophy}>
-          {playoffFormatHelp(savedFormat, savedMode, teams.length)} Elegí «Final directa» o «Semifinales» en Formato de la fase final.
+          {playoffFormatHelp(savedFormat, savedMode, teams.length)} {bracketUnavailableHint(teams.length)}
         </EmptyState>
       ) : built ? (
         <>
@@ -537,6 +548,8 @@ function PlayoffFormatCard({
   savedFormat,
   savedMode,
   teamCount,
+  loadFailed,
+  hasRegularFixture,
   hasSeries,
   slotCount,
   slotsLoaded,
@@ -548,6 +561,10 @@ function PlayoffFormatCard({
   savedFormat: PlayoffFormat | null
   savedMode: PlacementMode
   teamCount: number | null
+  // Falló la carga de la categoría: los equipos no se van a mostrar.
+  loadFailed: boolean
+  // Con fixture regular, un formato nuevo que pide más equipos de los que hay no se guarda.
+  hasRegularFixture: boolean
   hasSeries: boolean
   // Horarios de cruce cargados: cambiar el formato los borra.
   slotCount: number
@@ -567,7 +584,7 @@ function PlayoffFormatCard({
   const dirty = format !== savedFormat || (format !== null && mode !== savedMode)
   const willClearSlots = format !== savedFormat && slotCount > 0
   // El formato pide más equipos de los que tiene la categoría.
-  const needsMoreTeams = format !== null && teamCount !== null && BRACKET_SIZE[format] > teamCount
+  const needsMoreTeams = teamCount !== null && formatNeedsMoreTeams({ format, savedFormat, teamCount, hasRegularFixture })
   useReportDirty(onDirtyChange, "format", dirty)
 
   function handleSave() {
@@ -661,7 +678,11 @@ function PlayoffFormatCard({
 
         {/* Siempre en el DOM: los selectores lo referencian con aria-describedby. */}
         <p id="playoff-format-help" className="text-sm text-muted-foreground">
-          {teamCount !== null ? playoffFormatHelp(format, mode, teamCount) : "Cargando los equipos de la categoría…"}
+          {teamCount !== null
+            ? playoffFormatHelp(format, mode, teamCount)
+            : loadFailed
+              ? "No se pudieron cargar los equipos de la categoría."
+              : "Cargando los equipos de la categoría…"}
         </p>
 
         {willClearSlots && (
@@ -967,7 +988,7 @@ function QFCard({
 }) {
   // Sin serie, se precarga el horario del cruce (si lo hay); con serie, solo lo de la serie.
   const defaultDate = existingSeries ? (existingSeries.scheduledDate ?? "") : (slotSchedule?.scheduledDate ?? "")
-  const defaultTime = existingSeries ? (existingSeries.scheduledTime ?? "") : (slotSchedule?.scheduledTime ?? "")
+  const defaultTime = hhmm(existingSeries ? existingSeries.scheduledTime : slotSchedule?.scheduledTime)
   const [scheduleDate, setScheduleDate] = useState(defaultDate)
   const [scheduleTime, setScheduleTime] = useState(defaultTime)
   const hasSeries = !!existingSeries
@@ -1158,7 +1179,7 @@ type MatchContext = {
   // Crea o reprograma la serie; refresca solo si salió bien y devuelve el
   // resultado para que la tarjeta muestre el error.
   scheduleSeries: (params: Parameters<typeof upsertPlayoffSeries>[0]) => Promise<ActionResult>
-  // Cambia la fecha de una serie ya cargada de cuartos (que no pasa por upsertPlayoffSeries).
+  // Cambia el día y la hora de una serie ya cargada de cuartos (que no pasa por upsertPlayoffSeries).
   rescheduleSeries: (seriesId: string, date: string, time: string) => Promise<ActionResult>
 }
 
@@ -1235,7 +1256,7 @@ function PlayoffMatchCard({
         if (existing) ctx.onFormChange(existing.id, updater)
       }}
       onScheduleSave={(date, time, homeId, awayId) => {
-        // Una serie de cuartos que quedó fuera del cuadro solo cambia de fecha.
+        // Una serie de cuartos que quedó fuera del cuadro solo cambia de día y hora.
         if (phase === "quarterfinal") {
           return existing
             ? ctx.rescheduleSeries(existing.id, date, time)
@@ -1457,7 +1478,7 @@ function OrphanSeriesSection({
       </h3>
       <p className="text-sm text-muted-foreground">
         Esto puede pasar si cambió la tabla de posiciones o el formato después de crear el partido. Podés
-        cambiarles la fecha y cargar o corregir el resultado.
+        cambiarles el día y la hora y cargar o corregir el resultado.
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {orphans.map((s) => (
@@ -1509,7 +1530,7 @@ function SFOrFinalCard({
   refreshing: boolean
   // Fase regular en juego y sin serie: crear el partido muestra los equipos en el sitio.
   publicWarning?: boolean
-  // Horario del cruce (solo sin serie): control y valor para precargar la fecha.
+  // Horario del cruce (solo sin serie): control y valor para precargar el día y la hora.
   slotControl?: ReactNode
   slotSchedule?: PlayoffSlotSchedule
   label: string
@@ -1530,7 +1551,7 @@ function SFOrFinalCard({
   onResultSave: () => void
 }) {
   const defaultDate = existing ? (existing.scheduledDate ?? "") : (slotSchedule?.scheduledDate ?? "")
-  const defaultTime = existing ? (existing.scheduledTime ?? "") : (slotSchedule?.scheduledTime ?? "")
+  const defaultTime = hhmm(existing ? existing.scheduledTime : slotSchedule?.scheduledTime)
   const [date, setDate] = useState(defaultDate)
   const [time, setTime] = useState(defaultTime)
   const hasSeries = !!existing
@@ -1747,7 +1768,7 @@ function SlotScheduleControl({
   onDirtyChange: DirtyReporter
 }) {
   const savedDate = saved?.scheduledDate ?? ""
-  const savedTime = saved?.scheduledTime ?? ""
+  const savedTime = hhmm(saved?.scheduledTime)
   const [date, setDate] = useState(savedDate)
   const [time, setTime] = useState(savedTime)
   const [saving, setSaving] = useState(false)
@@ -1776,7 +1797,7 @@ function SlotScheduleControl({
         setError(result.error ?? UNEXPECTED_SLOT_ERROR)
         return
       }
-      onSaved({ phase, matchNumber, scheduledDate, scheduledTime })
+      onSaved({ phase, matchNumber, scheduledDate, scheduledTime: scheduledTime ? hhmm(scheduledTime) : null })
       setMessage(scheduledDate ? "Horario publicado en el sitio." : "Horario del cruce borrado.")
     } catch (e) {
       console.error("No se pudo guardar el horario del cruce", e)
@@ -2038,6 +2059,7 @@ function PlayerPairSelector({
   value: [string | null, string | null]
   onChange: (v: [string | null, string | null]) => void
 }) {
+  const baseId = useId()
   return (
     <div className="space-y-1.5">
       <span
@@ -2059,8 +2081,10 @@ function PlayerPairSelector({
               onChange(next)
             }}
           >
-            <SelectTrigger aria-label={`Jugador ${idx + 1} de ${label}, cancha ${courtNumber}`} className={`${FIELD} w-full`}>
-              <SelectValue placeholder="Sin asignar">
+            {/* El nombre accesible une la etiqueta y el jugador elegido. */}
+            <SelectTrigger aria-labelledby={`${baseId}-label-${idx} ${baseId}-value-${idx}`} className={`${FIELD} w-full`}>
+              <span id={`${baseId}-label-${idx}`} className="sr-only">{`Jugador ${idx + 1} de ${label}, cancha ${courtNumber}:`}</span>
+              <SelectValue id={`${baseId}-value-${idx}`} placeholder="Sin asignar">
                 {(value[idx] != null ? players.find((p) => p.id === value[idx])?.displayName : undefined) ?? (
                   <SelectPlaceholder>Sin asignar</SelectPlaceholder>
                 )}

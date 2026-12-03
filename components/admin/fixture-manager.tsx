@@ -193,7 +193,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
           const r = await updateSeriesSchedule(d.seriesId, d.date, d.time)
           return { seriesId: d.seriesId, label, success: r.success, error: r.error ?? "Error al guardar" }
         } catch (e) {
-          console.error("No se pudo guardar la fecha de una serie del fixture", e)
+          console.error("No se pudo guardar el día y la hora de una serie del fixture", e)
           return { seriesId: d.seriesId, label, success: false, error: "No se pudo guardar. Revisá la conexión y probá de nuevo." }
         }
       }),
@@ -237,7 +237,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
     setNotice(null)
   }
 
-  // Pendientes primero; con día, por día; sin día al final, en orden de fecha.
+  // Pendientes primero; con día, por día; sin día al final, en orden de jornada.
   const sorted = [...drafts].sort((a, b) => {
     const aUpcoming = a.status !== "completed" && a.status !== "walkover"
     const bUpcoming = b.status !== "completed" && b.status !== "walkover"
@@ -372,11 +372,12 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
 
                   <div className="flex flex-wrap items-end gap-3">
                     <div>
-                      <Label className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <Label htmlFor={`fixture-day-${m.seriesId}`} className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         <CalendarDays className="size-3.5" aria-hidden />
                         Día
                       </Label>
                       <Input
+                        id={`fixture-day-${m.seriesId}`}
                         type="date"
                         value={m.date}
                         onChange={(e) => update(m.seriesId, { date: e.target.value })}
@@ -385,11 +386,12 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
                       />
                     </div>
                     <div>
-                      <Label className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <Label htmlFor={`fixture-time-${m.seriesId}`} className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         <Clock className="size-3.5" aria-hidden />
                         Hora
                       </Label>
                       <Input
+                        id={`fixture-time-${m.seriesId}`}
                         type="time"
                         value={m.time}
                         onChange={(e) => update(m.seriesId, { time: e.target.value })}
