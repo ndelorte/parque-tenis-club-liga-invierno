@@ -31,7 +31,15 @@ import {
 } from "@/app/actions/admin"
 import { formatDate } from "@/lib/utils"
 import { MatchSheetButton } from "@/components/admin/fixture/MatchSheetButton"
-import { Notice } from "@/components/admin/states"
+import { ActionErrorMessage, Notice } from "@/components/admin/states"
+import {
+  confirmLeaveMessage,
+  countPending,
+  isDraftDirty,
+  pendingLabel,
+  summarizeSave,
+  type SaveOutcome,
+} from "@/lib/liga/fixture/pendingChanges"
 import { FixtureGenerator, FixtureReset } from "@/components/admin/fixture-generator"
 import { getFixtureGeneratorState, type FixtureGeneratorState } from "@/app/actions/liga-fixture"
 
@@ -87,6 +95,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
   const [isPending, startTransition] = useTransition()
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  // Error del último guardado; se muestra en la barra fija.
   const [error, setError] = useState<string | null>(null)
   const [generator, setGenerator] = useState<FixtureGeneratorState | null>(null)
   const [generatorError, setGeneratorError] = useState<string | null>(null)
@@ -148,32 +157,73 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
     setSavedAt(null)
   }
 
+  const pendingCount = countPending(drafts)
+
+  // Cerrar o recargar la pestaña con series sin guardar.
+  useEffect(() => {
+    if (pendingCount === 0) return
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+  }, [pendingCount])
+
   async function save() {
     setSaving(true)
     setError(null)
 
-    const changed = drafts.filter((d) => d.date !== d.savedDate || d.time !== d.savedTime)
+    const changed = drafts.filter(isDraftDirty)
 
-    const results = await Promise.all(
-      changed.map((d) => updateSeriesSchedule(d.seriesId, d.date, d.time)),
+    const outcomes: SaveOutcome[] = await Promise.all(
+      changed.map(async (d) => {
+        const label = `${d.homeTeamName} vs ${d.awayTeamName}`
+        try {
+          const r = await updateSeriesSchedule(d.seriesId, d.date, d.time)
+          return { seriesId: d.seriesId, label, success: r.success, error: r.error ?? "Error al guardar" }
+        } catch (e) {
+          console.error("No se pudo guardar la fecha de una serie del fixture", e)
+          return { seriesId: d.seriesId, label, success: false, error: "No se pudo guardar. Revisá la conexión y probá de nuevo." }
+        }
+      }),
     )
 
     setSaving(false)
-    const failed = results.find((r) => !r.success)
+    const summary = summarizeSave(outcomes)
     // Se cambió de categoría durante el guardado: la nueva ya se está cargando.
-    // Un guardado fallido se avisa igual; lo demás no hace falta.
+    // Un guardado con fallas se avisa igual; lo demás no hace falta.
     if (requestedCategory.current !== categoryId) {
-      if (failed) setError(failed.error ?? "Error al guardar")
+      if (summary.message) setError(summary.message)
       return
     }
-    if (failed) {
-      setError(failed.error ?? "Error al guardar")
-    } else {
+    if (summary.allSaved) {
       setSavedAt(
         new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
       )
       loadData(categoryId)
+      return
     }
+    // Guardado parcial: no se recarga (se perdería lo tipeado). Las series que
+    // se guardaron pasan a "sin cambios"; las que fallaron siguen pendientes.
+    const saved = new Set(summary.savedIds)
+    const sent = new Map(changed.map((d) => [d.seriesId, d]))
+    setDrafts((prev) =>
+      prev.map((d) => {
+        const was = saved.has(d.seriesId) ? sent.get(d.seriesId) : undefined
+        return was ? { ...d, savedDate: was.date, savedTime: was.time } : d
+      }),
+    )
+    setError(summary.message)
+  }
+
+  function changeCategory(next: string) {
+    if (next === categoryId) return
+    const name = categories.find((c) => c.id === categoryId)?.name ?? "esta categoría"
+    if (pendingCount > 0 && !window.confirm(confirmLeaveMessage(pendingCount, name))) return
+    setCategoryId(next)
+    setSavedAt(null)
+    setNotice(null)
   }
 
   // Pendientes primero; con día, por día; sin día al final, en orden de fecha.
@@ -200,9 +250,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
             <Select
               value={categoryId}
               onValueChange={(v) => {
-                if (v) setCategoryId(v)
-                setSavedAt(null)
-                setNotice(null)
+                if (v) changeCategory(v)
               }}
             >
               <SelectTrigger className="h-11 w-full">
@@ -250,6 +298,11 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
         </div>
       ) : (
         <div className="space-y-3">
+          {sorted.length > 0 && (
+            <h2 className="font-heading text-lg font-bold text-foreground">
+              Series de {categories.find((c) => c.id === categoryId)?.name}
+            </h2>
+          )}
           {sorted.map((m) => {
             const moved = m.originalDate !== "" && m.date !== m.originalDate
             const isCompleted = m.status === "completed" || m.status === "walkover"
@@ -358,32 +411,33 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
         <FixtureReset key={`reset-${categoryId}`} categoryId={categoryId} state={generator} onDone={afterFixtureChange} />
       )}
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-
       {sorted.length > 0 && (
-        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
-          {savedAt ? (
-            <Badge className="gap-1 bg-primary text-primary-foreground hover:bg-primary">
-              <Check className="size-3.5" />
-              Guardado {savedAt}
-            </Badge>
-          ) : (
-            <span className="text-sm text-muted-foreground">
-              Editá las fechas y guardá los cambios
-            </span>
-          )}
-          <Button
-            onClick={save}
-            disabled={isPending || saving}
-            className="h-11 bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            {saving ? (
-              <Loader2 className="size-4 animate-spin" />
+        <div className="sticky bottom-4 z-10 space-y-2 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
+          {error && <ActionErrorMessage message={error} />}
+          <div className="flex items-center justify-between gap-3">
+            {pendingCount === 0 && savedAt ? (
+              <Badge className="gap-1 bg-primary text-primary-foreground hover:bg-primary">
+                <Check className="size-3.5" />
+                Guardado {savedAt}
+              </Badge>
             ) : (
-              <Save className="size-4" />
+              <span role="status" className="text-sm text-muted-foreground">
+                {pendingLabel(pendingCount)}
+              </span>
             )}
-            Guardar fixture
-          </Button>
+            <Button
+              onClick={save}
+              disabled={isPending || saving || pendingCount === 0}
+              className="h-11 bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {saving ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              Guardar fixture
+            </Button>
+          </div>
         </div>
       )}
     </div>

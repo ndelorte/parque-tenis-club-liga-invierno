@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { bracketSubtitle, isRegularPhaseComplete, showTeamNames } from "../regularPhase"
+import { bracketSubtitle, isRegularPhaseComplete, isRegularPhaseCompleteForRounds, showTeamNames } from "../regularPhase"
 
 const round = (phase: string, ...statuses: string[]) => ({ phase, series: statuses.map((status) => ({ status })) })
 
@@ -40,5 +40,19 @@ describe("bracketSubtitle", () => {
     expect(bracketSubtitle(true, false)).toBe("Los equipos se confirman al terminar la fase regular")
     expect(bracketSubtitle(true, true)).toBe("Con las posiciones actuales provisorias")
     expect(bracketSubtitle(false, false)).toBe("Cuadro final")
+  })
+})
+
+describe("isRegularPhaseCompleteForRounds", () => {
+  const r = (...statuses: string[]) => ({ series: statuses.map((status) => ({ status })) })
+  it("sin series no está completa", () => {
+    expect(isRegularPhaseCompleteForRounds([])).toBe(false)
+    expect(isRegularPhaseCompleteForRounds([r()])).toBe(false)
+  })
+  it("completa con series jugadas, walkover o canceladas", () => {
+    expect(isRegularPhaseCompleteForRounds([r("completed", "walkover"), r("cancelled")])).toBe(true)
+  })
+  it("una pendiente la deja incompleta", () => {
+    expect(isRegularPhaseCompleteForRounds([r("completed"), r("scheduled")])).toBe(false)
   })
 })

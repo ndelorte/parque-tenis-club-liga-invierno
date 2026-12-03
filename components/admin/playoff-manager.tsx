@@ -1,7 +1,6 @@
 "use client"
 
-import { useState, useTransition, useEffect, useMemo, useRef, type ReactNode } from "react"
-import Link from "next/link"
+import { useState, useTransition, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react"
 import {
   Trophy,
   Save,
@@ -29,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { InlineError } from "@/components/admin/states"
+import { ActionErrorMessage, InlineError, Notice, SelectPlaceholder } from "@/components/admin/states"
 import {
   type CategoryForAdmin,
   type PlayoffSeriesForAdmin,
@@ -38,6 +37,7 @@ import {
   type CourtInput,
   type PlayerInfo,
   getStandingsForAdmin,
+  getRoundsForAdmin,
   getPlayoffSeriesForAdmin,
   getTeamsForAdmin,
   createQuarterFinalSeries,
@@ -70,6 +70,7 @@ import {
   type ProvisionalBracket,
   type QuarterFinalMatchup,
 } from "@/lib/playoffs/types"
+import { isRegularPhaseCompleteForRounds } from "@/lib/playoffs/regularPhase"
 import type { StandingsRow } from "@/lib/tournament/types"
 import { canMarkCourtWalkover } from "@/lib/tournament/courtWalkoverRule"
 
@@ -132,30 +133,11 @@ type SaveFeedback =
 
 type ActionResult = { success: boolean; error?: string }
 
-const UNAUTHORIZED = "No autorizado"
 const UNEXPECTED_SAVE_ERROR = "No se pudo guardar el resultado. Revisá la conexión y probá de nuevo."
 type FormatSaveResult = Awaited<ReturnType<typeof setCategoryPlayoffFormat>>
 const UNEXPECTED_SLOTS_READ_ERROR = "El formato se guardó, pero no se pudieron releer los horarios de cruce. Recargá la página para verlos."
 const UNEXPECTED_SLOT_ERROR = "No se pudo guardar el horario del cruce. Revisá la conexión y probá de nuevo."
 const UNEXPECTED_SCHEDULE_ERROR = "No se pudo guardar la fecha. Revisá la conexión y probá de nuevo."
-
-// Error de una action del panel; "No autorizado" = la sesión venció.
-function ActionErrorMessage({ message, className }: { message: string; className?: string }) {
-  return (
-    <InlineError className={className}>
-      {message === UNAUTHORIZED ? (
-        <>
-          Tu sesión venció.{" "}
-          <Link href="/panel-liga/login" className="underline underline-offset-2">
-            Volvé a ingresar.
-          </Link>
-        </>
-      ) : (
-        message
-      )}
-    </InlineError>
-  )
-}
 
 function blankCourt(): CourtForm {
   return {
@@ -191,6 +173,26 @@ function playoffSeriesToForm(s: PlayoffSeriesForAdmin): SeriesForm {
   }
 }
 
+// Avisa al manager que una tarjeta tiene algo tipeado sin guardar (y lo retira al desmontarse).
+type DirtyReporter = (key: string, dirty: boolean) => void
+
+function useReportDirty(report: DirtyReporter, key: string, dirty: boolean) {
+  useEffect(() => {
+    report(key, dirty)
+    return () => report(key, false)
+  }, [report, key, dirty])
+}
+
+// Con la fase regular en juego, crear el partido hace que el sitio muestre los equipos.
+function PublicWarning() {
+  return (
+    <p className="flex items-start gap-1.5 text-xs font-medium text-foreground">
+      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-pending" aria-hidden />
+      <span>La fase regular no terminó: si creás el partido ahora, estos equipos pasan a verse en el sitio.</span>
+    </p>
+  )
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 const AUTO_FORMAT = "auto"
@@ -213,11 +215,22 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   // La carga terminó (bien o mal): habilita guardar el formato aunque falle una lectura.
   const [settledCategoryId, setSettledCategoryId] = useState<string | null>(null)
   const [slotsError, setSlotsError] = useState<string | null>(null)
+  // La fase regular terminó (el sitio ya muestra los equipos de cada cruce).
+  const [regularComplete, setRegularComplete] = useState(false)
+  // La tabla no tiene a todos los equipos: el cuadro sale en orden alfabético.
+  const [alphabetical, setAlphabetical] = useState(false)
+  // Tarjetas con algo sin guardar (formato, horarios de cruce). No hace falta
+  // re-renderizar: solo se lee al cambiar de categoría o cerrar la pestaña.
+  const dirtyRef = useRef(new Set<string>())
+  const reportDirty = useCallback<DirtyReporter>((key, dirty) => {
+    if (dirty) dirtyRef.current.add(key)
+    else dirtyRef.current.delete(key)
+  }, [])
   // Categoría que se está viendo ahora: las respuestas tardías de otra se descartan.
   const currentCategoryRef = useRef(initialCategories[0]?.id ?? "")
   const [isPending, startTransition] = useTransition()
-  // Vive acá (no en BracketSection) porque guardar recarga los datos y
-  // desmonta la sección: así el aviso de guardado sobrevive al refresh.
+  // Vive acá (no en BracketSection) para que el aviso de guardado sobreviva
+  // a un cambio de categoría y al refresco de datos.
   const [feedback, setFeedback] = useState<Record<string, SaveFeedback | undefined>>({})
   const [announcement, setAnnouncement] = useState("")
 
@@ -285,27 +298,34 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
       try {
         await loadCategory(catId)
       } finally {
-        setSettledCategoryId(catId)
+        // Una respuesta de otra categoría (ya abandonada) no marca esta como asentada.
+        if (currentCategoryRef.current === catId) setSettledCategoryId(catId)
       }
     })
   }
 
   async function loadCategory(catId: string) {
     {
-      const [s, ps, teams, slots] = await Promise.all([
+      const [s, ps, teams, slots, rounds] = await Promise.all([
         getStandingsForAdmin(catId),
         getPlayoffSeriesForAdmin(catId),
         getTeamsForAdmin(catId),
         getPlayoffSlotSchedulesForAdmin(catId),
+        getRoundsForAdmin(catId),
       ])
+      // El admin ya cambió de categoría: esta respuesta es vieja.
+      if (currentCategoryRef.current !== catId) return
+      setRegularComplete(isRegularPhaseCompleteForRounds(rounds))
       setPlayoffSeries(ps)
       setSlotSchedules(slots)
       setTeams(teams)
 
       // Usar standings reales si hay tantos como equipos, sino usar equipos en orden como provisional
       const teamCount = teams.length
+      const hasTable = s.length >= teamCount
+      setAlphabetical(!hasTable)
       const effectiveStandings: StandingForAdmin[] =
-        s.length >= teamCount
+        hasTable
           ? s
           : teams.map((t, i) => ({ teamId: t.id, teamName: t.name, position: i + 1 }))
       setStandingRows(standingsToRows(effectiveStandings))
@@ -316,6 +336,17 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   useEffect(() => {
     currentCategoryRef.current = categoryId
   }, [categoryId])
+
+  // Cerrar o recargar la pestaña con algo sin guardar.
+  useEffect(() => {
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (dirtyRef.current.size === 0) return
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+  }, [])
 
   useEffect(() => {
     if (categoryId) loadData(categoryId)
@@ -331,7 +362,22 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
               <Trophy className="size-3.5 text-accent" />
               Categoría
             </Label>
-            <Select value={categoryId} onValueChange={(v) => { if (v) setCategoryId(v) }}>
+            <Select
+              value={categoryId}
+              onValueChange={(v) => {
+                if (!v || v === categoryId) return
+                const pending = dirtyRef.current.size
+                if (
+                  pending > 0 &&
+                  !window.confirm(
+                    `Hay ${pending === 1 ? "1 cambio" : `${pending} cambios`} sin guardar en la fase final de ${category?.name ?? "esta categoría"} (formato u horarios de cruce). Si cambiás de categoría se pierden. ¿Cambiar igual?`,
+                  )
+                ) {
+                  return
+                }
+                setCategoryId(v)
+              }}
+            >
               <SelectTrigger className="h-11 max-w-xs">
                 <SelectValue placeholder="Seleccioná una categoría">
                   {categories.find((c) => c.id === categoryId)?.name}
@@ -356,6 +402,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           // cambiar de categoría.
           key={`format-${categoryId}`}
           categoryId={categoryId}
+          categoryName={category?.name ?? ""}
+          onDirtyChange={reportDirty}
           savedFormat={savedFormat}
           savedMode={savedMode}
           teamCount={loaded ? teams.length : null}
@@ -372,9 +420,12 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
         {announcement}
       </p>
 
-      {isPending ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      {/* Pantalla completa solo sin cuadro de esta categoría (primera carga o
+          cambio de categoría); en un refresco la sección sigue montada. */}
+      {isPending && !built ? (
+        <div className="flex items-center justify-center py-12" role="status" aria-label="Cargando">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden />
+          <span className="sr-only">Cargando la fase final…</span>
         </div>
       ) : built && "error" in built ? (
         <Card>
@@ -383,10 +434,21 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           </CardContent>
         </Card>
       ) : built ? (
+        <>
+        {isPending && (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            Actualizando…
+          </p>
+        )}
         <BracketSection
           key={`bracket-${categoryId}`}
           bracket={built.bracket}
           categoryId={categoryId}
+          categoryName={category?.name ?? ""}
+          regularPhaseComplete={regularComplete}
+          alphabetical={alphabetical}
+          onDirtyChange={reportDirty}
           playoffSeries={playoffSeries}
           teams={teams}
           slotSchedules={slotSchedules}
@@ -395,6 +457,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           onFeedback={handleFeedback}
           onRefresh={() => loadData(categoryId)}
         />
+        </>
       ) : null}
     </div>
   )
@@ -404,6 +467,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
 
 function PlayoffFormatCard({
   categoryId,
+  categoryName,
+  onDirtyChange,
   savedFormat,
   savedMode,
   teamCount,
@@ -413,6 +478,8 @@ function PlayoffFormatCard({
   onSaved,
 }: {
   categoryId: string
+  categoryName: string
+  onDirtyChange: DirtyReporter
   savedFormat: PlayoffFormat | null
   savedMode: PlacementMode
   teamCount: number | null
@@ -434,6 +501,7 @@ function PlayoffFormatCard({
   // El modo solo cuenta con un formato elegido.
   const dirty = format !== savedFormat || (format !== null && mode !== savedMode)
   const willClearSlots = format !== savedFormat && slotCount > 0
+  useReportDirty(onDirtyChange, "format", dirty)
 
   function handleSave() {
     setError(null)
@@ -453,7 +521,7 @@ function PlayoffFormatCard({
       }
       setJustSaved(true)
       const parts = [
-        result.clearedSlotSchedules ? `${result.clearedSlotSchedules === 1 ? "Se borró 1 horario" : `Se borraron ${result.clearedSlotSchedules} horarios`} de cruce.` : null,
+        result.clearedSlotSchedules ? `${result.clearedSlotSchedules === 1 ? "Se borró 1 horario" : `Se borraron ${result.clearedSlotSchedules} horarios`} de cruce de ${categoryName}.` : null,
         result.warning ?? null,
       ].filter(Boolean)
       setNotice(parts.length > 0 ? parts.join(" ") : null)
@@ -464,7 +532,7 @@ function PlayoffFormatCard({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="font-heading text-base">Formato de la fase final</CardTitle>
+        <CardTitle className="font-heading text-base">Formato de la fase final · {categoryName}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -575,6 +643,10 @@ function PlayoffFormatCard({
 function BracketSection({
   bracket,
   categoryId,
+  categoryName,
+  regularPhaseComplete,
+  alphabetical,
+  onDirtyChange,
   playoffSeries,
   teams,
   slotSchedules,
@@ -585,6 +657,10 @@ function BracketSection({
 }: {
   bracket: ProvisionalBracket
   categoryId: string
+  categoryName: string
+  regularPhaseComplete: boolean
+  alphabetical: boolean
+  onDirtyChange: DirtyReporter
   playoffSeries: PlayoffSeriesForAdmin[]
   teams: TeamForAdmin[]
   slotSchedules: PlayoffSlotSchedule[]
@@ -600,13 +676,15 @@ function BracketSection({
   })
   const [savingId, setSavingId] = useState<string | null>(null)
 
-  // Re-populate forms for any new series that appear after a refresh
+  // La sección sigue montada al refrescar: las series nuevas se agregan y las
+  // que no tienen cambios sin guardar (saved) se releen del servidor. Una con
+  // edición a medio cargar (saved: false) se respeta.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setForms((prev) => {
       const next = { ...prev }
       for (const s of playoffSeries) {
-        if (!next[s.id]) {
+        if (!next[s.id] || next[s.id].saved) {
           next[s.id] = playoffSeriesToForm(s)
         }
       }
@@ -673,6 +751,8 @@ function BracketSection({
 
   const matchContext: MatchContext = {
     categoryId,
+    regularPhaseComplete,
+    onDirtyChange,
     teams,
     slotSchedules,
     onSlotSaved,
@@ -696,9 +776,30 @@ function BracketSection({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <h2 className="font-heading text-lg font-bold text-foreground">Fase Final</h2>
+        <h2 className="font-heading text-lg font-bold text-foreground">Fase final · {categoryName}</h2>
         <Badge variant="outline" className="text-muted-foreground text-xs">Provisorio</Badge>
       </div>
+
+      <div role="note" className="rounded-lg border-l-4 border-brand bg-brand-light px-4 py-3.5 text-foreground">
+        {regularPhaseComplete ? (
+          <p className="text-sm">La fase regular terminó: el sitio ya muestra los equipos de cada cruce.</p>
+        ) : (
+          <>
+            <p className="font-bold">Lo que ves acá no es lo que ve el público</p>
+            <p className="text-sm">
+              El panel muestra los equipos según la tabla de hoy; en el sitio, hasta que termine la fase regular, cada
+              cruce se ve solo con posiciones (por ejemplo «4.º vs 5.º»). Un cruce con partido creado sí muestra sus
+              equipos.
+            </p>
+          </>
+        )}
+      </div>
+
+      {alphabetical && (
+        <Notice variant="error" title="Todavía no hay tabla de posiciones completa en esta categoría.">
+          El orden de abajo es alfabético, no deportivo: no crees partidos con estos cruces.
+        </Notice>
+      )}
 
       {bracket.quarterfinals.length > 0 &&
         bracket.byes.map((bye) => <ByeCard key={bye.seed} seed={bye.seed} teamName={bye.team.name} />)}
@@ -720,6 +821,8 @@ function BracketSection({
           }
           slotSchedule={findSlotSchedule(slotSchedules, "quarterfinal", qf.matchNumber)}
           onSlotSaved={onSlotSaved}
+          onDirtyChange={onDirtyChange}
+          publicWarning={!regularPhaseComplete}
           form={forms[qf.seriesId ?? ""] ?? null}
           saving={savingId === qf.seriesId}
           feedback={qf.seriesId ? feedback[qf.seriesId] : undefined}
@@ -761,6 +864,8 @@ function QFCard({
   existingSeries,
   slotSchedule,
   onSlotSaved,
+  onDirtyChange,
+  publicWarning,
   form,
   saving,
   feedback,
@@ -773,6 +878,9 @@ function QFCard({
   existingSeries?: PlayoffSeriesForAdmin
   slotSchedule?: PlayoffSlotSchedule
   onSlotSaved: (slot: PlayoffSlotSchedule) => void
+  onDirtyChange: DirtyReporter
+  // Fase regular en juego: crear el partido muestra estos equipos en el sitio.
+  publicWarning: boolean
   form: SeriesForm | null
   saving: boolean
   feedback?: SaveFeedback
@@ -917,6 +1025,7 @@ function QFCard({
             )}
             {existingSeries ? "Actualizar fecha" : "Crear partido y programar fecha"}
           </Button>
+          {!existingSeries && publicWarning && <PublicWarning />}
           {scheduleError && <ActionErrorMessage message={scheduleError} />}
           {existingSeries?.scheduledDate && (
             <p className="text-xs text-muted-foreground">
@@ -934,6 +1043,7 @@ function QFCard({
             matchNumber={qf.matchNumber}
             saved={slotSchedule}
             onSaved={onSlotSaved}
+            onDirtyChange={onDirtyChange}
           />
         )}
 
@@ -977,6 +1087,8 @@ function QFCard({
 // Lo que comparten todas las tarjetas de partido de esta sección.
 type MatchContext = {
   categoryId: string
+  regularPhaseComplete: boolean
+  onDirtyChange: DirtyReporter
   teams: TeamForAdmin[]
   slotSchedules: PlayoffSlotSchedule[]
   onSlotSaved: (slot: PlayoffSlotSchedule) => void
@@ -1038,9 +1150,11 @@ function PlayoffMatchCard({
             matchNumber={matchNumber}
             saved={slot}
             onSaved={ctx.onSlotSaved}
+            onDirtyChange={ctx.onDirtyChange}
           />
         ) : undefined
       }
+      publicWarning={!existing && !ctx.regularPhaseComplete && phase !== "placement"}
       slotSchedule={slot}
       label={label}
       description={description}
@@ -1321,7 +1435,10 @@ function SFOrFinalCard({
   onResultSave,
   slotControl,
   slotSchedule,
+  publicWarning = false,
 }: {
+  // Fase regular en juego y sin serie: crear el partido muestra los equipos en el sitio.
+  publicWarning?: boolean
   // Horario del cruce (solo sin serie): control y valor para precargar la fecha.
   slotControl?: ReactNode
   slotSchedule?: PlayoffSlotSchedule
@@ -1435,8 +1552,8 @@ function SFOrFinalCard({
                 onValueChange={(v: string | null) => setSelectedHomeId(!v || v === NULL_VALUE ? "" : v)}
               >
                 <SelectTrigger className="h-9">
-                  <SelectValue placeholder="Seleccionar equipo">
-                    {selectedHomeId ? teams.find((t) => t.id === selectedHomeId)?.name : undefined}
+                  <SelectValue>
+                    {teams.find((t) => t.id === selectedHomeId)?.name ?? <SelectPlaceholder>Elegí un equipo</SelectPlaceholder>}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -1456,8 +1573,8 @@ function SFOrFinalCard({
                 onValueChange={(v: string | null) => setSelectedAwayId(!v || v === NULL_VALUE ? "" : v)}
               >
                 <SelectTrigger className="h-9">
-                  <SelectValue placeholder="Seleccionar equipo">
-                    {selectedAwayId ? teams.find((t) => t.id === selectedAwayId)?.name : undefined}
+                  <SelectValue>
+                    {teams.find((t) => t.id === selectedAwayId)?.name ?? <SelectPlaceholder>Elegí un equipo</SelectPlaceholder>}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -1495,6 +1612,7 @@ function SFOrFinalCard({
         {scheduleSaving ? <Loader2 className="size-4 animate-spin" /> : existing ? <Save className="size-4" /> : <Plus className="size-4" />}
         {existing ? "Actualizar fecha" : "Crear partido"}
       </Button>
+      {publicWarning && <PublicWarning />}
       {scheduleError && <ActionErrorMessage message={scheduleError} />}
       {!existing && !lockTeams && !canCreate && (
         <p className="text-xs text-muted-foreground">Seleccioná dos equipos distintos para crear el partido.</p>
@@ -1551,12 +1669,14 @@ function SlotScheduleControl({
   matchNumber,
   saved,
   onSaved,
+  onDirtyChange,
 }: {
   categoryId: string
   phase: SlotPhase
   matchNumber: number
   saved?: PlayoffSlotSchedule
   onSaved: (slot: PlayoffSlotSchedule) => void
+  onDirtyChange: DirtyReporter
 }) {
   const savedDate = saved?.scheduledDate ?? ""
   const savedTime = saved?.scheduledTime ?? ""
@@ -1575,6 +1695,7 @@ function SlotScheduleControl({
 
   const changed = date !== savedDate || time !== savedTime
   const timeWithoutDate = !!time && !date
+  useReportDirty(onDirtyChange, idBase, changed)
 
   async function save() {
     setSaving(true)
@@ -1865,9 +1986,9 @@ function PlayerPairSelector({
           >
             <SelectTrigger className="h-9 w-full">
               <SelectValue placeholder="Sin asignar">
-                {value[idx] != null
-                  ? players.find((p) => p.id === value[idx])?.displayName
-                  : undefined}
+                {(value[idx] != null ? players.find((p) => p.id === value[idx])?.displayName : undefined) ?? (
+                  <SelectPlaceholder>Sin asignar</SelectPlaceholder>
+                )}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
