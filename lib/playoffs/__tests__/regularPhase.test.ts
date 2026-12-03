@@ -20,6 +20,7 @@ describe("isRegularPhaseComplete", () => {
   it("una serie cancelada cuenta como terminada (OQ-V3-03)", () => {
     expect(isRegularPhaseComplete([round("regular", "completed", "cancelled")])).toBe(true)
     expect(isRegularPhaseComplete([round("regular", "cancelled", "scheduled")])).toBe(false)
+    expect(isRegularPhaseComplete([round("regular", "cancelled", "cancelled")])).toBe(true)
   })
   it("las series de playoffs no cuentan", () => {
     expect(isRegularPhaseComplete([round("regular", "completed"), round("semifinal", "scheduled")])).toBe(true)
