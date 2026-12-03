@@ -183,7 +183,13 @@ export function playoffFormatHelp(
   if (teamCount < size) return `Este formato necesita ${size} equipos y hay ${teamCount}.`
 
   const bracket = generateBracketForFormat(fakeRows(teamCount), format, placementMode)
-  const parts: string[] = [format === "final" ? "Entran 1.º y 2.º a la final." : `Entran al cuadro los primeros ${size} equipos.`]
+  const parts: string[] = [
+    format === "final"
+      ? "Entran 1.º y 2.º a la final."
+      : format === "quarterfinal_7"
+        ? "Entran al cuadro los primeros 7 equipos: el 1.º pasa directo a semifinales y juegan cuartos 2.º vs 7.º, 3.º vs 6.º y 4.º vs 5.º."
+        : `Entran al cuadro los primeros ${size} equipos.`,
+  ]
   let covered = size
   if (bracket.directThirdPlace) {
     parts.push("3.º y 4.º juegan por el tercer puesto.")

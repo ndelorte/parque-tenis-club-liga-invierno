@@ -17,6 +17,7 @@ export const BRACKET_SIZE: Record<PlayoffFormat, number> = {
   semifinal: 4,
   quarterfinal_5: 5,
   quarterfinal_6: 6,
+  quarterfinal_7: 7,
   quarterfinal_8: 8,
 }
 
@@ -25,6 +26,7 @@ export const PLAYOFF_FORMAT_LABEL: Record<PlayoffFormat, string> = {
   semifinal: "Semifinales (4 equipos)",
   quarterfinal_5: "Cuartos con 5 equipos (1.º a 3.º esperan)",
   quarterfinal_6: "Cuartos con 6 equipos (1.º y 2.º esperan)",
+  quarterfinal_7: "Cuartos con 7 equipos (1.º espera)",
   quarterfinal_8: "Cuartos con 8 equipos",
 }
 
@@ -140,6 +142,18 @@ export function generateBracketForFormat(
         semifinals: [
           { matchNumber: 1, home: team(s[0]), away: winnerOf(2) },
           { matchNumber: 2, home: winnerOf(1), away: team(s[1]) },
+        ],
+      }
+      break
+    case "quarterfinal_7":
+      // El 1.º pasa directo; cuartos 2.º-7.º (1), 3.º-6.º (2) y 4.º-5.º (3).
+      bracket = {
+        format: "seven_team",
+        byes: [s[0]],
+        quarterfinals: [qf(1, s[1], s[6]), qf(2, s[2], s[5]), qf(3, s[3], s[4])],
+        semifinals: [
+          { matchNumber: 1, home: team(s[0]), away: winnerOf(3) },
+          { matchNumber: 2, home: winnerOf(1), away: winnerOf(2) },
         ],
       }
       break

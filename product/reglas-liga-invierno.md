@@ -297,13 +297,14 @@ Cada categoría puede elegir el formato en el panel (`/panel-liga?seccion=playof
 | Semifinales | 4 | 1.º vs 4.º y 2.º vs 3.º |
 | Cuartos con 5 equipos | 5 | Como el cuadro de 5 equipos de arriba |
 | Cuartos con 6 equipos | 6 | Como el cuadro de 6 equipos de arriba |
+| Cuartos con 7 equipos | 7 | El 1.º pasa directo a semifinales. Cuartos 2.º-7.º, 3.º-6.º y 4.º-5.º. Semifinal 1: 1.º vs ganador de 4.º-5.º; semifinal 2: ganador de 2.º-7.º vs ganador de 3.º-6.º. Decidido por el club, 2026-12-03 |
 | Cuartos con 8 equipos | 8 | Cuartos 1.º-8.º, 4.º-5.º, 3.º-6.º y 2.º-7.º; los ganadores de 1-8 y 4-5 juegan una semifinal, y los de 3-6 y 2-7 la otra |
 
 ### Partidos por puesto
 
 - Con semifinales o cuartos, los perdedores de semifinal juegan por el 3.º y 4.º puesto.
 - Con **final directa**, el 3.º y el 4.º de la tabla juegan por el tercer puesto.
-- Los equipos que quedan **fuera del cuadro** juegan por puesto **de a dos**, en el orden de la tabla (5.º-6.º, 7.º-8.º, etc.).
+- Los equipos que quedan **fuera del cuadro** juegan por puesto **de a dos**, en el orden de la tabla (5.º-6.º, 7.º-8.º, etc.; con cuartos de 7, desde el 8.º: 8.º-9.º, etc.).
 - Si quedan equipos **impares** fuera del cuadro, el club elige: el último queda **sin partido**, o los últimos tres juegan un **triangular** (todos contra todos). En el triangular no se calculan posiciones finales: no hay regla de desempate.
 
 ### Reglas de playoffs

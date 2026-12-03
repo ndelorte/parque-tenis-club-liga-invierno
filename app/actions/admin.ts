@@ -43,6 +43,7 @@ import { loadCreationContext } from "@/lib/playoffs/creationContext"
 import { evaluateMatchCreation, playoffSeriesOf } from "@/lib/playoffs/matchCreation"
 import { PLACEMENT_MODES, PLAYOFF_FORMATS, type PlacementMode, type PlayoffFormat } from "@/lib/playoffs/types"
 import { isCheckViolation, isMissingColumnError, MIGRATION_021_MESSAGE } from "@/lib/playoffs/migration021"
+import { MIGRATION_023_MESSAGE } from "@/lib/playoffs/migration023"
 import { isMissingTableError, MIGRATION_022_MESSAGE } from "@/lib/playoffs/migration022"
 import { SLOT_PHASES, slotScheduleInputSchema, type PlayoffSlotSchedule, type SlotPhase } from "@/lib/playoffs/slotSchedule"
 
@@ -1259,6 +1260,8 @@ export async function setCategoryPlayoffFormat(params: {
       .select("id")
 
     if (isMissingColumnError(error)) return { success: false, error: MIGRATION_021_MESSAGE }
+    // Sin la migración 023 el CHECK de playoff_format no conoce 'quarterfinal_7'.
+    if (isCheckViolation(error) && format === "quarterfinal_7") return { success: false, error: MIGRATION_023_MESSAGE }
     if (error) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
     if (!data || data.length === 0) return { success: false, error: "No se encontró la categoría." }
 

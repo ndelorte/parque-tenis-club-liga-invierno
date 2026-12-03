@@ -92,6 +92,30 @@ describe("isTableComplete", () => {
   })
 })
 
+describe("findBracketMatchup con cuartos de 7", () => {
+  it("cuartos 2v7, 3v6 y 4v5 coinciden; 1.º no juega cuartos", () => {
+    const b = bracketOf(7, [], "quarterfinal_7")
+    expect(findBracketMatchup(b, [], "quarterfinal", "t2", "t7")).toBe("match")
+    expect(findBracketMatchup(b, [], "quarterfinal", "t6", "t3")).toBe("match")
+    expect(findBracketMatchup(b, [], "quarterfinal", "t4", "t5")).toBe("match")
+    expect(findBracketMatchup(b, [], "quarterfinal", "t1", "t7")).toBe("mismatch")
+    expect(findBracketMatchup(b, [], "quarterfinal", "t2", "t3")).toBe("mismatch")
+  })
+  it("semifinales: pendientes hasta jugar los cuartos; 1.º vs ganador 4-5 y ganador 2-7 vs ganador 3-6", () => {
+    expect(findBracketMatchup(bracketOf(7, [], "quarterfinal_7"), [], "semifinal", "t1", "t4")).toBe("pending")
+    const series = [serie("a", "quarterfinal", 2, 7, 7), serie("b", "quarterfinal", 3, 6, 3), serie("c", "quarterfinal", 4, 5, 5)]
+    const b = bracketOf(7, series, "quarterfinal_7")
+    expect(findBracketMatchup(b, series, "semifinal", "t1", "t5")).toBe("match")
+    expect(findBracketMatchup(b, series, "semifinal", "t3", "t7")).toBe("match")
+    expect(findBracketMatchup(b, series, "semifinal", "t1", "t7")).toBe("mismatch")
+  })
+  it("con 9 equipos el 8.º y el 9.º juegan por puesto", () => {
+    const b = bracketOf(9, [], "quarterfinal_7")
+    expect(findBracketMatchup(b, [], "placement", "t8", "t9")).toBe("match")
+    expect(findBracketMatchup(b, [], "placement", "t6", "t7")).toBe("mismatch")
+  })
+})
+
 describe("findBracketMatchup", () => {
   it("cuartos: el par del cuadro, en cualquier orden", () => {
     const b = bracketOf(6, [])

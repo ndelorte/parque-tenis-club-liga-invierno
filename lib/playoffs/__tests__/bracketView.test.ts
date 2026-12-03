@@ -95,6 +95,48 @@ describe("semifinales proyectadas", () => {
   })
 })
 
+describe("cuartos con 7 equipos en las vistas", () => {
+  const b = generateBracketForFormat(standings(7), "quarterfinal_7")
+  it("columnas y orden de aparición", () => {
+    expect(bracketColumns(b)).toEqual({ quarterfinals: true, semifinals: true })
+    expect(quarterfinalDisplayOrder(b)).toEqual([3, 1, 2])
+  })
+  it("sin fase regular terminada solo muestra posiciones", () => {
+    const items = quarterColumnItems(b, false)
+    expect(items.map((i) => (i.kind === "bye" ? `bye${i.slot.seed}` : `qf${i.qf.matchNumber}`))).toEqual(["bye1", "qf3", "qf1", "qf2"])
+    expect(items.map((i) => i.note)).toEqual([
+      "Semifinal contra ganador de 4.º vs 5.º",
+      "Ganador contra 1.º",
+      "Ganador contra ganador de 3.º vs 6.º",
+      "Ganador contra ganador de 2.º vs 7.º",
+    ])
+    expect(items[0]).toMatchObject({ kind: "bye", showName: false })
+    const q = items[2]
+    if (q.kind !== "quarterfinal") throw new Error("se esperaba un cuarto")
+    expect(matchView(q.qf, false, false)).toMatchObject({ showNames: false, home: { label: "2.º" }, away: { label: "7.º" } })
+    expect(projectedSemifinals(b, false).map((c) => [c.homeName, c.awayName])).toEqual([
+      ["1.º", "Ganador 4.º vs 5.º"],
+      ["Ganador 2.º vs 7.º", "Ganador 3.º vs 6.º"],
+    ])
+  })
+  it("con fase regular terminada muestra los nombres", () => {
+    const items = quarterColumnItems(b, true)
+    expect(items.map((i) => i.note)).toEqual([
+      "Semifinal contra ganador de 4.º vs 5.º",
+      "Ganador contra Equipo 1",
+      "Ganador contra ganador de 3.º vs 6.º",
+      "Ganador contra ganador de 2.º vs 7.º",
+    ])
+    expect(projectedSemifinals(b, true)[0].homeName).toBe("Equipo 1")
+    expect(matchView(b.quarterfinals[0], true, false).home.label).toBe("2.º Equipo 2")
+  })
+  it("empareja las series de semifinal por mitad del cuadro", () => {
+    const a = s("t2", "t3")
+    const c = s("t1", "t4")
+    expect(matchSemifinalSeries(b, [a, c])).toEqual([c, a])
+  })
+})
+
 describe("series de semifinal", () => {
   const b = generateBracketForFormat(standings(8), "quarterfinal_8")
   it("empareja por los equipos de cada mitad del cuadro", () => {
