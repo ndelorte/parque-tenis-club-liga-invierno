@@ -45,9 +45,11 @@ const A = "22222222-2222-4222-8222-222222222222"
 const B = "33333333-3333-4333-8333-333333333333"
 const C = "44444444-4444-4444-8444-444444444444"
 
+const EIGHT_TEAMS = { data: Array.from({ length: 8 }, (_, i) => ({ id: `t${i}` })) }
+
 beforeEach(() => {
   isAdmin.mockReturnValue(true)
-  results = {}
+  results = { "teams.select": EIGHT_TEAMS }
   writes.length = 0
 })
 
@@ -65,6 +67,22 @@ describe("setCategoryPlayoffFormat", () => {
     const bad3 = await setCategoryPlayoffFormat({ categoryId: CAT, format: null, placementMode: "x" as any })
     expect([bad1, bad2, bad3].every((r) => !r.success)).toBe(true)
     expect(writes).toEqual([])
+  })
+
+  it("rechaza un formato que necesita más equipos de los que tiene la categoría, sin escribir ni borrar horarios", async () => {
+    results["teams.select"] = { data: Array.from({ length: 6 }, (_, i) => ({ id: `t${i}` })) }
+    results["categories.select"] = { data: { playoff_format: "semifinal" } }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "quarterfinal_8", placementMode: "pairs" })
+    expect(r).toEqual({ success: false, error: "Este formato necesita 8 equipos y la categoría tiene 6. Elegí otro formato." })
+    expect(writes).toEqual([])
+  })
+
+  it("con justo los equipos que pide el formato lo guarda", async () => {
+    results["teams.select"] = { data: Array.from({ length: 4 }, (_, i) => ({ id: `t${i}` })) }
+    results["categories.select"] = { data: { playoff_format: null } }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "semifinal", placementMode: "pairs" })
+    expect(r.success).toBe(true)
   })
 
   it("guarda formato y modo; null = automático", async () => {

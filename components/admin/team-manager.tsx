@@ -270,7 +270,7 @@ export function TeamManager({ categories, onlineRegistration = false }: { catego
       <Card className="border-t-4 border-t-winter">
         <CardContent className="flex flex-col gap-4 py-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="w-full sm:max-w-xs">
-            <Label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <Label htmlFor="team-category" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Categoría
             </Label>
             <Select
@@ -280,7 +280,7 @@ export function TeamManager({ categories, onlineRegistration = false }: { catego
                 setSavedAt(null)
               }}
             >
-              <SelectTrigger className="h-11 w-full">
+              <SelectTrigger id="team-category" className="h-11 w-full border-border-strong">
                 <SelectValue placeholder="Seleccioná una categoría">
                   {categories.find((c) => c.id === categoryId)?.name}
                 </SelectValue>

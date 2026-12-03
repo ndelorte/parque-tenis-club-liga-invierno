@@ -43,7 +43,7 @@ const SECTION_HEADERS: Record<string, { title: string; lede: string }> = {
   },
   playoffs: {
     title: "Playoffs",
-    lede: "Cuadro de playoffs por categoría: cargá los cruces y sus resultados.",
+    lede: "Fase final por categoría: elegí el formato, publicá el día y la hora de cada cruce y, cuando se sepan los rivales, creá los partidos y cargá los resultados.",
   },
   fotos: {
     title: "Fotos",

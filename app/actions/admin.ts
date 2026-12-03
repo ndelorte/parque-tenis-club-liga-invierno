@@ -36,7 +36,7 @@ import {
   placementRoundNumber,
   type SemifinalResultRow,
 } from "@/lib/playoffs/validatePlayoffTeams"
-import { parsePlacementMode, parsePlayoffFormat, placementLabel } from "@/lib/playoffs/generateProvisionalBracket"
+import { BRACKET_SIZE, parsePlacementMode, parsePlayoffFormat, placementLabel } from "@/lib/playoffs/generateProvisionalBracket"
 import { PLACEMENT_MODES, PLAYOFF_FORMATS, type PlacementMode, type PlayoffFormat } from "@/lib/playoffs/types"
 import { isCheckViolation, isMissingColumnError, MIGRATION_021_MESSAGE } from "@/lib/playoffs/migration021"
 import { isMissingTableError, MIGRATION_022_MESSAGE } from "@/lib/playoffs/migration022"
@@ -1185,6 +1185,25 @@ export async function setCategoryPlayoffFormat(params: {
 
   try {
     const supabase = createAdminClient()
+
+    // Un formato que pide más equipos de los que hay no se puede armar: se
+    // rechaza antes de guardar nada (ni borrar horarios).
+    if (format) {
+      const { data: activeTeams, error: teamsError } = await supabase
+        .from("teams")
+        .select("id")
+        .eq("category_id", categoryId)
+        .eq("active", true)
+      if (teamsError || !activeTeams) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+      const needed = BRACKET_SIZE[format]
+      if (activeTeams.length < needed) {
+        return {
+          success: false,
+          error: `Este formato necesita ${needed} equipos y la categoría tiene ${activeTeams.length}. Elegí otro formato.`,
+        }
+      }
+    }
+
     const { data: before, error: readError } = await supabase
       .from("categories")
       .select("playoff_format")

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react"
+import { useState, useTransition, useEffect, useMemo, useRef, useCallback, useId, type ReactNode } from "react"
 import {
   Trophy,
   Save,
@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { ActionErrorMessage, InlineError, Notice, SelectPlaceholder } from "@/components/admin/states"
+import { ActionErrorMessage, EmptyState, InlineError, Notice, SelectPlaceholder } from "@/components/admin/states"
 import {
   type CategoryForAdmin,
   type PlayoffSeriesForAdmin,
@@ -50,6 +50,7 @@ import {
 } from "@/app/actions/admin"
 import { findSlotSchedule, nextPrefill, type PlayoffSlotSchedule, type SlotPhase } from "@/lib/playoffs/slotSchedule"
 import {
+  BRACKET_SIZE,
   PLAYOFF_FORMAT_LABEL,
   resolveSemifinalSide,
   semifinalSideLabel,
@@ -123,6 +124,8 @@ type SeriesForm = {
   walkoverWinnerId: string | null
   courts: [CourtForm, CourtForm, CourtForm]
   saved: boolean
+  // Se tocó algún dato del resultado y todavía no se guardó.
+  touched: boolean
 }
 
 // Resultado del último intento de guardado de una serie (se muestra junto al
@@ -137,7 +140,10 @@ const UNEXPECTED_SAVE_ERROR = "No se pudo guardar el resultado. Revisá la conex
 type FormatSaveResult = Awaited<ReturnType<typeof setCategoryPlayoffFormat>>
 const UNEXPECTED_SLOTS_READ_ERROR = "El formato se guardó, pero no se pudieron releer los horarios de cruce. Recargá la página para verlos."
 const UNEXPECTED_SLOT_ERROR = "No se pudo guardar el horario del cruce. Revisá la conexión y probá de nuevo."
-const UNEXPECTED_SCHEDULE_ERROR = "No se pudo guardar la fecha. Revisá la conexión y probá de nuevo."
+const UNEXPECTED_SCHEDULE_ERROR = "No se pudo guardar el día y la hora. Revisá la conexión y probá de nuevo."
+const UNEXPECTED_LOAD_ERROR = "No se pudo cargar la fase final. Revisá la conexión y probá de nuevo."
+// Campos de los formularios del panel: 44 px de alto y borde que se ve.
+const FIELD = "h-11 border-border-strong"
 
 function blankCourt(): CourtForm {
   return {
@@ -170,6 +176,7 @@ function playoffSeriesToForm(s: PlayoffSeriesForAdmin): SeriesForm {
     walkoverWinnerId: s.walkoverWinnerId,
     courts,
     saved: s.status === "completed" || s.status === "walkover",
+    touched: false,
   }
 }
 
@@ -190,6 +197,49 @@ function PublicWarning() {
       <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-pending" aria-hidden />
       <span>La fase regular no terminó: si creás el partido ahora, estos equipos pasan a verse en el sitio.</span>
     </p>
+  )
+}
+
+// Caja con título para cada formulario de una tarjeta de cruce.
+function ScheduleBox({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId()
+  return (
+    <div role="group" aria-labelledby={titleId} className="space-y-3 rounded-xl border border-dashed border-border p-3">
+      <p id={titleId} className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <CalendarDays className="size-3.5" aria-hidden />
+        {title}
+      </p>
+      {children}
+    </div>
+  )
+}
+
+// Día y hora: en una columna en anchos chicos (el campo de fecha se recorta al
+// ir lado a lado) y en dos desde `sm`.
+function DayTimeFields({
+  id,
+  date,
+  time,
+  onDate,
+  onTime,
+}: {
+  id: string
+  date: string
+  time: string
+  onDate: (v: string) => void
+  onTime: (v: string) => void
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="space-y-1">
+        <Label htmlFor={`${id}-date`} className="text-xs text-muted-foreground">Día</Label>
+        <Input id={`${id}-date`} type="date" value={date} onChange={(e) => onDate(e.target.value)} className={FIELD} />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${id}-time`} className="text-xs text-muted-foreground">Hora</Label>
+        <Input id={`${id}-time`} type="time" value={time} onChange={(e) => onTime(e.target.value)} className={FIELD} />
+      </div>
+    </div>
   )
 }
 
@@ -215,6 +265,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   // La carga terminó (bien o mal): habilita guardar el formato aunque falle una lectura.
   const [settledCategoryId, setSettledCategoryId] = useState<string | null>(null)
   const [slotsError, setSlotsError] = useState<string | null>(null)
+  // Falló alguna lectura de la categoría: se avisa y se puede reintentar.
+  const [loadError, setLoadError] = useState<string | null>(null)
   // La fase regular terminó (el sitio ya muestra los equipos de cada cruce).
   const [regularComplete, setRegularComplete] = useState(false)
   // La tabla no tiene a todos los equipos: el cuadro sale en orden alfabético.
@@ -289,14 +341,18 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
       const rest = prev.filter((x) => !(x.phase === slot.phase && x.matchNumber === slot.matchNumber))
       return slot.scheduledDate ? [...rest, slot] : rest
     })
-    setAnnouncement(slot.scheduledDate ? "Horario del cruce guardado." : "Horario del cruce borrado.")
+    setAnnouncement(slot.scheduledDate ? "Horario publicado en el sitio." : "Horario del cruce borrado.")
   }
 
   function loadData(catId: string) {
     startTransition(async () => {
       setSlotsError(null)
+      setLoadError(null)
       try {
         await loadCategory(catId)
+      } catch (e) {
+        console.error("No se pudo cargar la fase final", e)
+        if (currentCategoryRef.current === catId) setLoadError(UNEXPECTED_LOAD_ERROR)
       } finally {
         // Una respuesta de otra categoría (ya abandonada) no marca esta como asentada.
         if (currentCategoryRef.current === catId) setSettledCategoryId(catId)
@@ -311,7 +367,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
         getPlayoffSeriesForAdmin(catId),
         getTeamsForAdmin(catId),
         getPlayoffSlotSchedulesForAdmin(catId),
-        getRoundsForAdmin(catId),
+        // Solo sirve para saber si terminó la fase regular: si falla, no tumba la carga.
+        getRoundsForAdmin(catId).catch(() => []),
       ])
       // El admin ya cambió de categoría: esta respuesta es vieja.
       if (currentCategoryRef.current !== catId) return
@@ -357,9 +414,9 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
     <div className="space-y-6">
       <Card className="border-t-4 border-t-primary">
         <CardContent className="pt-6">
-          <div className="space-y-1.5">
-            <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <Trophy className="size-3.5 text-accent" />
+          <div className="w-full space-y-1.5 sm:max-w-xs">
+            <Label htmlFor="playoff-category" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <Trophy className="size-3.5 text-accent" aria-hidden />
               Categoría
             </Label>
             <Select
@@ -370,7 +427,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
                 if (
                   pending > 0 &&
                   !window.confirm(
-                    `Hay ${pending === 1 ? "1 cambio" : `${pending} cambios`} sin guardar en la fase final de ${category?.name ?? "esta categoría"} (formato u horarios de cruce). Si cambiás de categoría se pierden. ¿Cambiar igual?`,
+                    `Hay ${pending === 1 ? "1 cambio" : `${pending} cambios`} sin guardar en la fase final de ${category?.name ?? "esta categoría"} (formato, horarios de cruce o resultados). Si cambiás de categoría se pierden. ¿Cambiar igual?`,
                   )
                 ) {
                   return
@@ -378,7 +435,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
                 setCategoryId(v)
               }}
             >
-              <SelectTrigger className="h-11 max-w-xs">
+              <SelectTrigger id="playoff-category" className={`${FIELD} w-full`}>
                 <SelectValue placeholder="Seleccioná una categoría">
                   {categories.find((c) => c.id === categoryId)?.name}
                 </SelectValue>
@@ -416,6 +473,15 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
 
       {slotsError && <ActionErrorMessage message={slotsError} />}
 
+      {loadError && (
+        <div className="space-y-3">
+          <Notice variant="error" title={loadError} />
+          <Button type="button" variant="outline" className="h-11" disabled={isPending} onClick={() => loadData(categoryId)}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -428,11 +494,9 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           <span className="sr-only">Cargando la fase final…</span>
         </div>
       ) : built && "error" in built ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {built.error}
-          </CardContent>
-        </Card>
+        <EmptyState title="Todavía no se puede armar el cuadro" icon={Trophy}>
+          {playoffFormatHelp(savedFormat, savedMode, teams.length)} Elegí «Final directa» o «Semifinales» en Formato de la fase final.
+        </EmptyState>
       ) : built ? (
         <>
         {isPending && (
@@ -455,6 +519,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           onSlotSaved={handleSlotSaved}
           feedback={feedback}
           onFeedback={handleFeedback}
+          refreshing={isPending}
           onRefresh={() => loadData(categoryId)}
         />
         </>
@@ -501,6 +566,8 @@ function PlayoffFormatCard({
   // El modo solo cuenta con un formato elegido.
   const dirty = format !== savedFormat || (format !== null && mode !== savedMode)
   const willClearSlots = format !== savedFormat && slotCount > 0
+  // El formato pide más equipos de los que tiene la categoría.
+  const needsMoreTeams = format !== null && teamCount !== null && BRACKET_SIZE[format] > teamCount
   useReportDirty(onDirtyChange, "format", dirty)
 
   function handleSave() {
@@ -548,7 +615,7 @@ function PlayoffFormatCard({
                 setJustSaved(false)
               }}
             >
-              <SelectTrigger id="playoff-format" aria-describedby="playoff-format-help" className="h-11 w-full">
+              <SelectTrigger id="playoff-format" aria-describedby="playoff-format-help" className={`${FIELD} w-full`}>
                 <SelectValue>
                   {formatValue === AUTO_FORMAT ? AUTO_FORMAT_LABEL : PLAYOFF_FORMAT_LABEL[formatValue]}
                 </SelectValue>
@@ -577,7 +644,7 @@ function PlayoffFormatCard({
                   setJustSaved(false)
                 }}
               >
-                <SelectTrigger id="placement-mode" aria-describedby="playoff-format-help" className="h-11 w-full">
+                <SelectTrigger id="placement-mode" aria-describedby="playoff-format-help" className={`${FIELD} w-full`}>
                   <SelectValue>{PLACEMENT_MODE_LABEL[mode]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -601,25 +668,25 @@ function PlayoffFormatCard({
           <p id="playoff-format-slots-warning" className="flex items-start gap-1.5 text-sm font-medium text-foreground">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-pending" aria-hidden />
             <span>
-              {slotCount === 1 ? "Hay 1 horario de cruce cargado. Cambiar el formato lo borra" : `Hay ${slotCount} horarios de cruce cargados. Cambiar el formato los borra`}, porque cada lugar del cuadro pasa a ser otro cruce. Los partidos ya creados no se tocan.
+              {slotCount === 1 ? "Hay 1 horario de cruce guardado. Cambiar el formato lo borra" : `Hay ${slotCount} horarios de cruce guardados. Cambiar el formato los borra a todos`} (también los de cruces que ya tienen partido y no se ven abajo), porque cada lugar del cuadro pasa a ser otro cruce. Los partidos ya creados no se tocan.
             </span>
           </p>
         )}
 
-        {hasSeries && (
+        {hasSeries && dirty && (
           <p id="playoff-format-warning" className="flex items-start gap-1.5 text-sm font-medium text-foreground">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-pending" aria-hidden />
-            <span>Ya hay cruces cargados. Cambiar el formato no los borra: los que no encajen quedan listados abajo.</span>
+            <span>Ya hay partidos creados. Cambiar el formato no los borra: los que no encajen quedan listados abajo.</span>
           </p>
         )}
 
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
-            className="h-11"
-            disabled={!dirty || saving || !slotsLoaded}
+            className="h-auto min-h-11 whitespace-normal py-2"
+            disabled={!dirty || saving || !slotsLoaded || needsMoreTeams}
             onClick={handleSave}
-            aria-describedby={[hasSeries ? "playoff-format-warning" : null, willClearSlots ? "playoff-format-slots-warning" : null].filter(Boolean).join(" ") || undefined}
+            aria-describedby={[hasSeries && dirty ? "playoff-format-warning" : null, willClearSlots ? "playoff-format-slots-warning" : null].filter(Boolean).join(" ") || undefined}
           >
             {saving ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -628,7 +695,13 @@ function PlayoffFormatCard({
             ) : (
               <Save className="size-4" aria-hidden />
             )}
-            {saving ? "Guardando…" : justSaved ? "Guardado" : "Guardar formato"}
+            {saving
+              ? "Guardando…"
+              : justSaved
+                ? "Guardado"
+                : willClearSlots
+                  ? `Guardar formato y borrar ${slotCount === 1 ? "1 horario" : `${slotCount} horarios`}`
+                  : "Guardar formato"}
           </Button>
           {error && <ActionErrorMessage message={error} />}
         </div>
@@ -653,6 +726,7 @@ function BracketSection({
   onSlotSaved,
   feedback,
   onFeedback,
+  refreshing,
   onRefresh,
 }: {
   bracket: ProvisionalBracket
@@ -667,6 +741,8 @@ function BracketSection({
   onSlotSaved: (slot: PlayoffSlotSchedule) => void
   feedback: Record<string, SaveFeedback | undefined>
   onFeedback: (seriesId: string, next: SaveFeedback | undefined) => void
+  // El cuadro se está recargando: no se pueden crear partidos hasta que llegue.
+  refreshing: boolean
   onRefresh: () => void
 }) {
   const [forms, setForms] = useState<Record<string, SeriesForm>>(() => {
@@ -695,16 +771,12 @@ function BracketSection({
   function updateForm(seriesId: string, updater: (prev: SeriesForm) => SeriesForm) {
     setForms((prev) => ({
       ...prev,
-      [seriesId]: updater(
-        prev[seriesId] ?? {
-          isGeneralWalkover: false,
-          walkoverWinnerId: null,
-          courts: [blankCourt(), blankCourt(), blankCourt()],
-          saved: false,
-        }
-      ),
+      [seriesId]: updater(prev[seriesId] ?? blankSeriesForm()),
     }))
   }
+
+  // Resultados a medio cargar: cuentan como cambios sin guardar.
+  useReportDirty(onDirtyChange, "results", Object.values(forms).some((f) => f.touched))
 
   async function handleSaveSeries(seriesId: string, homeTeamId: string, awayTeamId: string) {
     const form = forms[seriesId]
@@ -734,7 +806,7 @@ function BracketSection({
       })
       if (result.success) {
         saved = true
-        updateForm(seriesId, (prev) => ({ ...prev, saved: true }))
+        updateForm(seriesId, (prev) => ({ ...prev, saved: true, touched: false }))
         next = { status: "saved", warning: result.warning }
       } else {
         next = { status: "error", message: result.error ?? UNEXPECTED_SAVE_ERROR }
@@ -759,6 +831,7 @@ function BracketSection({
     forms,
     savingId,
     feedback,
+    refreshing,
     onFormChange: updateForm,
     onSaveSeries: handleSaveSeries,
     scheduleSeries: async (params) => {
@@ -822,6 +895,7 @@ function BracketSection({
           slotSchedule={findSlotSchedule(slotSchedules, "quarterfinal", qf.matchNumber)}
           onSlotSaved={onSlotSaved}
           onDirtyChange={onDirtyChange}
+          refreshing={refreshing}
           publicWarning={!regularPhaseComplete}
           form={forms[qf.seriesId ?? ""] ?? null}
           saving={savingId === qf.seriesId}
@@ -851,7 +925,7 @@ function ByeCard({ seed, teamName }: { seed: number; teamName: string }) {
     <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
       <SeedBadge seed={seed} />
       <span className="font-medium text-foreground flex-1">{teamName}</span>
-      <Badge className="bg-primary/10 text-primary hover:bg-primary/10">BYE — Semifinal</Badge>
+      <Badge className="bg-primary/10 text-primary hover:bg-primary/10">Pasa directo a semifinal</Badge>
     </div>
   )
 }
@@ -865,6 +939,7 @@ function QFCard({
   slotSchedule,
   onSlotSaved,
   onDirtyChange,
+  refreshing,
   publicWarning,
   form,
   saving,
@@ -879,6 +954,8 @@ function QFCard({
   slotSchedule?: PlayoffSlotSchedule
   onSlotSaved: (slot: PlayoffSlotSchedule) => void
   onDirtyChange: DirtyReporter
+  // El cuadro se está recargando: no se puede crear el partido hasta que llegue.
+  refreshing: boolean
   // Fase regular en juego: crear el partido muestra estos equipos en el sitio.
   publicWarning: boolean
   form: SeriesForm | null
@@ -900,6 +977,9 @@ function QFCard({
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [isScheduling, startScheduling] = useTransition()
   const [showResult, setShowResult] = useState(false)
+  const fieldsId = useId()
+  // Día u hora tipeados que todavía no se guardaron.
+  useReportDirty(onDirtyChange, `qf-${qf.matchNumber}-schedule`, scheduleDate !== defaultDate || scheduleTime !== defaultTime)
 
   // Sync inputs cuando existingSeries llega o cambia después de un refresh
   useEffect(() => {
@@ -935,29 +1015,24 @@ function QFCard({
           result = await createQuarterFinalSeries(categoryId, qf.home.team.id, qf.away.team.id, scheduleDate, scheduleTime)
         }
       } catch (e) {
-        console.error("No se pudo guardar la fecha de cuartos", e)
+        console.error("No se pudo guardar el día y la hora de cuartos", e)
         result = { success: false, error: UNEXPECTED_SCHEDULE_ERROR }
       }
       if (!result.success) {
-        setScheduleError(result.error ?? "Error al guardar la fecha")
+        setScheduleError(result.error ?? UNEXPECTED_SCHEDULE_ERROR)
         return
       }
       onRefresh()
     })
   }
 
-  const seriesForm = form ?? {
-    isGeneralWalkover: false,
-    walkoverWinnerId: null,
-    courts: [blankCourt(), blankCourt(), blankCourt()] as [CourtForm, CourtForm, CourtForm],
-    saved: false,
-  }
+  const seriesForm = form ?? blankSeriesForm()
 
   return (
     <Card className="border-t-4 border-t-accent overflow-hidden">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="text-xs font-medium">Cuartos de Final</Badge>
+          <Badge variant="outline" className="text-xs font-medium">Cuartos de final</Badge>
           {qf.status === "completed" && (
             <Badge className="bg-primary text-primary-foreground text-xs">Jugado</Badge>
           )}
@@ -979,63 +1054,7 @@ function QFCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {/* Schedule section */}
-        <div className="rounded-xl border border-dashed border-border p-3 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
-            <CalendarDays className="size-3.5" />
-            Fecha y horario
-          </p>
-          {!existingSeries && (
-            <p className="text-xs text-muted-foreground">Crea el partido con los equipos de este cruce.</p>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Fecha</Label>
-              <Input
-                type="date"
-                value={scheduleDate}
-                onChange={(e) => setScheduleDate(e.target.value)}
-                className="h-9"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Hora</Label>
-              <Input
-                type="time"
-                value={scheduleTime}
-                onChange={(e) => setScheduleTime(e.target.value)}
-                className="h-9"
-              />
-            </div>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            disabled={!scheduleDate || isScheduling}
-            onClick={handleSchedule}
-            variant="outline"
-            className="w-full"
-          >
-            {isScheduling ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : existingSeries ? (
-              <Save className="size-4" />
-            ) : (
-              <Plus className="size-4" />
-            )}
-            {existingSeries ? "Actualizar fecha" : "Crear partido y programar fecha"}
-          </Button>
-          {!existingSeries && publicWarning && <PublicWarning />}
-          {scheduleError && <ActionErrorMessage message={scheduleError} />}
-          {existingSeries?.scheduledDate && (
-            <p className="text-xs text-muted-foreground">
-              <Clock className="size-3 inline mr-1" />
-              Programado: {formatDate(existingSeries.scheduledDate)}
-              {existingSeries.scheduledTime ? ` ${formatTime(existingSeries.scheduledTime)}` : ""}
-            </p>
-          )}
-        </div>
-
+        {/* Sin partido: primero el horario del cruce y después crear el partido. */}
         {!existingSeries && (
           <SlotScheduleControl
             categoryId={categoryId}
@@ -1047,14 +1066,51 @@ function QFCard({
           />
         )}
 
+        <ScheduleBox title={existingSeries ? "Día y hora del partido" : "Crear el partido con equipos"}>
+          {!existingSeries && (
+            <p className="text-xs text-muted-foreground">Crea el partido con los equipos de este cruce.</p>
+          )}
+          <DayTimeFields
+            id={fieldsId}
+            date={scheduleDate}
+            time={scheduleTime}
+            onDate={setScheduleDate}
+            onTime={setScheduleTime}
+          />
+          <Button
+            type="button"
+            disabled={!scheduleDate || isScheduling || (!existingSeries && refreshing)}
+            onClick={handleSchedule}
+            variant="outline"
+            className="h-11 w-full"
+          >
+            {isScheduling ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : existingSeries ? (
+              <Save className="size-4" aria-hidden />
+            ) : (
+              <Plus className="size-4" aria-hidden />
+            )}
+            {existingSeries ? "Guardar día y hora" : "Crear partido con estos equipos"}
+          </Button>
+          {!existingSeries && publicWarning && <PublicWarning />}
+          {scheduleError && <ActionErrorMessage message={scheduleError} />}
+          {existingSeries?.scheduledDate && (
+            <p className="text-xs text-muted-foreground">
+              <Clock className="mr-1 inline size-3" aria-hidden />
+              Programado: {formatDate(existingSeries.scheduledDate)}
+              {existingSeries.scheduledTime ? ` ${formatTime(existingSeries.scheduledTime)}` : ""}
+            </p>
+          )}
+        </ScheduleBox>
+
         {/* Result section — only if series exists */}
         {existingSeries && (
           <>
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
-              className="text-xs text-muted-foreground"
+              variant="outline"
+              className="h-11 w-full"
               onClick={() => setShowResult((v) => !v)}
             >
               {showResult ? "Ocultar resultado" : "Cargar / editar resultado"}
@@ -1094,6 +1150,8 @@ type MatchContext = {
   onSlotSaved: (slot: PlayoffSlotSchedule) => void
   forms: Record<string, SeriesForm>
   savingId: string | null
+  // El cuadro se está recargando: los botones que crean partido quedan deshabilitados.
+  refreshing: boolean
   feedback: Record<string, SaveFeedback | undefined>
   onFormChange: (seriesId: string, updater: (prev: SeriesForm) => SeriesForm) => void
   onSaveSeries: (seriesId: string, homeTeamId: string, awayTeamId: string) => void
@@ -1110,6 +1168,7 @@ function blankSeriesForm(): SeriesForm {
     walkoverWinnerId: null,
     courts: [blankCourt(), blankCourt(), blankCourt()],
     saved: false,
+    touched: false,
   }
 }
 
@@ -1154,6 +1213,9 @@ function PlayoffMatchCard({
           />
         ) : undefined
       }
+      dirtyKey={existing?.id ?? `${phase}-${matchNumber ?? label}`}
+      onDirtyChange={ctx.onDirtyChange}
+      refreshing={ctx.refreshing}
       publicWarning={!existing && !ctx.regularPhaseComplete && phase !== "placement"}
       slotSchedule={slot}
       label={label}
@@ -1228,14 +1290,14 @@ function SemiFinalAndFinalSection({
       ? `${directFinal.home.team.name} vs ${directFinal.away.team.name}`
       : sf1.winner && sf2.winner
         ? `${sf1.winner.name} vs ${sf2.winner.name}`
-        : "Ganador SF 1 vs Ganador SF 2"
+        : "Ganador semifinal 1 vs ganador semifinal 2"
   const thirdDescription = thirdPlaceExisting
     ? vs(thirdPlaceExisting)
     : directThirdPlace
       ? `${directThirdPlace.home.team.name} vs ${directThirdPlace.away.team.name}`
       : sf1.loser && sf2.loser
         ? `${sf1.loser.name} vs ${sf2.loser.name}`
-        : "Perdedor SF 1 vs Perdedor SF 2"
+        : "Perdedor semifinal 1 vs perdedor semifinal 2"
 
   // En final directa con menos de 4 equipos no hay 3.er puesto.
   const showThirdPlace = bracket.format !== "two_team" || !!directThirdPlace || !!thirdPlaceExisting
@@ -1255,7 +1317,7 @@ function SemiFinalAndFinalSection({
                 <PlayoffMatchCard
                   key={`sf${sf.matchNumber}-${homeId}-${awayId}`}
                   ctx={ctx}
-                  label={`SF ${sf.matchNumber}`}
+                  label={`Semifinal ${sf.matchNumber}`}
                   description={
                     existing
                       ? vs(existing)
@@ -1415,7 +1477,7 @@ function OrphanSeriesSection({
   )
 }
 
-// ─── SF / Final card (schedule + result editor) ───────────────────────────────
+// ─── Semifinal / final card (schedule + result editor) ───────────────────────────────
 
 function SFOrFinalCard({
   label,
@@ -1435,8 +1497,16 @@ function SFOrFinalCard({
   onResultSave,
   slotControl,
   slotSchedule,
+  dirtyKey,
+  onDirtyChange,
+  refreshing,
   publicWarning = false,
 }: {
+  onDirtyChange: DirtyReporter
+  // Identifica la tarjeta en el registro de cambios sin guardar.
+  dirtyKey: string
+  // El cuadro se está recargando: no se puede crear el partido hasta que llegue.
+  refreshing: boolean
   // Fase regular en juego y sin serie: crear el partido muestra los equipos en el sitio.
   publicWarning?: boolean
   // Horario del cruce (solo sin serie): control y valor para precargar la fecha.
@@ -1471,6 +1541,9 @@ function SFOrFinalCard({
   const [scheduleSaving, setScheduleSaving] = useState(false)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [showResult, setShowResult] = useState(false)
+  const fieldsId = useId()
+  // Día u hora tipeados que todavía no se guardaron.
+  useReportDirty(onDirtyChange, `match-${dirtyKey}-schedule`, date !== defaultDate || time !== defaultTime)
 
   useEffect(() => {
     // Con serie manda la serie. Sin serie, el campo sigue al horario del cruce
@@ -1517,12 +1590,14 @@ function SFOrFinalCard({
       const result = await onScheduleSave(date, time, effectiveHomeId, effectiveAwayId)
       if (!result.success) setScheduleError(result.error ?? UNEXPECTED_SCHEDULE_ERROR)
     } catch (e) {
-      console.error("No se pudo guardar la fecha del playoff", e)
+      console.error("No se pudo guardar el día y la hora del playoff", e)
       setScheduleError(UNEXPECTED_SCHEDULE_ERROR)
     } finally {
       setScheduleSaving(false)
     }
   }
+
+  const createTitle = lockTeams ? "Crear el partido" : "Crear el partido con equipos"
 
   return (
     <div className="space-y-3 rounded-xl border border-border p-3">
@@ -1536,22 +1611,21 @@ function SFOrFinalCard({
         )}
       </div>
 
-      {existing || lockTeams ? (
-        <p className="text-sm text-muted-foreground">{description}</p>
-      ) : (
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
-            <Trophy className="size-3.5 text-accent" />
-            Asignar participantes
-          </p>
-          <div className="grid grid-cols-2 gap-2">
+      {/* Sin partido: primero el horario del cruce y después crear el partido. */}
+      {slotControl}
+
+      {(existing || lockTeams) && <p className="text-sm text-muted-foreground">{description}</p>}
+
+      <ScheduleBox title={existing ? "Día y hora del partido" : createTitle}>
+        {!existing && !lockTeams && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Local</Label>
+              <Label htmlFor={`${fieldsId}-home`} className="text-xs text-muted-foreground">Local</Label>
               <Select
                 value={selectedHomeId || NULL_VALUE}
                 onValueChange={(v: string | null) => setSelectedHomeId(!v || v === NULL_VALUE ? "" : v)}
               >
-                <SelectTrigger className="h-9">
+                <SelectTrigger id={`${fieldsId}-home`} className={`${FIELD} w-full`}>
                   <SelectValue>
                     {teams.find((t) => t.id === selectedHomeId)?.name ?? <SelectPlaceholder>Elegí un equipo</SelectPlaceholder>}
                   </SelectValue>
@@ -1567,12 +1641,12 @@ function SFOrFinalCard({
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Visitante</Label>
+              <Label htmlFor={`${fieldsId}-away`} className="text-xs text-muted-foreground">Visitante</Label>
               <Select
                 value={selectedAwayId || NULL_VALUE}
                 onValueChange={(v: string | null) => setSelectedAwayId(!v || v === NULL_VALUE ? "" : v)}
               >
-                <SelectTrigger className="h-9">
+                <SelectTrigger id={`${fieldsId}-away`} className={`${FIELD} w-full`}>
                   <SelectValue>
                     {teams.find((t) => t.id === selectedAwayId)?.name ?? <SelectPlaceholder>Elegí un equipo</SelectPlaceholder>}
                   </SelectValue>
@@ -1588,51 +1662,45 @@ function SFOrFinalCard({
               </Select>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">Fecha</Label>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-9" />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">Hora</Label>
-          <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="h-9" />
-        </div>
-      </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="w-full"
-        disabled={!canSchedule || scheduleSaving}
-        onClick={handleScheduleSave}
-      >
-        {scheduleSaving ? <Loader2 className="size-4 animate-spin" /> : existing ? <Save className="size-4" /> : <Plus className="size-4" />}
-        {existing ? "Actualizar fecha" : "Crear partido"}
-      </Button>
-      {publicWarning && <PublicWarning />}
-      {scheduleError && <ActionErrorMessage message={scheduleError} />}
-      {!existing && !lockTeams && !canCreate && (
-        <p className="text-xs text-muted-foreground">Seleccioná dos equipos distintos para crear el partido.</p>
-      )}
-      {existing?.scheduledDate && (
-        <p className="text-xs text-muted-foreground">
-          <Clock className="size-3 inline mr-1" />
-          {formatDate(existing.scheduledDate)}
-          {existing.scheduledTime ? ` ${formatTime(existing.scheduledTime)}` : ""}
-        </p>
-      )}
-      {slotControl}
+        <DayTimeFields id={fieldsId} date={date} time={time} onDate={setDate} onTime={setTime} />
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full"
+          disabled={!canSchedule || scheduleSaving || (!existing && refreshing)}
+          onClick={handleScheduleSave}
+        >
+          {scheduleSaving ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : existing ? (
+            <Save className="size-4" aria-hidden />
+          ) : (
+            <Plus className="size-4" aria-hidden />
+          )}
+          {existing ? "Guardar día y hora" : "Crear partido con estos equipos"}
+        </Button>
+        {publicWarning && <PublicWarning />}
+        {scheduleError && <ActionErrorMessage message={scheduleError} />}
+        {!existing && !lockTeams && !canCreate && (
+          <p className="text-xs text-muted-foreground">Seleccioná dos equipos distintos para crear el partido.</p>
+        )}
+        {existing?.scheduledDate && (
+          <p className="text-xs text-muted-foreground">
+            <Clock className="mr-1 inline size-3" aria-hidden />
+            {formatDate(existing.scheduledDate)}
+            {existing.scheduledTime ? ` ${formatTime(existing.scheduledTime)}` : ""}
+          </p>
+        )}
+      </ScheduleBox>
 
       {existing && (
         <>
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full text-xs text-muted-foreground"
+            variant="outline"
+            className="h-11 w-full"
             onClick={() => setShowResult((v) => !v)}
           >
             {showResult ? "Ocultar resultado" : "Cargar / editar resultado"}
@@ -1662,7 +1730,7 @@ function SFOrFinalCard({
 // ─── Horario del cruce (antes de conocer los rivales) ────────────────────────
 
 // Guarda el día y la hora de un lugar del cuadro que todavía no tiene serie.
-// Fecha y hora vacías borran el horario. Al crear la serie se precargan.
+// "Quitar horario" lo borra. Al crear la serie se precargan.
 function SlotScheduleControl({
   categoryId,
   phase,
@@ -1684,7 +1752,7 @@ function SlotScheduleControl({
   const [time, setTime] = useState(savedTime)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [justSaved, setJustSaved] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
   const idBase = `slot-${phase}-${matchNumber}`
 
   useEffect(() => {
@@ -1697,12 +1765,11 @@ function SlotScheduleControl({
   const timeWithoutDate = !!time && !date
   useReportDirty(onDirtyChange, idBase, changed)
 
-  async function save() {
+  // Sin fecha ni hora (null) borra el horario guardado.
+  async function save(scheduledDate: string | null, scheduledTime: string | null) {
     setSaving(true)
     setError(null)
-    setJustSaved(false)
-    const scheduledDate = date || null
-    const scheduledTime = time || null
+    setMessage(null)
     try {
       const result = await setPlayoffSlotSchedule({ categoryId, phase, matchNumber, scheduledDate, scheduledTime })
       if (!result.success) {
@@ -1710,7 +1777,7 @@ function SlotScheduleControl({
         return
       }
       onSaved({ phase, matchNumber, scheduledDate, scheduledTime })
-      setJustSaved(true)
+      setMessage(scheduledDate ? "Horario publicado en el sitio." : "Horario del cruce borrado.")
     } catch (e) {
       console.error("No se pudo guardar el horario del cruce", e)
       setError(UNEXPECTED_SLOT_ERROR)
@@ -1720,37 +1787,42 @@ function SlotScheduleControl({
   }
 
   return (
-    <div role="group" aria-labelledby={`${idBase}-title`} className="space-y-2 rounded-xl border border-dashed border-border p-3">
-      <p id={`${idBase}-title`} className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <CalendarDays className="size-3.5" />
-        Día y hora del cruce (rivales a confirmar)
-      </p>
+    <ScheduleBox title="Publicar día y hora (rivales a confirmar)">
       <p className="text-xs text-muted-foreground">Publica solo el día y la hora; no crea el partido.</p>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <Label htmlFor={`${idBase}-date`} className="text-xs text-muted-foreground">Fecha</Label>
-          <Input id={`${idBase}-date`} type="date" value={date} onChange={(e) => { setDate(e.target.value); setJustSaved(false) }} className="h-9" />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor={`${idBase}-time`} className="text-xs text-muted-foreground">Hora</Label>
-          <Input id={`${idBase}-time`} type="time" value={time} onChange={(e) => { setTime(e.target.value); setJustSaved(false) }} className="h-9" />
-        </div>
+      <DayTimeFields
+        id={idBase}
+        date={date}
+        time={time}
+        onDate={(v) => { setDate(v); setMessage(null) }}
+        onTime={(v) => { setTime(v); setMessage(null) }}
+      />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full sm:flex-1"
+          disabled={saving || !changed || !date}
+          onClick={() => save(date || null, time || null)}
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
+          {saving ? "Guardando…" : "Publicar día y hora"}
+        </Button>
+        {saved && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 w-full sm:w-auto"
+            disabled={saving}
+            onClick={() => save(null, null)}
+          >
+            Quitar horario
+          </Button>
+        )}
       </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="w-full"
-        disabled={saving || !changed || timeWithoutDate}
-        onClick={save}
-      >
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-        {saving ? "Guardando…" : !date && !time && saved ? "Borrar horario del cruce" : "Guardar horario del cruce"}
-      </Button>
       {timeWithoutDate && <p className="text-xs text-muted-foreground">Para cargar una hora hace falta el día.</p>}
       {error && <ActionErrorMessage message={error} />}
-      <p role="status" className="text-xs text-primary empty:hidden">{justSaved ? "Horario del cruce guardado." : ""}</p>
-    </div>
+      <p role="status" className="text-xs text-primary empty:hidden">{message ?? ""}</p>
+    </ScheduleBox>
   )
 }
 
@@ -1781,6 +1853,7 @@ function PlayoffSeriesEditor({
   onChange: (updater: (prev: SeriesForm) => SeriesForm) => void
   onSave: () => void
 }) {
+  const editorId = useId()
   // "Guardado ✓" solo después de guardar en esta sesión y hasta que se edite.
   const justSaved = form.saved && feedback?.status === "saved"
   const homeCourts = form.courts.filter((c) => c.winnerTeamId === homeTeamId).length
@@ -1796,7 +1869,7 @@ function PlayoffSeriesEditor({
     onChange((prev) => {
       const courts = [...prev.courts] as SeriesForm["courts"]
       courts[i] = { ...courts[i], ...patch }
-      return { ...prev, courts, saved: false }
+      return { ...prev, courts, saved: false, touched: true }
     })
   }
 
@@ -1812,7 +1885,7 @@ function PlayoffSeriesEditor({
           awayPlayer1Id: c.awayPlayer1Id,
           awayPlayer2Id: c.awayPlayer2Id,
         })) as SeriesForm["courts"]
-        return { ...prev, isGeneralWalkover: false, walkoverWinnerId: null, courts, saved: false }
+        return { ...prev, isGeneralWalkover: false, walkoverWinnerId: null, courts, saved: false, touched: true }
       }
       const courts = prev.courts.map((c) => ({
         ...c,
@@ -1820,7 +1893,7 @@ function PlayoffSeriesEditor({
         wo: true,
         score: "W.O.",
       })) as SeriesForm["courts"]
-      return { ...prev, isGeneralWalkover: true, walkoverWinnerId: teamId, courts, saved: false }
+      return { ...prev, isGeneralWalkover: true, walkoverWinnerId: teamId, courts, saved: false, touched: true }
     })
   }
 
@@ -1834,7 +1907,7 @@ function PlayoffSeriesEditor({
           </span>
           {decided && winner && (
             <Badge className="ml-auto gap-1 bg-primary/10 text-primary hover:bg-primary/10">
-              <Trophy className="size-3" />Gana {winner}
+              <Trophy className="size-3" aria-hidden />Gana {winner}
             </Badge>
           )}
         </div>
@@ -1842,15 +1915,15 @@ function PlayoffSeriesEditor({
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border p-3">
         <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-          <ShieldAlert className="size-4 text-accent" />W.O. general
+          <ShieldAlert className="size-4 text-accent" aria-hidden />W.O. general
         </span>
-        <div className="ml-auto flex gap-2">
-          <Button type="button" size="sm"
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button type="button" className="h-11"
             variant={form.walkoverWinnerId === homeTeamId ? "default" : "outline"}
             onClick={() => setGeneralWo(form.walkoverWinnerId === homeTeamId ? null : homeTeamId)}>
             {homeTeamName}
           </Button>
-          <Button type="button" size="sm"
+          <Button type="button" className="h-11"
             variant={form.walkoverWinnerId === awayTeamId ? "default" : "outline"}
             onClick={() => setGeneralWo(form.walkoverWinnerId === awayTeamId ? null : awayTeamId)}>
             {awayTeamName}
@@ -1863,7 +1936,7 @@ function PlayoffSeriesEditor({
           <div key={i} className="space-y-3 rounded-xl border border-border border-l-4 border-l-winter bg-card p-3">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                <MapPin className="size-3.5 text-winter" />Cancha {i + 1}
+                <MapPin className="size-3.5 text-winter" aria-hidden />Cancha {i + 1}
               </span>
               <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground">
                 <Checkbox
@@ -1875,28 +1948,28 @@ function PlayoffSeriesEditor({
               </label>
             </div>
 
-            <PlayerPairSelector label={homeTeamName} tone="primary" players={homePlayers}
+            <PlayerPairSelector label={homeTeamName} tone="primary" players={homePlayers} courtNumber={i + 1}
               value={[court.homePlayer1Id, court.homePlayer2Id]}
               onChange={([p1, p2]) => setCourt(i, { homePlayer1Id: p1, homePlayer2Id: p2 })} />
-            <PlayerPairSelector label={awayTeamName} tone="accent" players={awayPlayers}
+            <PlayerPairSelector label={awayTeamName} tone="accent" players={awayPlayers} courtNumber={i + 1}
               value={[court.awayPlayer1Id, court.awayPlayer2Id]}
               onChange={([p1, p2]) => setCourt(i, { awayPlayer1Id: p1, awayPlayer2Id: p2 })} />
 
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Resultado</Label>
-              <Input value={court.score} placeholder="6-4 6-3" disabled={court.wo}
-                onChange={(e) => setCourt(i, { score: e.target.value })} className="h-9" />
+              <Label htmlFor={`${editorId}-score-${i}`} className="text-xs text-muted-foreground">Resultado de la cancha {i + 1}</Label>
+              <Input id={`${editorId}-score-${i}`} value={court.score} placeholder="6-4 6-3" disabled={court.wo}
+                onChange={(e) => setCourt(i, { score: e.target.value })} className={FIELD} />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <Button type="button" size="sm"
+              <Button type="button"
                 variant={court.winnerTeamId === homeTeamId ? "default" : "outline"}
-                onClick={() => setCourt(i, { winnerTeamId: homeTeamId })} className="text-xs">
+                onClick={() => setCourt(i, { winnerTeamId: homeTeamId })} className="h-auto min-h-11 whitespace-normal py-1 text-xs">
                 Gana {homeTeamName}
               </Button>
-              <Button type="button" size="sm"
+              <Button type="button"
                 variant={court.winnerTeamId === awayTeamId ? "default" : "outline"}
-                onClick={() => setCourt(i, { winnerTeamId: awayTeamId })} className="text-xs">
+                onClick={() => setCourt(i, { winnerTeamId: awayTeamId })} className="h-auto min-h-11 whitespace-normal py-1 text-xs">
                 Gana {awayTeamName}
               </Button>
             </div>
@@ -1915,7 +1988,7 @@ function PlayoffSeriesEditor({
             : `Faltan ${form.courts.filter((c) => c.winnerTeamId === null).length} cancha(s) por definir.`}
         </p>
         <Button type="button" disabled={!allSet || saving} onClick={onSave}
-          className="bg-primary text-primary-foreground hover:bg-primary/90">
+          className="h-11 bg-primary text-primary-foreground hover:bg-primary/90">
           {saving ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
           ) : justSaved ? null : form.saved ? (
@@ -1942,8 +2015,8 @@ function PlayoffSeriesEditor({
 
 function SeedBadge({ seed }: { seed: number }) {
   return (
-    <span className="shrink-0 inline-flex items-center justify-center size-5 rounded-full bg-muted font-bold text-muted-foreground text-[10px]">
-      {seed}°
+    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">
+      {seed}.º
     </span>
   )
 }
@@ -1954,10 +2027,12 @@ function PlayerPairSelector({
   label,
   tone,
   players,
+  courtNumber,
   value,
   onChange,
 }: {
   label: string
+  courtNumber: number
   tone: "primary" | "accent"
   players: PlayerInfo[]
   value: [string | null, string | null]
@@ -1968,12 +2043,12 @@ function PlayerPairSelector({
       <span
         className={cn(
           "inline-block rounded-md px-2 py-0.5 text-xs font-semibold",
-          tone === "primary" ? "bg-primary/10 text-primary" : "bg-accent/15 text-accent"
+          tone === "primary" ? "bg-primary/10 text-primary" : "bg-accent/15 text-accent-dark"
         )}
       >
         {label}
       </span>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {([0, 1] as const).map((idx) => (
           <Select
             key={idx}
@@ -1984,7 +2059,7 @@ function PlayerPairSelector({
               onChange(next)
             }}
           >
-            <SelectTrigger className="h-9 w-full">
+            <SelectTrigger aria-label={`Jugador ${idx + 1} de ${label}, cancha ${courtNumber}`} className={`${FIELD} w-full`}>
               <SelectValue placeholder="Sin asignar">
                 {(value[idx] != null ? players.find((p) => p.id === value[idx])?.displayName : undefined) ?? (
                   <SelectPlaceholder>Sin asignar</SelectPlaceholder>
