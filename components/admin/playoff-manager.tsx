@@ -75,7 +75,7 @@ import {
 } from "@/lib/playoffs/types"
 import { isRegularPhaseCompleteForRounds } from "@/lib/playoffs/regularPhase"
 import { planCloseRegularPhase, type CloseRegularPhasePlan } from "@/lib/playoffs/closeRegularPhase"
-import { bracketStandings, creationBlockReason, findBracketMatchup } from "@/lib/playoffs/matchCreation"
+import { bracketStandings, creationBlockReason, findBracketMatchup, matchBlockReason } from "@/lib/playoffs/matchCreation"
 import type { StandingsRow } from "@/lib/tournament/types"
 import { canMarkCourtWalkover } from "@/lib/tournament/courtWalkoverRule"
 
@@ -277,6 +277,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   // a un cambio de categoría y al refresco de datos.
   const [feedback, setFeedback] = useState<Record<string, SaveFeedback | undefined>>({})
   const [announcement, setAnnouncement] = useState("")
+  // Error de "Dar por terminada la fase regular" que sobrevive a la recarga (el bloque se desmonta).
+  const [closeError, setCloseError] = useState<string | null>(null)
 
   const category = categories.find((c) => c.id === categoryId)
   const savedFormat = category?.playoffFormat ?? null
@@ -422,6 +424,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
                 ) {
                   return
                 }
+                setCloseError(null)
                 setCategoryId(v)
               }}
             >
@@ -464,6 +467,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
       )}
 
       {slotsError && <ActionErrorMessage message={slotsError} />}
+      {closeError && <ActionErrorMessage message={closeError} />}
 
       {loadError && (
         <div className="space-y-3">
@@ -504,9 +508,12 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           categoryName={category?.name ?? ""}
           regularPhaseComplete={regularComplete}
           closePlan={closePlan}
-          onRegularPhaseClosed={(cancelled) => {
+          onRegularPhaseClosed={(cancelled, error) => {
+            setCloseError(error ?? null)
             setAnnouncement(
-              `Fase regular dada por terminada: se ${cancelled === 1 ? "canceló 1 serie" : `cancelaron ${cancelled} series`}.`,
+              error
+                ? error
+                : `Fase regular dada por terminada: se ${cancelled === 1 ? "canceló 1 serie" : `cancelaron ${cancelled} series`}.`,
             )
             loadData(categoryId)
           }}
@@ -745,7 +752,7 @@ function BracketSection({
   categoryName: string
   regularPhaseComplete: boolean
   closePlan: CloseRegularPhasePlan | null
-  onRegularPhaseClosed: (cancelled: number) => void
+  onRegularPhaseClosed: (cancelled: number, error?: string) => void
   alphabetical: boolean
   onDirtyChange: DirtyReporter
   playoffSeries: PlayoffSeriesForAdmin[]
@@ -764,6 +771,7 @@ function BracketSection({
     return init
   })
   const [savingId, setSavingId] = useState<string | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   // La sección sigue montada al refrescar: las series nuevas se agregan y las
   // que no tienen cambios sin guardar (saved) se releen del servidor. Una con
@@ -866,7 +874,9 @@ function BracketSection({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <h2 className="font-heading text-lg font-bold text-foreground">Fase final · {categoryName}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="font-heading text-lg font-bold text-foreground outline-none">
+          Fase final · {categoryName}
+        </h2>
         <Badge variant="outline" className="text-muted-foreground text-xs">Provisorio</Badge>
       </div>
 
@@ -891,7 +901,11 @@ function BracketSection({
           categoryId={categoryId}
           plan={closePlan}
           refreshing={refreshing}
-          onClosed={onRegularPhaseClosed}
+          onClosed={(cancelled, error) => {
+            // El bloque se desmonta al recargar: el foco pasa al encabezado de la sección.
+            headingRef.current?.focus()
+            onRegularPhaseClosed(cancelled, error)
+          }}
         />
       )}
 
@@ -962,18 +976,24 @@ function CloseRegularPhaseBlock({
   categoryId: string
   plan: CloseRegularPhasePlan
   refreshing: boolean
-  onClosed: (cancelled: number) => void
+  onClosed: (cancelled: number, error?: string) => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isClosing, startClosing] = useTransition()
   const titleId = useId()
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const descId = useId()
+  // Foco al abrir o cancelar la confirmación (al confirmar con éxito lo mueve el padre).
+  const wasConfirming = useRef(false)
   const count = plan.toCancel.length
   const seriesText = count === 1 ? "1 serie regular sin resultado" : `${count} series regulares sin resultado`
 
   useEffect(() => {
     if (confirming) confirmRef.current?.focus()
+    else if (wasConfirming.current) triggerRef.current?.focus()
+    wasConfirming.current = confirming
   }, [confirming])
 
   function handleConfirm() {
@@ -989,8 +1009,12 @@ function CloseRegularPhaseBlock({
       }
       if (!result.success) {
         setError(result.error ?? UNEXPECTED_CLOSE_ERROR)
-        // Si ya se cancelaron series, los datos cambiaron aunque haya fallado el recálculo.
-        if (result.cancelled > 0) onClosed(result.cancelled)
+        // Si ya se cancelaron series, los datos cambiaron aunque haya fallado el recálculo:
+        // el error sube al panel porque este bloque se desmonta al recargar.
+        if (result.cancelled > 0) {
+          setConfirming(false)
+          onClosed(result.cancelled, result.error ?? UNEXPECTED_CLOSE_ERROR)
+        }
         return
       }
       setConfirming(false)
@@ -1009,6 +1033,7 @@ function CloseRegularPhaseBlock({
 
       {!confirming ? (
         <Button
+          ref={triggerRef}
           type="button"
           variant="outline"
           className="h-11 w-full sm:w-auto"
@@ -1018,14 +1043,20 @@ function CloseRegularPhaseBlock({
           Dar por terminada la fase regular
         </Button>
       ) : (
-        <div role="alert" className="space-y-3 rounded-lg border-l-4 border-pending bg-muted/40 px-4 py-3">
-          <p className="text-sm font-semibold text-foreground">
+        <div
+          role="group"
+          aria-labelledby={`${descId}-title`}
+          aria-describedby={`${descId}-text`}
+          className="space-y-3 rounded-lg border-l-4 border-pending bg-muted/40 px-4 py-3"
+        >
+          <p id={`${descId}-title`} className="text-sm font-semibold text-foreground">
             Se {count === 1 ? "cancela 1 serie" : `cancelan ${count} series`} sin resultado. ¿Confirmás?
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p id={`${descId}-text`} className="text-sm text-muted-foreground">
             Dejan de contar como pendientes y la fase regular pasa a terminada. No suman puntos en la tabla. No hay un
             botón para deshacerlo: si una serie cancelada se llega a jugar, se puede cargar su resultado desde
-            Resultados y vuelve a contar.
+            Resultados y vuelve a contar. Si ya hay partidos de fase final creados, cargar tarde ese resultado puede
+            cambiar la tabla y los cruces.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button ref={confirmRef} type="button" className="h-11" disabled={isClosing} onClick={handleConfirm}>
@@ -1340,16 +1371,17 @@ function PlayoffMatchCard({
   const slot = slotPhase && matchNumber ? findSlotSchedule(ctx.slotSchedules, slotPhase, matchNumber) : undefined
   // Sin serie, el partido se crea solo con fase regular terminada, tabla
   // completa y el par que da el cuadro. Con serie no se bloquea nada.
-  const teamsKnown =
-    !!defaultHomeTeamId &&
-    !!defaultAwayTeamId &&
-    findBracketMatchup(ctx.bracket, ctx.playoffSeries, phase, defaultHomeTeamId, defaultAwayTeamId) === "match"
+  // Mismo motivo que da el servidor (matchBlockReason).
+  const matchup =
+    defaultHomeTeamId && defaultAwayTeamId
+      ? findBracketMatchup(ctx.bracket, ctx.playoffSeries, phase, defaultHomeTeamId, defaultAwayTeamId)
+      : "pending"
   const blockReason = existing
     ? null
-    : creationBlockReason({
+    : matchBlockReason({
         regularPhaseComplete: ctx.regularPhaseComplete,
         tableComplete: ctx.tableComplete,
-        teamsKnown,
+        status: matchup,
       })
   const nameOf = (id: string) => ctx.teams.find((t) => t.id === id)?.name ?? ""
   return (

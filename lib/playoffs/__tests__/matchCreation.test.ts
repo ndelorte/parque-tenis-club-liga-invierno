@@ -8,6 +8,7 @@ import {
   creationBlockReason,
   evaluateMatchCreation,
   findBracketMatchup,
+  matchBlockReason,
   type CreationContext,
 } from "../matchCreation"
 import { buildAdminBracket, type AdminSeriesLike } from "../adminBracket"
@@ -44,7 +45,9 @@ describe("creationBlockReason", () => {
   })
   it("textos para el admin", () => {
     expect(BLOCK_REGULAR_PHASE).toBe("Este partido se puede crear cuando termine la fase regular.")
-    expect(BLOCK_TABLE).toBe("Este partido se puede crear cuando la tabla de posiciones esté completa.")
+    expect(BLOCK_TABLE).toBe(
+      "Este partido se puede crear cuando la tabla de posiciones esté completa. Si la fase regular ya terminó, recalculá la tabla desde Resultados (botón «Recalcular tabla»).",
+    )
     expect(BLOCK_PREVIOUS_ROUND).toBe("Este partido se puede crear cuando estén los resultados de la ronda anterior.")
   })
 })
@@ -60,6 +63,18 @@ describe("bracketStandings", () => {
     const r = bracketStandings(standings(4), teams(6))
     expect(r.tableComplete).toBe(false)
     expect(r.rows.map((x) => x.team_id)).toEqual(ids(6))
+  })
+  it("con una fila de más (equipo que no es activo) o un equipo distinto no está completa", () => {
+    const extra = [...standings(6), { teamId: "baja", teamName: "Baja", position: 7 }]
+    expect(bracketStandings(extra, teams(6)).tableComplete).toBe(false)
+    const swapped = standings(6).map((s, i) => (i === 5 ? { ...s, teamId: "otro" } : s))
+    const r = bracketStandings(swapped, teams(6))
+    expect(r.tableComplete).toBe(false)
+    expect(r.rows.map((x) => x.team_id)).toEqual(ids(6))
+  })
+  it("con filas repetidas no está completa", () => {
+    const dup = [...standings(5), standings(5)[0]]
+    expect(bracketStandings(dup, teams(6)).tableComplete).toBe(false)
   })
   it("sin equipos no está completa", () => {
     expect(bracketStandings([], []).tableComplete).toBe(false)
@@ -132,6 +147,16 @@ describe("findBracketMatchup", () => {
     expect(findBracketMatchup(b, [], "placement", "t5", "t6")).toBe("match")
     expect(findBracketMatchup(b, [], "placement", "t8", "t7")).toBe("match")
     expect(findBracketMatchup(b, [], "placement", "t5", "t7")).toBe("mismatch")
+  })
+})
+
+describe("matchBlockReason", () => {
+  const ok = { regularPhaseComplete: true, tableComplete: true }
+  it("mismatch da el motivo del cuadro y pending el de la ronda anterior", () => {
+    expect(matchBlockReason({ ...ok, status: "mismatch" })).toBe(BLOCK_NOT_IN_BRACKET)
+    expect(matchBlockReason({ ...ok, status: "pending" })).toBe(BLOCK_PREVIOUS_ROUND)
+    expect(matchBlockReason({ ...ok, status: "match" })).toBeNull()
+    expect(matchBlockReason({ regularPhaseComplete: false, tableComplete: true, status: "mismatch" })).toBe(BLOCK_REGULAR_PHASE)
   })
 })
 

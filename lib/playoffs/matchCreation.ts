@@ -17,7 +17,8 @@ import { isRegularPhaseComplete } from "./regularPhase"
 export type MatchCreationPhase = "quarterfinal" | "semifinal" | "final" | "third_place" | "placement"
 
 export const BLOCK_REGULAR_PHASE = "Este partido se puede crear cuando termine la fase regular."
-export const BLOCK_TABLE = "Este partido se puede crear cuando la tabla de posiciones esté completa."
+export const BLOCK_TABLE =
+  "Este partido se puede crear cuando la tabla de posiciones esté completa. Si la fase regular ya terminó, recalculá la tabla desde Resultados (botón «Recalcular tabla»)."
 export const BLOCK_PREVIOUS_ROUND = "Este partido se puede crear cuando estén los resultados de la ronda anterior."
 export const BLOCK_NOT_IN_BRACKET = "Los equipos no son los que le corresponden a este cruce del cuadro."
 
@@ -56,13 +57,20 @@ export function standingsToRows(standings: ReadonlyArray<StandingInput>): Standi
   }))
 }
 
-// Tabla completa: hay tantas filas como equipos activos. Si no, el cuadro sale
-// con los equipos en el orden en que vienen (alfabético) y no sirve para crear.
+// Tabla completa: las filas son exactamente los equipos activos (ni de más ni de
+// menos). Si no, el cuadro sale con los equipos en el orden en que vienen
+// (alfabético) y no sirve para crear.
 export function bracketStandings(
   standings: ReadonlyArray<StandingInput>,
   teams: ReadonlyArray<{ id: string; name: string }>,
 ): { rows: StandingsRow[]; tableComplete: boolean } {
-  const tableComplete = teams.length > 0 && standings.length >= teams.length
+  const activeIds = new Set(teams.map((t) => t.id))
+  const tableIds = new Set(standings.map((s) => s.teamId))
+  const tableComplete =
+    teams.length > 0 &&
+    standings.length === teams.length &&
+    tableIds.size === activeIds.size &&
+    [...tableIds].every((id) => activeIds.has(id))
   const effective: StandingInput[] = tableComplete
     ? [...standings]
     : teams.map((t, i) => ({ teamId: t.id, teamName: t.name, position: i + 1 }))
@@ -124,6 +132,21 @@ export function findBracketMatchup(
   return expected.some((p) => p === null) ? "pending" : "mismatch"
 }
 
+// Motivo de bloqueo de un partido nuevo: el mismo en el panel y en el servidor.
+export function matchBlockReason(params: {
+  regularPhaseComplete: boolean
+  tableComplete: boolean
+  status: MatchupStatus
+}): string | null {
+  return (
+    creationBlockReason({
+      regularPhaseComplete: params.regularPhaseComplete,
+      tableComplete: params.tableComplete,
+      teamsKnown: params.status !== "pending",
+    }) ?? (params.status === "mismatch" ? BLOCK_NOT_IN_BRACKET : null)
+  )
+}
+
 // Lo que hace falta leer del servidor para decidir (o lo que ya tiene el panel).
 export type CreationContext = {
   // Todas las rondas de la categoría (regulares y de fase final) con sus series.
@@ -177,8 +200,5 @@ export function evaluateMatchCreation(
   })
   const status: MatchupStatus =
     "bracket" in built ? findBracketMatchup(built.bracket, playoffSeriesOf(ctx), phase, homeTeamId, awayTeamId) : "pending"
-  return (
-    creationBlockReason({ regularPhaseComplete, tableComplete, teamsKnown: status !== "pending" }) ??
-    (status === "mismatch" ? BLOCK_NOT_IN_BRACKET : null)
-  )
+  return matchBlockReason({ regularPhaseComplete, tableComplete, status })
 }

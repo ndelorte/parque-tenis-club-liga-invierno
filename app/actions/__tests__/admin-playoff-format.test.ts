@@ -479,7 +479,7 @@ describe("upsertPlayoffSeries (regla de creación)", () => {
   it("rechaza con la tabla incompleta, sin escribir", async () => {
     world({ order: orderAB, format: "semifinal", tableComplete: false })
     const r = await upsertPlayoffSeries(sf)
-    expect(r).toEqual({ success: false, error: "Este partido se puede crear cuando la tabla de posiciones esté completa." })
+    expect(r).toEqual({ success: false, error: expect.stringContaining("la tabla de posiciones esté completa") })
     expect(writes).toEqual([])
   })
 
@@ -504,6 +504,17 @@ describe("upsertPlayoffSeries (regla de creación)", () => {
     const r = await upsertPlayoffSeries(sf)
     expect(r).toEqual({ success: false, error: "Este partido se puede crear cuando estén los resultados de la ronda anterior." })
     expect(writes).toEqual([])
+  })
+
+  it("un partido por puesto cuyo par ya está en otra ronda de puestos solo se reprograma", async () => {
+    world({ order: orderPlacement, format: "semifinal" })
+    results["rounds.select"] = { data: [{ id: "rOld", name: "5.º y 6.º puesto" }] }
+    results["series.select"] = { data: [{ id: "x" }] }
+    const r = await upsertPlayoffSeries({
+      ...sf, phase: "placement", placement: { fromPosition: 7, size: 2 }, scheduledDate: "2026-12-20",
+    })
+    expect(r).toEqual({ success: true, seriesId: "x" })
+    expect(seriesWrites().map((w) => w.op)).toEqual(["update"])
   })
 
   it("si no se puede leer el contexto, no crea y avisa", async () => {
@@ -569,7 +580,7 @@ describe("createQuarterFinalSeries (regla de creación)", () => {
     world({ order, format: "quarterfinal_8", tableComplete: false })
     expect(await call()).toEqual({
       success: false,
-      error: "Este partido se puede crear cuando la tabla de posiciones esté completa.",
+      error: expect.stringContaining("la tabla de posiciones esté completa"),
     })
     expect(writes).toEqual([])
   })
@@ -589,6 +600,14 @@ describe("createQuarterFinalSeries (regla de creación)", () => {
     expect(await call()).toEqual({ success: true, seriesId: "x" })
     expect(loadContext).not.toHaveBeenCalled()
     expect(writes.map((w) => `${w.table}.${w.op}`)).toEqual(["series.update"])
+  })
+
+  it("un error inesperado no devuelve el texto crudo de la excepción", async () => {
+    loadContext.mockRejectedValue(new TypeError("boom"))
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const r = await call()
+    expect(r.success).toBe(false)
+    expect(r.error).toBe("No se pudo guardar el partido. Revisá la conexión y probá de nuevo.")
   })
 
   it("sigue exigiendo ids válidos y equipos de la categoría antes de nada", async () => {
@@ -664,6 +683,6 @@ describe("closeRegularPhase", () => {
     recalc.mockRejectedValue(new Error("x"))
     const r = await closeRegularPhase(CAT)
     expect(r).toMatchObject({ success: false, cancelled: 1 })
-    expect(r.error).toMatch(/Se cancelaron 1 series/)
+    expect(r.error).toMatch(/Se canceló 1 serie/)
   })
 })

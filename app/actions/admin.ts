@@ -966,7 +966,8 @@ export async function createQuarterFinalSeries(
     revalidatePath("/ligas-invierno-verano", "layout")
     return { success: true, seriesId: (newSeries as any).id }
   } catch (e) {
-    return { success: false, error: String(e) }
+    console.error("No se pudo crear el partido de cuartos", e)
+    return { success: false, error: "No se pudo guardar el partido. Revisá la conexión y probá de nuevo." }
   }
 }
 
@@ -1096,11 +1097,23 @@ export async function upsertPlayoffSeries(params: {
 
     // Check if a series for this pair already exists: solo cambia día y hora y
     // no pasa por la regla de creación.
-    if (existingRound) {
+    // Los partidos por puesto se buscan en todas las rondas de puestos de la
+    // categoría (no solo la del grupo actual), como cuartos: así no se duplica
+    // el partido si el grupo cambió de nombre o de puesto de arranque.
+    let pairRoundIds: string[] = existingRound ? [existingRound.id] : []
+    if (phase === "placement") {
+      const { data: placementRounds } = await supabase
+        .from("rounds")
+        .select("id")
+        .eq("category_id", categoryId)
+        .eq("phase", "placement")
+      pairRoundIds = (placementRounds ?? []).map((r: any) => r.id)
+    }
+    if (pairRoundIds.length > 0) {
       const { data: existingSeriesRows } = await supabase
         .from("series")
         .select("id")
-        .eq("round_id", existingRound.id)
+        .in("round_id", pairRoundIds)
         .or(`and(home_team_id.eq.${homeTeamId},away_team_id.eq.${awayTeamId}),and(home_team_id.eq.${awayTeamId},away_team_id.eq.${homeTeamId})`)
         .limit(1)
       const existingSeries = existingSeriesRows?.[0] ?? null
@@ -1413,7 +1426,7 @@ export async function closeRegularPhase(
       return {
         success: false,
         cancelled,
-        error: `Se cancelaron ${cancelled} series, pero no se pudo recalcular la tabla. Recargá la página y probá de nuevo.`,
+        error: `${cancelled === 1 ? "Se canceló 1 serie" : `Se cancelaron ${cancelled} series`}, pero no se pudo recalcular la tabla. Recalculala desde Resultados («Recalcular tabla»).`,
       }
     }
 
