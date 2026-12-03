@@ -5,6 +5,7 @@ import type {
   SemifinalSide,
 } from "./types"
 import { resolveSemifinalSide, semifinalCandidateIds, semifinalSideLabel } from "./generateProvisionalBracket"
+import { showTeamNames } from "./regularPhase"
 
 // Lógica pura para dibujar el cuadro de la fase final (página de categoría y
 // tablero de la edición): qué columnas hay, qué tarjetas van en cada una, qué
@@ -75,7 +76,15 @@ export function findPairSeries<T extends TeamPair>(series: T[], teamA: string, t
   )
 }
 
-export type PlacementMatchView<T> = { home: PlayoffSlot; away: PlayoffSlot; series?: T }
+export type PlacementMatchView<T> = {
+  home: PlayoffSlot
+  away: PlayoffSlot
+  series?: T
+  // Mientras la fase regular está en juego y el partido no tiene serie, solo la posición.
+  showNames: boolean
+  homeView: SlotView
+  awayView: SlotView
+}
 export type PlacementGroupView<T> = {
   fromPosition: number
   label: string
@@ -86,16 +95,20 @@ export type PlacementGroupView<T> = {
 }
 
 // Partidos por puesto del cuadro con la serie cargada de cada uno (si hay).
-export function placementView<T extends TeamPair>(bracket: ProvisionalBracket, placementSeries: T[]): PlacementGroupView<T>[] {
+export function placementView<T extends TeamPair>(
+  bracket: ProvisionalBracket,
+  placementSeries: T[],
+  teamsConfirmed = true,
+): PlacementGroupView<T>[] {
   return bracket.placements.map((group) => ({
     fromPosition: group.fromPosition,
     label: group.label,
     triangular: group.teams.length === 3,
-    matches: group.matches.map((m) => ({
-      home: m.home,
-      away: m.away,
-      series: findPairSeries(placementSeries, m.home.team.id, m.away.team.id),
-    })),
+    matches: group.matches.map((m) => {
+      const series = findPairSeries(placementSeries, m.home.team.id, m.away.team.id)
+      const showNames = showTeamNames(teamsConfirmed, !!series)
+      return { home: m.home, away: m.away, series, showNames, homeView: slotDisplay(m.home, showNames), awayView: slotDisplay(m.away, showNames) }
+    }),
   }))
 }
 
@@ -104,7 +117,7 @@ export function placementView<T extends TeamPair>(bracket: ProvisionalBracket, p
 // ---------------------------------------------------------------------------
 
 export type QuarterColumnItem =
-  | { kind: "bye"; slot: PlayoffSlot; note: string }
+  | { kind: "bye"; slot: PlayoffSlot; note: string; showName: boolean }
   | { kind: "quarterfinal"; qf: QuarterFinalMatchup; note: string }
 
 export type ProjectedSemifinal = {
@@ -118,7 +131,10 @@ export type ProjectedSemifinal = {
 
 // Texto de un rival en una oración ("Semifinal contra ..."): el equipo, o
 // "ganador de 4.º vs 5.º" mientras el cuarto no tenga ganador.
-function opponentText(bracket: ProvisionalBracket, side: SemifinalSide): string {
+function opponentText(bracket: ProvisionalBracket, side: SemifinalSide, teamsConfirmed: boolean): string {
+  // Un equipo que pasa directo muestra solo la posición hasta confirmar equipos;
+  // el ganador de un cuarto ya cargado sigue resolviendo su lado.
+  if (side.kind === "team") return teamsConfirmed ? side.slot.team.name : positionLabel(side.slot)
   const known = resolveSemifinalSide(bracket, side)
   if (known) return known.team.name
   if (side.kind === "quarterfinal") {
@@ -130,12 +146,19 @@ function opponentText(bracket: ProvisionalBracket, side: SemifinalSide): string 
 
 // Tarjetas de la columna de cuartos: cada cuarto y cada equipo que pasa directo
 // a semifinal, agrupados por la semifinal a la que van. Sin cuartos no hay columna.
-export function quarterColumnItems(bracket: ProvisionalBracket): QuarterColumnItem[] {
+// `semiHasSeries[i]`: la semifinal i ya tiene serie, así que sus lugares
+// directos muestran el equipo aunque la fase regular siga en juego.
+export function quarterColumnItems(
+  bracket: ProvisionalBracket,
+  teamsConfirmed = true,
+  semiHasSeries: readonly boolean[] = [],
+): QuarterColumnItem[] {
   if (bracket.quarterfinals.length === 0) return []
 
   const items: QuarterColumnItem[] = []
   const seen = new Set<string>()
-  for (const sf of bracket.semifinals) {
+  for (const [sfIndex, sf] of bracket.semifinals.entries()) {
+    const showName = showTeamNames(teamsConfirmed, semiHasSeries[sfIndex] === true)
     const sides = [sf.home, sf.away]
     sides.forEach((side, index) => {
       const other = sides[1 - index]
@@ -143,33 +166,42 @@ export function quarterColumnItems(bracket: ProvisionalBracket): QuarterColumnIt
         const key = `bye-${side.slot.team.id}`
         if (seen.has(key)) return
         seen.add(key)
-        items.push({ kind: "bye", slot: side.slot, note: `Semifinal contra ${opponentText(bracket, other)}` })
+        items.push({ kind: "bye", slot: side.slot, showName, note: `Semifinal contra ${opponentText(bracket, other, showName)}` })
         return
       }
       const qf = bracket.quarterfinals.find((m) => m.matchNumber === side.matchNumber)
       const key = `qf-${side.matchNumber}`
       if (!qf || seen.has(key)) return
       seen.add(key)
-      items.push({ kind: "quarterfinal", qf, note: `Ganador contra ${opponentText(bracket, other)}` })
+      items.push({ kind: "quarterfinal", qf, note: `Ganador contra ${opponentText(bracket, other, showName)}` })
     })
   }
   return items
 }
 
 // Semifinales proyectadas: ambos lados resueltos o su etiqueta ("Ganador 4.º vs 5.º").
-export function projectedSemifinals(bracket: ProvisionalBracket): ProjectedSemifinal[] {
+// `teamsConfirmed`: false oculta los equipos que pasan directo (solo la
+// posición). `semiHasSeries[i]`: la semifinal i ya tiene serie, así que muestra
+// los equipos. Un cuarto con ganador cargado resuelve su lado igual.
+export function projectedSemifinals(
+  bracket: ProvisionalBracket,
+  teamsConfirmed = true,
+  semiHasSeries: readonly boolean[] = [],
+): ProjectedSemifinal[] {
   // Sin cuartos no hay otra columna que muestre la posición de cada equipo.
   const withSeed = bracket.quarterfinals.length === 0
-  const describe = (side: SemifinalSide) => {
+  const describe = (side: SemifinalSide, showNames: boolean) => {
+    if (side.kind === "team" && !showNames) return { name: positionLabel(side.slot), id: undefined }
     const known = resolveSemifinalSide(bracket, side)
     return {
       name: known ? (withSeed ? slotLabel(known) : known.team.name) : semifinalSideLabel(bracket, side),
       id: known?.team.id,
     }
   }
-  return bracket.semifinals.map((sf) => {
-    const home = describe(sf.home)
-    const away = describe(sf.away)
+  return bracket.semifinals.map((sf, index) => {
+    const showNames = showTeamNames(teamsConfirmed, semiHasSeries[index] === true)
+    const home = describe(sf.home, showNames)
+    const away = describe(sf.away, showNames)
     return { key: `sf${sf.matchNumber}`, homeName: home.name, homeId: home.id, awayName: away.name, awayId: away.id, note: "Ganador a la final" }
   })
 }
@@ -185,6 +217,69 @@ export function quarterfinalDisplayOrder(bracket: ProvisionalBracket): number[] 
   return order
 }
 
-export function slotLabel(slot: PlayoffSlot): string {
-  return `${slot.seed}.º ${slot.team.name}`
+export function positionLabel(slot: PlayoffSlot): string {
+  return `${slot.seed}.º`
+}
+
+// "4.º Equipo", o solo "4.º" cuando los equipos todavía no se muestran.
+export function slotLabel(slot: PlayoffSlot, showName = true): string {
+  return showName ? `${slot.seed}.º ${slot.team.name}` : positionLabel(slot)
+}
+
+// Cómo se muestra un lugar del cuadro en las vistas públicas. Sin nombres no
+// hay `teamId` (ni medallas ni links de equipo) y `name` queda en la posición.
+export type SlotView = { label: string; name: string; seed: number; teamId?: string; showName: boolean }
+
+export function slotDisplay(slot: PlayoffSlot, showName: boolean): SlotView {
+  return {
+    label: slotLabel(slot, showName),
+    name: showName ? slot.team.name : positionLabel(slot),
+    seed: slot.seed,
+    teamId: showName ? slot.team.id : undefined,
+    showName,
+  }
+}
+
+export type MatchView = { home: SlotView; away: SlotView; showNames: boolean }
+
+// Un partido del cuadro entre dos lugares de la tabla (cuarto, final directa,
+// 3.er puesto directo, partido por puesto): nombres solo con la fase regular
+// completa o con serie cargada.
+export function matchView(match: { home: PlayoffSlot; away: PlayoffSlot }, teamsConfirmed: boolean, hasSeries: boolean): MatchView {
+  const showNames = showTeamNames(teamsConfirmed, hasSeries)
+  return { home: slotDisplay(match.home, showNames), away: slotDisplay(match.away, showNames), showNames }
+}
+
+// Final y 3.er puesto de la página de categoría. En final directa salen de la
+// tabla (enmascarados hasta confirmar equipos); si no, de las semifinales. El
+// 3.er puesto se muestra si el cuadro tiene semifinales, si hay 3.º y 4.º directo
+// de la tabla (final directa) o si el partido ya está cargado.
+export function finalPhaseViews(
+  bracket: ProvisionalBracket,
+  teamsConfirmed: boolean,
+  hasSeries: { final: boolean; thirdPlace: boolean },
+): {
+  final: { home: string; away: string; homeId?: string; awayId?: string }
+  third: { home: string; away: string; homeId?: string; awayId?: string } | null
+} {
+  const { directFinal, directThirdPlace } = bracket
+  const fv = directFinal ? matchView(directFinal, teamsConfirmed, hasSeries.final) : null
+  const tv = directThirdPlace ? matchView(directThirdPlace, teamsConfirmed, hasSeries.thirdPlace) : null
+  const showThird = !!directThirdPlace || bracket.semifinals.length > 0 || hasSeries.thirdPlace
+  return {
+    final: {
+      home: fv?.home.label ?? "Ganador semifinal 1",
+      away: fv?.away.label ?? "Ganador semifinal 2",
+      homeId: fv?.home.teamId,
+      awayId: fv?.away.teamId,
+    },
+    third: showThird
+      ? {
+          home: tv?.home.label ?? "Perdedor semifinal 1",
+          away: tv?.away.label ?? "Perdedor semifinal 2",
+          homeId: tv?.home.teamId,
+          awayId: tv?.away.teamId,
+        }
+      : null,
+  }
 }

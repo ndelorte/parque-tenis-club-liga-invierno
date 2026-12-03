@@ -7,6 +7,16 @@
 
 ## Pendientes
 
+### OQ-V3-03: Liga — ¿una serie regular `cancelled` cuenta como terminada para mostrar los equipos del cuadro de la fase final?
+
+Desde 2026-12-03 las vistas públicas del cuadro de la fase final no muestran nombres de equipos hasta que la fase regular
+está completa (`lib/playoffs/regularPhase.ts`): hay series regulares y todas están `completed` o `walkover`. Una serie
+regular `cancelled` hoy **no** cuenta como terminada, así que el cuadro seguiría mostrando solo posiciones. En cambio
+`lib/home/enJuego.ts` sí trata la serie cancelada como terminada. Falta confirmar con el club cuál criterio vale (¿una serie
+cancelada se da por jugada, se reprograma o bloquea la confirmación de equipos?). No se cambió el comportamiento.
+
+---
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin

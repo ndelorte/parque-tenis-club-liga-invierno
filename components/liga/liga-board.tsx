@@ -21,7 +21,9 @@ import type { Category, Team, StandingsRow, CourtMatch } from "@/lib/tournament/
 import type { RoundWithSeries } from "@/lib/data/series"
 import type { ProvisionalBracket, SemifinalSide } from "@/lib/playoffs/types"
 import { resolveSemifinalSide } from "@/lib/playoffs/generateProvisionalBracket"
-import { matchSemifinalSeries, placementView, quarterfinalDisplayOrder } from "@/lib/playoffs/bracketView"
+import { matchSemifinalSeries, matchView, placementView, quarterfinalDisplayOrder, slotDisplay, type SlotView } from "@/lib/playoffs/bracketView"
+import { isRegularPhaseComplete, showTeamNames } from "@/lib/playoffs/regularPhase"
+import { findSlotSchedule, resolveDisplayedSchedule, type PlayoffSlotSchedule } from "@/lib/playoffs/slotSchedule"
 import type { PlayoffSeriesSimple } from "@/lib/data/playoffs"
 import { teamHref } from "@/lib/tournament/seasonRoutes"
 import { pickBoardCategory } from "@/lib/liga/boardCategory"
@@ -48,6 +50,8 @@ type CategoryBundle = {
   teams: Team[]
   bracket: ProvisionalBracket | null
   playoffSeries: PlayoffSeriesSimple[]
+  // Horarios de cruce cargados antes de conocer los rivales (migración 022).
+  slotSchedules?: PlayoffSlotSchedule[]
 }
 
 type LigaBoardProps = {
@@ -441,7 +445,12 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
 
         {/* Playoff bracket */}
         {activeBundle.bracket && (
-          <BracketCard bracket={activeBundle.bracket} playoffSeries={activeBundle.playoffSeries} />
+          <BracketCard
+            bracket={activeBundle.bracket}
+            playoffSeries={activeBundle.playoffSeries}
+            slotSchedules={activeBundle.slotSchedules ?? []}
+            teamsConfirmed={isRegularPhaseComplete(activeBundle.rounds)}
+          />
         )}
       </div>
     </section>
@@ -461,9 +470,14 @@ const BOARD_GRID: Record<1 | 3 | 5, { grid: string; min: string }> = {
 function BracketCard({
   bracket,
   playoffSeries,
+  slotSchedules,
+  teamsConfirmed,
 }: {
   bracket: ProvisionalBracket
   playoffSeries: PlayoffSeriesSimple[]
+  slotSchedules: PlayoffSlotSchedule[]
+  // Fase regular completa: recién entonces se ven los nombres en los lugares sin serie.
+  teamsConfirmed: boolean
 }) {
   const hasQuarterfinals = bracket.quarterfinals.length > 0
   const hasSemifinals = bracket.semifinals.length > 0
@@ -492,9 +506,13 @@ function BracketCard({
   const placementSeries = playoffSeries.filter((s) => s.phase === "placement")
   const [sf1, sf2] = sfSeries
 
-  const sideInfo = (side: SemifinalSide): SlotInfo => {
+  // Lugar de la tabla (con o sin nombre según la máscara de lib/playoffs/bracketView).
+  const slotInfo = (v: SlotView): SlotInfo =>
+    v.showName ? { name: v.name, id: v.teamId, seed: v.seed, known: true } : { name: v.name, known: true }
+
+  const sideInfo = (side: SemifinalSide, hasSeries: boolean): SlotInfo => {
     if (side.kind === "team") {
-      return { name: side.slot.team.name, id: side.slot.team.id, seed: side.slot.seed, known: true }
+      return slotInfo(slotDisplay(side.slot, showTeamNames(teamsConfirmed, hasSeries)))
     }
     const known = resolveSemifinalSide(bracket, side)
     if (known) return { name: known.team.name, id: known.team.id, known: true }
@@ -515,18 +533,22 @@ function BracketCard({
   const directThird = bracket.directThirdPlace
   const showThirdPlace = direct ? !!(directThird || thirdPlaceSeries) : hasSemifinals
 
-  const finalHome: SlotInfo = direct
-    ? { name: direct.home.team.name, id: direct.home.team.id, seed: direct.home.seed, known: true }
+  // Final y 3.er puesto directos salen de la tabla: sin serie, solo la posición.
+  const directFinalView = direct ? matchView(direct, teamsConfirmed, !!finalSeries) : null
+  const directThirdView = directThird ? matchView(directThird, teamsConfirmed, !!thirdPlaceSeries) : null
+
+  const finalHome: SlotInfo = directFinalView
+    ? slotInfo(directFinalView.home)
     : { name: sf1WinnerName ?? "Ganador SF 1", id: sf1?.winner_team_id ?? undefined, known: !!sf1WinnerName }
-  const finalAway: SlotInfo = direct
-    ? { name: direct.away.team.name, id: direct.away.team.id, seed: direct.away.seed, known: true }
+  const finalAway: SlotInfo = directFinalView
+    ? slotInfo(directFinalView.away)
     : { name: sf2WinnerName ?? "Ganador SF 2", id: sf2?.winner_team_id ?? undefined, known: !!sf2WinnerName }
 
-  const thirdHome: SlotInfo = directThird
-    ? { name: directThird.home.team.name, id: directThird.home.team.id, seed: directThird.home.seed, known: true }
+  const thirdHome: SlotInfo = directThirdView
+    ? slotInfo(directThirdView.home)
     : { name: sf1LoserName ?? "Perdedor SF 1", known: !!sf1LoserName }
-  const thirdAway: SlotInfo = directThird
-    ? { name: directThird.away.team.name, id: directThird.away.team.id, seed: directThird.away.seed, known: true }
+  const thirdAway: SlotInfo = directThirdView
+    ? slotInfo(directThirdView.away)
     : { name: sf2LoserName ?? "Perdedor SF 2", known: !!sf2LoserName }
 
   const rowStart = ["", "", "row-start-2", "row-start-3"]
@@ -562,12 +584,14 @@ function BracketCard({
                     <div className={cn("col-start-1 flex min-h-[176px] flex-col justify-center gap-1.5", rowStart[index + 2])}>
                       {[sf.home, sf.away].map((side) =>
                         side.kind === "team" ? (
-                          <ByePill key={`bye-${side.slot.team.id}`} slot={side.slot} />
+                          <ByePill key={`bye-${side.slot.team.id}`} slot={side.slot} showName={showTeamNames(teamsConfirmed, !!sfSeries[index])} />
                         ) : (
                           <QFMatchup
                             key={`qf-${side.matchNumber}`}
                             qf={bracket.quarterfinals.find((q) => q.matchNumber === side.matchNumber)!}
                             number={bracket.quarterfinals.length > 2 ? cfNumber(side.matchNumber) : undefined}
+                            slot={findSlotSchedule(slotSchedules, "quarterfinal", side.matchNumber)}
+                            teamsConfirmed={teamsConfirmed}
                           />
                         ),
                       )}
@@ -578,9 +602,10 @@ function BracketCard({
                 <div className={cn("flex min-h-[176px] items-center", COL_START[sfCol], rowStart[index + 2])}>
                   <SFMatchup
                     label={`SF ${sf.matchNumber}`}
-                    home={sideInfo(sf.home)}
-                    away={sideInfo(sf.away)}
+                    home={sideInfo(sf.home, !!sfSeries[index])}
+                    away={sideInfo(sf.away, !!sfSeries[index])}
                     series={sfSeries[index]}
+                    slot={findSlotSchedule(slotSchedules, "semifinal", sf.matchNumber)}
                   />
                 </div>
               </Fragment>
@@ -592,7 +617,7 @@ function BracketCard({
               </div>
             )}
             <div className={cn("row-span-2 row-start-2 flex items-center", COL_START[finalCol])}>
-              <SFMatchup label="Final" home={finalHome} away={finalAway} series={finalSeries} />
+              <SFMatchup label="Final" home={finalHome} away={finalAway} series={finalSeries} slot={findSlotSchedule(slotSchedules, "final", 1)} />
             </div>
           </div>
 
@@ -604,15 +629,17 @@ function BracketCard({
                   <Medal aria-hidden="true" className="size-3.5 text-pending" />
                   <RoundLabel label="3.º y 4.º puesto" />
                 </div>
-                <SFMatchup label="3.º / 4.º" home={thirdHome} away={thirdAway} series={thirdPlaceSeries} />
+                <SFMatchup label="3.º / 4.º" home={thirdHome} away={thirdAway} series={thirdPlaceSeries} slot={findSlotSchedule(slotSchedules, "third_place", 1)} />
               </div>
             </div>
           )}
         </div>
       </div>
-      <PlacementList bracket={bracket} placementSeries={placementSeries} />
+      <PlacementList bracket={bracket} placementSeries={placementSeries} teamsConfirmed={teamsConfirmed} />
       <p className="mt-4 text-xs text-muted-foreground">
-        Cuadro provisorio según posiciones actuales. Se actualiza con cada resultado.
+        {teamsConfirmed
+          ? "Cuadro provisorio según posiciones actuales. Se actualiza con cada resultado."
+          : "Los equipos se confirman al terminar la fase regular."}
       </p>
     </div>
   )
@@ -623,11 +650,13 @@ function BracketCard({
 function PlacementList({
   bracket,
   placementSeries,
+  teamsConfirmed,
 }: {
   bracket: ProvisionalBracket
   placementSeries: PlayoffSeriesSimple[]
+  teamsConfirmed: boolean
 }) {
-  const groups = placementView(bracket, placementSeries)
+  const groups = placementView(bracket, placementSeries, teamsConfirmed)
   if (groups.length === 0) return null
   return (
     <div className="mt-6 border-t border-border pt-4">
@@ -642,6 +671,7 @@ function PlacementList({
             <ul className="space-y-1.5">
               {group.matches.map((m) => {
                 const done = m.series?.status === "completed" || m.series?.status === "walkover"
+                const names = m.showNames
                 const winnerName = m.series?.winner_team_id
                   ? [m.home, m.away].find((slot) => slot.team.id === m.series?.winner_team_id)?.team.name
                   : undefined
@@ -649,15 +679,15 @@ function PlacementList({
                   <li key={`${m.home.team.id}-${m.away.team.id}`} className="rounded-md border border-border bg-card px-3 py-2 text-sm">
                     <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                       <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-foreground">
-                        <SeedBadge seed={m.home.seed} small />
-                        <span className="break-words">{m.home.team.name}</span>
-                        <TeamMedals teamId={m.home.team.id} />
+                        {names ? <SeedBadge seed={m.home.seed} small /> : null}
+                        <span className="break-words">{m.homeView.name}</span>
+                        <TeamMedals teamId={m.homeView.teamId} />
                       </span>
                       <span className="text-xs text-muted-foreground">vs</span>
                       <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-foreground">
-                        <SeedBadge seed={m.away.seed} small />
-                        <span className="break-words">{m.away.team.name}</span>
-                        <TeamMedals teamId={m.away.team.id} />
+                        {names ? <SeedBadge seed={m.away.seed} small /> : null}
+                        <span className="break-words">{m.awayView.name}</span>
+                        <TeamMedals teamId={m.awayView.teamId} />
                       </span>
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -704,12 +734,16 @@ function SFMatchup({
   home,
   away,
   series,
+  slot,
 }: {
   label: string
   home: SlotInfo
   away: SlotInfo
   series?: PlayoffSeriesSimple
+  // Horario del cruce: se usa solo mientras no hay serie.
+  slot?: PlayoffSlotSchedule
 }) {
+  const when = resolveDisplayedSchedule(series, slot)
   const isCompleted = series?.status === "completed" || series?.status === "walkover"
   const isScheduled = series?.status === "scheduled" || series?.status === "rescheduled"
 
@@ -740,10 +774,10 @@ function SFMatchup({
 
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock aria-hidden="true" className="size-3.5 shrink-0" />
-        {series?.scheduled_date ? (
+        {when.date ? (
           <span className="tabular-nums">
-            {series.scheduled_date.split("-").reverse().join("/")}
-            {series.scheduled_time ? ` · ${series.scheduled_time.slice(0, 5)} hs` : ""}
+            {when.date.split("-").reverse().join("/")}
+            {when.time ? ` · ${when.time.slice(0, 5)} hs` : ""}
           </span>
         ) : (
           <span className="italic">Fecha a confirmar</span>
@@ -766,14 +800,15 @@ function SFSlot({ slot }: { slot: SlotInfo }) {
   )
 }
 
-function ByePill({ slot }: { slot: ProvisionalBracket["byes"][0] }) {
+function ByePill({ slot, showName }: { slot: ProvisionalBracket["byes"][0]; showName: boolean }) {
+  const view = slotDisplay(slot, showName)
   return (
     <div className="flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-3 py-2.5">
-      <SeedBadge seed={slot.seed} small />
+      {view.showName && <SeedBadge seed={view.seed} small />}
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-        {slot.team.name}
+        {view.name}
       </span>
-      <TeamMedals teamId={slot.team.id} />
+      <TeamMedals teamId={view.teamId} />
       <Badge className="shrink-0 bg-primary/10 text-xs text-primary hover:bg-primary/10">
         BYE → SF
       </Badge>
@@ -781,16 +816,32 @@ function ByePill({ slot }: { slot: ProvisionalBracket["byes"][0] }) {
   )
 }
 
-function QFMatchup({ qf, number }: { qf: ProvisionalBracket["quarterfinals"][0]; number?: number }) {
+function QFMatchup({
+  qf,
+  number,
+  slot,
+  teamsConfirmed,
+}: {
+  qf: ProvisionalBracket["quarterfinals"][0]
+  number?: number
+  slot?: PlayoffSlotSchedule
+  teamsConfirmed: boolean
+}) {
   const isCompleted = qf.status === "completed" || qf.status === "walkover"
   const isScheduled = qf.status === "scheduled"
+  const view = matchView(qf, teamsConfirmed, !!qf.seriesId)
+  // Sin serie manda el horario del cruce; con serie, el de la serie.
+  const when = resolveDisplayedSchedule(qf.seriesId ? { scheduled_date: qf.scheduledDate, scheduled_time: qf.scheduledTime } : undefined, slot)
+  const whenText = when.date
+    ? `${when.date.split("-").slice(1).reverse().join("/")}${when.time ? ` · ${when.time.slice(0, 5)} hs` : ""}`
+    : null
 
   return (
     <div className="flex items-stretch">
       {/* Team pills */}
       <div className="flex flex-1 flex-col gap-1.5">
-        <BracketTeamPill slot={qf.home} winnerId={qf.winnerTeamId} done={isCompleted} />
-        <BracketTeamPill slot={qf.away} winnerId={qf.winnerTeamId} done={isCompleted} />
+        <BracketTeamPill view={view.home} winnerId={qf.winnerTeamId} done={isCompleted} />
+        <BracketTeamPill view={view.away} winnerId={qf.winnerTeamId} done={isCompleted} />
       </div>
 
       {/* Bracket "]" connector */}
@@ -813,12 +864,10 @@ function QFMatchup({ qf, number }: { qf: ProvisionalBracket["quarterfinals"][0];
             <span className="inline-flex items-center gap-1 text-xs text-pending">
               <AlertCircle aria-hidden="true" className="size-3" /> Programado
             </span>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {qf.scheduledDate
-                ? `${qf.scheduledDate.split("-").slice(1).reverse().join("/")}${qf.scheduledTime ? ` · ${qf.scheduledTime.slice(0, 5)} hs` : ""}`
-                : "Fecha a confirmar"}
-            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">{whenText ?? "Fecha a confirmar"}</span>
           </>
+        ) : whenText ? (
+          <span className="text-xs tabular-nums text-muted-foreground">{whenText}</span>
         ) : (
           <span className="text-xs italic text-muted-foreground">Por definir</span>
         )}
@@ -827,16 +876,8 @@ function QFMatchup({ qf, number }: { qf: ProvisionalBracket["quarterfinals"][0];
   )
 }
 
-function BracketTeamPill({
-  slot,
-  winnerId,
-  done,
-}: {
-  slot: ProvisionalBracket["quarterfinals"][0]["home"]
-  winnerId?: string
-  done: boolean
-}) {
-  const isWinner = winnerId === slot.team.id
+function BracketTeamPill({ view, winnerId, done }: { view: SlotView; winnerId?: string; done: boolean }) {
+  const isWinner = view.showName && winnerId === view.teamId
   return (
     <div
       className={cn(
@@ -848,17 +889,17 @@ function BracketTeamPill({
           : "border-border bg-card",
       )}
     >
-      <SeedBadge seed={slot.seed} small />
+      {view.showName && <SeedBadge seed={view.seed} small />}
       <span
         className={cn(
           "flex-1 truncate text-sm",
           isWinner ? "font-bold text-primary" : "font-medium text-foreground",
         )}
       >
-        {slot.team.name}
+        {view.name}
         {isWinner && <span className="sr-only">, ganó</span>}
       </span>
-      <TeamMedals teamId={slot.team.id} />
+      <TeamMedals teamId={view.teamId} />
       {isWinner && <Trophy aria-hidden="true" className="size-3.5 shrink-0 text-primary" />}
     </div>
   )

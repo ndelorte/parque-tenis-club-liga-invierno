@@ -478,6 +478,8 @@ Bye para 1°
 Bye para 2°
 ```
 
+Actualización (2026-12-03): el panel de playoffs permite publicar el día y la hora de cada cruce (cuartos, semifinales, final y 3.er puesto) antes de saber los rivales (tabla `playoff_slot_schedules`, migración 022). En las vistas públicas, el cuadro no muestra nombres de equipos hasta que termina la fase regular de la categoría (o el cruce tiene serie cargada): hasta entonces solo posiciones. Ver `reglas-liga-invierno.md` y `modelo-datos.md`.
+
 Primera versión:
 
 ```txt

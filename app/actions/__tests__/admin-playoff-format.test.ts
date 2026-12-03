@@ -19,6 +19,7 @@ function builder(table: string) {
   const q: any = {
     select: () => q,
     update: (payload: unknown) => ((op = "update"), writes.push({ table, op, payload, filters }), q),
+    delete: () => ((op = "delete"), writes.push({ table, op, payload: undefined, filters }), q),
     insert: (payload: unknown) => ((op = "insert"), writes.push({ table, op, payload, filters }), q),
     eq: (col: string, val: unknown) => (filters.push([col, val]), q),
     in: () => q,
@@ -67,9 +68,11 @@ describe("setCategoryPlayoffFormat", () => {
   })
 
   it("guarda formato y modo; null = automático", async () => {
+    results["categories.select"] = { data: { playoff_format: null } }
     results["categories.update"] = { data: [{ id: CAT }] }
     const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: null, placementMode: "triangular" })
-    expect(r).toEqual({ success: true })
+    expect(r).toMatchObject({ success: true, clearedSlotSchedules: 0 })
+    expect(writes.some((w) => w.table === "playoff_slot_schedules")).toBe(false)
     expect(writes[0]).toMatchObject({
       table: "categories",
       op: "update",
@@ -84,6 +87,59 @@ describe("setCategoryPlayoffFormat", () => {
       const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "final", placementMode: "pairs" })
       expect(r).toEqual({ success: false, error: "Falta correr la migración 021 en Supabase antes de elegir el formato." })
     }
+  })
+
+  it("si el formato cambia, borra los horarios de cruce de la categoría y dice cuántos", async () => {
+    results["categories.select"] = { data: { playoff_format: "semifinal" } }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    results["playoff_slot_schedules.delete"] = { data: [{ id: "a" }, { id: "b" }, { id: "c" }] }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "quarterfinal_8", placementMode: "pairs" })
+    expect(r).toMatchObject({ success: true, clearedSlotSchedules: 3 })
+    expect(writes.find((w) => w.table === "playoff_slot_schedules")).toMatchObject({ op: "delete", filters: [["category_id", CAT]] })
+  })
+
+  it("pasar de automático (null) a un formato también cuenta como cambio", async () => {
+    results["categories.select"] = { data: { playoff_format: null } }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    results["playoff_slot_schedules.delete"] = { data: [{ id: "a" }] }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "final", placementMode: "pairs" })
+    expect(r).toMatchObject({ success: true, clearedSlotSchedules: 1 })
+  })
+
+  it("pasar a automático (null) también borra los horarios", async () => {
+    results["categories.select"] = { data: { playoff_format: "semifinal" } }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    results["playoff_slot_schedules.delete"] = { data: [{ id: "a" }, { id: "b" }] }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: null, placementMode: "pairs" })
+    expect(r).toMatchObject({ success: true, clearedSlotSchedules: 2 })
+    expect(writes.find((w) => w.table === "playoff_slot_schedules")).toMatchObject({ op: "delete" })
+  })
+
+  it("cambiar solo el modo de partidos por puesto no borra horarios", async () => {
+    results["categories.select"] = { data: { playoff_format: "final" } }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "final", placementMode: "triangular" })
+    expect(r).toMatchObject({ success: true, clearedSlotSchedules: 0 })
+    expect(writes.some((w) => w.table === "playoff_slot_schedules")).toBe(false)
+  })
+
+  it("sin la migración 022 el cambio de formato igual se guarda", async () => {
+    results["categories.select"] = { data: { playoff_format: "final" } }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    results["playoff_slot_schedules.delete"] = { error: { code: "42P01", message: "no existe" } }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "semifinal", placementMode: "pairs" })
+    expect(r).toMatchObject({ success: true, clearedSlotSchedules: 0 })
+    expect(r.warning).toBeUndefined()
+  })
+
+  it("si falla el borrado por otra causa, guarda el formato y avisa", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    results["categories.select"] = { data: { playoff_format: "final" } }
+    results["categories.update"] = { data: [{ id: CAT }] }
+    results["playoff_slot_schedules.delete"] = { error: { code: "XX000", message: "boom" } }
+    const r = await setCategoryPlayoffFormat({ categoryId: CAT, format: "semifinal", placementMode: "pairs" })
+    expect(r.success).toBe(true)
+    expect(r.warning).toMatch(/horarios de cruce/)
   })
 
   it("avisa si la categoría no existe", async () => {

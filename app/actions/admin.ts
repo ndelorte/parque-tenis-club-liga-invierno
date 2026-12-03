@@ -39,6 +39,8 @@ import {
 import { parsePlacementMode, parsePlayoffFormat, placementLabel } from "@/lib/playoffs/generateProvisionalBracket"
 import { PLACEMENT_MODES, PLAYOFF_FORMATS, type PlacementMode, type PlayoffFormat } from "@/lib/playoffs/types"
 import { isCheckViolation, isMissingColumnError, MIGRATION_021_MESSAGE } from "@/lib/playoffs/migration021"
+import { isMissingTableError, MIGRATION_022_MESSAGE } from "@/lib/playoffs/migration022"
+import { SLOT_PHASES, slotScheduleInputSchema, type PlayoffSlotSchedule, type SlotPhase } from "@/lib/playoffs/slotSchedule"
 
 // ——— Public types ———
 
@@ -1161,12 +1163,14 @@ const playoffFormatSchema = z.object({
 })
 
 // Formato de la fase final de una categoría (null = automático). No toca los
-// cruces ya cargados.
+// cruces ya cargados (series). Si el formato cambia de verdad, borra los
+// horarios de cruce de la categoría (playoff_slot_schedules): su `match_number`
+// significa otro cruce en cada formato. Cambiar solo `placement_mode` no cuenta.
 export async function setCategoryPlayoffFormat(params: {
   categoryId: string
   format: PlayoffFormat | null
   placementMode: PlacementMode
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{ success: boolean; error?: string; clearedSlotSchedules?: number; warning?: string }> {
   const authClient = await createClient()
   const {
     data: { user },
@@ -1181,6 +1185,14 @@ export async function setCategoryPlayoffFormat(params: {
 
   try {
     const supabase = createAdminClient()
+    const { data: before, error: readError } = await supabase
+      .from("categories")
+      .select("playoff_format")
+      .eq("id", categoryId)
+      .maybeSingle()
+    if (isMissingColumnError(readError)) return { success: false, error: MIGRATION_021_MESSAGE }
+    if (readError) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+
     const { data, error } = await supabase
       .from("categories")
       .update({ playoff_format: format, placement_mode: placementMode })
@@ -1191,12 +1203,114 @@ export async function setCategoryPlayoffFormat(params: {
     if (error) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
     if (!data || data.length === 0) return { success: false, error: "No se encontró la categoría." }
 
+    let clearedSlotSchedules = 0
+    let warning: string | undefined
+    if (before && (before.playoff_format ?? null) !== format) {
+      const { data: cleared, error: clearError } = await supabase
+        .from("playoff_slot_schedules")
+        .delete()
+        .eq("category_id", categoryId)
+        .select("id")
+      if (clearError && !isMissingTableError(clearError)) {
+        console.error("No se pudieron borrar los horarios de cruce al cambiar el formato", clearError)
+        warning = "El formato se guardó, pero no se pudieron borrar los horarios de cruce cargados: revisalos."
+      } else {
+        clearedSlotSchedules = cleared?.length ?? 0
+      }
+    }
+
+    revalidatePath("/panel-liga")
+    revalidatePath("/ligas-invierno-verano", "layout")
+    return { success: true, clearedSlotSchedules, warning }
+  } catch (e) {
+    console.error("No se pudo guardar el formato de la fase final", e)
+    return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+  }
+}
+
+// Horarios de cruce (migración 022) para el panel. Sin la tabla devuelve [].
+export async function getPlayoffSlotSchedulesForAdmin(categoryId: string): Promise<PlayoffSlotSchedule[]> {
+  const authClient = await createClient()
+  const {
+    data: { user },
+  } = await authClient.auth.getUser()
+  if (!isAdminUser(user)) return []
+
+  const { data, error } = await createAdminClient()
+    .from("playoff_slot_schedules")
+    .select("phase, match_number, scheduled_date, scheduled_time")
+    .eq("category_id", categoryId)
+  if (error || !data) return []
+  return data.flatMap((row) => {
+    const phase = SLOT_PHASES.find((p): p is SlotPhase => p === row.phase)
+    if (!phase) return []
+    return [{
+      phase,
+      matchNumber: row.match_number,
+      scheduledDate: row.scheduled_date,
+      scheduledTime: row.scheduled_time ? row.scheduled_time.slice(0, 5) : null,
+    }]
+  })
+}
+
+// Día y hora de un cruce de la fase final antes de conocer los rivales
+// (playoff_slot_schedules, migración 022). Fecha y hora null borran el horario.
+export async function setPlayoffSlotSchedule(params: {
+  categoryId: string
+  phase: SlotPhase
+  matchNumber: number
+  scheduledDate: string | null
+  scheduledTime: string | null
+}): Promise<{ success: boolean; error?: string }> {
+  const authClient = await createClient()
+  const {
+    data: { user },
+  } = await authClient.auth.getUser()
+  if (!isAdminUser(user)) {
+    return { success: false, error: "No autorizado" }
+  }
+
+  const parsed = slotScheduleInputSchema.safeParse(params)
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? "Los datos del horario no son válidos." }
+  }
+  const { categoryId, phase, matchNumber, scheduledDate, scheduledTime } = parsed.data
+  const SAVE_ERROR = "No se pudo guardar el horario del cruce. Probá de nuevo."
+
+  try {
+    const supabase = createAdminClient()
+    const { error } =
+      scheduledDate === null && scheduledTime === null
+        ? await supabase
+            .from("playoff_slot_schedules")
+            .delete()
+            .eq("category_id", categoryId)
+            .eq("phase", phase)
+            .eq("match_number", matchNumber)
+        : await supabase.from("playoff_slot_schedules").upsert(
+            {
+              category_id: categoryId,
+              phase,
+              match_number: matchNumber,
+              scheduled_date: scheduledDate,
+              scheduled_time: scheduledTime,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "category_id,phase,match_number" },
+          )
+
+    if (isMissingTableError(error)) return { success: false, error: MIGRATION_022_MESSAGE }
+    if (error) {
+      console.error("No se pudo guardar el horario del cruce", error)
+      return { success: false, error: SAVE_ERROR }
+    }
+
     revalidatePath("/panel-liga")
     revalidatePath("/ligas-invierno-verano", "layout")
     return { success: true }
   } catch (e) {
-    console.error("No se pudo guardar el formato de la fase final", e)
-    return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+    console.error("No se pudo guardar el horario del cruce", e)
+    return { success: false, error: SAVE_ERROR }
   }
 }
 

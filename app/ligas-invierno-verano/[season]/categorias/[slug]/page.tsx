@@ -6,7 +6,8 @@ import { getTeamsByCategory } from "@/lib/data/teams"
 import { getStandingsSnapshot } from "@/lib/data/standings"
 import { getRoundsWithSeries } from "@/lib/data/series"
 import { isCategoryPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
-import { getPlayoffSeries, getPodiumForCategory } from "@/lib/data/playoffs"
+import { getPlayoffSeries, getPlayoffSlotSchedules, getPodiumForCategory } from "@/lib/data/playoffs"
+import { isRegularPhaseComplete } from "@/lib/playoffs/regularPhase"
 import { getMedalsForTeams } from "@/lib/data/team-medals"
 import { TeamMedalsProvider } from "@/components/liga/medals/medal-badges"
 import { SectionHero } from "@/components/liga/SectionHero"
@@ -122,12 +123,13 @@ export default async function CategoriaPage({ params }: Props) {
     )
   }
 
-  const [categories, teams, standings, rounds, playoffSeries] = await Promise.all([
+  const [categories, teams, standings, rounds, playoffSeries, slotSchedules] = await Promise.all([
     getCategoriesForTournament(tournament.id),
     getTeamsByCategory(category.id),
     getStandingsSnapshot(category.id),
     getRoundsWithSeries(category.id),
     getPlayoffSeries(category.id),
+    getPlayoffSlotSchedules(category.id),
   ])
 
   // Edición en curso: los equipos se ven recién con la inscripción cerrada y cuadros sorteados.
@@ -251,6 +253,9 @@ export default async function CategoriaPage({ params }: Props) {
             final={finalMatch}
             thirdPlace={thirdPlace}
             placementSeries={playoffSeries.filter((s) => s.phase === "placement")}
+            slotSchedules={slotSchedules}
+            semifinalSeries={playoffSeries.filter((s) => s.phase === "semifinal")}
+            teamsConfirmed={isRegularPhaseComplete(rounds)}
           />
           </section>
         )}

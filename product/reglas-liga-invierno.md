@@ -314,12 +314,17 @@ Cada categoría puede elegir el formato en el panel (`/panel-liga?seccion=playof
 - Los playoffs usan las mismas tablas `rounds` (phase ≠ "regular"), `series` y `court_matches`.
 - El bracket provisorio se calcula desde los standings actuales de la fase regular.
 - La visualización pública es siempre "provisoria" hasta que la fase regular esté completa.
+- **Los equipos no se muestran hasta terminar la fase regular.** Decisión del club, 2026-12-03. En las vistas públicas, un lugar del cuadro muestra el nombre del equipo solo si (a) la fase regular de la categoría está completa (hay series regulares y todas están jugadas o con WO) o (b) ese cruce ya tiene una serie cargada. Si no, se muestra solo la posición (`4.º vs 5.º`, `1.º`, `Ganador 4.º vs 5.º`, `Ganador semifinal 1`). El panel admin sigue mostrando los equipos proyectados, porque los necesita para cargar series.
+- El organizador puede cargar el **día y la hora de un cruce antes de saber los rivales** (cuartos, semifinales, final y 3.er puesto; no los partidos por puesto). Cuando el cruce tiene serie cargada, manda la fecha de la serie.
 
 ### Vista pública
 
 - Se muestra en cada página de categoría, debajo de la tabla de posiciones.
-- Título: **"Fase Final"**, subtítulo: *"Con las posiciones actuales provisorias"*.
-- Si hay fecha cargada por admin → se muestra.
+- Título: **"Fase Final"**. Subtítulo: con la fase regular en juego, *"Los equipos se confirman al terminar la fase regular"*; con la fase regular completa, *"Con las posiciones actuales provisorias"*. En ediciones finalizadas no cambia: cuadro final con los equipos.
+- Con la fase regular en juego solo se ven posiciones, sin nombres de equipo, medallas ni links de equipo, salvo en los cruces que ya tienen serie.
+- Los lugares sin definir se nombran distinto según la vista: la página de categoría dice "Ganador semifinal 1" / "Perdedor semifinal 1"; el tablero de la edición, por espacio, "Ganador SF 1" / "Perdedor SF 1" (y "Ganador CF n" para los cuartos).
+- La página de categoría muestra el partido por el 3.º y 4.º puesto cuando el cuadro tiene semifinales, cuando hay 3.º y 4.º directo de la tabla (final directa) o cuando el partido ya está cargado, con su horario de cruce si lo hay.
+- Si hay fecha cargada por admin (en la serie o, si todavía no hay serie, en el horario del cruce) → se muestra.
 - Si no hay fecha → se muestra *"Fecha a confirmar"*.
 
 ### Administración
@@ -332,3 +337,4 @@ Cada categoría puede elegir el formato en el panel (`/panel-liga?seccion=playof
   - Cargar resultado con detalle de 3 canchas (igual que fase regular).
 - Semifinal y final se crean cuando se conozcan los ganadores de cuartos.
 - El partido por el 3.º y 4.º puesto se crea cuando se conozcan los perdedores de semifinal.
+- Cada tarjeta de cuartos, semifinal, final y 3.er puesto sin serie tiene un control "Día y hora del cruce (rivales a confirmar)" para publicar el horario antes de conocer los equipos (migración 022, se corre a mano). Al crear la serie del cruce se precargan la fecha y la hora.

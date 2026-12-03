@@ -8,6 +8,10 @@ import {
   projectedSemifinals,
   quarterColumnItems,
   quarterfinalDisplayOrder,
+  slotDisplay,
+  slotLabel,
+  matchView,
+  finalPhaseViews,
 } from "../bracketView"
 import type { StandingsRow } from "@/lib/tournament/types"
 
@@ -147,5 +151,127 @@ describe("partidos por puesto", () => {
   })
   it("histórico no tiene partidos por puesto", () => {
     expect(placementView(generateBracket(standings(8)), [])).toEqual([])
+  })
+})
+
+describe("máscara de nombres (fase regular sin terminar)", () => {
+  it("cuartos de 6: los que pasan directo muestran solo la posición", () => {
+    const items = quarterColumnItems(generateBracket(standings(6)), false)
+    expect(items.map((i) => i.note)).toEqual([
+      "Semifinal contra ganador de 4.º vs 5.º",
+      "Ganador contra 1.º",
+      "Ganador contra 2.º",
+      "Semifinal contra ganador de 3.º vs 6.º",
+    ])
+  })
+  it("cuartos de 5: la nota del bye no nombra equipos", () => {
+    const items = quarterColumnItems(generateBracket(standings(5)), false)
+    expect(items.map((i) => i.note)).toEqual([
+      "Semifinal contra ganador de 4.º vs 5.º",
+      "Ganador contra 1.º",
+      "Semifinal contra 3.º",
+      "Semifinal contra 2.º",
+    ])
+  })
+  it("semifinales proyectadas: 1.º vs Ganador 4.º vs 5.º, sin ids", () => {
+    const sf = projectedSemifinals(generateBracket(standings(6)), false)
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º", "Ganador 4.º vs 5.º"], ["Ganador 3.º vs 6.º", "2.º"]])
+    expect(sf.every((c) => c.homeId === undefined && c.awayId === undefined)).toBe(true)
+  })
+  it("semifinales directas sin nombres: solo posiciones", () => {
+    const sf = projectedSemifinals(generateBracketForFormat(standings(8), "semifinal"), false)
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º", "4.º"], ["2.º", "3.º"]])
+  })
+  it("un cuarto con ganador cargado sigue resolviendo su lado, el bye queda enmascarado", () => {
+    const b = generateBracketForFormat(standings(8), "quarterfinal_8")
+    const played = { ...b, quarterfinals: b.quarterfinals.map((q) => (q.matchNumber === 1 ? { ...q, winnerTeamId: "t8" } : q)) }
+    expect(projectedSemifinals(played, false)[0]).toMatchObject({ homeName: "Equipo 8", homeId: "t8", awayName: "Ganador 4.º vs 5.º" })
+  })
+  it("una semifinal con serie cargada muestra los equipos aunque la regular no terminó", () => {
+    const sf = projectedSemifinals(generateBracketForFormat(standings(8), "semifinal"), false, [true, false])
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º Equipo 1", "4.º Equipo 4"], ["2.º", "3.º"]])
+    expect(sf[0].homeId).toBe("t1")
+  })
+  it("slotLabel y slotDisplay", () => {
+    const slot = generateBracket(standings(6)).byes[0]
+    expect(slotLabel(slot)).toBe("1.º Equipo 1")
+    expect(slotLabel(slot, false)).toBe("1.º")
+    expect(slotDisplay(slot, false)).toMatchObject({ label: "1.º", name: "1.º", teamId: undefined, showName: false })
+    expect(slotDisplay(slot, true)).toMatchObject({ label: "1.º Equipo 1", name: "Equipo 1", teamId: "t1", showName: true })
+  })
+})
+
+const hasNoTeam = (v: { label: string; name: string; teamId?: string }) => {
+  expect(v.teamId).toBeUndefined()
+  expect(v.label).not.toMatch(/Equipo/)
+  expect(v.name).not.toMatch(/Equipo/)
+}
+
+describe("máscara con la fase regular en juego: ni nombre ni teamId", () => {
+  const final8 = generateBracketForFormat(standings(8), "final")
+
+  it("final directa y 3.er puesto directo", () => {
+    const fv = matchView(final8.directFinal!, false, false)
+    const tv = matchView(final8.directThirdPlace!, false, false)
+    for (const v of [fv.home, fv.away, tv.home, tv.away]) hasNoTeam(v)
+    expect([fv.home.label, fv.away.label, tv.home.label, tv.away.label]).toEqual(["1.º", "2.º", "3.º", "4.º"])
+  })
+  it("con serie cargada salen nombre y teamId", () => {
+    const fv = matchView(final8.directFinal!, false, true)
+    expect(fv.home).toMatchObject({ label: "1.º Equipo 1", teamId: "t1" })
+    expect(matchView(final8.directFinal!, true, false).away.teamId).toBe("t2")
+  })
+  it("partidos por puesto", () => {
+    const groups = placementView(final8, [], false)
+    expect(groups.length).toBeGreaterThan(0)
+    for (const g of groups) for (const m of g.matches) { hasNoTeam(m.homeView); hasNoTeam(m.awayView); expect(m.showNames).toBe(false) }
+    expect(groups[0].matches[0].homeView.label).toBe("5.º")
+    const first = groups[0].matches[0]
+    const withSeries = placementView(final8, [s(first.home.team.id, first.away.team.id)], false)
+    expect(withSeries[0].matches[0].homeView.teamId).toBe(first.home.team.id)
+    expect(withSeries[1].matches[0].homeView.teamId).toBeUndefined()
+    expect(placementView(final8, [], true)[0].matches[0].homeView.teamId).toBe(first.home.team.id)
+  })
+  it("byes y cuartos", () => {
+    const b = generateBracket(standings(6))
+    const items = quarterColumnItems(b, false)
+    for (const i of items) {
+      if (i.kind === "bye") { expect(i.showName).toBe(false); hasNoTeam(slotDisplay(i.slot, i.showName)) }
+      else { const mv = matchView(i.qf, false, false); hasNoTeam(mv.home); hasNoTeam(mv.away); expect(i.note).not.toMatch(/Equipo/) }
+    }
+  })
+  it("un bye muestra el nombre si su semifinal ya tiene serie, y la nota coincide", () => {
+    const b = generateBracket(standings(6))
+    const items = quarterColumnItems(b, false, [true, false])
+    const bye1 = items.find((i) => i.kind === "bye" && i.slot.seed === 1)!
+    const bye2 = items.find((i) => i.kind === "bye" && i.slot.seed === 2)!
+    expect(bye1).toMatchObject({ showName: true })
+    expect(bye2).toMatchObject({ showName: false })
+    expect(items.find((i) => i.kind === "quarterfinal" && i.note === "Ganador contra Equipo 1")).toBeDefined()
+  })
+  it("un cuarto con serie muestra los equipos", () => {
+    const b = generateBracket(standings(6))
+    expect(matchView(b.quarterfinals[0], false, true).home.teamId).toBeDefined()
+  })
+})
+
+describe("final y 3.er puesto de la página de categoría", () => {
+  it("con semifinales el 3.er puesto se muestra siempre, aun sin serie", () => {
+    const v = finalPhaseViews(generateBracketForFormat(standings(8), "semifinal"), false, { final: false, thirdPlace: false })
+    expect(v.third).toMatchObject({ home: "Perdedor semifinal 1", away: "Perdedor semifinal 2" })
+    expect(v.final).toMatchObject({ home: "Ganador semifinal 1", away: "Ganador semifinal 2" })
+    expect(finalPhaseViews(generateBracket(standings(6)), true, { final: false, thirdPlace: false }).third).not.toBeNull()
+  })
+  it("final directa: posiciones sin teamId hasta confirmar equipos; con la regular completa, nombres", () => {
+    const b = generateBracketForFormat(standings(8), "final")
+    const masked = finalPhaseViews(b, false, { final: false, thirdPlace: false })
+    expect(masked.final).toEqual({ home: "1.º", away: "2.º", homeId: undefined, awayId: undefined })
+    expect(masked.third).toMatchObject({ home: "3.º", away: "4.º", homeId: undefined })
+    const open = finalPhaseViews(b, true, { final: false, thirdPlace: false })
+    expect(open.final).toMatchObject({ home: "1.º Equipo 1", homeId: "t1" })
+  })
+  it("final directa de 2 equipos sin 3.er puesto no lo dibuja", () => {
+    const b = generateBracketForFormat(standings(3), "final")
+    if (!b.directThirdPlace) expect(finalPhaseViews(b, false, { final: false, thirdPlace: false }).third).toBeNull()
   })
 })

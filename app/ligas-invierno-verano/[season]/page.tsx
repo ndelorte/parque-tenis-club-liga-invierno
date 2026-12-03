@@ -19,7 +19,7 @@ import { getCategoriesForTournament } from "@/lib/data/categories"
 import { getTeamsByCategory } from "@/lib/data/teams"
 import { getStandingsSnapshot } from "@/lib/data/standings"
 import { getRoundsWithSeries } from "@/lib/data/series"
-import { getPlayoffSeries, getPodiumForCategory } from "@/lib/data/playoffs"
+import { getPlayoffSeries, getPlayoffSlotSchedules, getPodiumForCategory } from "@/lib/data/playoffs"
 import { getSeasonTheme } from "@/components/liga/season-theme"
 import { buildBracketOrNull } from "@/lib/playoffs/generateProvisionalBracket"
 import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
@@ -124,11 +124,12 @@ export default async function SeasonPage({ params }: Props) {
   const [bundles, sponsors] = await Promise.all([
     Promise.all(
       categories.map(async (category) => {
-        const [standings, rounds, teams, playoffSeries] = await Promise.all([
+        const [standings, rounds, teams, playoffSeries, slotSchedules] = await Promise.all([
           getStandingsSnapshot(category.id),
           getRoundsWithSeries(category.id),
           getTeamsByCategory(category.id),
           getPlayoffSeries(category.id),
+          getPlayoffSlotSchedules(category.id),
         ])
 
         const effectiveStandings: StandingsRow[] =
@@ -160,6 +161,7 @@ export default async function SeasonPage({ params }: Props) {
           teams,
           bracket: buildBracketOrNull(effectiveStandings, playoffSeries, { format: category.playoff_format, placementMode: category.placement_mode }),
           playoffSeries,
+          slotSchedules,
         }
       }),
     ),
@@ -203,7 +205,7 @@ export default async function SeasonPage({ params }: Props) {
 
   // Una categoría sin series todavía no muestra sus equipos.
   const visibleBundles = bundles.map((b) =>
-    isCategoryPublic(tournament, roundsHaveSeries(b.rounds)) ? b : { ...b, standings: [], teams: [], bracket: null, playoffSeries: [] },
+    isCategoryPublic(tournament, roundsHaveSeries(b.rounds)) ? b : { ...b, standings: [], teams: [], bracket: null, playoffSeries: [], slotSchedules: [] },
   )
 
   // Categorías todavía sin fixture dentro de una edición ya en juego: sus
