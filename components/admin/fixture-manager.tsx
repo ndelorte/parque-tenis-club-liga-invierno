@@ -237,7 +237,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
 
       {showGenerator && generator && (
         <FixtureGenerator
-          key={`${categoryId}:${generator.teams.map((t) => t.id).join(",")}`}
+          key={`generator-${categoryId}:${generator.teams.map((t) => t.id).join(",")}`}
           categoryId={categoryId}
           state={generator}
           onDone={afterFixtureChange}
@@ -355,7 +355,7 @@ export function FixtureManager({ categories }: { categories: CategoryForAdmin[] 
       )}
 
       {ready && generator?.hasRegularFixture && (
-        <FixtureReset key={categoryId} categoryId={categoryId} state={generator} onDone={afterFixtureChange} />
+        <FixtureReset key={`reset-${categoryId}`} categoryId={categoryId} state={generator} onDone={afterFixtureChange} />
       )}
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

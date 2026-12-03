@@ -351,7 +351,10 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
 
       {categoryId && (
         <PlayoffFormatCard
-          key={categoryId}
+          // Las claves de los hermanos tienen que ser distintas: con la misma
+          // (antes las dos eran categoryId) React duplicaba la tarjeta al
+          // cambiar de categoría.
+          key={`format-${categoryId}`}
           categoryId={categoryId}
           savedFormat={savedFormat}
           savedMode={savedMode}
@@ -381,7 +384,7 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
         </Card>
       ) : built ? (
         <BracketSection
-          key={categoryId}
+          key={`bracket-${categoryId}`}
           bracket={built.bracket}
           categoryId={categoryId}
           playoffSeries={playoffSeries}
