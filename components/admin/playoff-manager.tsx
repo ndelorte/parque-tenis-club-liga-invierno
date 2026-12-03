@@ -135,6 +135,7 @@ type ActionResult = { success: boolean; error?: string }
 const UNAUTHORIZED = "No autorizado"
 const UNEXPECTED_SAVE_ERROR = "No se pudo guardar el resultado. Revisá la conexión y probá de nuevo."
 type FormatSaveResult = Awaited<ReturnType<typeof setCategoryPlayoffFormat>>
+const UNEXPECTED_SLOTS_READ_ERROR = "El formato se guardó, pero no se pudieron releer los horarios de cruce. Recargá la página para verlos."
 const UNEXPECTED_SLOT_ERROR = "No se pudo guardar el horario del cruce. Revisá la conexión y probá de nuevo."
 const UNEXPECTED_SCHEDULE_ERROR = "No se pudo guardar la fecha. Revisá la conexión y probá de nuevo."
 
@@ -209,6 +210,11 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   const [slotSchedules, setSlotSchedules] = useState<PlayoffSlotSchedule[]>([])
   const [standingRows, setStandingRows] = useState<StandingsRow[] | null>(null)
   const [loadedCategoryId, setLoadedCategoryId] = useState<string | null>(null)
+  // La carga terminó (bien o mal): habilita guardar el formato aunque falle una lectura.
+  const [settledCategoryId, setSettledCategoryId] = useState<string | null>(null)
+  const [slotsError, setSlotsError] = useState<string | null>(null)
+  // Categoría que se está viendo ahora: las respuestas tardías de otra se descartan.
+  const currentCategoryRef = useRef(initialCategories[0]?.id ?? "")
   const [isPending, startTransition] = useTransition()
   // Vive acá (no en BracketSection) porque guardar recarga los datos y
   // desmonta la sección: así el aviso de guardado sobrevive al refresh.
@@ -239,13 +245,23 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   }
 
   function handleFormatSaved(format: PlayoffFormat | null, placementMode: PlacementMode, result: FormatSaveResult) {
+    const savedCategoryId = categoryId
     setCategories((prev) =>
-      prev.map((c) => (c.id === categoryId ? { ...c, playoffFormat: format, placementMode } : c)),
+      prev.map((c) => (c.id === savedCategoryId ? { ...c, playoffFormat: format, placementMode } : c)),
     )
-    if (format !== savedFormat) {
+    // Si el admin ya cambió de categoría, los horarios que se ven no son los de esta.
+    if (format !== savedFormat && currentCategoryRef.current === savedCategoryId) {
       if (result.warning) {
         // El borrado de horarios de cruce falló: se vuelve a leer lo que quedó.
-        getPlayoffSlotSchedulesForAdmin(categoryId).then(setSlotSchedules, () => undefined)
+        getPlayoffSlotSchedulesForAdmin(savedCategoryId).then(
+          (slots) => {
+            if (currentCategoryRef.current === savedCategoryId) setSlotSchedules(slots)
+          },
+          (e) => {
+            console.error("No se pudieron releer los horarios de cruce", e)
+            if (currentCategoryRef.current === savedCategoryId) setSlotsError(UNEXPECTED_SLOTS_READ_ERROR)
+          },
+        )
       } else {
         // El servidor borró los horarios de cruce de la categoría.
         setSlotSchedules([])
@@ -265,6 +281,17 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
 
   function loadData(catId: string) {
     startTransition(async () => {
+      setSlotsError(null)
+      try {
+        await loadCategory(catId)
+      } finally {
+        setSettledCategoryId(catId)
+      }
+    })
+  }
+
+  async function loadCategory(catId: string) {
+    {
       const [s, ps, teams, slots] = await Promise.all([
         getStandingsForAdmin(catId),
         getPlayoffSeriesForAdmin(catId),
@@ -283,11 +310,16 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           : teams.map((t, i) => ({ teamId: t.id, teamName: t.name, position: i + 1 }))
       setStandingRows(standingsToRows(effectiveStandings))
       setLoadedCategoryId(catId)
-    })
+    }
   }
 
   useEffect(() => {
+    currentCategoryRef.current = categoryId
+  }, [categoryId])
+
+  useEffect(() => {
     if (categoryId) loadData(categoryId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryId])
 
   return (
@@ -326,10 +358,12 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           teamCount={loaded ? teams.length : null}
           hasSeries={loaded && hasPlayoffSeries(playoffSeries)}
           slotCount={loaded ? slotSchedules.length : 0}
-          slotsLoaded={loaded}
+          slotsLoaded={settledCategoryId === categoryId}
           onSaved={handleFormatSaved}
         />
       )}
+
+      {slotsError && <ActionErrorMessage message={slotsError} />}
 
       <p role="status" className="sr-only">
         {announcement}
@@ -760,10 +794,14 @@ function QFCard({
   useEffect(() => {
     // Con serie manda la serie. Sin serie, el campo sigue al horario del cruce
     // mientras tenga lo último que se precargó; lo que el admin tipeó se respeta.
-    setScheduleDate((cur) => (hasSeries ? defaultDate : nextPrefill({ current: cur, lastDefault: lastDate.current, nextDefault: defaultDate })))
-    setScheduleTime((cur) => (hasSeries ? defaultTime : nextPrefill({ current: cur, lastDefault: lastTime.current, nextDefault: defaultTime })))
+    // Los valores previos se capturan ANTES de pisar los refs: los updaters de
+    // setState corren después y no pueden leer el ref ya actualizado.
+    const prevDate = lastDate.current
+    const prevTime = lastTime.current
     lastDate.current = defaultDate
     lastTime.current = defaultTime
+    setScheduleDate((cur) => (hasSeries ? defaultDate : nextPrefill({ current: cur, lastDefault: prevDate, nextDefault: defaultDate })))
+    setScheduleTime((cur) => (hasSeries ? defaultTime : nextPrefill({ current: cur, lastDefault: prevTime, nextDefault: defaultTime })))
   }, [defaultDate, defaultTime, hasSeries])
 
   // If series already exists (from DB), use its home/away — otherwise use bracket order
@@ -1317,10 +1355,14 @@ function SFOrFinalCard({
   useEffect(() => {
     // Con serie manda la serie. Sin serie, el campo sigue al horario del cruce
     // mientras tenga lo último que se precargó; lo que el admin tipeó se respeta.
-    setDate((cur) => (hasSeries ? defaultDate : nextPrefill({ current: cur, lastDefault: lastDate.current, nextDefault: defaultDate })))
-    setTime((cur) => (hasSeries ? defaultTime : nextPrefill({ current: cur, lastDefault: lastTime.current, nextDefault: defaultTime })))
+    // Los valores previos se capturan ANTES de pisar los refs: los updaters de
+    // setState corren después y no pueden leer el ref ya actualizado.
+    const prevDate = lastDate.current
+    const prevTime = lastTime.current
     lastDate.current = defaultDate
     lastTime.current = defaultTime
+    setDate((cur) => (hasSeries ? defaultDate : nextPrefill({ current: cur, lastDefault: prevDate, nextDefault: defaultDate })))
+    setTime((cur) => (hasSeries ? defaultTime : nextPrefill({ current: cur, lastDefault: prevTime, nextDefault: defaultTime })))
   }, [defaultDate, defaultTime, hasSeries])
 
   // When series is created, sync selected IDs from DB data. Depende solo de

@@ -99,3 +99,24 @@ describe("nextPrefill", () => {
     expect(nextPrefill({ current: "2026-10-01", lastDefault: "2026-09-12", nextDefault: "" })).toBe("2026-10-01")
   })
 })
+
+describe("nextPrefill con fecha y hora juntas", () => {
+  // Los dos campos se resuelven con los valores previos capturados antes de actualizar.
+  const step = (cur: { d: string; t: string }, last: { d: string; t: string }, next: { d: string; t: string }) => ({
+    d: nextPrefill({ current: cur.d, lastDefault: last.d, nextDefault: next.d }),
+    t: nextPrefill({ current: cur.t, lastDefault: last.t, nextDefault: next.t }),
+  })
+  it("cambian fecha y hora del cruce a la vez: siguen las dos", () => {
+    const A = { d: "2026-09-12", t: "18:00" }
+    const B = { d: "2026-09-13", t: "20:30" }
+    expect(step(A, A, B)).toEqual(B)
+  })
+  it("se borra el horario del cruce: se vacían las dos", () => {
+    const A = { d: "2026-09-12", t: "18:00" }
+    expect(step(A, A, { d: "", t: "" })).toEqual({ d: "", t: "" })
+  })
+  it("el admin tipeó solo la hora: la fecha sigue al cruce y la hora se respeta", () => {
+    const A = { d: "2026-09-12", t: "18:00" }
+    expect(step({ d: "2026-09-12", t: "19:15" }, A, { d: "2026-09-13", t: "20:30" })).toEqual({ d: "2026-09-13", t: "19:15" })
+  })
+})
