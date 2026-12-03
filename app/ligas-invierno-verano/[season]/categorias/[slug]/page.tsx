@@ -1,3 +1,4 @@
+import { isTableComplete } from "@/lib/playoffs/matchCreation"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { getCategoryBySlugForTournament, getCategoriesForTournament } from "@/lib/data/categories"
@@ -161,10 +162,10 @@ export default async function CategoriaPage({ params }: Props) {
           position: i + 1,
         }))
 
-  // Usar standings solo si hay tantos como equipos activos (igual que el panel admin).
-  // Si hay menos entradas que equipos activos, usar equipos en orden alfabético como provisional.
+  // Usar standings solo si sus filas son exactamente los equipos activos (misma condición que
+  // el panel admin y el servidor: isTableComplete). Si no, usar equipos en orden alfabético como provisional.
   const bracketStandings =
-    standings.length >= teams.length
+    isTableComplete(standings.map((s) => s.team_id), teams.map((t) => t.id))
       ? standings
       : teams.map((t, i) => ({
           team_id: t.id,

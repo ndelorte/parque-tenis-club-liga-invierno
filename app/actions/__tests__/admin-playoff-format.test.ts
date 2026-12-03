@@ -517,6 +517,14 @@ describe("upsertPlayoffSeries (regla de creación)", () => {
     expect(seriesWrites().map((w) => w.op)).toEqual(["update"])
   })
 
+  it("si falla la lectura de las rondas de puestos, no crea (no saltea el chequeo de duplicados)", async () => {
+    world({ order: orderPlacement, format: "semifinal" })
+    results["rounds.select"] = { error: { message: "boom" } }
+    const r = await upsertPlayoffSeries({ ...sf, phase: "placement", placement: { fromPosition: 5, size: 2 } })
+    expect(r).toEqual({ success: false, error: "No se pudo guardar el cruce. Revisá la conexión y probá de nuevo." })
+    expect(writes).toEqual([])
+  })
+
   it("si no se puede leer el contexto, no crea y avisa", async () => {
     loadContext.mockResolvedValue({ error: "No se pudo verificar si el partido se puede crear. Probá de nuevo." })
     const r = await upsertPlayoffSeries(sf)

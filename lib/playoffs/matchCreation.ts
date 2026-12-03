@@ -57,6 +57,18 @@ export function standingsToRows(standings: ReadonlyArray<StandingInput>): Standi
   }))
 }
 
+// Condición pura (la usan el panel, el servidor y la página pública de categoría).
+export function isTableComplete(tableTeamIds: ReadonlyArray<string>, activeTeamIds: ReadonlyArray<string>): boolean {
+  const active = new Set(activeTeamIds)
+  const table = new Set(tableTeamIds)
+  return (
+    activeTeamIds.length > 0 &&
+    tableTeamIds.length === activeTeamIds.length &&
+    table.size === active.size &&
+    [...table].every((id) => active.has(id))
+  )
+}
+
 // Tabla completa: las filas son exactamente los equipos activos (ni de más ni de
 // menos). Si no, el cuadro sale con los equipos en el orden en que vienen
 // (alfabético) y no sirve para crear.
@@ -64,13 +76,10 @@ export function bracketStandings(
   standings: ReadonlyArray<StandingInput>,
   teams: ReadonlyArray<{ id: string; name: string }>,
 ): { rows: StandingsRow[]; tableComplete: boolean } {
-  const activeIds = new Set(teams.map((t) => t.id))
-  const tableIds = new Set(standings.map((s) => s.teamId))
-  const tableComplete =
-    teams.length > 0 &&
-    standings.length === teams.length &&
-    tableIds.size === activeIds.size &&
-    [...tableIds].every((id) => activeIds.has(id))
+  const tableComplete = isTableComplete(
+    standings.map((s) => s.teamId),
+    teams.map((t) => t.id),
+  )
   const effective: StandingInput[] = tableComplete
     ? [...standings]
     : teams.map((t, i) => ({ teamId: t.id, teamName: t.name, position: i + 1 }))

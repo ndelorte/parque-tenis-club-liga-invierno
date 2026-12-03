@@ -913,6 +913,7 @@ function BracketSection({
         <Notice variant="error" title="Todavía no hay tabla de posiciones completa en esta categoría.">
           El orden de abajo es alfabético, no deportivo. Los partidos de la fase final se crean cuando la tabla de
           posiciones esté completa.
+          {regularPhaseComplete && " Como la fase regular ya terminó, recalculá la tabla desde Resultados («Recalcular tabla»)."}
         </Notice>
       )}
 
@@ -1012,11 +1013,13 @@ function CloseRegularPhaseBlock({
         // Si ya se cancelaron series, los datos cambiaron aunque haya fallado el recálculo:
         // el error sube al panel porque este bloque se desmonta al recargar.
         if (result.cancelled > 0) {
+          wasConfirming.current = false
           setConfirming(false)
           onClosed(result.cancelled, result.error ?? UNEXPECTED_CLOSE_ERROR)
         }
         return
       }
+      wasConfirming.current = false
       setConfirming(false)
       onClosed(result.cancelled)
     })

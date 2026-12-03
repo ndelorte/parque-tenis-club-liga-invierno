@@ -1102,11 +1102,12 @@ export async function upsertPlayoffSeries(params: {
     // el partido si el grupo cambió de nombre o de puesto de arranque.
     let pairRoundIds: string[] = existingRound ? [existingRound.id] : []
     if (phase === "placement") {
-      const { data: placementRounds } = await supabase
+      const { data: placementRounds, error: placementRoundsError } = await supabase
         .from("rounds")
         .select("id")
         .eq("category_id", categoryId)
         .eq("phase", "placement")
+      if (placementRoundsError) return { success: false, error: UPSERT_PLAYOFF_ERROR }
       pairRoundIds = (placementRounds ?? []).map((r: any) => r.id)
     }
     if (pairRoundIds.length > 0) {

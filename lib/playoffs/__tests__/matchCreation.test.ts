@@ -7,6 +7,7 @@ import {
   bracketStandings,
   creationBlockReason,
   evaluateMatchCreation,
+  isTableComplete,
   findBracketMatchup,
   matchBlockReason,
   type CreationContext,
@@ -78,6 +79,16 @@ describe("bracketStandings", () => {
   })
   it("sin equipos no está completa", () => {
     expect(bracketStandings([], []).tableComplete).toBe(false)
+  })
+})
+
+describe("isTableComplete", () => {
+  it("exige el mismo conjunto de equipos", () => {
+    expect(isTableComplete(["a", "b"], ["b", "a"])).toBe(true)
+    expect(isTableComplete(["a", "b", "c"], ["a", "b"])).toBe(false)
+    expect(isTableComplete(["a", "c"], ["a", "b"])).toBe(false)
+    expect(isTableComplete(["a", "a"], ["a", "b"])).toBe(false)
+    expect(isTableComplete([], [])).toBe(false)
   })
 })
 
