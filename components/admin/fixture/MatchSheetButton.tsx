@@ -15,12 +15,11 @@ export function MatchSheetButton({ seriesId }: MatchSheetButtonProps) {
   return (
     <Button
       variant="outline"
-      size="sm"
       onClick={handleClick}
-      className="h-9 gap-1.5 text-xs"
+      className="h-11 gap-1.5 text-xs"
       title="Abrir planilla de partido en PDF"
     >
-      <FileText className="size-3.5" />
+      <FileText className="size-3.5" aria-hidden />
       Ver planilla
     </Button>
   )

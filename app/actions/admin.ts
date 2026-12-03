@@ -36,7 +36,8 @@ import {
   placementRoundNumber,
   type SemifinalResultRow,
 } from "@/lib/playoffs/validatePlayoffTeams"
-import { parsePlacementMode, parsePlayoffFormat, placementLabel } from "@/lib/playoffs/generateProvisionalBracket"
+import { BRACKET_SIZE, parsePlacementMode, parsePlayoffFormat, placementLabel } from "@/lib/playoffs/generateProvisionalBracket"
+import { formatNeedsMoreTeams } from "@/lib/playoffs/adminBracket"
 import { PLACEMENT_MODES, PLAYOFF_FORMATS, type PlacementMode, type PlayoffFormat } from "@/lib/playoffs/types"
 import { isCheckViolation, isMissingColumnError, MIGRATION_021_MESSAGE } from "@/lib/playoffs/migration021"
 import { isMissingTableError, MIGRATION_022_MESSAGE } from "@/lib/playoffs/migration022"
@@ -1185,6 +1186,7 @@ export async function setCategoryPlayoffFormat(params: {
 
   try {
     const supabase = createAdminClient()
+
     const { data: before, error: readError } = await supabase
       .from("categories")
       .select("playoff_format")
@@ -1192,6 +1194,35 @@ export async function setCategoryPlayoffFormat(params: {
       .maybeSingle()
     if (isMissingColumnError(readError)) return { success: false, error: MIGRATION_021_MESSAGE }
     if (readError) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+
+    // Un formato nuevo que pide más equipos de los que hay no se puede armar:
+    // se rechaza antes de guardar nada (ni borrar horarios). Solo cuenta cuando
+    // el formato cambia y la categoría ya tiene fixture regular (equipos
+    // definidos); si no se pudo leer, no se escribe.
+    const savedFormat = parsePlayoffFormat(before?.playoff_format) ?? null
+    if (format && format !== savedFormat) {
+      const { data: regularRounds, error: roundsError } = await supabase
+        .from("rounds")
+        .select("id")
+        .eq("category_id", categoryId)
+        .eq("phase", "regular")
+        .limit(1)
+      if (roundsError || !regularRounds) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+      if (regularRounds.length > 0) {
+        const { data: activeTeams, error: teamsError } = await supabase
+          .from("teams")
+          .select("id")
+          .eq("category_id", categoryId)
+          .eq("active", true)
+        if (teamsError || !activeTeams) return { success: false, error: "No se pudo guardar el formato. Probá de nuevo." }
+        if (formatNeedsMoreTeams({ format, savedFormat, teamCount: activeTeams.length, hasRegularFixture: true })) {
+          return {
+            success: false,
+            error: `Este formato necesita ${BRACKET_SIZE[format]} equipos y la categoría tiene ${activeTeams.length}. Elegí otro formato.`,
+          }
+        }
+      }
+    }
 
     const { data, error } = await supabase
       .from("categories")

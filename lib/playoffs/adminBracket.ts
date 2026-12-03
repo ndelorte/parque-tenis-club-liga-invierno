@@ -141,6 +141,27 @@ function fakeRows(count: number): StandingsRow[] {
   })
 }
 
+// El formato elegido no se puede guardar: cambia respecto del guardado, la
+// categoría ya tiene fixture regular (los equipos están definidos) y son menos
+// de los que pide. Sin fixture regular se puede elegir cualquier formato, y
+// guardar solo el modo de partidos por puesto nunca se bloquea.
+export function formatNeedsMoreTeams(params: {
+  format: PlayoffFormat | null
+  savedFormat: PlayoffFormat | null
+  teamCount: number
+  hasRegularFixture: boolean
+}): boolean {
+  const { format, savedFormat, teamCount, hasRegularFixture } = params
+  return format !== null && format !== savedFormat && hasRegularFixture && BRACKET_SIZE[format] > teamCount
+}
+
+// Qué probar cuando el cuadro no se puede armar con los equipos que hay.
+export function bracketUnavailableHint(teamCount: number): string {
+  if (teamCount < 2) return "Hacen falta al menos 2 equipos para armar la fase final."
+  if (teamCount < 4) return "Elegí «Final directa» en Formato de la fase final."
+  return "Elegí «Final directa» o «Semifinales» en Formato de la fase final."
+}
+
 // Texto de ayuda del formato elegido: cuántos equipos entran y quiénes juegan
 // por puesto, según la cantidad actual de equipos de la categoría.
 export function playoffFormatHelp(

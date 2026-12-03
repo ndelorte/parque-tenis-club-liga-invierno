@@ -209,12 +209,12 @@ export function ResultLoader({ categories }: { categories: CategoryForAdmin[] })
       <Card className="border-t-4 border-t-primary">
         <CardContent className="grid gap-4 pt-6 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <Trophy className="size-3.5 text-accent" />
+            <Label htmlFor="result-category" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <Trophy className="size-3.5 text-accent" aria-hidden />
               Categoría
             </Label>
             <Select value={categoryId} onValueChange={(v) => { if (v) setCategoryId(v) }}>
-              <SelectTrigger className="h-11 w-full">
+              <SelectTrigger id="result-category" className="h-11 w-full border-border-strong">
                 <SelectValue placeholder="Seleccioná una categoría">
                   {categories.find((c) => c.id === categoryId)?.name}
                 </SelectValue>
@@ -230,8 +230,8 @@ export function ResultLoader({ categories }: { categories: CategoryForAdmin[] })
           </div>
 
           <div className="space-y-1.5">
-            <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <CalendarDays className="size-3.5 text-winter" />
+            <Label htmlFor="result-round" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <CalendarDays className="size-3.5 text-winter" aria-hidden />
               Fecha
             </Label>
             <Select
@@ -239,7 +239,7 @@ export function ResultLoader({ categories }: { categories: CategoryForAdmin[] })
               onValueChange={(v) => { if (v) setActiveRoundId(v) }}
               disabled={rounds.length === 0}
             >
-              <SelectTrigger className="h-11 w-full">
+              <SelectTrigger id="result-round" className="h-11 w-full border-border-strong">
                 <SelectValue placeholder="Seleccioná una fecha">
                   {rounds.find((r) => r.id === activeRoundId)?.name}
                 </SelectValue>
