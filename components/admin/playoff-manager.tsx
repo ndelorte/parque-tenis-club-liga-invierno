@@ -12,6 +12,7 @@ import {
   Clock,
   Plus,
   TriangleAlert,
+  Info,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -32,7 +33,6 @@ import { ActionErrorMessage, EmptyState, InlineError, Notice, SelectPlaceholder 
 import {
   type CategoryForAdmin,
   type PlayoffSeriesForAdmin,
-  type StandingForAdmin,
   type TeamForAdmin,
   type CourtInput,
   type PlayerInfo,
@@ -45,6 +45,7 @@ import {
   updateSeriesSchedule,
   upsertPlayoffSeries,
   setCategoryPlayoffFormat,
+  closeRegularPhase,
   getPlayoffSlotSchedulesForAdmin,
   setPlayoffSlotSchedule,
 } from "@/app/actions/admin"
@@ -73,31 +74,12 @@ import {
   type QuarterFinalMatchup,
 } from "@/lib/playoffs/types"
 import { isRegularPhaseCompleteForRounds } from "@/lib/playoffs/regularPhase"
+import { planCloseRegularPhase, type CloseRegularPhasePlan } from "@/lib/playoffs/closeRegularPhase"
+import { bracketStandings, creationBlockReason, findBracketMatchup } from "@/lib/playoffs/matchCreation"
 import type { StandingsRow } from "@/lib/tournament/types"
 import { canMarkCourtWalkover } from "@/lib/tournament/courtWalkoverRule"
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
-
-function standingsToRows(standings: StandingForAdmin[]): StandingsRow[] {
-  return standings.map((s) => ({
-    team_id: s.teamId,
-    team: { id: s.teamId, name: s.teamName, slug: "", category_id: "", active: true },
-    played: 0,
-    won: 0,
-    lost: 0,
-    points: 0,
-    courts_won: 0,
-    courts_lost: 0,
-    courts_diff: 0,
-    sets_won: 0,
-    sets_lost: 0,
-    sets_diff: 0,
-    games_won: 0,
-    games_lost: 0,
-    games_diff: 0,
-    position: s.position,
-  }))
-}
 
 function formatDate(date: string): string {
   const [year, month, day] = date.split("-")
@@ -196,12 +178,12 @@ function useReportDirty(report: DirtyReporter, key: string, dirty: boolean) {
   }, [report, key, dirty])
 }
 
-// Con la fase regular en juego, crear el partido hace que el sitio muestre los equipos.
-function PublicWarning() {
+// Motivo por el que todavía no se puede crear el partido (en lugar del formulario).
+function CreationBlockedNote({ reason }: { reason: string }) {
   return (
-    <p className="flex items-start gap-1.5 text-xs font-medium text-foreground">
-      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-pending" aria-hidden />
-      <span>La fase regular no terminó: si creás el partido ahora, estos equipos pasan a verse en el sitio.</span>
+    <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+      <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>{reason}</span>
     </p>
   )
 }
@@ -275,6 +257,8 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
   const [loadError, setLoadError] = useState<string | null>(null)
   // La fase regular terminó (el sitio ya muestra los equipos de cada cruce).
   const [regularComplete, setRegularComplete] = useState(false)
+  // Qué pasaría al dar por terminada la fase regular (series sin resultado, etc.).
+  const [closePlan, setClosePlan] = useState<CloseRegularPhasePlan | null>(null)
   // La categoría ya tiene fixture de fase regular: los equipos están definidos.
   const [hasRegularFixture, setHasRegularFixture] = useState(false)
   // La tabla no tiene a todos los equipos: el cuadro sale en orden alfabético.
@@ -382,19 +366,16 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
       if (currentCategoryRef.current !== catId) return
       setRegularComplete(isRegularPhaseCompleteForRounds(rounds))
       setHasRegularFixture(rounds.length > 0)
+      setClosePlan(planCloseRegularPhase(rounds.flatMap((r) => r.series)))
       setPlayoffSeries(ps)
       setSlotSchedules(slots)
       setTeams(teams)
 
       // Usar standings reales si hay tantos como equipos, sino usar equipos en orden como provisional
-      const teamCount = teams.length
-      const hasTable = s.length >= teamCount
-      setAlphabetical(!hasTable)
-      const effectiveStandings: StandingForAdmin[] =
-        hasTable
-          ? s
-          : teams.map((t, i) => ({ teamId: t.id, teamName: t.name, position: i + 1 }))
-      setStandingRows(standingsToRows(effectiveStandings))
+      // (misma regla que usa el servidor para rechazar la creación: matchCreation.ts)
+      const { rows: bracketRows, tableComplete } = bracketStandings(s, teams)
+      setAlphabetical(!tableComplete)
+      setStandingRows(bracketRows)
       setLoadedCategoryId(catId)
     }
   }
@@ -522,6 +503,13 @@ export function PlayoffManager({ categories: initialCategories }: { categories: 
           categoryId={categoryId}
           categoryName={category?.name ?? ""}
           regularPhaseComplete={regularComplete}
+          closePlan={closePlan}
+          onRegularPhaseClosed={(cancelled) => {
+            setAnnouncement(
+              `Fase regular dada por terminada: se ${cancelled === 1 ? "canceló 1 serie" : `cancelaron ${cancelled} series`}.`,
+            )
+            loadData(categoryId)
+          }}
           alphabetical={alphabetical}
           onDirtyChange={reportDirty}
           playoffSeries={playoffSeries}
@@ -739,6 +727,8 @@ function BracketSection({
   categoryId,
   categoryName,
   regularPhaseComplete,
+  closePlan,
+  onRegularPhaseClosed,
   alphabetical,
   onDirtyChange,
   playoffSeries,
@@ -754,6 +744,8 @@ function BracketSection({
   categoryId: string
   categoryName: string
   regularPhaseComplete: boolean
+  closePlan: CloseRegularPhasePlan | null
+  onRegularPhaseClosed: (cancelled: number) => void
   alphabetical: boolean
   onDirtyChange: DirtyReporter
   playoffSeries: PlayoffSeriesForAdmin[]
@@ -842,9 +834,13 @@ function BracketSection({
     if (saved) onRefresh()
   }
 
+  const tableComplete = !alphabetical
   const matchContext: MatchContext = {
     categoryId,
     regularPhaseComplete,
+    tableComplete,
+    bracket,
+    playoffSeries,
     onDirtyChange,
     teams,
     slotSchedules,
@@ -882,16 +878,27 @@ function BracketSection({
             <p className="font-bold">Lo que ves acá no es lo que ve el público</p>
             <p className="text-sm">
               El panel muestra los equipos según la tabla de hoy; en el sitio, hasta que termine la fase regular, cada
-              cruce se ve solo con posiciones (por ejemplo «4.º vs 5.º»). Un cruce con partido creado sí muestra sus
-              equipos.
+              cruce se ve solo con posiciones (por ejemplo «4.º vs 5.º»). Hasta que termine no se pueden crear partidos
+              nuevos de la fase final: podés publicar el día y la hora del cruce. Un cruce que ya tiene partido creado
+              sí muestra sus equipos.
             </p>
           </>
         )}
       </div>
 
+      {!regularPhaseComplete && closePlan?.canClose && (
+        <CloseRegularPhaseBlock
+          categoryId={categoryId}
+          plan={closePlan}
+          refreshing={refreshing}
+          onClosed={onRegularPhaseClosed}
+        />
+      )}
+
       {alphabetical && (
         <Notice variant="error" title="Todavía no hay tabla de posiciones completa en esta categoría.">
-          El orden de abajo es alfabético, no deportivo: no crees partidos con estos cruces.
+          El orden de abajo es alfabético, no deportivo. Los partidos de la fase final se crean cuando la tabla de
+          posiciones esté completa.
         </Notice>
       )}
 
@@ -917,7 +924,8 @@ function BracketSection({
           onSlotSaved={onSlotSaved}
           onDirtyChange={onDirtyChange}
           refreshing={refreshing}
-          publicWarning={!regularPhaseComplete}
+          // Los dos equipos de un cuarto salen del cuadro: solo falta fase regular y tabla.
+          blockReason={creationBlockReason({ regularPhaseComplete, tableComplete, teamsKnown: true })}
           form={forms[qf.seriesId ?? ""] ?? null}
           saving={savingId === qf.seriesId}
           feedback={qf.seriesId ? feedback[qf.seriesId] : undefined}
@@ -935,6 +943,102 @@ function BracketSection({
       <PlacementSection bracket={bracket} playoffSeries={playoffSeries} ctx={matchContext} />
 
       <OrphanSeriesSection bracket={bracket} playoffSeries={playoffSeries} ctx={matchContext} />
+    </div>
+  )
+}
+
+// ─── Dar por terminada la fase regular ───────────────────────────────────────
+
+const UNEXPECTED_CLOSE_ERROR = "No se pudo dar por terminada la fase regular. Revisá la conexión y probá de nuevo."
+
+// Cancela de una todas las series regulares sin resultado (decisión 2026-12-03).
+// Solo se muestra con al menos un resultado cargado y series sin resultado.
+function CloseRegularPhaseBlock({
+  categoryId,
+  plan,
+  refreshing,
+  onClosed,
+}: {
+  categoryId: string
+  plan: CloseRegularPhasePlan
+  refreshing: boolean
+  onClosed: (cancelled: number) => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [isClosing, startClosing] = useTransition()
+  const titleId = useId()
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const count = plan.toCancel.length
+  const seriesText = count === 1 ? "1 serie regular sin resultado" : `${count} series regulares sin resultado`
+
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus()
+  }, [confirming])
+
+  function handleConfirm() {
+    setError(null)
+    startClosing(async () => {
+      let result: Awaited<ReturnType<typeof closeRegularPhase>>
+      try {
+        result = await closeRegularPhase(categoryId)
+      } catch (e) {
+        console.error("No se pudo dar por terminada la fase regular", e)
+        setError(UNEXPECTED_CLOSE_ERROR)
+        return
+      }
+      if (!result.success) {
+        setError(result.error ?? UNEXPECTED_CLOSE_ERROR)
+        // Si ya se cancelaron series, los datos cambiaron aunque haya fallado el recálculo.
+        if (result.cancelled > 0) onClosed(result.cancelled)
+        return
+      }
+      setConfirming(false)
+      onClosed(result.cancelled)
+    })
+  }
+
+  return (
+    <div role="group" aria-labelledby={titleId} className="space-y-3 rounded-lg border border-border bg-card px-4 py-3.5">
+      <div className="space-y-1">
+        <p id={titleId} className="font-bold text-foreground">Fase regular sin terminar</p>
+        <p className="text-sm text-muted-foreground">
+          Quedan {seriesText}. Mientras haya series sin resultado no se pueden crear los partidos de la fase final.
+        </p>
+      </div>
+
+      {!confirming ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full sm:w-auto"
+          disabled={refreshing}
+          onClick={() => setConfirming(true)}
+        >
+          Dar por terminada la fase regular
+        </Button>
+      ) : (
+        <div role="alert" className="space-y-3 rounded-lg border-l-4 border-pending bg-muted/40 px-4 py-3">
+          <p className="text-sm font-semibold text-foreground">
+            Se {count === 1 ? "cancela 1 serie" : `cancelan ${count} series`} sin resultado. ¿Confirmás?
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Dejan de contar como pendientes y la fase regular pasa a terminada. No suman puntos en la tabla. No hay un
+            botón para deshacerlo: si una serie cancelada se llega a jugar, se puede cargar su resultado desde
+            Resultados y vuelve a contar.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button ref={confirmRef} type="button" className="h-11" disabled={isClosing} onClick={handleConfirm}>
+              {isClosing && <Loader2 className="size-4 animate-spin" aria-hidden />}
+              Sí, dar por terminada
+            </Button>
+            <Button type="button" variant="ghost" className="h-11" disabled={isClosing} onClick={() => setConfirming(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      )}
+      {error && <ActionErrorMessage message={error} />}
     </div>
   )
 }
@@ -961,7 +1065,7 @@ function QFCard({
   onSlotSaved,
   onDirtyChange,
   refreshing,
-  publicWarning,
+  blockReason,
   form,
   saving,
   feedback,
@@ -977,8 +1081,9 @@ function QFCard({
   onDirtyChange: DirtyReporter
   // El cuadro se está recargando: no se puede crear el partido hasta que llegue.
   refreshing: boolean
-  // Fase regular en juego: crear el partido muestra estos equipos en el sitio.
-  publicWarning: boolean
+  // Motivo por el que todavía no se puede crear el partido (null = se puede).
+  // Con serie ya creada no aplica: se puede reprogramar y cargar el resultado.
+  blockReason: string | null
   form: SeriesForm | null
   saving: boolean
   feedback?: SaveFeedback
@@ -1000,7 +1105,13 @@ function QFCard({
   const [showResult, setShowResult] = useState(false)
   const fieldsId = useId()
   // Día u hora tipeados que todavía no se guardaron.
-  useReportDirty(onDirtyChange, `qf-${qf.matchNumber}-schedule`, scheduleDate !== defaultDate || scheduleTime !== defaultTime)
+  // Un formulario de creación que no se muestra no cuenta como cambio sin guardar.
+  const showScheduleForm = hasSeries || !blockReason
+  useReportDirty(
+    onDirtyChange,
+    `qf-${qf.matchNumber}-schedule`,
+    showScheduleForm && (scheduleDate !== defaultDate || scheduleTime !== defaultTime),
+  )
 
   // Sync inputs cuando existingSeries llega o cambia después de un refresh
   useEffect(() => {
@@ -1025,7 +1136,7 @@ function QFCard({
   const awayPlayers: PlayerInfo[] = existingSeries?.awayTeam.players ?? []
 
   async function handleSchedule() {
-    if (!scheduleDate) return
+    if (!scheduleDate || !showScheduleForm) return
     setScheduleError(null)
     startScheduling(async () => {
       let result: ActionResult
@@ -1087,6 +1198,9 @@ function QFCard({
           />
         )}
 
+        {!showScheduleForm && blockReason && <CreationBlockedNote reason={blockReason} />}
+
+        {showScheduleForm && (
         <ScheduleBox title={existingSeries ? "Día y hora del partido" : "Crear el partido con equipos"}>
           {!existingSeries && (
             <p className="text-xs text-muted-foreground">Crea el partido con los equipos de este cruce.</p>
@@ -1114,7 +1228,6 @@ function QFCard({
             )}
             {existingSeries ? "Guardar día y hora" : "Crear partido con estos equipos"}
           </Button>
-          {!existingSeries && publicWarning && <PublicWarning />}
           {scheduleError && <ActionErrorMessage message={scheduleError} />}
           {existingSeries?.scheduledDate && (
             <p className="text-xs text-muted-foreground">
@@ -1124,6 +1237,7 @@ function QFCard({
             </p>
           )}
         </ScheduleBox>
+        )}
 
         {/* Result section — only if series exists */}
         {existingSeries && (
@@ -1165,6 +1279,10 @@ function QFCard({
 type MatchContext = {
   categoryId: string
   regularPhaseComplete: boolean
+  // Hay tantas filas de tabla como equipos (si no, el cuadro es alfabético).
+  tableComplete: boolean
+  bracket: ProvisionalBracket
+  playoffSeries: PlayoffSeriesForAdmin[]
   onDirtyChange: DirtyReporter
   teams: TeamForAdmin[]
   slotSchedules: PlayoffSlotSchedule[]
@@ -1220,6 +1338,20 @@ function PlayoffMatchCard({
 }) {
   const slotPhase = phase === "semifinal" || phase === "final" || phase === "third_place" ? phase : null
   const slot = slotPhase && matchNumber ? findSlotSchedule(ctx.slotSchedules, slotPhase, matchNumber) : undefined
+  // Sin serie, el partido se crea solo con fase regular terminada, tabla
+  // completa y el par que da el cuadro. Con serie no se bloquea nada.
+  const teamsKnown =
+    !!defaultHomeTeamId &&
+    !!defaultAwayTeamId &&
+    findBracketMatchup(ctx.bracket, ctx.playoffSeries, phase, defaultHomeTeamId, defaultAwayTeamId) === "match"
+  const blockReason = existing
+    ? null
+    : creationBlockReason({
+        regularPhaseComplete: ctx.regularPhaseComplete,
+        tableComplete: ctx.tableComplete,
+        teamsKnown,
+      })
+  const nameOf = (id: string) => ctx.teams.find((t) => t.id === id)?.name ?? ""
   return (
     <SFOrFinalCard
       slotControl={
@@ -1237,18 +1369,17 @@ function PlayoffMatchCard({
       dirtyKey={existing?.id ?? `${phase}-${matchNumber ?? label}`}
       onDirtyChange={ctx.onDirtyChange}
       refreshing={ctx.refreshing}
-      publicWarning={!existing && !ctx.regularPhaseComplete && phase !== "placement"}
+      blockReason={blockReason}
       slotSchedule={slot}
       label={label}
       description={description}
       existing={existing}
-      // En los partidos por puesto el par sale del cuadro: no se eligen equipos.
-      lockTeams={phase === "placement"}
       defaultHomeTeamId={defaultHomeTeamId}
       defaultAwayTeamId={defaultAwayTeamId}
+      defaultHomeTeamName={nameOf(defaultHomeTeamId)}
+      defaultAwayTeamName={nameOf(defaultAwayTeamId)}
       homePlayers={existing?.homeTeam.players ?? []}
       awayPlayers={existing?.awayTeam.players ?? []}
-      teams={ctx.teams}
       form={ctx.forms[existing?.id ?? ""] ?? blankSeriesForm()}
       saving={existing !== undefined && ctx.savingId === existing.id}
       feedback={existing ? ctx.feedback[existing.id] : undefined}
@@ -1504,12 +1635,12 @@ function SFOrFinalCard({
   label,
   description,
   existing,
-  lockTeams = false,
   defaultHomeTeamId,
   defaultAwayTeamId,
+  defaultHomeTeamName,
+  defaultAwayTeamName,
   homePlayers,
   awayPlayers,
-  teams,
   form,
   saving,
   feedback,
@@ -1521,28 +1652,28 @@ function SFOrFinalCard({
   dirtyKey,
   onDirtyChange,
   refreshing,
-  publicWarning = false,
+  blockReason,
 }: {
   onDirtyChange: DirtyReporter
   // Identifica la tarjeta en el registro de cambios sin guardar.
   dirtyKey: string
   // El cuadro se está recargando: no se puede crear el partido hasta que llegue.
   refreshing: boolean
-  // Fase regular en juego y sin serie: crear el partido muestra los equipos en el sitio.
-  publicWarning?: boolean
+  // Motivo por el que todavía no se puede crear el partido (null = se puede, o ya existe).
+  blockReason: string | null
   // Horario del cruce (solo sin serie): control y valor para precargar el día y la hora.
   slotControl?: ReactNode
   slotSchedule?: PlayoffSlotSchedule
   label: string
   description: string
   existing?: PlayoffSeriesForAdmin
-  // El par sale del cuadro: no se muestran los selectores de equipos.
-  lockTeams?: boolean
+  // El par sale siempre del cuadro: no se eligen equipos.
   defaultHomeTeamId: string
   defaultAwayTeamId: string
+  defaultHomeTeamName: string
+  defaultAwayTeamName: string
   homePlayers: PlayerInfo[]
   awayPlayers: PlayerInfo[]
-  teams: { id: string; name: string }[]
   form: SeriesForm
   saving: boolean
   feedback?: SaveFeedback
@@ -1557,14 +1688,18 @@ function SFOrFinalCard({
   const hasSeries = !!existing
   const lastDate = useRef(defaultDate)
   const lastTime = useRef(defaultTime)
-  const [selectedHomeId, setSelectedHomeId] = useState(defaultHomeTeamId)
-  const [selectedAwayId, setSelectedAwayId] = useState(defaultAwayTeamId)
   const [scheduleSaving, setScheduleSaving] = useState(false)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [showResult, setShowResult] = useState(false)
   const fieldsId = useId()
   // Día u hora tipeados que todavía no se guardaron.
-  useReportDirty(onDirtyChange, `match-${dirtyKey}-schedule`, date !== defaultDate || time !== defaultTime)
+  // Un formulario de creación que no se muestra no cuenta como cambio sin guardar.
+  const showScheduleForm = hasSeries || !blockReason
+  useReportDirty(
+    onDirtyChange,
+    `match-${dirtyKey}-schedule`,
+    showScheduleForm && (date !== defaultDate || time !== defaultTime),
+  )
 
   useEffect(() => {
     // Con serie manda la serie. Sin serie, el campo sigue al horario del cruce
@@ -1579,28 +1714,13 @@ function SFOrFinalCard({
     setTime((cur) => (hasSeries ? defaultTime : nextPrefill({ current: cur, lastDefault: prevTime, nextDefault: defaultTime })))
   }, [defaultDate, defaultTime, hasSeries])
 
-  // When series is created, sync selected IDs from DB data. Depende solo de
-  // existing?.id (no del objeto completo) a propósito: re-sincroniza cuando
-  // cambia la serie, no en cada render con una referencia nueva de `existing`.
-  useEffect(() => {
-    if (existing) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedHomeId(existing.homeTeam.id)
-      setSelectedAwayId(existing.awayTeam.id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [existing?.id])
+  // El par sale del cuadro (o de la serie ya creada).
+  const effectiveHomeId = existing ? existing.homeTeam.id : defaultHomeTeamId
+  const effectiveAwayId = existing ? existing.awayTeam.id : defaultAwayTeamId
+  const effectiveHomeName = existing ? existing.homeTeam.name : defaultHomeTeamName
+  const effectiveAwayName = existing ? existing.awayTeam.name : defaultAwayTeamName
 
-  const effectiveHomeId = existing ? existing.homeTeam.id : selectedHomeId
-  const effectiveAwayId = existing ? existing.awayTeam.id : selectedAwayId
-  const effectiveHomeName = existing
-    ? existing.homeTeam.name
-    : (teams.find((t) => t.id === selectedHomeId)?.name ?? "")
-  const effectiveAwayName = existing
-    ? existing.awayTeam.name
-    : (teams.find((t) => t.id === selectedAwayId)?.name ?? "")
-
-  const canCreate = !existing && !!selectedHomeId && !!selectedAwayId && selectedHomeId !== selectedAwayId
+  const canCreate = !existing && !blockReason && !!defaultHomeTeamId && !!defaultAwayTeamId && defaultHomeTeamId !== defaultAwayTeamId
   const canSchedule = !!date && (existing ? true : canCreate)
 
   async function handleScheduleSave() {
@@ -1618,8 +1738,6 @@ function SFOrFinalCard({
     }
   }
 
-  const createTitle = lockTeams ? "Crear el partido" : "Crear el partido con equipos"
-
   return (
     <div className="space-y-3 rounded-xl border border-border p-3">
       <div className="flex items-center gap-2">
@@ -1635,54 +1753,16 @@ function SFOrFinalCard({
       {/* Sin partido: primero el horario del cruce y después crear el partido. */}
       {slotControl}
 
-      {(existing || lockTeams) && <p className="text-sm text-muted-foreground">{description}</p>}
+      {(existing || blockReason) && <p className="text-sm text-muted-foreground">{description}</p>}
 
-      <ScheduleBox title={existing ? "Día y hora del partido" : createTitle}>
-        {!existing && !lockTeams && (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor={`${fieldsId}-home`} className="text-xs text-muted-foreground">Local</Label>
-              <Select
-                value={selectedHomeId || NULL_VALUE}
-                onValueChange={(v: string | null) => setSelectedHomeId(!v || v === NULL_VALUE ? "" : v)}
-              >
-                <SelectTrigger id={`${fieldsId}-home`} className={`${FIELD} w-full`}>
-                  <SelectValue>
-                    {teams.find((t) => t.id === selectedHomeId)?.name ?? <SelectPlaceholder>Elegí un equipo</SelectPlaceholder>}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NULL_VALUE}>Sin asignar</SelectItem>
-                  {teams.map((t) => (
-                    <SelectItem key={t.id} value={t.id} disabled={t.id === selectedAwayId}>
-                      {t.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${fieldsId}-away`} className="text-xs text-muted-foreground">Visitante</Label>
-              <Select
-                value={selectedAwayId || NULL_VALUE}
-                onValueChange={(v: string | null) => setSelectedAwayId(!v || v === NULL_VALUE ? "" : v)}
-              >
-                <SelectTrigger id={`${fieldsId}-away`} className={`${FIELD} w-full`}>
-                  <SelectValue>
-                    {teams.find((t) => t.id === selectedAwayId)?.name ?? <SelectPlaceholder>Elegí un equipo</SelectPlaceholder>}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NULL_VALUE}>Sin asignar</SelectItem>
-                  {teams.map((t) => (
-                    <SelectItem key={t.id} value={t.id} disabled={t.id === selectedHomeId}>
-                      {t.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+      {!showScheduleForm && blockReason && <CreationBlockedNote reason={blockReason} />}
+
+      {showScheduleForm && (
+      <ScheduleBox title={existing ? "Día y hora del partido" : "Crear el partido con equipos"}>
+        {!existing && (
+          <p className="text-sm font-medium text-foreground">
+            {effectiveHomeName} <span className="text-muted-foreground">vs</span> {effectiveAwayName}
+          </p>
         )}
 
         <DayTimeFields id={fieldsId} date={date} time={time} onDate={setDate} onTime={setTime} />
@@ -1702,11 +1782,7 @@ function SFOrFinalCard({
           )}
           {existing ? "Guardar día y hora" : "Crear partido con estos equipos"}
         </Button>
-        {publicWarning && <PublicWarning />}
         {scheduleError && <ActionErrorMessage message={scheduleError} />}
-        {!existing && !lockTeams && !canCreate && (
-          <p className="text-xs text-muted-foreground">Seleccioná dos equipos distintos para crear el partido.</p>
-        )}
         {existing?.scheduledDate && (
           <p className="text-xs text-muted-foreground">
             <Clock className="mr-1 inline size-3" aria-hidden />
@@ -1715,6 +1791,7 @@ function SFOrFinalCard({
           </p>
         )}
       </ScheduleBox>
+      )}
 
       {existing && (
         <>

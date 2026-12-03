@@ -7,6 +7,12 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: {} } }) } }),
 }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+const recalc = vi.fn()
+vi.mock("@/lib/data/standings", () => ({ recalculateAndPersistStandings: (...a: unknown[]) => recalc(...a) }))
+// Lo que se lee para decidir si un partido nuevo se puede crear (la regla en sí
+// se prueba en lib/playoffs/__tests__/matchCreation.test.ts).
+const loadContext = vi.fn()
+vi.mock("@/lib/playoffs/creationContext", () => ({ loadCreationContext: (...args: unknown[]) => loadContext(...args) }))
 
 type Result = { data?: any; error?: { code?: string; message?: string } | null }
 // Un arreglo es una cola: cada lectura toma el siguiente y el último se repite.
@@ -38,7 +44,8 @@ function builder(table: string) {
 }
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => builder(t) }) }))
 
-import { setCategoryPlayoffFormat, upsertPlayoffSeries } from "../admin"
+import { closeRegularPhase, createQuarterFinalSeries, setCategoryPlayoffFormat, upsertPlayoffSeries } from "../admin"
+import type { CreationContext } from "@/lib/playoffs/matchCreation"
 
 const CAT = "11111111-1111-4111-8111-111111111111"
 const A = "22222222-2222-4222-8222-222222222222"
@@ -47,10 +54,43 @@ const C = "44444444-4444-4444-8444-444444444444"
 
 const EIGHT_TEAMS = { data: Array.from({ length: 8 }, (_, i) => ({ id: `t${i}` })) }
 
+const T = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
+const FILL = [T(1), T(2), T(3), T(4), T(5), T(6), T(7), T(8)]
+
+type World = {
+  // Equipos en el orden de la tabla (el primero es el 1.º).
+  order?: string[]
+  format?: CreationContext["playoffFormat"]
+  regularDone?: boolean
+  tableComplete?: boolean
+  extraRounds?: CreationContext["rounds"]
+}
+
+// Categoría de 8 equipos con la fase regular terminada y la tabla completa.
+function world({ order = FILL, format = null, regularDone = true, tableComplete = true, extraRounds = [] }: World = {}) {
+  const context: CreationContext = {
+    rounds: [
+      { phase: "regular", series: [{ id: "r", status: regularDone ? "completed" : "scheduled", home_team_id: order[0], away_team_id: order[1], winner_team_id: null }] },
+      ...extraRounds,
+    ],
+    teams: order.map((id, i) => ({ id, name: `E${i + 1}` })),
+    standings: tableComplete ? order.map((id, i) => ({ teamId: id, teamName: `E${i + 1}`, position: i + 1 })) : [],
+    playoffFormat: format,
+    placementMode: "pairs",
+  }
+  loadContext.mockResolvedValue({ context })
+}
+// A y B ocupan los puestos 1.º y 4.º (cruce de semifinal 1) en formato semifinales.
+const orderAB = [A, T(2), T(3), B, T(5), T(6), T(7), T(8)]
+// A y B son 5.º y 6.º (un partido por puesto) en formato semifinales.
+const orderPlacement = [T(1), T(2), T(3), T(4), A, B, T(7), T(8)]
+
 beforeEach(() => {
   isAdmin.mockReturnValue(true)
   results = { "teams.select": EIGHT_TEAMS }
   writes.length = 0
+  loadContext.mockReset()
+  world()
 })
 
 describe("setCategoryPlayoffFormat", () => {
@@ -225,6 +265,7 @@ describe("upsertPlayoffSeries (placement)", () => {
   })
 
   it("crea la ronda con round_number 110 + puesto y el nombre del grupo", async () => {
+    world({ order: orderPlacement, format: "semifinal" })
     results["teams.select"] = { data: [{ id: A }, { id: B }] }
     results["rounds.select"] = { data: [] }
     results["rounds.insert"] = { data: { id: "r1" } }
@@ -236,6 +277,7 @@ describe("upsertPlayoffSeries (placement)", () => {
   })
 
   it("si el check de fase rechaza 'placement', avisa de la migración 021", async () => {
+    world({ order: orderPlacement, format: "semifinal" })
     results["teams.select"] = { data: [{ id: A }, { id: B }] }
     results["rounds.select"] = { data: [] }
     results["rounds.insert"] = { error: { code: "23514", message: "rounds_phase_check" } }
@@ -244,6 +286,7 @@ describe("upsertPlayoffSeries (placement)", () => {
   })
 
   it("si la ronda por puesto existe con otro nombre, lo actualiza antes de agregar la serie", async () => {
+    world({ order: orderPlacement, format: "semifinal" })
     results["teams.select"] = { data: [{ id: A }, { id: B }] }
     results["rounds.select"] = { data: [{ id: "r1", name: "5.º y 6.º puesto" }] }
     results["series.insert"] = { data: { id: "s1" } }
@@ -254,6 +297,7 @@ describe("upsertPlayoffSeries (placement)", () => {
   })
 
   it("si la ronda ya tiene el nombre del grupo, no la toca", async () => {
+    world({ order: orderPlacement, format: "semifinal" })
     results["teams.select"] = { data: [{ id: A }, { id: B }] }
     results["rounds.select"] = { data: [{ id: "r1", name: "5.º y 6.º puesto" }] }
     results["series.insert"] = { data: { id: "s1" } }
@@ -271,6 +315,8 @@ describe("upsertPlayoffSeries (carrera al crear la ronda)", () => {
     scheduledDate: null,
     scheduledTime: null,
   }
+
+  beforeEach(() => world({ order: orderAB, format: "semifinal" }))
 
   it("si el insert de la ronda choca (23505), vuelve a buscarla y sigue", async () => {
     results["teams.select"] = { data: [{ id: A }, { id: B }] }
@@ -303,6 +349,7 @@ describe("upsertPlayoffSeries (fase inválida)", () => {
   })
 
   it("un error inesperado no devuelve el texto crudo de la excepción", async () => {
+    world({ order: orderAB, format: "semifinal" })
     results["teams.select"] = { data: [{ id: A }, { id: B }] }
     results["rounds.select"] = { data: [{ id: "r1" }] }
     results["series.insert"] = { data: null, error: null }
@@ -382,6 +429,7 @@ describe("upsertPlayoffSeries (final directa)", () => {
     results["rounds.select"] = { data: [{ id: "r1" }] }
     results["series.select"] = { data: [] }
     results["series.insert"] = { data: { id: "s1" } }
+    world({ order: [A, B, T(3), T(4), T(5), T(6), T(7), T(8)], format: "final" })
     expect(await upsertPlayoffSeries(final)).toEqual({ success: true, seriesId: "s1" })
   })
 
@@ -389,8 +437,233 @@ describe("upsertPlayoffSeries (final directa)", () => {
     results["teams.select"] = { data: [{ id: A }, { id: B }] }
     results["categories.select"] = { data: { id: CAT, playoff_format: null } }
     results["series.select"] = { data: [] }
+    world({ order: [A, B, T(3), T(4), T(5), T(6), T(7), T(8)], format: null })
     const r = await upsertPlayoffSeries(final)
     expect(r.success).toBe(false)
-    expect(r.error).toMatch(/semifinales/)
+    expect(r.error).toMatch(/resultados de la ronda anterior/)
+  })
+})
+
+// Decisión del club (2026-12-03): un partido de fase final NUEVO solo se crea si
+// terminó la fase regular, la tabla está completa y el par es el del cuadro.
+describe("upsertPlayoffSeries (regla de creación)", () => {
+  const sf = {
+    categoryId: CAT,
+    phase: "semifinal" as const,
+    homeTeamId: A,
+    awayTeamId: B,
+    scheduledDate: null,
+    scheduledTime: null,
+  }
+  const seriesWrites = () => writes.filter((w) => w.table === "series")
+
+  beforeEach(() => {
+    results["teams.select"] = { data: [{ id: A }, { id: B }] }
+    results["rounds.select"] = { data: [] }
+    results["rounds.insert"] = { data: { id: "r1" } }
+    results["series.insert"] = { data: { id: "s1" } }
+  })
+
+  it("con el par del cuadro, la fase regular terminada y la tabla completa, crea", async () => {
+    world({ order: orderAB, format: "semifinal" })
+    expect(await upsertPlayoffSeries(sf)).toEqual({ success: true, seriesId: "s1" })
+  })
+
+  it("rechaza con la fase regular incompleta, sin escribir", async () => {
+    world({ order: orderAB, format: "semifinal", regularDone: false })
+    const r = await upsertPlayoffSeries(sf)
+    expect(r).toEqual({ success: false, error: "Este partido se puede crear cuando termine la fase regular." })
+    expect(writes).toEqual([])
+  })
+
+  it("rechaza con la tabla incompleta, sin escribir", async () => {
+    world({ order: orderAB, format: "semifinal", tableComplete: false })
+    const r = await upsertPlayoffSeries(sf)
+    expect(r).toEqual({ success: false, error: "Este partido se puede crear cuando la tabla de posiciones esté completa." })
+    expect(writes).toEqual([])
+  })
+
+  it("rechaza un par que no es del cuadro, sin escribir", async () => {
+    world({ order: FILL, format: "semifinal" })
+    const r = await upsertPlayoffSeries(sf)
+    expect(r.success).toBe(false)
+    expect(r.error).toMatch(/no son los que le corresponden/)
+    expect(writes).toEqual([])
+  })
+
+  it("rechaza una semifinal cuyo lado viene de un cuarto sin jugar", async () => {
+    // Cuartos con 6 equipos: 1.º y 2.º esperan; A (1.º) enfrenta al ganador de 4.º vs 5.º.
+    const order = [A, T(2), T(3), T(4), B, T(6), T(7), T(8)]
+    world({
+      order,
+      format: "quarterfinal_6",
+      extraRounds: [
+        { phase: "quarterfinal", series: [{ id: "q", status: "scheduled", home_team_id: T(4), away_team_id: B, winner_team_id: null }] },
+      ],
+    })
+    const r = await upsertPlayoffSeries(sf)
+    expect(r).toEqual({ success: false, error: "Este partido se puede crear cuando estén los resultados de la ronda anterior." })
+    expect(writes).toEqual([])
+  })
+
+  it("si no se puede leer el contexto, no crea y avisa", async () => {
+    loadContext.mockResolvedValue({ error: "No se pudo verificar si el partido se puede crear. Probá de nuevo." })
+    const r = await upsertPlayoffSeries(sf)
+    expect(r.success).toBe(false)
+    expect(r.error).toMatch(/No se pudo verificar/)
+    expect(writes).toEqual([])
+  })
+
+  it("una final se rechaza mientras no estén las semifinales jugadas", async () => {
+    world({ order: orderAB, format: "semifinal" })
+    const r = await upsertPlayoffSeries({ ...sf, phase: "final" })
+    expect(r.success).toBe(false)
+    expect(r.error).toMatch(/ronda anterior/)
+  })
+
+  it("reprogramar una serie existente (existingSeriesId) funciona aunque no cumpla la regla", async () => {
+    world({ order: orderAB, format: "semifinal", regularDone: false, tableComplete: false })
+    results["series.select"] = { data: { category_id: CAT, rounds: { phase: "semifinal" } } }
+    const r = await upsertPlayoffSeries({ ...sf, scheduledDate: "2026-12-20", existingSeriesId: "x" })
+    expect(r).toEqual({ success: true, seriesId: "x" })
+    expect(loadContext).not.toHaveBeenCalled()
+    expect(seriesWrites()).toMatchObject([{ op: "update", payload: { scheduled_date: "2026-12-20" } }])
+  })
+
+  it("con el mismo par ya cargado (sin existingSeriesId) solo reprograma, sin pasar por la regla", async () => {
+    world({ order: FILL, regularDone: false, tableComplete: false })
+    results["rounds.select"] = { data: [{ id: "r1", name: "Semifinal" }] }
+    results["series.select"] = { data: [{ id: "x" }] }
+    const r = await upsertPlayoffSeries({ ...sf, scheduledDate: "2026-12-20" })
+    expect(r).toEqual({ success: true, seriesId: "x" })
+    expect(loadContext).not.toHaveBeenCalled()
+    expect(seriesWrites().map((w) => w.op)).toEqual(["update"])
+  })
+})
+
+describe("createQuarterFinalSeries (regla de creación)", () => {
+  // Cuartos con 8 equipos: 1.º vs 8.º es un cruce.
+  const order = [A, T(2), T(3), T(4), T(5), T(6), T(7), B]
+  const call = () => createQuarterFinalSeries(CAT, A, B, "2026-12-20", "20:00")
+
+  beforeEach(() => {
+    results["teams.select"] = { data: [{ id: A }, { id: B }] }
+    results["rounds.select"] = { data: [] }
+    results["rounds.insert"] = { data: { id: "r1" } }
+    results["series.insert"] = { data: { id: "s1" } }
+  })
+
+  it("crea el cuarto del cuadro con todo completo", async () => {
+    world({ order, format: "quarterfinal_8" })
+    expect(await call()).toEqual({ success: true, seriesId: "s1" })
+    expect(writes.find((w) => w.table === "series")).toMatchObject({ op: "insert" })
+  })
+
+  it("rechaza con la fase regular incompleta, sin escribir (ni crear la ronda)", async () => {
+    world({ order, format: "quarterfinal_8", regularDone: false })
+    expect(await call()).toEqual({ success: false, error: "Este partido se puede crear cuando termine la fase regular." })
+    expect(writes).toEqual([])
+  })
+
+  it("rechaza con la tabla incompleta", async () => {
+    world({ order, format: "quarterfinal_8", tableComplete: false })
+    expect(await call()).toEqual({
+      success: false,
+      error: "Este partido se puede crear cuando la tabla de posiciones esté completa.",
+    })
+    expect(writes).toEqual([])
+  })
+
+  it("rechaza un par que no es del cuadro", async () => {
+    world({ order: [A, B, T(3), T(4), T(5), T(6), T(7), T(8)], format: "quarterfinal_8" })
+    const r = await call()
+    expect(r.success).toBe(false)
+    expect(r.error).toMatch(/no son los que le corresponden/)
+    expect(writes).toEqual([])
+  })
+
+  it("si el par ya tiene serie, solo reprograma aunque no cumpla la regla", async () => {
+    world({ order, format: "quarterfinal_8", regularDone: false, tableComplete: false })
+    results["rounds.select"] = { data: [{ id: "r1" }] }
+    results["series.select"] = { data: [{ id: "x" }] }
+    expect(await call()).toEqual({ success: true, seriesId: "x" })
+    expect(loadContext).not.toHaveBeenCalled()
+    expect(writes.map((w) => `${w.table}.${w.op}`)).toEqual(["series.update"])
+  })
+
+  it("sigue exigiendo ids válidos y equipos de la categoría antes de nada", async () => {
+    expect((await createQuarterFinalSeries(CAT, "x", B, null, null)).success).toBe(false)
+    results["teams.select"] = { data: [{ id: A }] }
+    expect(await call()).toEqual({ success: false, error: "Los equipos no son de esta categoría." })
+    expect(loadContext).not.toHaveBeenCalled()
+  })
+})
+
+describe("closeRegularPhase", () => {
+  const rows = (...statuses: string[]) => ({ data: statuses.map((status, i) => ({ id: `s${i}`, status })) })
+  const seriesWrites = () => writes.filter((w) => w.table === "series")
+
+  beforeEach(() => {
+    recalc.mockReset()
+    recalc.mockResolvedValue(undefined)
+  })
+
+  it("rechaza a quien no es admin sin escribir", async () => {
+    isAdmin.mockReturnValue(false)
+    expect(await closeRegularPhase(CAT)).toEqual({ success: false, cancelled: 0, error: "No autorizado" })
+    expect(writes).toEqual([])
+  })
+
+  it("rechaza un id que no es uuid", async () => {
+    const r = await closeRegularPhase("x")
+    expect(r.success).toBe(false)
+    expect(writes).toEqual([])
+  })
+
+  it("cancela solo las series sin resultado, filtra de nuevo por estado y recalcula la tabla", async () => {
+    results["series.select"] = rows("completed", "scheduled", "walkover", "rescheduled", "cancelled")
+    results["series.update"] = { data: [{ id: "s1" }, { id: "s3" }] }
+    const r = await closeRegularPhase(CAT)
+    expect(r).toEqual({ success: true, cancelled: 2 })
+    expect(seriesWrites()).toMatchObject([{ op: "update", payload: { status: "cancelled" } }])
+    expect(recalc).toHaveBeenCalledWith(CAT)
+  })
+
+  it("sin series o sin ningún resultado no cancela nada", async () => {
+    results["series.select"] = rows()
+    expect((await closeRegularPhase(CAT)).success).toBe(false)
+    results["series.select"] = rows("scheduled", "scheduled")
+    const r = await closeRegularPhase(CAT)
+    expect(r.success).toBe(false)
+    expect(r.error).toMatch(/no empezó/)
+    expect(writes).toEqual([])
+    expect(recalc).not.toHaveBeenCalled()
+  })
+
+  it("si la fase regular ya terminó, no hace nada", async () => {
+    results["series.select"] = rows("completed", "cancelled")
+    expect((await closeRegularPhase(CAT)).success).toBe(false)
+    expect(writes).toEqual([])
+  })
+
+  it("si falla la lectura o la escritura, devuelve un mensaje legible", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    results["series.select"] = { error: { message: "boom" } }
+    expect(await closeRegularPhase(CAT)).toEqual({ success: false, cancelled: 0, error: "No se pudieron leer las series. Probá de nuevo." })
+    results["series.select"] = rows("completed", "scheduled")
+    results["series.update"] = { error: { message: "boom" } }
+    const r = await closeRegularPhase(CAT)
+    expect(r.success).toBe(false)
+    expect(r.error).not.toMatch(/boom/)
+  })
+
+  it("si falla el recálculo avisa cuántas se cancelaron", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    results["series.select"] = rows("completed", "scheduled")
+    results["series.update"] = { data: [{ id: "s1" }] }
+    recalc.mockRejectedValue(new Error("x"))
+    const r = await closeRegularPhase(CAT)
+    expect(r).toMatchObject({ success: false, cancelled: 1 })
+    expect(r.error).toMatch(/Se cancelaron 1 series/)
   })
 })

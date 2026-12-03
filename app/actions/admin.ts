@@ -38,6 +38,9 @@ import {
 } from "@/lib/playoffs/validatePlayoffTeams"
 import { BRACKET_SIZE, parsePlacementMode, parsePlayoffFormat, placementLabel } from "@/lib/playoffs/generateProvisionalBracket"
 import { formatNeedsMoreTeams } from "@/lib/playoffs/adminBracket"
+import { planCloseRegularPhase } from "@/lib/playoffs/closeRegularPhase"
+import { loadCreationContext } from "@/lib/playoffs/creationContext"
+import { evaluateMatchCreation, playoffSeriesOf } from "@/lib/playoffs/matchCreation"
 import { PLACEMENT_MODES, PLAYOFF_FORMATS, type PlacementMode, type PlayoffFormat } from "@/lib/playoffs/types"
 import { isCheckViolation, isMissingColumnError, MIGRATION_021_MESSAGE } from "@/lib/playoffs/migration021"
 import { isMissingTableError, MIGRATION_022_MESSAGE } from "@/lib/playoffs/migration022"
@@ -799,13 +802,11 @@ export async function getPlayoffSeriesForAdmin(
 }
 
 // COR-01 / COR-17: antes de crear una serie de playoffs, los dos equipos tienen
-// que ser ids válidos, distintos y de la categoría; la final y el 3.er puesto,
-// además, los ganadores y perdedores de las semifinales ya cargadas.
+// que ser ids válidos, distintos y de la categoría.
 // Devuelve el mensaje de error para el admin, o null si está todo bien.
 async function validateNewPlayoffSeries(
   supabase: ReturnType<typeof createAdminClient>,
   categoryId: string,
-  phase: "quarterfinal" | "semifinal" | "final" | "third_place" | "placement",
   homeTeamId: string,
   awayTeamId: string,
 ): Promise<string | null> {
@@ -819,26 +820,59 @@ async function validateNewPlayoffSeries(
     .in("id", [homeTeamId, awayTeamId])
   if (teamsError) return "No se pudieron leer los equipos. Probá de nuevo."
   if ((teamRows ?? []).length !== 2) return "Los equipos no son de esta categoría."
+  return null
+}
 
-  if (phase !== "final" && phase !== "third_place") return null
+// Decisión del club (2026-12-03): un partido de fase final NUEVO solo se crea si
+// terminó la fase regular, la tabla está completa y el par es el que da el
+// cuadro (lib/playoffs/matchCreation.ts). Se llama solo cuando de verdad se va
+// a insertar: reprogramar una serie que ya existe no pasa por acá.
+// Además, la final y el 3.er puesto los juegan los ganadores y perdedores de las
+// semifinales cargadas (COR-01), salvo en final directa.
+async function validateNewPlayoffMatch(
+  supabase: ReturnType<typeof createAdminClient>,
+  categoryId: string,
+  phase: "quarterfinal" | "semifinal" | "final" | "third_place" | "placement",
+  homeTeamId: string,
+  awayTeamId: string,
+): Promise<string | null> {
+  const loaded = await loadCreationContext(supabase, categoryId)
+  if ("error" in loaded) return loaded.error
+  const { context } = loaded
+  const blocked = evaluateMatchCreation(context, phase, homeTeamId, awayTeamId)
+  if (blocked) return blocked
 
-  // Final directa: no hay semifinales; alcanza con que sean de la categoría.
-  // select("*") por si la migración 021 todavía no está corrida.
-  const { data: category, error: categoryError } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("id", categoryId)
-    .maybeSingle()
-  if (categoryError) return "No se pudo leer la categoría. Probá de nuevo."
-  if (parsePlayoffFormat((category as any)?.playoff_format) === "final") return null
+  if ((phase !== "final" && phase !== "third_place") || context.playoffFormat === "final") return null
+  const semis = playoffSeriesOf(context)
+    .filter((s) => s.phase === "semifinal")
+    .map((s) => ({
+      home_team_id: s.homeTeam.id,
+      away_team_id: s.awayTeam.id,
+      winner_team_id: s.winnerTeamId,
+      status: s.status,
+    })) satisfies SemifinalResultRow[]
+  return validateFinalists(phase, homeTeamId, awayTeamId, semis)
+}
 
-  const { data: semis, error: semisError } = await supabase
-    .from("series")
-    .select("home_team_id, away_team_id, winner_team_id, status, rounds!inner(phase)")
-    .eq("category_id", categoryId)
-    .eq("rounds.phase", "semifinal")
-  if (semisError) return "No se pudieron leer las semifinales. Probá de nuevo."
-  return validateFinalists(phase, homeTeamId, awayTeamId, (semis ?? []) as unknown as SemifinalResultRow[])
+async function createQuarterRound(
+  supabase: ReturnType<typeof createAdminClient>,
+  categoryId: string,
+): Promise<string | { success: false; error: string }> {
+  const { data: newRound, error: roundError } = await supabase
+    .from("rounds")
+    .insert({
+      category_id: categoryId,
+      phase: "quarterfinal",
+      round_number: 100,
+      name: "Cuartos de Final",
+      status: "scheduled",
+    })
+    .select("id")
+    .single()
+  if (roundError || !newRound) {
+    return { success: false, error: roundError?.message ?? "Error al crear la ronda" }
+  }
+  return (newRound as any).id
 }
 
 export async function createQuarterFinalSeries(
@@ -859,42 +893,8 @@ export async function createQuarterFinalSeries(
   const supabase = createAdminClient()
 
   try {
-    const teamsError = await validateNewPlayoffSeries(supabase, categoryId, "quarterfinal", homeTeamId, awayTeamId)
+    const teamsError = await validateNewPlayoffSeries(supabase, categoryId, homeTeamId, awayTeamId)
     if (teamsError) return { success: false, error: teamsError }
-
-    // Check if a QF round already exists for this category (use limit(1) to handle duplicates)
-    const { data: existingRounds } = await supabase
-      .from("rounds")
-      .select("id")
-      .eq("category_id", categoryId)
-      .eq("phase", "quarterfinal")
-      .order("round_number")
-      .limit(1)
-
-    const existingRound = existingRounds?.[0] ?? null
-
-    let roundId: string
-
-    if (existingRound) {
-      roundId = (existingRound as any).id
-    } else {
-      const { data: newRound, error: roundError } = await supabase
-        .from("rounds")
-        .insert({
-          category_id: categoryId,
-          phase: "quarterfinal",
-          round_number: 100,
-          name: "Cuartos de Final",
-          status: "scheduled",
-        })
-        .select("id")
-        .single()
-
-      if (roundError || !newRound) {
-        return { success: false, error: roundError?.message ?? "Error al crear la ronda" }
-      }
-      roundId = (newRound as any).id
-    }
 
     // Buscar si ya existe una serie con este par de equipos en CUALQUIER round de cuartos
     // (no solo el round actual) para evitar crear duplicados si había rondas anteriores
@@ -903,6 +903,7 @@ export async function createQuarterFinalSeries(
       .select("id")
       .eq("category_id", categoryId)
       .eq("phase", "quarterfinal")
+      .order("round_number")
 
     const allQFRoundIds = (allQFRounds ?? []).map((r: any) => r.id)
 
@@ -918,7 +919,7 @@ export async function createQuarterFinalSeries(
     }
 
     if (existingSeries) {
-      // Update schedule only
+      // Update schedule only (no pasa por la regla de creación)
       const { error: updateError } = await supabase
         .from("series")
         .update({
@@ -933,6 +934,14 @@ export async function createQuarterFinalSeries(
       revalidatePath("/ligas-invierno-verano", "layout")
       return { success: true, seriesId: (existingSeries as any).id }
     }
+
+    // Partido nuevo: solo si corresponde (fase regular terminada, tabla completa, par del cuadro).
+    const creationError = await validateNewPlayoffMatch(supabase, categoryId, "quarterfinal", homeTeamId, awayTeamId)
+    if (creationError) return { success: false, error: creationError }
+
+    // Round de cuartos de la categoría (use order + first to handle duplicates)
+    const roundId = (allQFRounds as any[] | null)?.[0]?.id ?? (await createQuarterRound(supabase, categoryId))
+    if (typeof roundId !== "string") return roundId
 
     const { data: newSeries, error: seriesError } = await supabase
       .from("series")
@@ -1013,7 +1022,7 @@ export async function upsertPlayoffSeries(params: {
 
     // Una serie existente solo cambia de fecha (abajo); los equipos se validan al crearla.
     if (!existingSeriesId) {
-      const teamsError = await validateNewPlayoffSeries(supabase, categoryId, phase, homeTeamId, awayTeamId)
+      const teamsError = await validateNewPlayoffSeries(supabase, categoryId, homeTeamId, awayTeamId)
       if (teamsError) return { success: false, error: teamsError }
     }
 
@@ -1085,6 +1094,28 @@ export async function upsertPlayoffSeries(params: {
 
     let existingRound = await findRound()
 
+    // Check if a series for this pair already exists: solo cambia día y hora y
+    // no pasa por la regla de creación.
+    if (existingRound) {
+      const { data: existingSeriesRows } = await supabase
+        .from("series")
+        .select("id")
+        .eq("round_id", existingRound.id)
+        .or(`and(home_team_id.eq.${homeTeamId},away_team_id.eq.${awayTeamId}),and(home_team_id.eq.${awayTeamId},away_team_id.eq.${homeTeamId})`)
+        .limit(1)
+      const existingSeries = existingSeriesRows?.[0] ?? null
+      if (existingSeries) {
+        await supabase.from("series").update({ scheduled_date: scheduledDate, scheduled_time: scheduledTime }).eq("id", (existingSeries as any).id)
+        revalidatePath("/panel-liga")
+        revalidatePath("/ligas-invierno-verano", "layout")
+        return { success: true, seriesId: (existingSeries as any).id }
+      }
+    }
+
+    // Partido nuevo: solo si corresponde (fase regular terminada, tabla completa, par del cuadro).
+    const creationError = await validateNewPlayoffMatch(supabase, categoryId, phase, homeTeamId, awayTeamId)
+    if (creationError) return { success: false, error: creationError }
+
     let roundId: string
     if (existingRound) {
       roundId = existingRound.id
@@ -1106,23 +1137,6 @@ export async function upsertPlayoffSeries(params: {
         if (roundError || !newRound) return { success: false, error: roundError?.message ?? "Error al crear la ronda" }
         roundId = (newRound as any).id
       }
-    }
-
-    // Check if a series for this pair already exists
-    const { data: existingSeriesRows } = await supabase
-      .from("series")
-      .select("id")
-      .eq("round_id", roundId)
-      .or(`and(home_team_id.eq.${homeTeamId},away_team_id.eq.${awayTeamId}),and(home_team_id.eq.${awayTeamId},away_team_id.eq.${homeTeamId})`)
-      .limit(1)
-
-    const existingSeries = existingSeriesRows?.[0] ?? null
-
-    if (existingSeries) {
-      await supabase.from("series").update({ scheduled_date: scheduledDate, scheduled_time: scheduledTime }).eq("id", (existingSeries as any).id)
-      revalidatePath("/panel-liga")
-      revalidatePath("/ligas-invierno-verano", "layout")
-      return { success: true, seriesId: (existingSeries as any).id }
     }
 
     // La ronda por puesto puede haberse creado con otro nombre (por ejemplo,
@@ -1342,6 +1356,73 @@ export async function setPlayoffSlotSchedule(params: {
   } catch (e) {
     console.error("No se pudo guardar el horario del cruce", e)
     return { success: false, error: SAVE_ERROR }
+  }
+}
+
+// Decisión del club (2026-12-03): "Dar por terminada la fase regular" cancela
+// todas las series regulares de la categoría que quedaron sin resultado. No se
+// puede cerrar sin series o sin ningún resultado (lib/playoffs/closeRegularPhase.ts).
+// Una serie cancelada no suma en la tabla; si después se carga su resultado
+// (Resultados), vuelve a completed y cuenta de nuevo.
+export async function closeRegularPhase(
+  categoryId: string,
+): Promise<{ success: boolean; cancelled: number; error?: string }> {
+  const authClient = await createClient()
+  const {
+    data: { user },
+  } = await authClient.auth.getUser()
+  if (!isAdminUser(user)) {
+    return { success: false, cancelled: 0, error: "No autorizado" }
+  }
+
+  if (!isUuid(categoryId)) return { success: false, cancelled: 0, error: "La categoría no es válida." }
+  const supabase = createAdminClient()
+
+  try {
+    const { data: rows, error: readError } = await supabase
+      .from("series")
+      .select("id, status, rounds!inner(phase)")
+      .eq("category_id", categoryId)
+      .eq("rounds.phase", "regular")
+    if (readError) {
+      console.error("closeRegularPhase: error leyendo las series regulares", categoryId, readError)
+      return { success: false, cancelled: 0, error: "No se pudieron leer las series. Probá de nuevo." }
+    }
+    const plan = planCloseRegularPhase((rows ?? []) as Array<{ id: string; status: string }>)
+    if (!plan.canClose) return { success: false, cancelled: 0, error: plan.reason ?? "No se puede cerrar." }
+
+    // Se filtra otra vez por estado: una serie que se cargó mientras tanto no se pisa.
+    const { data: updated, error: updateError } = await supabase
+      .from("series")
+      .update({ status: "cancelled" })
+      .in("id", plan.toCancel)
+      .in("status", ["scheduled", "rescheduled", "in_progress"])
+      .select("id")
+    if (updateError) {
+      console.error("closeRegularPhase: error cancelando las series", categoryId, updateError)
+      return { success: false, cancelled: 0, error: "No se pudieron cancelar las series. Probá de nuevo." }
+    }
+    const cancelled = (updated ?? []).length
+
+    try {
+      await recalculateAndPersistStandings(categoryId)
+    } catch (e) {
+      console.error("closeRegularPhase: error recalculando la tabla", categoryId, e)
+      revalidatePath("/panel-liga")
+      revalidatePath("/ligas-invierno-verano", "layout")
+      return {
+        success: false,
+        cancelled,
+        error: `Se cancelaron ${cancelled} series, pero no se pudo recalcular la tabla. Recargá la página y probá de nuevo.`,
+      }
+    }
+
+    revalidatePath("/panel-liga")
+    revalidatePath("/ligas-invierno-verano", "layout")
+    return { success: true, cancelled }
+  } catch (e) {
+    console.error("closeRegularPhase: error inesperado", categoryId, e)
+    return { success: false, cancelled: 0, error: "No se pudo dar por terminada la fase regular. Probá de nuevo." }
   }
 }
 
