@@ -5,6 +5,7 @@ import {
   findPairSeries,
   matchSemifinalSeries,
   placementView,
+  publicPlacementView,
   projectedSemifinals,
   quarterColumnItems,
   quarterfinalDisplayOrder,
@@ -190,6 +191,13 @@ describe("partidos por puesto", () => {
   it("findPairSeries devuelve undefined si no hay", () => {
     expect(findPairSeries([s("a", "b")], "a", "c")).toBeUndefined()
     expect(findPairSeries([s("a", "b")], "b", "a")).toBeDefined()
+  })
+  it("vista pública: solo los partidos por puesto ya jugados", () => {
+    expect(publicPlacementView(b, [])).toEqual([])
+    expect(publicPlacementView(b, [s("t5", "t6", { status: "scheduled" })])).toEqual([])
+    const played = publicPlacementView(b, [s("t6", "t5", { winner_team_id: "t6", status: "completed" })])
+    expect(played.map((g) => g.matches.length)).toEqual([1])
+    expect(played[0].matches[0].series?.status).toBe("completed")
   })
   it("histórico no tiene partidos por puesto", () => {
     expect(placementView(generateBracket(standings(8)), [])).toEqual([])

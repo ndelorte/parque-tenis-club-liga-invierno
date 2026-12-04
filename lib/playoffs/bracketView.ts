@@ -112,6 +112,23 @@ export function placementView<T extends TeamPair>(
   }))
 }
 
+// Partidos por puesto de las vistas públicas. Decisión del club (2026-12-04):
+// los partidos por puesto no se van a jugar, así que no se anuncian. Solo se
+// muestran los que ya tienen una serie jugada (historial de ediciones pasadas).
+// El panel admin sigue viendo todos (usa bracket.placements).
+export function publicPlacementView<T extends TeamPair & { status: string }>(
+  bracket: ProvisionalBracket,
+  placementSeries: T[],
+  teamsConfirmed = true,
+): PlacementGroupView<T>[] {
+  return placementView(bracket, placementSeries, teamsConfirmed)
+    .map((group) => ({
+      ...group,
+      matches: group.matches.filter((m) => m.series?.status === "completed" || m.series?.status === "walkover"),
+    }))
+    .filter((group) => group.matches.length > 0)
+}
+
 // ---------------------------------------------------------------------------
 // Columna "Cuartos" de la página de categoría
 // ---------------------------------------------------------------------------
