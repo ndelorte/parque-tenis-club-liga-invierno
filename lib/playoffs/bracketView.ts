@@ -146,8 +146,8 @@ function opponentText(bracket: ProvisionalBracket, side: SemifinalSide, teamsCon
 
 // Tarjetas de la columna de cuartos: cada cuarto y cada equipo que pasa directo
 // a semifinal, agrupados por la semifinal a la que van. Sin cuartos no hay columna.
-// `semiHasSeries[i]`: la semifinal i ya tiene serie, así que sus lugares
-// directos muestran el equipo aunque la fase regular siga en juego.
+// `semiHasSeries[i]`: la semifinal i ya tiene serie. Desde el hotfix del
+// 2026-12-03 no cambia nada: sin la fase regular completa no se muestran equipos.
 export function quarterColumnItems(
   bracket: ProvisionalBracket,
   teamsConfirmed = true,
@@ -181,8 +181,8 @@ export function quarterColumnItems(
 
 // Semifinales proyectadas: ambos lados resueltos o su etiqueta ("Ganador 4.º vs 5.º").
 // `teamsConfirmed`: false oculta los equipos que pasan directo (solo la
-// posición). `semiHasSeries[i]`: la semifinal i ya tiene serie, así que muestra
-// los equipos. Un cuarto con ganador cargado resuelve su lado igual.
+// posición), tenga o no serie la semifinal (`semiHasSeries[i]`, ver
+// showTeamNames). Un cuarto con ganador cargado resuelve su lado igual.
 export function projectedSemifinals(
   bracket: ProvisionalBracket,
   teamsConfirmed = true,

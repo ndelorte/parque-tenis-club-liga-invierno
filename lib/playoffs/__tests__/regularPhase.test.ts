@@ -28,10 +28,11 @@ describe("isRegularPhaseComplete", () => {
 })
 
 describe("showTeamNames", () => {
-  it("nombres si la regular terminó o el cruce ya tiene serie", () => {
+  it("nombres solo si la regular terminó, aunque el cruce ya tenga serie", () => {
     expect(showTeamNames(false, false)).toBe(false)
     expect(showTeamNames(true, false)).toBe(true)
-    expect(showTeamNames(false, true)).toBe(true)
+    expect(showTeamNames(false, true)).toBe(false)
+    expect(showTeamNames(true, true)).toBe(true)
   })
 })
 
