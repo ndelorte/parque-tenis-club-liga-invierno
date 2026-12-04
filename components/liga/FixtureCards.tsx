@@ -1,6 +1,7 @@
 import Link from "next/link"
+import { ChevronDown } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { formatDate } from "@/lib/utils"
+import { cn, formatDate } from "@/lib/utils"
 import { teamHref } from "@/lib/tournament/seasonRoutes"
 import { isSeriesDone, seriesResultLabel, type FixtureRoundGroup } from "@/lib/liga/fixtureRounds"
 import type { Series, Team } from "@/lib/tournament/types"
@@ -12,30 +13,50 @@ interface FixtureCardsProps {
   groups: FixtureRoundGroup<FixtureSeries>[]
   seasonSlug: string
   categorySlug: string
+  /** Si la fecha (ronda) está desplegada. */
+  isOpen: (roundId: string) => boolean
+  onToggle: (roundId: string) => void
   className?: string
 }
 
 // Fixture en tarjetas, agrupado por fecha: para celular, donde la tabla de 4
 // columnas corta el nombre del visitante y deja canchas y estado fuera de la
 // pantalla. Los nombres van completos (envuelven, no se truncan) y enlazan a la
-// página del equipo.
-export function FixtureCards({ groups, seasonSlug, categorySlug, className }: FixtureCardsProps) {
+// página del equipo. Cada fecha se pliega para que el fixture no quede tan largo.
+export function FixtureCards({ groups, seasonSlug, categorySlug, isOpen, onToggle, className }: FixtureCardsProps) {
   return (
     <div className={className}>
       {groups.map((group) => {
         const headingId = `fixture-fecha-${group.roundId}`
+        const listId = `${headingId}-series`
+        const open = isOpen(group.roundId)
+        const doneCount = group.series.filter((s) => isSeriesDone(s.status)).length
         return (
-          <section key={group.roundId} aria-labelledby={headingId} className="mt-5 first:mt-0">
-            <h4 id={headingId} className="mb-2 font-heading text-base font-bold text-foreground">
-              {group.label}
+          <section key={group.roundId} aria-labelledby={headingId} className="mt-2 first:mt-0">
+            <h4 id={headingId} className="font-heading text-base font-bold text-foreground">
+              <button
+                type="button"
+                onClick={() => onToggle(group.roundId)}
+                aria-expanded={open}
+                aria-controls={listId}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {group.label}
+                <span className="flex items-center gap-2 font-sans text-xs font-normal text-muted-foreground">
+                  {doneCount}/{group.series.length} jugadas
+                  <ChevronDown aria-hidden="true" className={cn("size-4 transition-transform duration-150", open && "rotate-180")} />
+                </span>
+              </button>
             </h4>
-            <ul role="list" className="space-y-2">
-              {group.series.map((s) => (
-                <li key={s.id}>
-                  <FixtureCard series={s} seasonSlug={seasonSlug} categorySlug={categorySlug} />
-                </li>
-              ))}
-            </ul>
+            {open && (
+              <ul id={listId} role="list" className="mt-2 space-y-2 pb-3">
+                {group.series.map((s) => (
+                  <li key={s.id}>
+                    <FixtureCard series={s} seasonSlug={seasonSlug} categorySlug={categorySlug} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )
       })}
@@ -81,7 +102,6 @@ function FixtureCard({
   categorySlug: string
 }) {
   const done = isSeriesDone(s.status)
-  const rescheduled = s.status === "rescheduled"
   const when = formatDate(s.scheduled_date ?? "", {
     month: "short",
     utc: true,
@@ -108,13 +128,11 @@ function FixtureCard({
       {(!done || s.scheduled_date) && (
         <p className="mt-1 text-sm text-muted-foreground">{when}</p>
       )}
-      {/* Mismas etiquetas que la tabla de escritorio: Jugada / Reprogramado / Por jugar
-          (una serie con canchas cargadas y sin ganador también es "Por jugar"). */}
+      {/* Mismas etiquetas que la tabla de escritorio: Jugada / Por jugar (una serie
+          reprogramada o con canchas cargadas y sin ganador también es "Por jugar"). */}
       <p className="pb-1 pt-1">
         {done ? (
           <Badge variant="secondary" className="bg-primary/10 text-primary">Jugada</Badge>
-        ) : rescheduled ? (
-          <Badge variant="outline" className="border-accent text-accent">Reprogramado</Badge>
         ) : (
           <Badge className="bg-accent text-accent-foreground hover:bg-accent">Por jugar</Badge>
         )}
