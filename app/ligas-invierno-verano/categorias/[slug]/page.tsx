@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { getActiveTournament } from "@/lib/data/tournaments"
-import { LIGAS_BASE, categoryHref } from "@/lib/tournament/seasonRoutes"
+import { LIGAS_BASE, boardCategoryHref, categoryHref } from "@/lib/tournament/seasonRoutes"
 
 interface Props {
   params: Promise<{ slug: string }>
@@ -10,5 +10,6 @@ interface Props {
 export default async function CategoriaRedirectPage({ params }: Props) {
   const { slug } = await params
   const tournament = await getActiveTournament()
-  redirect(tournament ? categoryHref(tournament.slug, slug) : LIGAS_BASE)
+  if (!tournament) redirect(LIGAS_BASE)
+  redirect(tournament.status === "finished" ? categoryHref(tournament.slug, slug) : boardCategoryHref(tournament.slug, slug))
 }

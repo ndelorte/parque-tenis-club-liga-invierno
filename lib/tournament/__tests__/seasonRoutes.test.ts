@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { seasonHref, categoryHref, teamHref } from "../seasonRoutes";
+import { seasonHref, categoryHref, boardCategoryHref, teamHref } from "../seasonRoutes";
 
 describe("seasonRoutes", () => {
   it("construye el href de una edición", () => {
@@ -9,6 +9,12 @@ describe("seasonRoutes", () => {
   it("construye el href de una categoría dentro de la edición", () => {
     expect(categoryHref("liga-invierno-2026", "caballeros-a")).toBe(
       "/ligas-invierno-verano/liga-invierno-2026/categorias/caballeros-a"
+    );
+  });
+
+  it("la categoría de una edición en juego es el tablero de la edición", () => {
+    expect(boardCategoryHref("liga-verano-2026-2027", "damas-b")).toBe(
+      "/ligas-invierno-verano/liga-verano-2026-2027?categoria=damas-b#tablero"
     );
   });
 

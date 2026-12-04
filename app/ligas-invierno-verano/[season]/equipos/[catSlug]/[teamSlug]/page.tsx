@@ -4,7 +4,7 @@ import { getCategoryBySlugForTournament } from "@/lib/data/categories"
 import { getTournamentBySlug } from "@/lib/data/tournaments"
 import { getTeamBySlugAndCategory } from "@/lib/data/teams"
 import { areTeamsPublic, isCategoryPublic, roundsHaveSeries } from "@/lib/liga/editionStage"
-import { seasonHref } from "@/lib/tournament/seasonRoutes"
+import { boardCategoryHref, seasonHref } from "@/lib/tournament/seasonRoutes"
 import { getRoundsWithSeries, getSeriesForTeam } from "@/lib/data/series"
 import { getStandingsSnapshot } from "@/lib/data/standings"
 import { getMedalsForTeams } from "@/lib/data/team-medals"
@@ -155,7 +155,14 @@ export default async function EquipoPage({ params }: Props) {
     seasonSlug: tournament.slug,
     categorySlug: category.slug,
     categoryLabel,
-    back: categoryIsPublic ? undefined : { href: seasonHref(tournament.slug), label: formatTournamentTitle(tournament) },
+    // Edición en juego: se vuelve al tablero de la edición con la categoría
+    // elegida (la única vista del torneo). Finalizada: a la página de la
+    // categoría (tabla final), que es el valor por defecto de TeamDetailView.
+    back: !categoryIsPublic
+      ? { href: seasonHref(tournament.slug), label: formatTournamentTitle(tournament) }
+      : tournament.status === "finished"
+        ? undefined
+        : { href: boardCategoryHref(tournament.slug, category.slug), label: categoryLabel },
     captain: captainName,
     roster,
     stats: {
