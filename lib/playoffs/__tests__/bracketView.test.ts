@@ -229,10 +229,10 @@ describe("máscara de nombres (fase regular sin terminar)", () => {
     const played = { ...b, quarterfinals: b.quarterfinals.map((q) => (q.matchNumber === 1 ? { ...q, winnerTeamId: "t8" } : q)) }
     expect(projectedSemifinals(played, false)[0]).toMatchObject({ homeName: "Equipo 8", homeId: "t8", awayName: "Ganador 4.º vs 5.º" })
   })
-  it("una semifinal con serie cargada muestra los equipos aunque la regular no terminó", () => {
+  it("una semifinal con serie cargada tampoco muestra los equipos si la regular no terminó", () => {
     const sf = projectedSemifinals(generateBracketForFormat(standings(8), "semifinal"), false, [true, false])
-    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º Equipo 1", "4.º Equipo 4"], ["2.º", "3.º"]])
-    expect(sf[0].homeId).toBe("t1")
+    expect(sf.map((c) => [c.homeName, c.awayName])).toEqual([["1.º", "4.º"], ["2.º", "3.º"]])
+    expect(sf[0].homeId).toBeUndefined()
   })
   it("slotLabel y slotDisplay", () => {
     const slot = generateBracket(standings(6)).byes[0]
@@ -258,9 +258,9 @@ describe("máscara con la fase regular en juego: ni nombre ni teamId", () => {
     for (const v of [fv.home, fv.away, tv.home, tv.away]) hasNoTeam(v)
     expect([fv.home.label, fv.away.label, tv.home.label, tv.away.label]).toEqual(["1.º", "2.º", "3.º", "4.º"])
   })
-  it("con serie cargada salen nombre y teamId", () => {
+  it("con serie cargada sigue sin nombre ni teamId; con la regular completa salen", () => {
     const fv = matchView(final8.directFinal!, false, true)
-    expect(fv.home).toMatchObject({ label: "1.º Equipo 1", teamId: "t1" })
+    hasNoTeam(fv.home); hasNoTeam(fv.away)
     expect(matchView(final8.directFinal!, true, false).away.teamId).toBe("t2")
   })
   it("partidos por puesto", () => {
@@ -270,7 +270,8 @@ describe("máscara con la fase regular en juego: ni nombre ni teamId", () => {
     expect(groups[0].matches[0].homeView.label).toBe("5.º")
     const first = groups[0].matches[0]
     const withSeries = placementView(final8, [s(first.home.team.id, first.away.team.id)], false)
-    expect(withSeries[0].matches[0].homeView.teamId).toBe(first.home.team.id)
+    expect(withSeries[0].matches[0].series).toBeDefined()
+    hasNoTeam(withSeries[0].matches[0].homeView)
     expect(withSeries[1].matches[0].homeView.teamId).toBeUndefined()
     expect(placementView(final8, [], true)[0].matches[0].homeView.teamId).toBe(first.home.team.id)
   })
@@ -282,18 +283,18 @@ describe("máscara con la fase regular en juego: ni nombre ni teamId", () => {
       else { const mv = matchView(i.qf, false, false); hasNoTeam(mv.home); hasNoTeam(mv.away); expect(i.note).not.toMatch(/Equipo/) }
     }
   })
-  it("un bye muestra el nombre si su semifinal ya tiene serie, y la nota coincide", () => {
+  it("un bye no muestra el nombre aunque su semifinal ya tenga serie", () => {
     const b = generateBracket(standings(6))
     const items = quarterColumnItems(b, false, [true, false])
-    const bye1 = items.find((i) => i.kind === "bye" && i.slot.seed === 1)!
-    const bye2 = items.find((i) => i.kind === "bye" && i.slot.seed === 2)!
-    expect(bye1).toMatchObject({ showName: true })
-    expect(bye2).toMatchObject({ showName: false })
-    expect(items.find((i) => i.kind === "quarterfinal" && i.note === "Ganador contra Equipo 1")).toBeDefined()
+    for (const i of items) {
+      if (i.kind === "bye") expect(i.showName).toBe(false)
+      expect(i.note).not.toMatch(/Equipo/)
+    }
   })
-  it("un cuarto con serie muestra los equipos", () => {
+  it("un cuarto con serie tampoco muestra los equipos", () => {
     const b = generateBracket(standings(6))
-    expect(matchView(b.quarterfinals[0], false, true).home.teamId).toBeDefined()
+    const mv = matchView(b.quarterfinals[0], false, true)
+    hasNoTeam(mv.home); hasNoTeam(mv.away)
   })
 })
 
