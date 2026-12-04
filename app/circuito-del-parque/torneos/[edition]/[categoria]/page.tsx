@@ -24,7 +24,7 @@ import { ZoneStandingsTable, type ZoneMatchRow, type ZoneStandingsRow } from "@/
 import { pageMetadata } from "@/lib/seo/metadata"
 
 // Los resultados y el repechaje se actualizan al cargar cada partido: sin cache.
-export const revalidate = 60
+export const revalidate = 3600
 
 // Sin rutas en build: cada combinación se renderiza en su primera visita y se cachea (ISR).
 export async function generateStaticParams() {

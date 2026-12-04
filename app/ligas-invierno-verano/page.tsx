@@ -8,7 +8,7 @@ import { getEditionStage, roundsHaveSeries, type EditionStage } from "@/lib/liga
 import { getRegistrationAvailability } from "@/lib/liga/registration/availability"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 export const metadata = pageMetadata({
   title: "Ligas de Invierno y Verano | Parque Tenis Club",

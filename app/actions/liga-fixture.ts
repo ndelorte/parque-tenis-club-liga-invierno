@@ -57,6 +57,7 @@ const generateSchema = z.object({
 function revalidate() {
   revalidatePath("/panel-liga")
   revalidatePath("/ligas-invierno-verano", "layout")
+  revalidatePath("/")
 }
 
 // La categoría tiene que existir y ser de la edición activa.

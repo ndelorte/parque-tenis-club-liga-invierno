@@ -43,6 +43,7 @@ type Admin = ReturnType<typeof createAdminClient>
 function revalidate() {
   revalidatePath("/panel-liga")
   revalidatePath("/ligas-invierno-verano", "layout")
+  revalidatePath("/")
 }
 
 function fail(error: { message?: string } | null | undefined, fallback = GENERIC): Result {

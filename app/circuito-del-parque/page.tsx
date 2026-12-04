@@ -8,7 +8,7 @@ import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 import { SeasonCalendar } from "@/components/circuito/season-calendar"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 export const metadata: Metadata = pageMetadata({
   title: "Circuito del Parque | Parque Tenis Club",

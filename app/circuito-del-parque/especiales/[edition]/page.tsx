@@ -7,7 +7,7 @@ import { isFinalMasterSlug } from "@/lib/final-master/categories"
 import { pageMetadata } from "@/lib/seo/metadata"
 import { getMmEditionBySlug, getMmCategoriesForPublic } from "@/lib/data/mid-master"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 // Sin rutas en build: cada combinación se renderiza en su primera visita y se cachea (ISR).
 export async function generateStaticParams() {

@@ -17,9 +17,9 @@ import { pageMetadata } from "@/lib/seo/metadata"
 
 // ISR como la página de categoría: se genera en la primera visita y se cachea.
 // Las actions de app/actions/circuito.ts que cambian lo que se ve acá llaman a
-// revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`); 60 s es la red
+// revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`); 1 h es la red
 // de seguridad (p. ej. lo que carga scripts/import-challonge.ts).
-export const revalidate = 60
+export const revalidate = 3600
 
 // Sin rutas en build: cada edición se renderiza en su primera visita y se cachea.
 export async function generateStaticParams() {

@@ -9,7 +9,7 @@ import type { MmCategory } from "@/lib/mid-master/types"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 interface Props {
   params: Promise<{ edition: string; slug: string }>

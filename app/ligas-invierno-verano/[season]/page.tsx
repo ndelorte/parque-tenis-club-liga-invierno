@@ -26,15 +26,15 @@ import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import type { StandingsRow } from "@/lib/tournament/types"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-// ISR (VEL-01): la edición se sirve cacheada y se regenera cada 60 s o al instante
+// ISR (VEL-01): la edición se sirve cacheada y se regenera al instante
 // con los revalidatePath("/ligas-invierno-verano", "layout") de las actions del
 // panel (resultados, fixture, inscripciones, sponsors, fotos, cierre). Lo que
 // depende del día (la etapa de la inscripción por fecha de cierre) puede
-// demorar hasta un minuto en cambiar; el envío del formulario vuelve a validar
+// demorar hasta una hora en cambiar; el envío del formulario vuelve a validar
 // la ventana en el servidor (liga-registration-public.ts).
 // La categoría de un link compartido (?categoria=) la lee LigaBoard en el
 // cliente: leer searchParams acá sacaría la página de ISR.
-export const revalidate = 60
+export const revalidate = 3600
 
 // Sin rutas en build: cada edición se renderiza en su primera visita y se cachea (ISR).
 export async function generateStaticParams() {

@@ -16,6 +16,7 @@ type ActionResult = { success: boolean; error?: string }
 function refreshSponsors() {
   revalidatePath("/panel-liga")
   revalidatePath("/ligas-invierno-verano", "layout")
+  revalidatePath("/")
 }
 
 export async function getSponsorsForAdmin(tournamentId: string): Promise<TournamentSponsor[]> {

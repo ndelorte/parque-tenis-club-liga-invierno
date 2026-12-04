@@ -4,7 +4,7 @@ import { EditionCard } from "@/components/interparque/EditionCard"
 import { getInterparqueChampionsByEdition, getInterparqueEditions } from "@/lib/data/interparque"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 export const metadata: Metadata = pageMetadata({
   title: "Interparque | Parque Tenis Club",

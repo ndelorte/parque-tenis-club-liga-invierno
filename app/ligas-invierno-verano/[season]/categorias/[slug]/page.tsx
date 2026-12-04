@@ -18,7 +18,7 @@ import { getSeasonTheme } from "@/components/liga/season-theme"
 import { boardCategoryHref } from "@/lib/tournament/seasonRoutes"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 // Sin rutas en build: cada combinación se renderiza en su primera visita y se cachea (ISR).
 export async function generateStaticParams() {

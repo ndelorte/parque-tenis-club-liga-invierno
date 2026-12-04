@@ -15,7 +15,7 @@ import { formatTournamentTitle } from "@/lib/tournament/formatTournamentTitle"
 import type { CourtMatch } from "@/lib/tournament/types"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 // Sin rutas en build: cada combinación se renderiza en su primera visita y se cachea (ISR).
 export async function generateStaticParams() {

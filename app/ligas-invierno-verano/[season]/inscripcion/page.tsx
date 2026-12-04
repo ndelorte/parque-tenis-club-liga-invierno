@@ -11,7 +11,7 @@ import { pageMetadata } from "@/lib/seo/metadata"
 
 // ISR (VEL-01): ver la nota de la página de la edición. El envío del formulario
 // vuelve a validar abierta/cerrada y fecha de cierre en el servidor.
-export const revalidate = 60
+export const revalidate = 3600
 
 // Sin rutas en build: cada edición se renderiza en su primera visita y se cachea (ISR).
 export async function generateStaticParams() {
