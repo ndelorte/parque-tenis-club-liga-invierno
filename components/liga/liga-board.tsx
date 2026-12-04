@@ -12,6 +12,7 @@ import {
   Sun,
   Medal,
   ChevronRight,
+  ChevronDown,
   MapPin,
   Clock,
   CheckCircle2,
@@ -41,7 +42,7 @@ import type { Season } from "@/components/liga/season-theme"
 import { DialogSheet } from "@/components/liga/DialogSheet"
 import { TeamMedals } from "@/components/liga/medals/medal-badges"
 import { FixtureCards } from "@/components/liga/FixtureCards"
-import { groupRegularFixtureByRound } from "@/lib/liga/fixtureRounds"
+import { groupRegularFixtureByRound, isSeriesDone } from "@/lib/liga/fixtureRounds"
 
 type CategoryBundle = {
   category: Category
@@ -88,6 +89,9 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
     () => null,
   )
   const [pickedSlug, setPickedSlug] = useState<string | null>(null)
+  // Fechas del fixture abiertas o cerradas a mano (por id de ronda). Las que no
+  // están acá usan el valor por defecto: solo la próxima fecha abierta.
+  const [roundToggles, setRoundToggles] = useState<Record<string, boolean>>({})
   const activeSlug = pickBoardCategory(pickedSlug ?? urlCategory, bundles.map((b) => b.category.slug))
 
   // Sincroniza la categoría elegida con ?categoria= para que el link a una
@@ -138,6 +142,15 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
     .flatMap((r) => r.series.map((s) => ({ ...s, roundName: r.name })))
 
   const fixtureGroups = groupRegularFixtureByRound(activeBundle.rounds)
+  // Por defecto queda abierta solo la primera fecha con series por jugar (o la
+  // última si ya se jugó todo), para que el fixture no ocupe toda la página.
+  const defaultOpenRoundId = (
+    fixtureGroups.find((g) => g.series.some((s) => !isSeriesDone(s.status) && s.status !== "cancelled")) ??
+    fixtureGroups[fixtureGroups.length - 1]
+  )?.roundId
+  const isRoundOpen = (roundId: string) => roundToggles[roundId] ?? roundId === defaultOpenRoundId
+  const toggleRound = (roundId: string) =>
+    setRoundToggles((prev) => ({ ...prev, [roundId]: !(prev[roundId] ?? roundId === defaultOpenRoundId) }))
 
   const played = allSeries
     .filter((s) => s.status === "completed" || s.status === "walkover")
@@ -188,9 +201,12 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
           </div>
         </div>
 
+        {/* En escritorio: tabla y equipos a la izquierda, próxima fecha a la derecha
+            (ocupa las dos filas), y abajo resultados y fixture a todo el ancho. El
+            orden del DOM es el del celular: equipos va al final. */}
         <div className="mt-10 grid gap-6 lg:grid-cols-3">
           {/* Standings */}
-          <div className="liga-board-panel border-t-4 border-t-accent p-6 lg:col-span-2">
+          <div className="liga-board-panel border-t-4 border-t-accent p-6 lg:col-span-2 lg:col-start-1 lg:row-start-1">
             <h3 className="mb-4 flex items-center gap-2 border-b border-border pb-3 font-heading text-lg font-bold text-foreground">
               <Trophy aria-hidden="true" className="size-5 text-accent" />
               Tabla de posiciones
@@ -268,7 +284,7 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
           </div>
 
           {/* Next round */}
-          <div className="liga-board-panel liga-board-accent-border border-t-4 p-6">
+          <div className="liga-board-panel liga-board-accent-border border-t-4 p-6 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start">
             <h3 className="mb-4 flex items-center gap-2 border-b border-border pb-3 font-heading text-lg font-bold text-foreground">
               <CalendarClock aria-hidden="true" className="liga-board-accent-icon size-5" />
               Próxima fecha
@@ -298,18 +314,14 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {s.roundName !== nextRoundName && `${s.roundName} · `}
                     {dateLabel(s.scheduled_date, s.scheduled_time?.slice(0, 5))}
-                    {s.status === "rescheduled" && (
-                      <span className="ml-1 font-semibold text-accent">· Reprogramado</span>
-                    )}
                   </p>
                 </div>
               ))}
             </div>
           </div>
-        </div>
 
         {/* All results */}
-        <div className="liga-board-panel mt-6 border-t-4 border-t-primary p-6">
+        <div className="liga-board-panel border-t-4 border-t-primary p-6 lg:col-span-3 lg:row-start-3">
           <h3 className="mb-4 flex items-center gap-2 border-b border-border pb-3 font-heading text-lg font-bold text-foreground">
             <ListChecks aria-hidden="true" className="size-5 text-primary" />
             Todos los resultados
@@ -327,7 +339,7 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
         </div>
 
         {/* Fixture */}
-        <div className="liga-board-panel liga-board-accent-border mt-6 border-t-4 p-6">
+        <div className="liga-board-panel liga-board-accent-border border-t-4 p-6 lg:col-span-3 lg:row-start-4">
           <h3 className="mb-4 flex items-center gap-2 border-b border-border pb-3 font-heading text-lg font-bold text-foreground">
             <CalendarClock aria-hidden="true" className="liga-board-accent-icon size-5" />
             Fixture
@@ -341,57 +353,76 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
                 groups={fixtureGroups}
                 seasonSlug={seasonSlug}
                 categorySlug={activeBundle.category.slug}
+                isOpen={isRoundOpen}
+                onToggle={toggleRound}
                 className="md:hidden"
               />
               <div className="hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Ronda / Horario</TableHead>
+                      <TableHead>Día / Horario</TableHead>
                       <TableHead>Serie</TableHead>
                       <TableHead className="text-center">Canchas</TableHead>
                       <TableHead className="text-right">Estado</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {regularSeries.map((s) => {
-                      const isDone = s.status === "completed" || s.status === "walkover"
+                    {fixtureGroups.map((group) => {
+                      const open = isRoundOpen(group.roundId)
+                      const doneCount = group.series.filter((s) => isSeriesDone(s.status)).length
                       return (
-                        <TableRow key={s.id}>
-                          <TableCell className="text-sm">
-                            <p className="font-medium text-foreground">{s.roundName}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {dateLabel(s.scheduled_date, s.scheduled_time?.slice(0, 5))}
-                            </p>
-                          </TableCell>
-                          <TableCell className="text-sm font-medium text-foreground">
-                            {s.home_team?.name ?? s.home_team_id}<TeamMedals teamId={s.home_team_id} />{" "}
-                            <span className="text-muted-foreground">vs</span>{" "}
-                            {s.away_team?.name ?? s.away_team_id}<TeamMedals teamId={s.away_team_id} />
-                          </TableCell>
-                          <TableCell className="text-center text-sm font-semibold tabular-nums text-foreground">
-                            {isDone
-                              ? s.is_general_walkover
-                                ? "WO"
-                                : `${s.home_courts_won ?? 0}–${s.away_courts_won ?? 0}`
-                              : "—"}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {isDone ? (
-                              <Badge variant="secondary" className="bg-primary/10 text-primary">
-                                Jugada
-                              </Badge>
-                            ) : s.status === "rescheduled" ? (
-                              <Badge variant="outline" className="border-accent text-accent">
-                                Reprogramado
-                              </Badge>
-                            ) : (
-                              <Badge className="bg-accent text-accent-foreground hover:bg-accent">
-                                Por jugar
-                              </Badge>
-                            )}
-                          </TableCell>
-                        </TableRow>
+                        <Fragment key={group.roundId}>
+                          <TableRow className="bg-muted/50 hover:bg-muted/50">
+                            <TableCell colSpan={4} className="p-0">
+                              <button
+                                type="button"
+                                onClick={() => toggleRound(group.roundId)}
+                                aria-expanded={open}
+                                className="flex min-h-11 w-full items-center justify-between gap-3 px-2 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                              >
+                                <span className="font-heading text-sm font-bold text-foreground">{group.label}</span>
+                                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  {doneCount}/{group.series.length} jugadas
+                                  <ChevronDown aria-hidden="true" className={cn("size-4 transition-transform duration-150", open && "rotate-180")} />
+                                </span>
+                              </button>
+                            </TableCell>
+                          </TableRow>
+                          {open && group.series.map((s) => {
+                            const isDone = isSeriesDone(s.status)
+                            return (
+                              <TableRow key={s.id}>
+                                <TableCell className="text-sm text-muted-foreground">
+                                  {dateLabel(s.scheduled_date, s.scheduled_time?.slice(0, 5))}
+                                </TableCell>
+                                <TableCell className="text-sm font-medium text-foreground">
+                                  {s.home_team?.name ?? s.home_team_id}<TeamMedals teamId={s.home_team_id} />{" "}
+                                  <span className="text-muted-foreground">vs</span>{" "}
+                                  {s.away_team?.name ?? s.away_team_id}<TeamMedals teamId={s.away_team_id} />
+                                </TableCell>
+                                <TableCell className="text-center text-sm font-semibold tabular-nums text-foreground">
+                                  {isDone
+                                    ? s.is_general_walkover
+                                      ? "WO"
+                                      : `${s.home_courts_won ?? 0}–${s.away_courts_won ?? 0}`
+                                    : "—"}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  {isDone ? (
+                                    <Badge variant="secondary" className="bg-primary/10 text-primary">
+                                      Jugada
+                                    </Badge>
+                                  ) : (
+                                    <Badge className="bg-accent text-accent-foreground hover:bg-accent">
+                                      Por jugar
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })}
+                        </Fragment>
                       )
                     })}
                   </TableBody>
@@ -402,12 +433,12 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
         </div>
 
         {/* Teams */}
-        <div className="liga-board-panel mt-6 border-t-4 border-t-accent p-6">
+        <div className="liga-board-panel border-t-4 border-t-accent p-6 lg:col-span-2 lg:col-start-1 lg:row-start-2">
           <h3 className="mb-4 flex items-center gap-2 border-b border-border pb-3 font-heading text-lg font-bold text-foreground">
             <Users aria-hidden="true" className="size-5 text-accent" />
             Equipos participantes
           </h3>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {activeBundle.teams.map((t, i) => (
               // Link "estirado": el <a> cubre la tarjeta con un ::after y las medallas
               // (botones) quedan afuera del <a>, por encima.
@@ -441,6 +472,8 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
               </div>
             ))}
           </div>
+        </div>
+
         </div>
 
         {/* Playoff bracket */}

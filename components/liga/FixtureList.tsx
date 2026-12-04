@@ -10,7 +10,8 @@ interface FixtureListProps {
 
 const statusLabel: Record<string, string> = {
   scheduled: "Programado",
-  rescheduled: "Reprogramado",
+  // En la vista pública una serie reprogramada se muestra igual que una programada.
+  rescheduled: "Programado",
   completed: "Jugado",
   walkover: "WO",
   cancelled: "Cancelado",
