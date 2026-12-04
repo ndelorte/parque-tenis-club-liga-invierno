@@ -26,7 +26,7 @@ import { matchSemifinalSeries, matchView, placementView, quarterfinalDisplayOrde
 import { isRegularPhaseComplete, showTeamNames } from "@/lib/playoffs/regularPhase"
 import { findSlotSchedule, resolveDisplayedSchedule, type PlayoffSlotSchedule } from "@/lib/playoffs/slotSchedule"
 import type { PlayoffSeriesSimple } from "@/lib/data/playoffs"
-import { teamHref } from "@/lib/tournament/seasonRoutes"
+import { BOARD_ANCHOR, teamHref } from "@/lib/tournament/seasonRoutes"
 import { pickBoardCategory } from "@/lib/liga/boardCategory"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -173,7 +173,7 @@ export function LigaBoard({ bundles, seasonSlug, season }: LigaBoardProps) {
   )
 
   return (
-    <section className="liga-board" data-identity={season === "neutro" ? undefined : `liga-${season}`}>
+    <section id={BOARD_ANCHOR} className="liga-board scroll-mt-16" data-identity={season === "neutro" ? undefined : `liga-${season}`}>
       <div className="liga-board-content mx-auto max-w-6xl px-4 py-8 sm:px-6">
         {/* Category selector */}
         <div className="liga-board-categories">
