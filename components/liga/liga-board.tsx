@@ -22,7 +22,7 @@ import type { Category, Team, StandingsRow, CourtMatch } from "@/lib/tournament/
 import type { RoundWithSeries } from "@/lib/data/series"
 import type { ProvisionalBracket, SemifinalSide } from "@/lib/playoffs/types"
 import { resolveSemifinalSide } from "@/lib/playoffs/generateProvisionalBracket"
-import { matchSemifinalSeries, matchView, placementView, quarterfinalDisplayOrder, slotDisplay, type SlotView } from "@/lib/playoffs/bracketView"
+import { matchSemifinalSeries, matchView, publicPlacementView, quarterfinalDisplayOrder, slotDisplay, type SlotView } from "@/lib/playoffs/bracketView"
 import { isRegularPhaseComplete, showTeamNames } from "@/lib/playoffs/regularPhase"
 import { findSlotSchedule, resolveDisplayedSchedule, type PlayoffSlotSchedule } from "@/lib/playoffs/slotSchedule"
 import type { PlayoffSeriesSimple } from "@/lib/data/playoffs"
@@ -689,7 +689,7 @@ function PlacementList({
   placementSeries: PlayoffSeriesSimple[]
   teamsConfirmed: boolean
 }) {
-  const groups = placementView(bracket, placementSeries, teamsConfirmed)
+  const groups = publicPlacementView(bracket, placementSeries, teamsConfirmed)
   if (groups.length === 0) return null
   return (
     <div className="mt-6 border-t border-border pt-4">

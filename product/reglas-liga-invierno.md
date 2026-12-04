@@ -302,6 +302,8 @@ Cada categoría puede elegir el formato en el panel (`/panel-liga?seccion=playof
 
 ### Partidos por puesto
 
+> **Vista pública (decisión del club, 2026-12-04):** los partidos por puesto no se van a jugar en las categorías con semifinales, así que las vistas públicas no los anuncian. Solo se muestra un partido por puesto que ya tenga una serie jugada (historial). El panel admin los sigue mostrando.
+
 - Con semifinales o cuartos, los perdedores de semifinal juegan por el 3.º y 4.º puesto.
 - Con **final directa**, el 3.º y el 4.º de la tabla juegan por el tercer puesto.
 - Los equipos que quedan **fuera del cuadro** juegan por puesto **de a dos**, en el orden de la tabla (5.º-6.º, 7.º-8.º, etc.; con cuartos de 7, desde el 8.º: 8.º-9.º, etc.).

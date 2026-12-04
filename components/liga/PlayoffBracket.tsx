@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/utils"
 import { TeamMedals } from "./medals/medal-badges"
 import type { ProvisionalBracket, QuarterFinalMatchup, PlayoffSlot } from "@/lib/playoffs/types"
 import type { PlayoffSeriesSimple } from "@/lib/data/playoffs"
-import { finalPhaseViews, matchSemifinalSeries, matchView, placementView, projectedSemifinals, quarterColumnItems, slotDisplay } from "@/lib/playoffs/bracketView"
+import { finalPhaseViews, matchSemifinalSeries, matchView, publicPlacementView, projectedSemifinals, quarterColumnItems, slotDisplay } from "@/lib/playoffs/bracketView"
 import { bracketSubtitle } from "@/lib/playoffs/regularPhase"
 import { findSlotSchedule, resolveDisplayedSchedule, type PlayoffSlotSchedule } from "@/lib/playoffs/slotSchedule"
 
@@ -77,7 +77,7 @@ function Bye({ slot, note, showName }: { slot: PlayoffSlot; note: string; showNa
 }
 
 function PlacementSection({ bracket, placementSeries, teamsConfirmed }: { bracket: ProvisionalBracket; placementSeries: PlacementSeries[]; teamsConfirmed: boolean }) {
-  const groups = placementView(bracket, placementSeries, teamsConfirmed)
+  const groups = publicPlacementView(bracket, placementSeries, teamsConfirmed)
   if (groups.length === 0) return null
   return <section className="mt-5" aria-labelledby="partidos-por-puesto">
     <h4 id="partidos-por-puesto" className="mb-2 font-heading text-lg font-bold">Partidos por puesto</h4>
