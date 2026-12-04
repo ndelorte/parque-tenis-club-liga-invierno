@@ -464,6 +464,7 @@ export async function approveRegistration(
 
   revalidatePath("/panel-liga")
   revalidatePath("/ligas-invierno-verano", "layout")
+  revalidatePath("/")
   return { success: true, teamId: data as string }
 }
 
@@ -572,5 +573,6 @@ export async function saveTeamMedals(
   }
 
   revalidatePath("/ligas-invierno-verano", "layout")
+  revalidatePath("/")
   return { success: true }
 }

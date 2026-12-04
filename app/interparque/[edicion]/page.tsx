@@ -14,7 +14,7 @@ import { buildPlayerParticipation, buildSeasonCalendar } from "@/components/inte
 import { editionLabel } from "@/lib/interparque/editions"
 import { pageMetadata } from "@/lib/seo/metadata"
 
-export const revalidate = 60
+export const revalidate = 3600
 
 const MATCHES_PAGE_SIZE = 8
 
