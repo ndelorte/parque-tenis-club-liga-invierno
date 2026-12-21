@@ -584,7 +584,7 @@ Liga/Mid Master (ADR-002). Todavía sin UI ni motor de cuadros (Sprint C4) ni re
 |-------|------|-------------|
 | id | uuid PK | |
 | category_id | uuid FK → circuito_categories | |
-| player_id | uuid FK → players, nullable | `null` en participantes importados de Challonge sin reconciliar todavía (Sprint C7) |
+| player_id | uuid FK → players, nullable | `null` en participantes importados de Challonge sin reconciliar todavía (Sprint C7) y en los lugares "A confirmar" (sin jugadores y `display_name = 'A confirmar'`, ver `lib/circuito/toConfirm.ts`) |
 | player_2_id | uuid FK → players, nullable | Pareja, solo en categorías `dobles` |
 | display_name | text | Nombre a mostrar; guarda el nombre crudo del import cuando `player_id` es `null` |
 | seed | int nullable | Cabeza de serie (ver reglas: ranking vigente / manual en el primer torneo 2026) |

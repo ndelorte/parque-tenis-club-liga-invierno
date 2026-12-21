@@ -8,6 +8,8 @@ import { recalculateAndPersistCircuitRanking } from "./ranking"
 import { assertBracketResettable, regenerateCircuitoBracket } from "./bracket"
 import { pairDisplayName } from "@/lib/circuito/pairDisplayName"
 import { assertUuids } from "@/lib/uuid"
+import { isToConfirmParticipant, TO_CONFIRM_NAME } from "@/lib/circuito/toConfirm"
+import { refreshRepechajeStructure } from "./matches"
 import type { CircuitoParticipantRow } from "./types"
 
 type PlayerRow = Database["public"]["Tables"]["players"]["Row"]
@@ -161,6 +163,82 @@ export async function addCircuitoParticipant(input: {
   return data
 }
 
+// Reserva un lugar para alguien que todavía no se sabe quién es. Cuenta como
+// inscripto para armar el cuadro, pero no tiene jugador: no suma puntos de
+// ranking. Después se confirma (confirmCircuitoParticipant) o, si no aparece,
+// se le da el partido por ganado al rival (giveWinOverToConfirm).
+export async function addCircuitoToConfirmParticipant(categoryId: string): Promise<CircuitoParticipantRow> {
+  const supabase = createAdminClient()
+  const hadBracket = await assertBracketResettable(supabase, categoryId)
+
+  const { data, error } = await supabase
+    .from("circuito_participants")
+    .insert({ category_id: categoryId, display_name: TO_CONFIRM_NAME, player_id: null, player_2_id: null, seed: null })
+    .select("*")
+    .single()
+  if (error || !data) throw new Error(`Error al agregar el lugar a confirmar: ${error?.message ?? "sin datos"}`)
+  if (hadBracket) await regenerateCircuitoBracket(categoryId)
+  return data
+}
+
+// Completa un lugar "A confirmar" con el jugador (o la pareja) real. Se puede
+// con el cuadro armado y con resultados cargados: no se vuelve a sortear, el
+// lugar en el cuadro queda como estaba (y sin cabeza de serie).
+export async function confirmCircuitoParticipant(input: {
+  participantId: string
+  playerId: string
+  player2Id?: string | null
+}): Promise<void> {
+  const supabase = createAdminClient()
+  const { data: participant } = await supabase
+    .from("circuito_participants")
+    .select("*")
+    .eq("id", input.participantId)
+    .maybeSingle()
+  if (!participant) throw new Error("No se encontró el participante.")
+  if (!isToConfirmParticipant(participant)) throw new Error("Este participante ya está confirmado.")
+
+  const { data: category } = await supabase
+    .from("circuito_categories")
+    .select("type")
+    .eq("id", participant.category_id)
+    .maybeSingle()
+  if (!category) throw new Error("No se encontró la categoría.")
+  const isDobles = category.type === "dobles"
+  if (isDobles && (!input.player2Id || input.player2Id === input.playerId)) {
+    throw new Error("Elegí a los dos jugadores de la pareja.")
+  }
+  const playerIds = isDobles ? [input.playerId, input.player2Id!] : [input.playerId]
+
+  const { data: inscribed } = await supabase
+    .from("circuito_participants")
+    .select("player_id, player_2_id")
+    .eq("category_id", participant.category_id)
+  const alreadyIn = (inscribed ?? []).some(
+    (p) => playerIds.includes(p.player_id ?? "") || playerIds.includes(p.player_2_id ?? ""),
+  )
+  if (alreadyIn) throw new Error("Ese jugador ya está inscripto en esta categoría.")
+
+  const { data: players, error: playersError } = await supabase.from("players").select("id, display_name").in("id", playerIds)
+  if (playersError || players?.length !== playerIds.length) throw new Error("No se encontró el jugador seleccionado.")
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.display_name ?? "?"
+
+  const { error } = await supabase
+    .from("circuito_participants")
+    .update({
+      player_id: playerIds[0],
+      player_2_id: playerIds[1] ?? null,
+      display_name: playerIds.map(nameOf).join(" / "),
+    })
+    .eq("id", input.participantId)
+  if (error) throw new Error(`Error al confirmar el jugador: ${error.message}`)
+
+  // Si ya tenía un partido dado por perdido, ahora es un jugador real: le
+  // corresponden su lugar en el repechaje y sus puntos.
+  await refreshRepechajeStructure(participant.category_id)
+  await recalculateAndPersistCircuitRanking(participant.category_id)
+}
+
 export async function removeCircuitoParticipant(participantId: string): Promise<void> {
   const supabase = createAdminClient()
   const { data: participant } = await supabase
@@ -201,6 +279,9 @@ export async function renameCircuitoParticipant(participantId: string, names: st
     .eq("id", participantId)
     .maybeSingle()
   if (error || !participant) throw new Error("No se encontró el participante.")
+  if (isToConfirmParticipant(participant)) {
+    throw new Error("Este lugar está «A confirmar»: usá «Confirmar jugador» para elegir quién es.")
+  }
 
   const playerIds = [participant.player_id, participant.player_2_id].filter((id): id is string => !!id)
 
@@ -303,12 +384,35 @@ export async function mergeParticipantIntoExistingPlayer(
   }
 
   // Categorías donde figura la ficha repetida: su ranking cambia de dueña.
-  assertUuids("mergeParticipantIntoExistingPlayer", dropId) // se interpola en el filtro .or()
+  assertUuids("mergeParticipantIntoExistingPlayer", dropId, keepPlayerId) // se interpolan en el filtro .or()
   const { data: affected } = await supabase
     .from("circuito_participants")
     .select("category_id")
     .or(`player_id.eq.${dropId},player_2_id.eq.${dropId}`)
   const categoryIds = [...new Set((affected ?? []).map((p) => p.category_id))]
+
+  // La unificación mueve TODAS las inscripciones de la ficha repetida, no solo
+  // esta. Si en algún otro torneo de single las dos fichas jugaron la misma
+  // categoría, son dos personas distintas (nadie se anota dos veces): unificar
+  // dejaría a una figurando dos veces en ese cuadro y con los puntos de la otra.
+  const { data: keeperRows, error: keeperError } = await supabase
+    .from("circuito_participants")
+    .select("category_id")
+    .or(`player_id.eq.${keepPlayerId},player_2_id.eq.${keepPlayerId}`)
+  if (keeperError) throw new Error(`Error al revisar las inscripciones: ${keeperError.message}`)
+  const keeperCategoryIds = new Set((keeperRows ?? []).map((r) => r.category_id))
+  for (const categoryId of categoryIds.filter((id) => keeperCategoryIds.has(id))) {
+    const { data: shared } = await supabase
+      .from("circuito_categories")
+      .select("name, type, circuito_editions(name)")
+      .eq("id", categoryId)
+      .maybeSingle()
+    if (shared?.type !== "single") continue
+    const editionName = (shared as unknown as { circuito_editions: { name: string } | null }).circuito_editions?.name
+    throw new Error(
+      `No son la misma persona: las dos fichas están inscriptas en ${editionName ?? "otro torneo"} — ${shared.name}. Si es otra persona, elegí «guardar igual».`,
+    )
+  }
 
   await mergePlayers(supabase, keepPlayerId, dropId)
   for (const categoryId of categoryIds) await recalculateAndPersistCircuitRanking(categoryId)

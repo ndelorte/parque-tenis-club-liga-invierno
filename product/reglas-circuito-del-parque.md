@@ -280,6 +280,26 @@ sin escopear por edición + falta de paginación en Challonge) en el encabezado 
 - Los jugadores comparten la tabla `players` con Liga de Invierno y Mid Master (único dato
   compartido intencional entre módulos — ADR-002).
 
+### Inscripto "A confirmar" (pedido del organizador, 2026-12-21)
+
+- Desde el panel se puede reservar un lugar **"A confirmar"**: cuenta como inscripto para armar
+  el cuadro (define el formato y ocupa un lugar), pero todavía no se sabe quién lo juega. No tiene
+  jugador vinculado, así que **no es un jugador a ningún efecto**: nunca suma puntos de ranking y
+  nunca entra al repechaje. No recibe cabeza de serie.
+- **Confirmar**: cuando se sabe quién es, se elige el jugador (o la pareja, en dobles) desde la
+  lista de participantes. Se puede con el cuadro armado y con resultados cargados; **no se vuelve a
+  sortear** — el lugar queda donde estaba y sin cabeza de serie (mismo criterio que el compañero a
+  confirmar del Final Master).
+- **Si no se pudo confirmar**: el organizador le **da el partido por ganado al rival**. Se registra
+  como walkover (`6-0 6-0`) y el rival avanza. El lugar "A confirmar" queda eliminado sin puntos y
+  sin repechaje.
+- **El rival se trata como si hubiera tenido bye** (respuesta del organizador, 2026-12-21, OQ-43):
+  su primer partido es el de la ronda siguiente, así que si lo pierde **entra al repechaje**, igual
+  que quien arrancó con bye.
+- Contra un "A confirmar" no se puede cargar un resultado común: primero se confirma quién es.
+- Implementación: `lib/circuito/toConfirm.ts`, `lib/circuito/repechajePlan.ts` (exclusión del
+  repechaje), `lib/data/circuito/participants.ts` y `matches.ts`.
+
 ---
 
 ## Notas de implementación

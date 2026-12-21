@@ -2,11 +2,12 @@
 
 import { useState } from "react"
 import { ChevronDown, ChevronUp, MoveHorizontal, Trophy, X } from "lucide-react"
-import { rebuildCircuitoRepechajeAction, refreshCircuitoRepechajeAction, submitCircuitoMatchResultAction, swapCircuitoParticipantsAction } from "@/app/actions/circuito"
+import { giveWinOverToConfirmAction, rebuildCircuitoRepechajeAction, refreshCircuitoRepechajeAction, submitCircuitoMatchResultAction, swapCircuitoParticipantsAction } from "@/app/actions/circuito"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { buildBracketTree } from "@/lib/circuito/bracketTree"
 import type { DrawFormatKind } from "@/lib/circuito/types"
+import { winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
 import { AdminBracketTree, type Reorder } from "./AdminBracketTree"
 import { ExportBracketButton } from "./ExportBracketButton"
 import { renderBracketJpeg, renderGroupStageJpeg } from "./exportBracketImage"
@@ -38,6 +39,9 @@ interface Props {
   matches: CircuitoMatchView[]
   participantNames: Record<string, string>
   participantSeeds: Record<string, number | null>
+  // Lugares "A confirmar" (lib/circuito/toConfirm.ts): contra ellos no se carga un
+  // resultado, se le da el partido por ganado al rival.
+  toConfirmIds?: string[]
   editionSlug: string
   categorySlug: string
   exportTitle?: string
@@ -70,23 +74,60 @@ function roundLabel(
 
 // Formulario de resultado, compartido por la fila de la lista y el diálogo
 // que se abre desde el cuadro horizontal.
+// Rival de un lugar "A confirmar" en este partido, si lo hay: se le puede dar
+// el partido por ganado. `blocked` = los dos lugares están a confirmar.
+export interface ToConfirmInfo {
+  rivalName: string | null
+}
+
 function ResultForm({
   match,
   isFinal,
   editionSlug,
   categorySlug,
   onDone,
+  toConfirm,
 }: {
-  match: Pick<CircuitoMatchView, "id" | "score">
+  match: Pick<CircuitoMatchView, "id" | "score" | "winner_id">
   isFinal: boolean
   editionSlug: string
   categorySlug: string
   onDone: () => void
+  toConfirm?: ToConfirmInfo | null
 }) {
   const [score, setScore] = useState(match.score ?? "")
   const [isWalkover, setIsWalkover] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+
+  async function handleGiveWin() {
+    setLoading(true)
+    setError("")
+    const result = await giveWinOverToConfirmAction(match.id, editionSlug, categorySlug)
+    setLoading(false)
+    if (result.ok) onDone()
+    else setError(result.error)
+  }
+
+  if (toConfirm) {
+    return (
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">
+          {toConfirm.rivalName === null
+            ? "Los dos lugares de este partido están «A confirmar»: confirmá al menos a uno desde la lista de participantes."
+            : match.winner_id
+              ? `Partido dado por ganado a ${toConfirm.rivalName}. Si al final aparece el rival, confirmalo en la lista de participantes y después corregí el resultado acá.`
+              : "Uno de los dos está «A confirmar». Cuando sepas quién es, confirmalo en la lista de participantes y cargá el resultado. Si no se pudo confirmar, dale el partido por ganado al rival: avanza, y el lugar «A confirmar» no suma puntos ni va al repechaje."}
+        </p>
+        {toConfirm.rivalName !== null && !match.winner_id && (
+          <Button onClick={handleGiveWin} disabled={loading} size="sm" className="w-full">
+            {loading ? "Guardando..." : `Dar por ganado a ${toConfirm.rivalName}`}
+          </Button>
+        )}
+        {error && <p className="text-xs text-loss">{error}</p>}
+      </div>
+    )
+  }
 
   async function handleSubmit() {
     if (!score.trim()) {
@@ -133,6 +174,7 @@ function MatchRow({
   editionSlug,
   categorySlug,
   reorder,
+  toConfirm,
 }: {
   match: CircuitoMatchView
   name: (id: string | null) => string
@@ -140,6 +182,7 @@ function MatchRow({
   editionSlug: string
   categorySlug: string
   reorder?: Reorder
+  toConfirm?: ToConfirmInfo | null
 }) {
   const [open, setOpen] = useState(false)
 
@@ -225,6 +268,7 @@ function MatchRow({
             editionSlug={editionSlug}
             categorySlug={categorySlug}
             onDone={() => setOpen(false)}
+            toConfirm={toConfirm}
           />
         </div>
       )}
@@ -240,6 +284,7 @@ function ResultDialog({
   editionSlug,
   categorySlug,
   onClose,
+  toConfirm,
 }: {
   match: CircuitoMatchView
   title: string
@@ -247,6 +292,7 @@ function ResultDialog({
   editionSlug: string
   categorySlug: string
   onClose: () => void
+  toConfirm?: ToConfirmInfo | null
 }) {
   return (
     <div
@@ -267,7 +313,7 @@ function ResultDialog({
             <X className="size-4" />
           </button>
         </div>
-        <ResultForm match={match} isFinal={isFinal} editionSlug={editionSlug} categorySlug={categorySlug} onDone={onClose} />
+        <ResultForm match={match} isFinal={isFinal} editionSlug={editionSlug} categorySlug={categorySlug} onDone={onClose} toConfirm={toConfirm} />
       </div>
     </div>
   )
@@ -281,6 +327,7 @@ export function MatchesList({
   matches,
   participantNames,
   participantSeeds,
+  toConfirmIds = [],
   editionSlug,
   categorySlug,
   exportTitle,
@@ -292,8 +339,16 @@ export function MatchesList({
   const [busy, setBusy] = useState(false)
   const [reorderError, setReorderError] = useState("")
   const [dialogMatchId, setDialogMatchId] = useState<string | null>(null)
+  const pendingIds = new Set(toConfirmIds)
 
   const name = (id: string | null) => (id ? participantNames[id] ?? "?" : "Por definir")
+
+  const toConfirmFor = (m: CircuitoMatchView): ToConfirmInfo | null => {
+    const side = winnerSideOverToConfirm({ participantAId: m.participant_a_id, participantBId: m.participant_b_id }, pendingIds)
+    if (side) return { rivalName: name(side === "A" ? m.participant_a_id : m.participant_b_id) }
+    const bothPending = !!m.participant_a_id && !!m.participant_b_id && pendingIds.has(m.participant_a_id) && pendingIds.has(m.participant_b_id)
+    return bothPending ? { rivalName: null } : null
+  }
 
   // Solo se reordena un cuadro armado por el panel y sin resultados cargados.
   // (`matches` son los de esta parte; el reordenamiento mira el principal.)
@@ -376,6 +431,7 @@ export function MatchesList({
                 editionSlug={editionSlug}
                 categorySlug={categorySlug}
                 reorder={withReorder && reordering && round === 1 ? reorder : undefined}
+                toConfirm={toConfirmFor(m)}
               />
             ))}
           </div>
@@ -529,6 +585,7 @@ export function MatchesList({
           editionSlug={editionSlug}
           categorySlug={categorySlug}
           onClose={() => setDialogMatchId(null)}
+          toConfirm={toConfirmFor(dialogMatch)}
         />
       )}
     </div>

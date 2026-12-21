@@ -5,9 +5,9 @@ import { SimilarPlayersError } from "@/lib/players/similarNames"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { addCategoryToEdition } from "@/lib/data/circuito/categories"
 import { createCircuitoEdition } from "@/lib/data/circuito/editions"
-import { addCircuitoParticipant, createPlayerByName, removeCircuitoParticipant, renameCircuitoParticipant, mergeParticipantIntoExistingPlayer } from "@/lib/data/circuito/participants"
+import { addCircuitoParticipant, addCircuitoToConfirmParticipant, confirmCircuitoParticipant, createPlayerByName, removeCircuitoParticipant, renameCircuitoParticipant, mergeParticipantIntoExistingPlayer } from "@/lib/data/circuito/participants"
 import { generateAndPersistCircuitoBracket } from "@/lib/data/circuito/bracket"
-import { rebuildCircuitoRepechaje, refreshRepechajeStructure, submitCircuitoMatchResult, swapCircuitoParticipants } from "@/lib/data/circuito/matches"
+import { giveWinOverToConfirm, rebuildCircuitoRepechaje, refreshRepechajeStructure, submitCircuitoMatchResult, swapCircuitoParticipants } from "@/lib/data/circuito/matches"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -64,6 +64,70 @@ export async function addCircuitoParticipantAction(
   revalidatePath("/circuito-del-parque")
   revalidatePath("/")
   return { ok: true }
+}
+
+// Páginas que muestran los inscriptos, el cuadro o los puntos de una categoría.
+function revalidateCategory(editionSlug: string, categorySlug: string, withRanking = false) {
+  revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
+  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
+  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
+  revalidatePath("/circuito-del-parque")
+  revalidatePath("/")
+  if (withRanking) revalidatePath("/circuito-del-parque/ranking")
+}
+
+// Reserva un lugar "A confirmar" (todavía no se sabe quién juega).
+export async function addCircuitoToConfirmAction(
+  categoryId: string,
+  editionSlug: string,
+  categorySlug: string,
+): Promise<ActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  try {
+    await addCircuitoToConfirmParticipant(categoryId)
+  } catch (e) {
+    return { ok: false, error: errorMessage(e, "Error al agregar el lugar a confirmar.") }
+  }
+  revalidateCategory(editionSlug, categorySlug)
+  return { ok: true }
+}
+
+// Completa un lugar "A confirmar" con el jugador (o la pareja) real.
+export async function confirmCircuitoParticipantAction(
+  participantId: string,
+  playerId: string,
+  player2Id: string | null,
+  editionSlug: string,
+  categorySlug: string,
+): Promise<ActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!playerId) return { ok: false, error: "Elegí un jugador." }
+  try {
+    await confirmCircuitoParticipant({ participantId, playerId, player2Id })
+  } catch (e) {
+    return { ok: false, error: errorMessage(e, "Error al confirmar el jugador.") }
+  }
+  revalidateCategory(editionSlug, categorySlug, true)
+  return { ok: true }
+}
+
+// No se pudo confirmar al rival: se le da el partido por ganado al otro.
+export async function giveWinOverToConfirmAction(
+  matchId: string,
+  editionSlug: string,
+  categorySlug: string,
+): Promise<ActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  // Se revalida aunque falle: el resultado puede haber quedado guardado y haber
+  // fallado recién el recálculo del ranking.
+  let error: string | null = null
+  try {
+    await giveWinOverToConfirm(matchId)
+  } catch (e) {
+    error = errorMessage(e, "Error al dar el partido por ganado.")
+  }
+  revalidateCategory(editionSlug, categorySlug, true)
+  return error ? { ok: false, error } : { ok: true }
 }
 
 export async function removeCircuitoParticipantAction(

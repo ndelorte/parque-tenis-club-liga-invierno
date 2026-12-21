@@ -1,9 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { Pencil, Trash2 } from "lucide-react"
+import { Pencil, Trash2, UserCheck } from "lucide-react"
 import {
   addCircuitoParticipantAction,
+  addCircuitoToConfirmAction,
+  confirmCircuitoParticipantAction,
   removeCircuitoParticipantAction,
   mergeParticipantPlayerAction,
   generateCircuitoBracketAction,
@@ -13,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
+import { isToConfirmParticipant } from "@/lib/circuito/toConfirm"
 
 interface Participant {
   id: string
@@ -83,6 +86,45 @@ export function ParticipantsPanel({
     } else {
       setError(result.error)
     }
+  }
+
+  async function handleAddToConfirm() {
+    if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar un lugar «A confirmar» y rehacer el cuadro?`)) return
+    setLoading(true)
+    setError("")
+    const result = await addCircuitoToConfirmAction(categoryId, editionSlug, categorySlug)
+    setLoading(false)
+    if (!result.ok) setError(result.error)
+  }
+
+  // Confirmar quién ocupa un lugar "A confirmar" (también con el cuadro armado).
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const [confirmPlayerId, setConfirmPlayerId] = useState("")
+  const [confirmPlayer2Id, setConfirmPlayer2Id] = useState("")
+  const canConfirm = confirmPlayerId && (!isDobles || (confirmPlayer2Id && confirmPlayer2Id !== confirmPlayerId))
+
+  function startConfirm(participantId: string) {
+    setConfirmingId(participantId)
+    setConfirmPlayerId("")
+    setConfirmPlayer2Id("")
+    setEditingId(null)
+    setError("")
+  }
+
+  async function handleConfirm() {
+    if (!confirmingId) return
+    setLoading(true)
+    setError("")
+    const result = await confirmCircuitoParticipantAction(
+      confirmingId,
+      confirmPlayerId,
+      isDobles ? confirmPlayer2Id : null,
+      editionSlug,
+      categorySlug,
+    )
+    setLoading(false)
+    if (result.ok) setConfirmingId(null)
+    else setError(result.error)
   }
 
   async function handleCreatePlayer(name: string, force = false) {
@@ -163,7 +205,39 @@ export function ParticipantsPanel({
         <ul className="mb-3 divide-y divide-border">
           {participants.map((p) => (
             <li key={p.id} className="py-2">
-              {editingId === p.id ? (
+              {confirmingId === p.id ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    ¿Quién ocupa este lugar? El cuadro no se vuelve a sortear: queda donde está.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <PlayerCombobox
+                      players={players}
+                      onCreate={handleCreatePlayer}
+                      onChange={setConfirmPlayerId}
+                      placeholder={isDobles ? "Jugador/a 1 — escribí nombre o apellido" : "Escribí nombre o apellido"}
+                      excludeIds={[...inscribedIds, confirmPlayer2Id].filter(Boolean)}
+                    />
+                    {isDobles && (
+                      <PlayerCombobox
+                        players={players}
+                        onCreate={handleCreatePlayer}
+                        onChange={setConfirmPlayer2Id}
+                        placeholder="Jugador/a 2 — escribí nombre o apellido"
+                        excludeIds={[...inscribedIds, confirmPlayerId].filter(Boolean)}
+                      />
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => void handleConfirm()} disabled={loading || !canConfirm}>
+                      Confirmar
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setConfirmingId(null)} disabled={loading}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : editingId === p.id ? (
                 <div className="space-y-2">
                   {editNames.map((n, i) => (
                     <Input
@@ -224,18 +298,36 @@ export function ParticipantsPanel({
                         [{p.seed}]
                       </span>
                     )}
-                    {p.display_name}
+                    {isToConfirmParticipant(p) ? (
+                      <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-900">
+                        A confirmar
+                      </span>
+                    ) : (
+                      p.display_name
+                    )}
                   </span>
                   <span className="flex items-center gap-1">
-                    <button
-                      onClick={() => startEdit(p)}
-                      disabled={loading}
-                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      title="Corregir nombre"
-                      aria-label="Corregir nombre"
-                    >
-                      <Pencil className="size-3.5" />
-                    </button>
+                    {isToConfirmParticipant(p) ? (
+                      <button
+                        onClick={() => startConfirm(p.id)}
+                        disabled={loading}
+                        className="flex items-center gap-1 rounded px-1.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title="Elegir quién ocupa este lugar"
+                      >
+                        <UserCheck className="size-3.5" />
+                        Confirmar jugador
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => startEdit(p)}
+                        disabled={loading}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title="Corregir nombre"
+                        aria-label="Corregir nombre"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                    )}
                     <button
                       onClick={() => handleRemove(p.id)}
                       disabled={loading}
@@ -275,7 +367,14 @@ export function ParticipantsPanel({
             <Button onClick={handleAdd} disabled={loading || !canAdd} size="sm">
               Agregar
             </Button>
+            <Button onClick={handleAddToConfirm} disabled={loading} size="sm" variant="outline">
+              + A confirmar
+            </Button>
           </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            «A confirmar» reserva un lugar en el cuadro para alguien que todavía no se sabe quién es. No suma puntos de
+            ranking. Después lo confirmás acá o, si no aparece, le das el partido por ganado al rival desde el cuadro.
+          </p>
 
           {!hasBracket && (
           <div className="mt-4 border-t border-border pt-4">

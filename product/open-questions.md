@@ -180,6 +180,15 @@ general.
 
 ---
 
+## Resueltas — 2026-12-21
+
+### ~~OQ-43~~: Circuito — el rival de un "A confirmar" que avanzó sin jugar, ¿entra al repechaje si pierde su partido siguiente?
+
+**Respuesta** (2026-12-21): sí, se lo trata como bye. Su primer partido es el de la ronda siguiente; si lo pierde entra
+al repechaje. Documentado en `reglas-circuito-del-parque.md`, "Inscripto A confirmar".
+
+---
+
 ## Resueltas — 2026-12-03
 
 ### ~~OQ-V3-03~~: Liga — ¿una serie regular `cancelled` cuenta como terminada para mostrar los equipos del cuadro de la fase final?

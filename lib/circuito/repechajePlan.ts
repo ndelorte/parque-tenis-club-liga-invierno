@@ -26,16 +26,48 @@ export interface RepechajeSource {
   round: 1 | 2
 }
 
+const NO_ONE: ReadonlySet<string> = new Set()
+
 const isBye = (m: BracketSlotMatch | undefined) => !!m && m.participantAId !== null && m.participantBId === null
 
-export function repechajeSources(matches: BracketSlotMatch[]): RepechajeSource[] {
+// Partido de 1ª ronda contra un inscripto "A confirmar" (lib/circuito/toConfirm.ts):
+// para el repechaje vale como un bye de su rival. Si no se confirma, el rival
+// avanza sin jugar (se le da el partido por ganado) y su primer partido real es
+// el de 2ª ronda. Devuelve ese rival, o null si no es el caso.
+function rivalOfToConfirm(m: BracketSlotMatch | undefined, excluded: ReadonlySet<string>): string | null {
+  if (!m || m.participantAId === null || m.participantBId === null) return null
+  const aOut = excluded.has(m.participantAId)
+  const bOut = excluded.has(m.participantBId)
+  if (aOut === bOut) return null
+  return aOut ? m.participantBId : m.participantAId
+}
+
+// Quien arranca sin jugar la 1ª ronda: por bye o por rival "A confirmar".
+function byeLikeParticipant(m: BracketSlotMatch | undefined, excluded: ReadonlySet<string>): string | null {
+  if (isBye(m)) return excluded.has(m!.participantAId!) ? null : m!.participantAId
+  return rivalOfToConfirm(m, excluded)
+}
+
+// `excluded`: inscriptos "A confirmar". Nunca entran al repechaje, y el partido
+// de 1ª ronda contra uno de ellos no es un origen (cuenta como bye del rival).
+export function repechajeSources(matches: BracketSlotMatch[], excluded: ReadonlySet<string> = NO_ONE): RepechajeSource[] {
   const main = matches.filter((m) => m.bracket === "main")
   const byPosition = (round: number) => main.filter((m) => m.round === round).sort((a, b) => a.position - b.position)
   const round1 = byPosition(1)
   const round2 = byPosition(2)
 
-  const real = round1.filter((m) => m.participantAId !== null && m.participantBId !== null)
-  const withBye = round2.filter((m) => isBye(round1[m.position * 2]) || isBye(round1[m.position * 2 + 1]))
+  const real = round1.filter(
+    (m) =>
+      m.participantAId !== null &&
+      m.participantBId !== null &&
+      !excluded.has(m.participantAId) &&
+      !excluded.has(m.participantBId),
+  )
+  const withBye = round2.filter(
+    (m) =>
+      byeLikeParticipant(round1[m.position * 2], excluded) !== null ||
+      byeLikeParticipant(round1[m.position * 2 + 1], excluded) !== null,
+  )
 
   return [
     ...real.map((m) => ({ matchId: m.id, round: 1 as const })),
@@ -54,12 +86,15 @@ export function repechajeShape(lineCount: number): number[] {
   return shape
 }
 
-export function repechajeLines(matches: BracketSlotMatch[]): RepechajeLine[] {
-  const sources = repechajeSources(matches)
+export function repechajeLines(matches: BracketSlotMatch[], excluded: ReadonlySet<string> = NO_ONE): RepechajeLine[] {
+  const sources = repechajeSources(matches, excluded)
   const lineCount = repechajeLineCount(sources.length)
   const byId = new Map(matches.map((m) => [m.id, m]))
   const byeIds = new Set(
-    matches.filter((m) => m.bracket === "main" && m.round === 1 && isBye(m)).map((m) => m.participantAId!),
+    matches
+      .filter((m) => m.bracket === "main" && m.round === 1)
+      .map((m) => byeLikeParticipant(m, excluded))
+      .filter((id): id is string => id !== null),
   )
 
   return Array.from({ length: lineCount }, (_, k): RepechajeLine => {
@@ -68,8 +103,8 @@ export function repechajeLines(matches: BracketSlotMatch[]): RepechajeLine[] {
     const match = byId.get(source.matchId)!
     if (!match.winnerId) return { kind: "pending" }
     const loser = match.winnerId === match.participantAId ? match.participantBId : match.participantAId
-    if (!loser) return { kind: "empty" }
-    // En la 2ª ronda, solo cuenta quien venía de bye: el otro ya había jugado.
+    if (!loser || excluded.has(loser)) return { kind: "empty" }
+    // En la 2ª ronda, solo cuenta quien venía de bye (o de un rival "A confirmar"): el otro ya había jugado.
     if (source.round === 2 && !byeIds.has(loser)) return { kind: "empty" }
     return { kind: "filled", id: loser }
   })
@@ -138,11 +173,11 @@ const hasResult = (m: BracketSlotMatch) => !!m.winnerId || !!m.score
 //   entre los que perdieron su primer partido (6 jugadores → cuadro de 8
 //   con 2 byes), así que se achica al tamaño justo;
 // - si el repechaje ya tiene resultados, no se toca su forma.
-export function desiredRepechajeLineCount(matches: BracketSlotMatch[]): number {
+export function desiredRepechajeLineCount(matches: BracketSlotMatch[], excluded: ReadonlySet<string> = NO_ONE): number {
   const rep = matches.filter((m) => m.bracket === "repechaje")
   if (rep.some(hasResult)) return rep.filter((m) => m.round === 1).length * 2
 
-  const natural = repechajeLines(matches)
+  const natural = repechajeLines(matches, excluded)
   if (natural.length === 0 || natural.some((l) => l.kind === "pending")) return natural.length
   const eligible = natural.filter((l) => l.kind === "filled").length
   return eligible < 2 ? 0 : nextPowerOfTwo(eligible)
@@ -211,9 +246,10 @@ export interface RepechajeSlots {
 export function computeRepechajeSlots(
   matches: BracketSlotMatch[],
   seedOf: Map<string, number | null> = new Map(),
+  excluded: ReadonlySet<string> = NO_ONE,
 ): RepechajeSlots[] | null {
-  const naturalLines = repechajeLines(matches)
-  const lineCount = desiredRepechajeLineCount(matches)
+  const naturalLines = repechajeLines(matches, excluded)
+  const lineCount = desiredRepechajeLineCount(matches, excluded)
   const shape = repechajeShape(lineCount)
   const rep = matches.filter((m) => m.bracket === "repechaje")
   const round = (r: number) => rep.filter((m) => m.round === r).sort((a, b) => a.position - b.position)

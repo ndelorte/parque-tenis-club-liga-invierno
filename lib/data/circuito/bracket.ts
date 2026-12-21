@@ -6,6 +6,7 @@ import { computeSlotUpdates, type BracketSlotMatch } from "@/lib/circuito/syncBr
 import type { CircuitoBracket, CircuitoParticipant, DrawFormatKind } from "@/lib/circuito/types"
 import { assignSeedsFromRanking } from "@/lib/circuito/assignSeedsFromRanking"
 import { canReorderBracket } from "@/lib/circuito/swapParticipants"
+import { toConfirmIds } from "@/lib/circuito/toConfirm"
 import type { CircuitoMatchRow } from "./types"
 import { getAnnualCircuitRanking } from "./ranking"
 
@@ -58,11 +59,15 @@ export async function insertCircuitoBracket(
 // (cuadro entre los perdedores). Idempotente; devuelve true si armó/rehízo filas. Un repechaje ya en juego con otra forma (armado con el
 // criterio anterior: solo perdedores de 1ª ronda) se deja como está.
 export async function ensureRepechajeStructure(supabase: AdminClient, categoryId: string): Promise<boolean> {
-  const { data, error } = await supabase.from("circuito_matches").select("*").eq("category_id", categoryId)
+  const [{ data, error }, { data: participantRows, error: participantsError }] = await Promise.all([
+    supabase.from("circuito_matches").select("*").eq("category_id", categoryId),
+    supabase.from("circuito_participants").select("id, player_id, player_2_id, display_name").eq("category_id", categoryId),
+  ])
   if (error) throw new Error(`Error al leer el cuadro: ${error.message}`)
+  if (participantsError) throw new Error(`Error al leer participantes: ${participantsError.message}`)
   const rows = (data ?? []) as CircuitoMatchRow[]
 
-  const shape = repechajeShape(desiredRepechajeLineCount(rows.map(toBracketSlotMatch)))
+  const shape = repechajeShape(desiredRepechajeLineCount(rows.map(toBracketSlotMatch), toConfirmIds(participantRows ?? [])))
   const existing = rows.filter((r) => r.bracket === "repechaje")
   const sameShape =
     existing.length === shape.reduce((a, b) => a + b, 0) &&
@@ -107,17 +112,18 @@ export async function syncCircuitoBracketSlots(
 ): Promise<void> {
   const [{ data: participantRows, error: participantsError }, { data: matchRows, error: matchesError }] =
     await Promise.all([
-      supabase.from("circuito_participants").select("id, seed").eq("category_id", categoryId),
+      supabase.from("circuito_participants").select("id, seed, player_id, player_2_id, display_name").eq("category_id", categoryId),
       supabase.from("circuito_matches").select("*").eq("category_id", categoryId),
     ])
   if (participantsError) throw new Error(`Error al leer participantes: ${participantsError.message}`)
   if (matchesError) throw new Error(`Error al leer el cuadro: ${matchesError.message}`)
+  const pending = toConfirmIds(participantRows ?? [])
 
   const participants: CircuitoParticipant[] = (participantRows ?? []).map((p) => ({ id: p.id, seed: p.seed }))
   const rows = (matchRows ?? []) as CircuitoMatchRow[]
   const rowsById = new Map(rows.map((r) => [r.id, r]))
 
-  for (const update of computeSlotUpdates(format, participants, rows.map(toBracketSlotMatch))) {
+  for (const update of computeSlotUpdates(format, participants, rows.map(toBracketSlotMatch), pending)) {
     const row = rowsById.get(update.matchId)
     const resultReset = update.clearResult
       ? {

@@ -6,6 +6,7 @@ import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import type { CircuitoParticipant, DrawFormatKind } from "@/lib/circuito/types"
 import { canReorderBracket, computeSwapUpdates } from "@/lib/circuito/swapParticipants"
 import { isPanelGeneratedBracket } from "@/lib/circuito/syncBracketSlots"
+import { toConfirmIds, walkoverScoreFor, winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
 import { ensureRepechajeStructure, syncCircuitoBracketSlots, toBracketSlotMatch } from "./bracket"
 import { recalculateAndPersistCircuitRanking } from "./ranking"
 import type { CircuitoMatchRow } from "./types"
@@ -57,6 +58,25 @@ export async function submitCircuitoMatchResult(
   score: string,
   isWalkover: boolean,
 ): Promise<void> {
+  await saveCircuitoMatchResult(matchId, () => ({ score, isWalkover }))
+}
+
+// El rival de un inscripto "A confirmar" que al final no se pudo confirmar:
+// se le da el partido por ganado (walkover) y avanza. El lugar "A confirmar"
+// no tiene jugador: no suma puntos ni entra al repechaje.
+export async function giveWinOverToConfirm(matchId: string): Promise<void> {
+  await saveCircuitoMatchResult(matchId, (winnerSide) => {
+    if (!winnerSide) throw new Error("Este partido no tiene un rival «A confirmar» (o los dos lo son).")
+    return { score: walkoverScoreFor(winnerSide), isWalkover: true }
+  })
+}
+
+// `resolve` recibe el lado que gana si el partido es contra un "A confirmar"
+// (null si es un partido común) y devuelve el resultado a guardar.
+async function saveCircuitoMatchResult(
+  matchId: string,
+  resolve: (winnerSideOverToConfirm: "A" | "B" | null) => { score: string; isWalkover: boolean },
+): Promise<void> {
   const supabase = createAdminClient()
 
   const { data: match, error: matchError } = await supabase
@@ -80,6 +100,24 @@ export async function submitCircuitoMatchResult(
   if (!rule) throw new Error("No hay un formato válido para esta categoría.")
 
   await assertPanelGeneratedBracket(supabase, match.category_id)
+
+  const { data: participantRows, error: participantsError } = await supabase
+    .from("circuito_participants")
+    .select("id, player_id, player_2_id, display_name")
+    .in("id", [match.participant_a_id, match.participant_b_id])
+  if (participantsError) throw new Error("Error al leer los participantes del partido.")
+  const pending = toConfirmIds(participantRows ?? [])
+  if (pending.size === 2) throw new Error("Los dos lugares de este partido están «A confirmar»: confirmá al menos a uno.")
+  const pendingWinnerSide = winnerSideOverToConfirm(
+    { participantAId: match.participant_a_id, participantBId: match.participant_b_id },
+    pending,
+  )
+  const { score, isWalkover } = resolve(pendingWinnerSide)
+  // Contra un "A confirmar" no se juega: o se confirma quién es, o se le da el
+  // partido por ganado al rival. Un resultado común lo contaría como jugador.
+  if (pendingWinnerSide && (!isWalkover || score !== walkoverScoreFor(pendingWinnerSide))) {
+    throw new Error("Uno de los dos está «A confirmar»: confirmá quién es antes de cargar el resultado, o dale el partido por ganado al rival.")
+  }
 
   const totalRounds = await getTotalRounds(supabase, match.category_id, match.bracket)
   const isFinal = isFinalRound(rule.format, match.bracket, match.round_number, totalRounds)
