@@ -38,6 +38,7 @@ const TYPO = "11111111-1111-4111-8111-111111111111"
 const REAL = "22222222-2222-4222-8222-222222222222"
 
 beforeEach(() => {
+  db.circuito_categories = []
   merge.mockClear()
   recalc.mockClear()
   db.players = [{ id: TYPO }, { id: REAL }, { id: "p3" }]
@@ -65,6 +66,20 @@ describe("mergeParticipantIntoExistingPlayer", () => {
     db.circuito_participants.push({ id: "w", category_id: "c1", player_id: REAL, player_2_id: null })
     await expect(mergeParticipantIntoExistingPlayer("x", 0, REAL)).rejects.toThrow(/ya está inscripta/)
     expect(merge).not.toHaveBeenCalled()
+  })
+
+  it("si las dos fichas jugaron el mismo single en otro torneo, son personas distintas: no unifica", async () => {
+    db.circuito_categories = [{ id: "c0", name: "Caballeros Intermedia", type: "single", circuito_editions: { name: "Paris Open" } }]
+    db.circuito_participants.push({ id: "w", category_id: "c0", player_id: REAL, player_2_id: null })
+    await expect(mergeParticipantIntoExistingPlayer("x", 0, REAL)).rejects.toThrow(/No son la misma persona.*Paris Open/)
+    expect(merge).not.toHaveBeenCalled()
+  })
+
+  it("en dobles sí puede figurar dos veces (cambió de compañero): unifica", async () => {
+    db.circuito_categories = [{ id: "c0", name: "Damas Segunda", type: "dobles", circuito_editions: { name: "Paris Open" } }]
+    db.circuito_participants.push({ id: "w", category_id: "c0", player_id: "p3", player_2_id: REAL })
+    await mergeParticipantIntoExistingPlayer("x", 0, REAL)
+    expect(merge).toHaveBeenCalledWith(expect.anything(), REAL, TYPO)
   })
 
   it("rechaza jugadora inexistente o la misma ficha", async () => {

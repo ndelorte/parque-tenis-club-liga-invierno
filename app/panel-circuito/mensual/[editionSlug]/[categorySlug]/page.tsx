@@ -9,6 +9,7 @@ import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { desiredRepechajeLineCount, repechajeShape } from "@/lib/circuito/repechajePlan"
 import { toBracketSlotMatch } from "@/lib/data/circuito/bracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
+import { toConfirmIds } from "@/lib/circuito/toConfirm"
 import { ParticipantsPanel } from "@/components/admin/circuito/ParticipantsPanel"
 import { MatchesList } from "@/components/admin/circuito/MatchesList"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
@@ -39,6 +40,7 @@ export default async function CircuitoCategoryPage({
 
   const participantNames = await getParticipantShownNames(participants, category.type)
   const participantSeeds = Object.fromEntries(participants.map((p) => [p.id, p.seed]))
+  const pendingIds = toConfirmIds(participants)
   const mainMatches = matches.filter((m) => m.bracket === "main")
   const repechajeMatches = matches.filter((m) => m.bracket === "repechaje")
   // ¿El repechaje guardado tiene otra forma que la que corresponde hoy? (armado
@@ -48,7 +50,7 @@ export default async function CircuitoCategoryPage({
     .map((r) => repechajeMatches.filter((m) => m.round_number === r).length)
   const repechajeNeedsRebuild =
     repechajeMatches.length > 0 &&
-    JSON.stringify(repechajeShape(desiredRepechajeLineCount(matches.map(toBracketSlotMatch)))) !== JSON.stringify(repechajeShapeNow)
+    JSON.stringify(repechajeShape(desiredRepechajeLineCount(matches.map(toBracketSlotMatch), pendingIds))) !== JSON.stringify(repechajeShapeNow)
   const format = category.draw_size ? (selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)?.format ?? null) : null
 
   return (
@@ -88,6 +90,7 @@ export default async function CircuitoCategoryPage({
             matches={mainMatches}
             participantNames={participantNames}
             participantSeeds={participantSeeds}
+            toConfirmIds={[...pendingIds]}
             editionSlug={editionSlug}
             categorySlug={categorySlug}
             exportTitle={edition.name}
@@ -120,6 +123,7 @@ export default async function CircuitoCategoryPage({
               matches={repechajeMatches}
               participantNames={participantNames}
               participantSeeds={participantSeeds}
+            toConfirmIds={[...pendingIds]}
               editionSlug={editionSlug}
               categorySlug={categorySlug}
             exportTitle={edition.name}
