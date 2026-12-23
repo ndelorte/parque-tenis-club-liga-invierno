@@ -326,3 +326,20 @@ El MVP está terminado cuando todos estos puntos están en verde:
 [ ] Web deployada en Vercel
 [ ] Dominio apunta a la nueva web
 ```
+
+---
+
+## Circuito 2027
+
+Perfil de jugador, cara a cara, cuentas y Parque Coin. El detalle de cada PR está en
+[`plan-circuito-2027.md`](./plan-circuito-2027.md) (sección 2); se ejecuta con aprobación, etapa por etapa.
+
+- [ ] Etapa 0 — Documentos y medición
+- [ ] Etapa 1 — Datos
+- [ ] Etapa 2 — Lectura unificada
+- [ ] Etapa 3 — Sistema visual del Circuito
+- [ ] Etapa 4 — Perfil y cara a cara
+- [ ] Etapa 5 — Cuentas de jugador
+- [ ] Etapa 6 — Parque Coin
+- [ ] Etapa M — Mejoras independientes
+

@@ -1206,7 +1206,7 @@ carga de resultados por capitanes
 notificaciones por WhatsApp
 fotos por equipo
 logos por equipo
-estadísticas individuales avanzadas
+estadísticas individuales avanzadas (entra en Circuito 2027, ver sección 31)
 app mobile
 sistema de reservas de cancha
 pagos online
@@ -1435,3 +1435,22 @@ Si una decisión cambia, actualizar primero este PRD y luego el código.
 No permitir que la implementación quede por encima del documento.
 
 El código debe derivarse del spec.
+
+---
+
+## 31. Circuito 2027: perfil de jugador, cuentas y Parque Coin
+
+Alcance definido el 2026-12-23 (decisiones D1–D34 en `investigacion-circuito-2027.md`). **Todavía no está implementado.** Revierte "sin página de jugador individual" (MM-05) (D1) y suma a la web:
+
+* **Perfil público de jugador** con historial de Liga, Circuito, Mid Master, Final Master e Interparque, filtrable por modalidad y competencia (D1, D2), récord de single y dobles (D4), cara a cara por persona (D3) y palmarés (D10). La visibilidad de cada dato está definida (D9).
+* **Cuentas de jugador** con Google o enlace por mail, vinculadas a la ficha con aprobación del club (D30, D31).
+* **Parque Coin**, la moneda del club: monedas por jugar y por podio, catálogo de premios, canje con aprobación y vencimiento (D14–D32).
+
+Documentos:
+
+* Reglas del perfil: `reglas-perfil-jugador.md`
+* Reglas de la moneda: `reglas-parque-coin.md`
+* Plan de implementación: `plan-circuito-2027.md`
+* Decisiones de arquitectura: ADR-007 a ADR-010 en `adr/`
+* Puntos sin decidir: `open-questions.md`
+

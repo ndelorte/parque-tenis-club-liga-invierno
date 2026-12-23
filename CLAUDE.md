@@ -29,6 +29,10 @@ Web real para **Parque Tenis Club** (Argentina). Secciones:
 | `/product/reglas-liga-invierno.md` | Reglas deportivas de Liga de Invierno (canónico) |
 | `/product/reglas-mid-master.md` | Reglas deportivas de Mid Master (canónico) |
 | `/product/reglas-interparque.md` | Reglas deportivas de Interparque (canónico) |
+| `/product/reglas-perfil-jugador.md` | Reglas del perfil de jugador: historial, récord, cara a cara, visibilidad (canónico) |
+| `/product/reglas-parque-coin.md` | Reglas de Parque Coin, la moneda del club (canónico) |
+| `/product/plan-circuito-2027.md` | Plan por etapas de Circuito 2027 |
+| `/product/investigacion-circuito-2027.md` | Hallazgos y decisiones D1–D34 de Circuito 2027 |
 | `/product/reglas.md` | Principios y restricciones de desarrollo |
 | `/product/modelo-datos.md` | Esquema de tablas Supabase |
 | `/product/adr/` | Decisiones de arquitectura aceptadas (por qué, no qué) |
@@ -41,7 +45,7 @@ Web real para **Parque Tenis Club** (Argentina). Secciones:
 
 | Capa | Tecnología |
 |------|------------|
-| Framework | Next.js 15+ (App Router) |
+| Framework | Next.js 16 (App Router) |
 | Lenguaje | TypeScript estricto |
 | Estilos | Tailwind CSS + shadcn/ui |
 | Base de datos | Supabase Postgres (Sprint 6+) |
