@@ -297,6 +297,11 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D27 (2026-12-23) — Canje desde la cuenta del jugador, con aprobación del club.** Consecuencia: no se puede canjear hasta que existan las cuentas de jugador; las monedas se pueden ir acreditando antes.
 - **D28 (2026-12-23) — Hora de cancha: cualquier horario**; con luz cuesta más monedas (100 sin luz, 140 con luz, a confirmar con precios vigentes).
 
+- **D29 (2026-12-23) — Podio de Liga por jugador:** campeón **25**, finalista **10**.
+- **D30 (2026-12-23) — Login: Google + enlace por mail**, sin contraseña.
+- **D31 (2026-12-23) — Vinculación cuenta ↔ ficha:** el jugador elige su ficha y el club aprueba en el panel.
+- **D32 (2026-12-23) — Nombre: Parque Coin.**
+
 **Propuesta de valores** (premios de campeón y finalista sin decidir) — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
 
 Con una moneda de referencia de $100 y retorno 3% (D15):
@@ -308,7 +313,8 @@ Con una moneda de referencia de $100 y retorno 3% (D15):
 | Interparque, una vez por edición | 4 |
 | Campeón de una categoría (Circuito) | 50 |
 | Finalista (Circuito) | 25 |
-| Podio de Liga, por jugador | a definir |
+| Campeón de Liga, por jugador | 25 |
+| Finalista de Liga, por jugador | 10 |
 
 | Premio | Precio en monedas |
 |---|---|
