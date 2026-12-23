@@ -59,7 +59,7 @@ D26 dice "cada jugador del equipo"; falta confirmar qué pasa con quien está en
 
 D5 define que los partidos de repechaje cuentan en el récord, pero D10 (títulos y finales) no dice si el repechaje es un título.
 
-Tres de las ocho finales ganadas por WO en 2026 (D36) son finales de repechaje: D35 les aplica solo si la respuesta a esta pregunta es que sí.
+Hay tres WO de 2026 en la última ronda del repechaje (Miami, Us Open y China Open; ver D36): D35 les aplica solo si la respuesta a esta pregunta es que sí.
 
 ---
 
