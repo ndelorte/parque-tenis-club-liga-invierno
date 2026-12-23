@@ -28,7 +28,10 @@
     "ajustar:ranking": "tsx scripts/ajustar-ranking-2026.ts",
     "link:participantes": "tsx scripts/link-participants.ts",
     "fix:repechaje-importados": "tsx scripts/fix-repechaje-importados.ts",
-    "diagnose:brackets": "tsx scripts/diagnose-circuito-brackets.ts"
+    "diagnose:brackets": "tsx scripts/diagnose-circuito-brackets.ts",
+    "link:mid-master": "tsx scripts/link-mid-master-players.ts",
+    "link:interparque": "tsx scripts/link-interparque-players.ts",
+    "mark:wo": "tsx scripts/mark-circuito-walkovers.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
