@@ -253,6 +253,12 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D12 (2026-12-23) — Menores:** no juegan menores; no hace falta tratamiento especial.
 - **D13 (2026-12-23) — Huecos de datos: completar antes de lanzar.** Primero la auditoría mide qué falta hoy; después se reimporta o se carga a mano, y "+50 Halle" se separa con ayuda del dueño.
 
+- **D14 (2026-12-23) — Moneda: canje por catálogo de premios** (no descuento libre sobre cualquier pago). Las monedas se cambian por cosas concretas: hora de cancha, inscripción, clase, etc. El catálogo y sus valores quedan por definir.
+- **D15 (2026-12-23) — Retorno objetivo: 3%** de lo pagado. Con catálogo, eso fija la relación entre monedas ganadas y precio en monedas de cada premio.
+- **D16 (2026-12-23) — Vencimiento: 12 meses sin actividad.**
+- **D17 (2026-12-23) — Qué genera monedas:** cuotas de entrenamiento y escuela; torneos, Liga e Interparque; alquiler de cancha. Además se entregan **como premio en cada competencia**. **Clases particulares no acumulan.**
+  - **Buffet: probablemente no en la primera etapa.** Las ventas se registran en otro proyecto (`organizador-turnos`, en `turnos.parquetenisclub.com.ar`) y los empleados no anotan el cliente en cada venta. Queda abierto cómo unificar los dos proyectos para que las monedas se acrediten solas.
+
 ### Pendientes
 
 **Perfil y cara a cara** (los puntos 1 a 8 de abajo quedaron resueltos por D1–D13)
