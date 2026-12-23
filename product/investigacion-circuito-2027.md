@@ -290,7 +290,9 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D22 (2026-12-23) — Acreditación por jugar el torneo:** las monedas se acreditan cuando el jugador figura inscripto y jugó; **si perdió todo por WO, no jugó y no recibe monedas.** No se verifica el pago (resuelve el punto abierto de D21: la web no necesita leer pagos).
 - **D23 (2026-12-23) — Qué competencias acreditan por participar:** torneos mensuales del Circuito, Mid Master, Final Master e Interparque. En **Interparque** cuenta haber jugado al menos un partido de la edición y se acredita **una única vez por edición**. La **Liga no acredita** por inscripción.
 
-**Propuesta de valores (sin decidir)** — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
+- **D24 (2026-12-23) — Se mantiene el 3%** de retorno: quedan aprobados los valores por participar (single 12, doble 8, Interparque 4) y la referencia de $100 por moneda para el catálogo, sujetos a confirmar los precios vigentes.
+
+**Propuesta de valores** (premios de campeón y finalista sin decidir) — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
 
 Con una moneda de referencia de $100 y retorno 3% (D15):
 
