@@ -232,10 +232,30 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D7 (2026-12-23) — Historia desde 2024:** se importa la historia 2024–2025 de Challonge antes de lanzar. Consecuencia: más nombres para vincular a mano; `CIRCUITO_FIRST_YEAR = 2026` y el ranking anual no deben verse afectados por el import (los puntos de esos años no se recalculan salvo decisión aparte).
 - **D8 (2026-12-23) — Privacidad mixta:** parte del perfil es pública y parte privada (detalle a definir). En la parte pública el jugador puede **elegir mostrar sus logros y un palmarés**.
 
+- **D9 (2026-12-23) — Reparto público / opcional / privado:**
+
+  | Dato | Visibilidad |
+  |---|---|
+  | Nombre, categorías en las que juega | Público siempre |
+  | Historial de partidos y cara a cara | Público siempre |
+  | Posición en el ranking del año | Público siempre |
+  | Logros y palmarés (títulos, finales, medallas de Liga) | Público si el jugador lo elige |
+  | Foto | Público si el jugador la sube |
+  | Récord general y rachas | Público si el jugador lo elige |
+  | Saldo y movimientos de la moneda | Privado |
+  | Mail, teléfono, DNI, fecha de nacimiento | Privado, nunca se muestra |
+  | Pagos | Privado |
+
+  Hasta que existan las cuentas de jugador, lo opcional arranca visible y el club puede ocultarlo a pedido.
+
+- **D10 (2026-12-23) — Mejores resultados: títulos y finales**, con año, torneo y categoría. Si el jugador no tiene ninguno, se muestra su mejor ronda alcanzada.
+- **D11 (2026-12-23) — Fechas del Circuito: solo mes y año del torneo.** No se agrega carga de fecha por partido; dentro de un torneo se ordena por ronda. Liga e Interparque muestran el día porque ya lo tienen.
+- **D12 (2026-12-23) — Menores:** no juegan menores; no hace falta tratamiento especial.
+- **D13 (2026-12-23) — Huecos de datos: completar antes de lanzar.** Primero la auditoría mide qué falta hoy; después se reimporta o se carga a mano, y "+50 Halle" se separa con ayuda del dueño.
+
 ### Pendientes
 
-**Perfil y cara a cara**
-0. Detalle de D8: qué dato es público siempre, cuál es público si el jugador lo elige y cuál es privado.
+**Perfil y cara a cara** (los puntos 1 a 8 de abajo quedaron resueltos por D1–D13)
 3. ¿El repechaje y los WO cuentan en el récord?
 4. ¿Se importa la historia 2024–2025 de Challonge o el perfil arranca en 2026?
 5. ¿Perfiles públicos por defecto? ¿Hay menores en el circuito?
