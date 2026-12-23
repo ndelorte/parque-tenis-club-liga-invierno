@@ -36,6 +36,7 @@
 
 - Reciben monedas el **campeón y el finalista** de cada categoría (D19).
 - Circuito: campeón **50**, finalista **25**, por categoría (D25).
+- Si la final se ganó por WO, el campeón cobra igual sus monedas de campeón (D35). Si cobra el finalista que no se presentó está abierto (OQ-53).
 - Liga: reciben monedas los jugadores del equipo campeón y del equipo finalista (D26): **25** por jugador campeón y **10** por jugador finalista (D29).
 
 ## Valores aprobados

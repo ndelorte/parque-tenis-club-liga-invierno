@@ -59,6 +59,14 @@ D26 dice "cada jugador del equipo"; falta confirmar qué pasa con quien está en
 
 D5 define que los partidos de repechaje cuentan en el récord, pero D10 (títulos y finales) no dice si el repechaje es un título.
 
+Tres de las ocho finales ganadas por WO en 2026 (D36) son finales de repechaje: D35 les aplica solo si la respuesta a esta pregunta es que sí.
+
+---
+
+### OQ-53: Parque Coin — ¿el finalista que perdió la final por WO cobra las monedas de finalista?
+
+D35 define que el campeón de una final ganada por WO conserva el título y sus monedas. No dice qué pasa con el finalista que no se presentó. Propuesta sin aprobar: no cobra. No acreditar ese caso sin respuesta.
+
 ---
 
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?

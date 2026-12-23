@@ -44,6 +44,7 @@
 
 - El bloque de mejores resultados muestra **títulos y finales**, con año, torneo y categoría (D10).
 - Si el jugador no tiene ni títulos ni finales, se muestra su **mejor ronda alcanzada** (D10).
+- Una **final ganada por WO cuenta como título** en el palmarés, aunque el partido no figure en el historial (D35, D6).
 
 ## Visibilidad
 
