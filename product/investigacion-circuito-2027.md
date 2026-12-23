@@ -281,6 +281,12 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D17 (2026-12-23) — Qué genera monedas:** cuotas de entrenamiento y escuela; torneos, Liga e Interparque; alquiler de cancha. Además se entregan **como premio en cada competencia**. **Clases particulares no acumulan.**
   - **Buffet: probablemente no en la primera etapa.** Las ventas se registran en otro proyecto (`organizador-turnos`, en `turnos.parquetenisclub.com.ar`) y los empleados no anotan el cliente en cada venta. Queda abierto cómo unificar los dos proyectos para que las monedas se acrediten solas.
 
+- **D18 (2026-12-23) — Alcance de la primera etapa (reemplaza la lista de D17):** por ahora **los pagos de `organizador-turnos` no generan monedas** (el personal no anota el cliente en cada compra y sería un cambio de rutina grande). **Solo cuentan los pagos de inscripciones**, más los premios de competencia. Cuotas, alquiler y buffet quedan para más adelante.
+- **D19 (2026-12-23) — Premios de competencia: campeón y finalista** de cada categoría reciben monedas.
+- **D20 (2026-12-23) — Catálogo de lanzamiento:** indumentaria del club, hora de cancha, inscripción a torneo mensual.
+- **D21 (2026-12-23) — El libro de monedas vive en la web** (Supabase), no en `organizador-turnos`.
+  - Punto abierto que sale de D18 + D21: la web no registra pagos; hoy el cobro de inscripciones también se carga en `organizador-turnos`. Falta definir **cómo se entera la web de que una inscripción se pagó**.
+
 ### Pendientes
 
 **Perfil y cara a cara** (los puntos 1 a 8 de abajo quedaron resueltos por D1–D13)
