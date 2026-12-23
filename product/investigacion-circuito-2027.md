@@ -292,6 +292,11 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 
 - **D24 (2026-12-23) — Se mantiene el 3%** de retorno: quedan aprobados los valores por participar (single 12, doble 8, Interparque 4) y la referencia de $100 por moneda para el catálogo, sujetos a confirmar los precios vigentes.
 
+- **D25 (2026-12-23) — Podio del Circuito:** campeón **50** monedas, finalista **25**, por categoría.
+- **D26 (2026-12-23) — Podio de la Liga: sí, a cada jugador del equipo** campeón y finalista (cantidad por jugador a definir). La Liga sigue sin acreditar por inscripción (D23).
+- **D27 (2026-12-23) — Canje desde la cuenta del jugador, con aprobación del club.** Consecuencia: no se puede canjear hasta que existan las cuentas de jugador; las monedas se pueden ir acreditando antes.
+- **D28 (2026-12-23) — Hora de cancha: cualquier horario**; con luz cuesta más monedas (100 sin luz, 140 con luz, a confirmar con precios vigentes).
+
 **Propuesta de valores** (premios de campeón y finalista sin decidir) — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
 
 Con una moneda de referencia de $100 y retorno 3% (D15):
@@ -301,8 +306,9 @@ Con una moneda de referencia de $100 y retorno 3% (D15):
 | Jugar un single (mensual o Master) | 12 |
 | Jugar un doble | 8 |
 | Interparque, una vez por edición | 4 |
-| Campeón de una categoría | a definir |
-| Finalista | a definir |
+| Campeón de una categoría (Circuito) | 50 |
+| Finalista (Circuito) | 25 |
+| Podio de Liga, por jugador | a definir |
 
 | Premio | Precio en monedas |
 |---|---|
