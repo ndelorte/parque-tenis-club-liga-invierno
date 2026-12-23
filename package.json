@@ -20,6 +20,7 @@
     "import:challonge": "tsx scripts/import-challonge.ts",
     "import:circuito-sheet": "tsx scripts/import-circuito-ranking-sheet.ts",
     "validate:data": "tsx scripts/validate-data.ts",
+    "audit:jugadores": "tsx scripts/audit-player-data.ts",
     "dedupe:players": "tsx scripts/dedupe-players.ts",
     "nombres:normalizar": "tsx scripts/normalizar-nombres.ts",
     "recalc:ranking-faltante": "tsx scripts/recalc-ranking-faltante.ts",
