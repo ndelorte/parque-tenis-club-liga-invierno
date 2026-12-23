@@ -302,6 +302,9 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D31 (2026-12-23) — Vinculación cuenta ↔ ficha:** el jugador elige su ficha y el club aprueba en el panel.
 - **D32 (2026-12-23) — Nombre: Parque Coin.**
 
+- **D33 (2026-12-23) — Dirección visual: A2 "Cancha iluminada"** (`product/refactor-visual/maquetas/2027/A2-cancha-iluminada.html`): página clara y editorial, cancha en perspectiva en la portada, calendario en lista con Grand Slam como franjas de polvo, cara a cara en dos mitades de cancha, chips Ganó / Perdió, títulos del palmarés como fichas amarillas.
+- **D34 (2026-12-23) — Tipografía: T1 "Archivo"** (`A2-T1-archivo.html`): Archivo variable (Omnibus-Type) condensada y pesada para títulos de sección, semiexpandida en caja mixta para nombres de personas y torneos, normal para lectura; Chivo Mono para marcadores, puntos y saldos.
+
 **Propuesta de valores** (premios de campeón y finalista sin decidir) — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
 
 Con una moneda de referencia de $100 y retorno 3% (D15):
