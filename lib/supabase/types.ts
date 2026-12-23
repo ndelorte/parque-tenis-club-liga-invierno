@@ -203,6 +203,7 @@ export type Database = {
           first_name: string
           last_name: string
           display_name: string
+          slug: string // migración 024
           active: boolean
           created_at: string
           updated_at: string
@@ -212,6 +213,7 @@ export type Database = {
           first_name: string
           last_name: string
           display_name: string
+          slug?: string // lo completa el trigger
           active?: boolean
           created_at?: string
           updated_at?: string
@@ -221,8 +223,28 @@ export type Database = {
           first_name?: string
           last_name?: string
           display_name?: string
+          slug?: string
           active?: boolean
           updated_at?: string
+        }
+      }
+      player_redirects: {
+        Row: {
+          old_player_id: string
+          new_player_id: string
+          old_slug: string | null
+          created_at: string
+        }
+        Insert: {
+          old_player_id: string
+          new_player_id: string
+          old_slug?: string | null
+          created_at?: string
+        }
+        Update: {
+          old_player_id?: string
+          new_player_id?: string
+          old_slug?: string | null
         }
       }
       team_players: {
@@ -554,6 +576,7 @@ export type Database = {
           last_name: string
           active: boolean
           is_champion: boolean
+          player_id: string | null // migración 024
           created_at: string
           updated_at: string
         }
@@ -564,6 +587,7 @@ export type Database = {
           last_name: string
           active?: boolean
           is_champion?: boolean
+          player_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -574,6 +598,7 @@ export type Database = {
           last_name?: string
           active?: boolean
           is_champion?: boolean
+          player_id?: string | null
           updated_at?: string
         }
       }

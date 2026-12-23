@@ -205,6 +205,7 @@ async function mergeCase(ctx: Ctx, title: string, drop: Expected, keep: Expected
     const after = await readPointsRows({ ...ctx, simDeleted: new Set() }, { playerId: keep.id })
     const afterUsage = await playerUsage(ctx, drop.id)
     ok(`unificado: ${JSON.stringify(summary)}`)
+    if (!summary.redirectRecorded) log("  aviso: sin redirección de la ficha vieja (falta correr la migración 024)")
     log(`  después: "${keep.name}": ${describePoints(after)}; a "${drop.name}" le quedan ${afterUsage.participants.length} inscripción(es), ${(await readPointsRows({ ...ctx, simDeleted: new Set() }, { playerId: drop.id })).length} fila(s) de puntos; ficha desactivada`)
   } else {
     log(`  después (simulado): "${keep.name}": ${describePoints(resulting)}; "${drop.name}" desactivada, ${usage.participants.length} inscripción(es) pasan a "${keep.name}"`)

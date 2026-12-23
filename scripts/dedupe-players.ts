@@ -22,6 +22,8 @@ import { parseArgs, log, ok, warn } from "./lib/utils"
 import { clusterDuplicates } from "../lib/players/similarNames"
 import { mergePlayers } from "../lib/players/mergePlayers"
 
+const NO_REDIRECT = "    sin redirección de la ficha vieja: falta correr la migración 024"
+
 async function usage(db: ReturnType<typeof createAdminClient>, id: string) {
   const [participants, ranking, teams] = await Promise.all([
     db.from("circuito_participants").select("id", { count: "exact", head: true }).or(`player_id.eq.${id},player_2_id.eq.${id}`),
@@ -43,6 +45,7 @@ async function main() {
     for (const dropId of dropIds) {
       const summary = await mergePlayers(db, keepId, dropId, finalName)
       ok(`Unificado ${dropId} → ${keepId}: ${JSON.stringify(summary)}`)
+      if (!summary.redirectRecorded) warn(NO_REDIRECT)
     }
     return
   }
@@ -90,10 +93,16 @@ async function main() {
     if (cluster.kind === "same") {
       if (apply) {
         for (const drop of drops) {
-          await mergePlayers(db, keep.id, drop.id, finalName)
-          merged++
+          // Un rechazo (DNI distintos, Final Master) no corta los demás grupos.
+          try {
+            const summary = await mergePlayers(db, keep.id, drop.id, finalName)
+            merged++
+            ok(`    unificado: ${JSON.stringify(summary)}`)
+            if (!summary.redirectRecorded) warn(NO_REDIRECT)
+          } catch (e) {
+            warn(`    no se unificó ${drop.id}: ${e instanceof Error ? e.message : String(e)}`)
+          }
         }
-        ok("    unificado")
       }
     } else {
       warn(`    para unificar: npm run dedupe:players -- --merge ${keep.id},${drops.map((d) => d.id).join(",")}`)
