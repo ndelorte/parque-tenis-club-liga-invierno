@@ -218,8 +218,15 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 
 ## 8. Decisiones del dueño (a resolver de a una)
 
+### Decididas
+- **D1 (2026-12-23) — Competencias del perfil:** entran **Liga, Circuito e Interparque**. Cada partido del historial se identifica y se puede filtrar por **modalidad (single / dobles)** y por **competencia**.
+  - Consecuencia: Interparque hoy tiene jugadores propios sin vínculo con `players` (ADR-006). Hace falta vincular cada `interparque_players` con su ficha de `players` y un ADR nuevo que reemplace esa separación.
+  - Consecuencia: la capa de lectura unificada de partidos lleva dos campos obligatorios: competencia y modalidad. Liga es siempre dobles; Interparque siempre single; Circuito tiene ambas.
+
+### Pendientes
+
 **Perfil y cara a cara**
-1. ¿Qué competencias entran al perfil: solo Circuito, Circuito + Liga, o todo (con Mid Master e Interparque)?
+1. ~~¿Qué competencias entran al perfil?~~ Resuelta en D1. Queda abierto si Mid Master y Final Master (torneos especiales del Circuito) entran: Mid Master no tiene vínculo a `players`.
 2. Cara a cara en dobles: ¿por persona, pareja contra pareja, o ambos?
 3. ¿El repechaje y los WO cuentan en el récord?
 4. ¿Se importa la historia 2024–2025 de Challonge o el perfil arranca en 2026?
