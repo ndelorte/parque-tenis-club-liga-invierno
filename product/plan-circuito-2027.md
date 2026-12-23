@@ -100,14 +100,14 @@ Cada PR se ejecuta con el mismo guion fijo, escrito como script de workflow: los
 | # | Paso | Quién | Corte |
 |---|---|---|---|
 | 1 | **Especificación**: alcance del PR, archivos previstos, decisiones D aplicables, criterios de aceptación verificables | Sesión principal | El dueño aprueba la especificación antes de seguir |
-| 2 | **Relevamiento**: ubicar archivos, patrones y tests a imitar | Haiku (solo lectura) | — |
+| 2 | **Relevamiento**: ubicar archivos, patrones y tests a imitar | Sonnet (solo lectura) | — |
 | 3 | **Implementación** en rama propia, con tests | Sonnet | — |
 | 4 | **Compuertas**: `npm run lint`, `typecheck`, `test`, `build` | Comandos, sin modelo | Si falla, vuelve al paso 3 con el error; máximo 3 vueltas, después se detiene y se informa |
 | 5 | **Revisión de código** por un agente que no vio la implementación: recibe el diff y la especificación, no el razonamiento | Sonnet | Hallazgos confirmados vuelven al paso 3 |
 | 6 | **Verificación contra criterios**: cada criterio de aceptación se comprueba y se marca cumplido / no cumplido con evidencia | Sonnet | Un "no cumplido" detiene el PR |
 | 7 | **Revisión visual** (PRs de Etapas 3 y 4): capturas en celular y escritorio comparadas contra el boceto aprobado | Sonnet | Diferencias vuelven al paso 3 |
-| 8 | **Auditoría de seguridad** (PRs 1.1, 5.x y 6.x: identidad, login, RLS, monedas) | Fable | Bloqueante |
-| 9 | **Git y PR**: commit, push y apertura del PR con resumen, migraciones a correr a mano y pasos de prueba | Haiku (mecánica); el texto lo define la sesión principal | — |
+| 8 | **Auditoría de seguridad** (PRs 1.1, 5.x y 6.x: identidad, login, RLS, monedas) | Opus | Bloqueante |
+| 9 | **Git y PR**: commit, push y apertura del PR con resumen, migraciones a correr a mano y pasos de prueba | Sonnet (mecánica); el texto lo define la sesión principal | — |
 | 10 | **Cierre**: el dueño revisa y hace el merge. Ningún agente hace merge ni corre migraciones en producción |  |  |
 
 Reglas del guion:
