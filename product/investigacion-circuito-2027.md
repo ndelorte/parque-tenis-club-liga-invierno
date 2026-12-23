@@ -15,7 +15,7 @@ No se consultó la base de producción: todo lo que dependa de los datos reales 
 ## 1. Resumen
 
 1. **El perfil y el cara a cara son viables, pero el obstáculo son los datos, no las pantallas.** Hay una tabla `players` compartida por Liga, Circuito mensual y Final Master, pero no garantiza "una persona = una ficha", hay participantes sin vincular, torneos de 2026 sin partidos importados y los partidos del mensual no tienen fecha. Publicar récords sobre eso sin una auditoría previa mostraría números equivocados con nombre y apellido.
-2. **La moneda no tiene de dónde agarrarse hoy: la web no registra ningún pago.** No hay tablas, precios ni estado de pago. Antes de la moneda hay que construir el registro de "quién pagó qué", cargado por el club.
+2. **Los pagos del club no están en la web: están en `organizador-turnos`** (`turnos.parquetenisclub.com.ar`, otro repo y otra base). Ahí ya se registra quién pagó qué (alquileres, cuotas, inscripciones, Liga, Interparque, buffet). La moneda tiene que nacer de esos pagos, no de un registro nuevo en la web. Ver 5.1 (corregida).
 3. **La regla inicial de la moneda (1 cada $10.000, 1% por moneda) no tiene un retorno fijo.** El retorno depende del tamaño del pago donde se canjea: 1% en un pago de $10.000, 16% en uno de $160.000. Hay que elegir otro esquema o ponerle topes.
 4. **No existe ningún usuario que no sea admin.** Sumar cuentas de jugador toca el proxy, las guardias de las actions y el cierre de sesión, y obliga a confirmar que las políticas de escritura de la base estén aplicadas en producción.
 5. **El Circuito ya tuvo un rediseño (septiembre 2026).** El de 2027 parte de un sistema de diseño ordenado; el margen está en la landing (sin hero ni campeones a la vista), en que ningún nombre de jugador lleva a ningún lado, y en compartir a WhatsApp/Instagram.
@@ -120,10 +120,32 @@ Cambios necesarios **[I]**:
 
 ## 5. Moneda del club: viabilidad y diseño
 
-### 5.1 Punto de partida **[V]**
-- No hay nada de pagos en la web. Los precios existen solo como texto: inscripción de Liga $150.000 por equipo, fecha de Liga $108.000 por equipo, partido de Interparque $12.000. No hay precios del Circuito, alquiler ni escuela.
-- `players` no tiene mail ni teléfono. Interparque y los alumnos de la escuela no están en `players`.
-- La Liga cobra por equipo: hay que decidir a quién se le acreditan las monedas.
+### 5.1 Punto de partida **[V]** (corregida el 2026-12-23 tras revisar `organizador-turnos`)
+
+**En la web (este repo)** no hay nada de pagos: los precios existen solo como texto y `players` no tiene mail ni teléfono.
+
+**En `organizador-turnos`** (repo `ndelorte/organizador-turnos`, v1.4.0, Next 15 + Prisma + Postgres en Neon, uso interno del staff) ya existe el registro de pagos del club:
+- `Client` (nombre, teléfono, socio, profe): la persona que paga.
+- `Payment` (monto en pesos enteros, medio, quién lo cargó, fecha): ligado a un alquiler, a un participante de clase grupal o Interparque, a una inscripción de torneo, o a una cuota mensual (serie + cliente + período). **Nunca se borra: se anula** (`voided`) y queda en `AuditLog`.
+- `TournamentEntry` / `TournamentTeam`: inscripciones del torneo mensual por jugador y categoría, Master, y Liga por equipos (la deuda de inscripción y de cada partido es **del capitán**).
+- `BuffetSale`: ventas de buffet; el cliente solo se anota cuando la venta queda a cuenta (`clientId` opcional).
+- Ya lee la web del club por la API pública de Supabase (`WEB_SUPABASE_URL`, `WEB_SUPABASE_ANON_KEY`) para importar inscriptos del Final Master y equipos de Liga, y guarda el id de la web en `externalId`. El cruce jugador web ↔ cliente se hace **por nombre**, con aviso de homónimos.
+- Su lista de pendientes ya tiene, como versión futura: "Una cuenta por persona para registrar los movimientos de cada uno."
+
+Consecuencias:
+- No hay que construir un registro de pagos: hay que **acreditar monedas a partir de `Payment`** y revertirlas cuando un pago se anula.
+- **Hay dos identidades de persona**: `Client` (turnos) y `players` (web). Hoy se cruzan por nombre en cada import. La moneda y el perfil necesitan un vínculo estable entre las dos.
+- Liga: el pago es del capitán, así que por defecto las monedas irían al capitán (decisión pendiente).
+- Buffet: sin cliente anotado no hay a quién acreditar; coincide con dejarlo fuera de la primera etapa (D17).
+
+**Dónde vive el libro de monedas [I]** (decisión de implementación, a contar antes de hacer):
+| Opción | Cómo | A favor | En contra |
+|---|---|---|---|
+| **A. En `organizador-turnos`** | Tabla de movimientos junto a `Payment`; se acredita en la misma transacción del cobro y se revierte al anular. La web lee el saldo por una API | Un solo lugar con la plata y las monedas; el staff no cambia su rutina; ya tiene anulación y auditoría | La web depende de una API del otro proyecto para mostrar el saldo |
+| B. En la web (Supabase) | `organizador-turnos` avisa cada pago a la web | El saldo queda junto al perfil | Dos bases que pueden desincronizarse; hay que manejar reintentos y anulaciones entre sistemas |
+| C. Unificar los dos proyectos | Una sola base y un solo repo | Elimina la doble identidad | Proyecto grande y riesgoso; no hace falta para lanzar |
+
+Recomendación: **A**. El canje de premios también se registra ahí (es donde el staff cobra).
 
 ### 5.2 El problema de la regla inicial **[I]**
 "1 moneda cada $10.000 y 1% de descuento por moneda": quien gastó G gana G/10.000 monedas; usadas en un pago P descuentan P × G/1.000.000. El retorno es P/1.000.000:
