@@ -223,11 +223,19 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
   - Consecuencia: Interparque hoy tiene jugadores propios sin vínculo con `players` (ADR-006). Hace falta vincular cada `interparque_players` con su ficha de `players` y un ADR nuevo que reemplace esa separación.
   - Consecuencia: la capa de lectura unificada de partidos lleva dos campos obligatorios: competencia y modalidad. Liga es siempre dobles; Interparque siempre single; Circuito tiene ambas.
 
+- **D2 (2026-12-23) — Torneos especiales:** **Mid Master y Final Master entran** al historial. Consecuencia: vincular una vez los participantes de Mid Master (hoy solo nombre) con `players`.
+- **D3 (2026-12-23) — Cara a cara en dobles: por persona.** Cuenta cada vez que dos jugadores estuvieron en lados opuestos, con cualquier compañero; cada cruce muestra quién fue el compañero de cada uno.
+- **D4 (2026-12-23) — Récord separado:** un récord de single y otro de dobles contra cada rival, con un total arriba.
+
+- **D5 (2026-12-23) — Repechaje: cuenta igual** en el récord y el cara a cara. En el historial se aclara el torneo y que fue repechaje.
+- **D6 (2026-12-23) — WO: no figuran en el historial** (ni en el récord). Consecuencia: los WO importados de Challonge están guardados como partido jugado "6-0 6-0" sin marca; hay que identificarlos y marcarlos antes de publicar, o aparecerían como partidos reales.
+- **D7 (2026-12-23) — Historia desde 2024:** se importa la historia 2024–2025 de Challonge antes de lanzar. Consecuencia: más nombres para vincular a mano; `CIRCUITO_FIRST_YEAR = 2026` y el ranking anual no deben verse afectados por el import (los puntos de esos años no se recalculan salvo decisión aparte).
+- **D8 (2026-12-23) — Privacidad mixta:** parte del perfil es pública y parte privada (detalle a definir). En la parte pública el jugador puede **elegir mostrar sus logros y un palmarés**.
+
 ### Pendientes
 
 **Perfil y cara a cara**
-1. ~~¿Qué competencias entran al perfil?~~ Resuelta en D1. Queda abierto si Mid Master y Final Master (torneos especiales del Circuito) entran: Mid Master no tiene vínculo a `players`.
-2. Cara a cara en dobles: ¿por persona, pareja contra pareja, o ambos?
+0. Detalle de D8: qué dato es público siempre, cuál es público si el jugador lo elige y cuál es privado.
 3. ¿El repechaje y los WO cuentan en el récord?
 4. ¿Se importa la historia 2024–2025 de Challonge o el perfil arranca en 2026?
 5. ¿Perfiles públicos por defecto? ¿Hay menores en el circuito?
