@@ -287,6 +287,31 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D21 (2026-12-23) — El libro de monedas vive en la web** (Supabase), no en `organizador-turnos`.
   - Punto abierto que sale de D18 + D21: la web no registra pagos; hoy el cobro de inscripciones también se carga en `organizador-turnos`. Falta definir **cómo se entera la web de que una inscripción se pagó**.
 
+- **D22 (2026-12-23) — Acreditación por jugar el torneo:** las monedas se acreditan cuando el jugador figura inscripto y jugó; **si perdió todo por WO, no jugó y no recibe monedas.** No se verifica el pago (resuelve el punto abierto de D21: la web no necesita leer pagos).
+- **D23 (2026-12-23) — Qué competencias acreditan por participar:** torneos mensuales del Circuito, Mid Master, Final Master e Interparque. En **Interparque** cuenta haber jugado al menos un partido de la edición y se acredita **una única vez por edición**. La **Liga no acredita** por inscripción.
+
+**Propuesta de valores (sin decidir)** — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
+
+Con una moneda de referencia de $100 y retorno 3% (D15):
+
+| Se gana por | Monedas |
+|---|---|
+| Jugar un single (mensual o Master) | 12 |
+| Jugar un doble | 8 |
+| Interparque, una vez por edición | 4 |
+| Campeón de una categoría | a definir |
+| Finalista | a definir |
+
+| Premio | Precio en monedas |
+|---|---|
+| Hora de cancha sin luz | 100 |
+| Hora de cancha con luz | 140 |
+| Inscripción doble | 280 |
+| Inscripción single | 400 |
+| Indumentaria | según costo, $100 por moneda |
+
+Lectura: un jugador que juega un single por mes junta 144 monedas en el año, es decir una hora de cancha con luz. Los premios de campeón y finalista se suman por encima del 3%.
+
 ### Pendientes
 
 **Perfil y cara a cara** (los puntos 1 a 8 de abajo quedaron resueltos por D1–D13)
