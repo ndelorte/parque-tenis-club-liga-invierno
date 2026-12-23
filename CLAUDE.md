@@ -146,6 +146,10 @@ Esta regla está reforzada por un test (`lib/data/__tests__/standings-write-boun
 
 No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private`, nunca en `players`, que es de lectura pública). No commitear `.env`. No exponer `SUPABASE_SERVICE_ROLE_KEY` al cliente.
 
+### Identidad de jugador (migración 024)
+
+`024_jugadores_identidad_estable.sql` (`players.slug`, `player_redirects`, `interparque_players.player_id`) se corre a mano en el SQL Editor. Sin ella el sitio anda igual: la unión de fichas no guarda redirección (el resumen lo informa) y `getPlayerBySlug` devuelve null.
+
 ### Compartir links (WhatsApp, redes)
 
 Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes; Especiales (Mid Master y Final Master) también usa `pageMetadata`.
