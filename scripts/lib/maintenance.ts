@@ -1,7 +1,7 @@
 // Común a los scripts que simulan por defecto. Acá no va nada que escriba en la base.
 
 import { createClient } from "@supabase/supabase-js"
-import { mkdirSync, readFileSync, writeFileSync } from "fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs"
 import { dirname, resolve, sep } from "path"
 import { fetchAllRows } from "../../lib/data/fetchAll"
 import { parseArgs } from "./utils"
@@ -38,6 +38,16 @@ export function scriptArgs(argv: string[]) {
 export function writeOut(path: string, content: string, options: { overwrite: boolean } = { overwrite: true }) {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, content, { flag: options.overwrite ? "w" : "wx" })
+}
+
+// Informe de una corrida (empieza con "# "). Se puede volver a generar sobre
+// otro informe, pero nunca pisa un archivo que no lo sea: con el mismo --out,
+// una simulación borraría la reversión de una corrida real.
+export function writeReport(path: string, report: string) {
+  if (existsSync(path) && !readFileSync(path, "utf8").startsWith("# ")) {
+    throw new Error(`${path} ya existe y no es un informe (¿es un archivo de reversión?). Elegí otro --out.`)
+  }
+  writeOut(path, report)
 }
 
 // La reversión se guarda antes de escribir en la base (no pisa una anterior) y,

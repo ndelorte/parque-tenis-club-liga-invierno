@@ -13,7 +13,7 @@
 import * as dotenv from "dotenv"
 dotenv.config({ path: ".env.local", quiet: true })
 
-import { applyWithRevert, createReadClient, readAll, readText, readWhereIn, run, scriptArgs, writeOut } from "./lib/maintenance"
+import { applyWithRevert, createReadClient, readAll, readText, readWhereIn, run, scriptArgs, writeReport } from "./lib/maintenance"
 import { parseWalkoverList } from "../lib/players/linking/csv"
 import {
   estimateRankingImpact,
@@ -98,7 +98,7 @@ async function main() {
   console.log(report)
 
   if (!apply) {
-    if (out) writeOut(out, report)
+    if (out) writeReport(out, report)
     return console.log("Simulación: no se escribió nada en la base. Para aplicar: --apply")
   }
   if (impact.length > 0) throw new Error("El cambio movería puntos del ranking: no se aplica.")

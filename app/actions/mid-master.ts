@@ -15,6 +15,16 @@ type ActionResult = { ok: true } | { ok: false; error: string }
 
 const UNAUTHORIZED: ActionResult = { ok: false, error: "No autorizado." }
 
+type KoRow = {
+  id: string
+  phase: string
+  status: string | null
+  score: string | null
+  winner_participant_id: string | null
+  participant_1_id: string | null
+  participant_2_id: string | null
+}
+
 // Helper: Supabase sin tipado estricto para tablas mid_master_*
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function db() { return createAdminClient() as any }
@@ -148,6 +158,39 @@ export async function updateMmMatchResult(
     }
   }
 
+  // En semifinales, la final sigue al ganador. Se lee antes de escribir para
+  // no dejar el cuadro a medias.
+  const winnerChanged = match.winner_participant_id !== winnerId
+  let finalMatch: KoRow | null = null
+  let finalists: [string, string] | null = null
+  if (match.phase === "semifinal") {
+    const { data: koMatches, error: koError } = await db()
+      .from("mid_master_matches")
+      .select("id, phase, status, score, winner_participant_id, participant_1_id, participant_2_id")
+      .eq("category_id", match.category_id)
+      .is("group_id", null)
+      .order("match_order", { ascending: true })
+      .order("created_at", { ascending: true })
+    if (koError || !koMatches) return { ok: false, error: "No se pudo leer el cuadro final; probá de nuevo." }
+
+    const semis = (koMatches as KoRow[]).filter((m) => m.phase === "semifinal")
+    finalMatch = (koMatches as KoRow[]).find((m) => m.phase === "final") ?? null
+    const winners = semis.map((m) => (m.id === matchId ? winnerId : m.winner_participant_id))
+    if (semis.length === 2 && winners[0] && winners[1]) finalists = [winners[0], winners[1]]
+
+    // Con la final jugada, cambiar quién ganó la semifinal dejaría en la final
+    // a alguien que no llegó: primero hay que borrar el resultado de la final.
+    if (finalMatch && isPlayedMatch(finalMatch) && winnerChanged) {
+      const inFinal = [finalMatch.participant_1_id, finalMatch.participant_2_id]
+      if (!inFinal.includes(winnerId)) {
+        return {
+          ok: false,
+          error: "La final ya está jugada con otro finalista. Borrá primero el resultado de la final y después corregí la semifinal.",
+        }
+      }
+    }
+  }
+
   // Un WO queda "played": las posiciones no cambian; la marca es is_walkover.
   const error = await writeResult(matchId, { score, winner_participant_id: winnerId, status: "played" }, isWalkover)
 
@@ -156,43 +199,22 @@ export async function updateMmMatchResult(
     return { ok: false, error: `Error al guardar el resultado: ${error.message}` }
   }
 
-  // Si es semifinal, propagar ganadores a la final cuando ambas estén jugadas
-  if (match.phase === "semifinal") {
-    const { data: koMatches } = await db()
-      .from("mid_master_matches")
-      .select("id, phase, status, score, winner_participant_id, participant_1_id, participant_2_id")
-      .eq("category_id", match.category_id)
-      .is("group_id", null)
-      .order("match_order", { ascending: true })
-      .order("created_at", { ascending: true })
-
-    if (koMatches) {
-      type KoRow = {
-        id: string
-        phase: string
-        status: string | null
-        score: string | null
-        winner_participant_id: string | null
-        participant_1_id: string | null
-        participant_2_id: string | null
-      }
-      const sfAll = (koMatches as KoRow[]).filter((m) => m.phase === "semifinal")
-      const finalMatch = (koMatches as KoRow[]).find((m) => m.phase === "final")
-      // Merge el ganador que acabamos de guardar
-      const updatedSfs = sfAll.map((m) =>
-        m.id === matchId ? { ...m, winner_participant_id: winnerId } : m
-      )
-      if (finalMatch && updatedSfs.length === 2 && updatedSfs.every((m) => m.winner_participant_id)) {
-        const [a, b] = updatedSfs.map((m) => m.winner_participant_id)
-        const current = [finalMatch.participant_1_id, finalMatch.participant_2_id]
-        // Una final jugada no se toca, y si ya tiene a los dos finalistas no se
-        // reordenan: el marcador está orientado participante 1 - participante 2.
-        if (!isPlayedMatch(finalMatch) && !(current.includes(a) && current.includes(b))) {
-          await db()
-            .from("mid_master_matches")
-            .update({ participant_1_id: a, participant_2_id: b })
-            .eq("id", finalMatch.id)
-        }
+  // Los finalistas se escriben solo si cambió el ganador de la semifinal o si a
+  // la final le falta alguien: marcar WO o corregir el marcador con el mismo
+  // ganador no pisa una final armada a mano. Una final jugada no se toca, y si
+  // ya tiene a los dos finalistas no se reordenan (el marcador está orientado
+  // participante 1 - participante 2).
+  if (finalMatch && finalists && !isPlayedMatch(finalMatch)) {
+    const current = [finalMatch.participant_1_id, finalMatch.participant_2_id]
+    const incomplete = !current[0] || !current[1]
+    const alreadySet = current.includes(finalists[0]) && current.includes(finalists[1])
+    if ((winnerChanged || incomplete) && !alreadySet) {
+      const { error: finalError } = await db()
+        .from("mid_master_matches")
+        .update({ participant_1_id: finalists[0], participant_2_id: finalists[1] })
+        .eq("id", finalMatch.id)
+      if (finalError) {
+        return { ok: false, error: "El resultado se guardó, pero no se pudieron actualizar los finalistas. Asignalos a mano en la final." }
       }
     }
   }

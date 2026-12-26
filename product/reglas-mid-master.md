@@ -102,6 +102,7 @@ que no había walkover).
 - El partido lleva la marca `is_walkover` (migración 025) y conserva marcador, ganador y estado jugado: las tablas de
   zona y los clasificados lo cuentan igual que antes de marcarlo.
 - Los WO no figuran en el historial del jugador (`historial-jugador.md`, R5); una final ganada por WO sigue siendo título.
+- Cuadro final en el panel: los finalistas se cargan solos cuando cambia el ganador de una semifinal o a la final le falta alguien. Marcar WO o corregir el marcador con el mismo ganador no pisa una final armada a mano. Si la final ya se jugó, no se puede cambiar el ganador de una semifinal por alguien que no jugó esa final: primero hay que borrar el resultado de la final.
 
 ---
 

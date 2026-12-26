@@ -129,6 +129,22 @@ describe("propagación de semifinales a la final", () => {
     await updateMmMatchResult("sf1", "", false, "p4")
     expect(final()).toMatchObject({ participant_1_id: "p4", participant_2_id: "p2" })
   })
+
+  it("no pisa una final pendiente armada a mano si el ganador de la semi no cambia", async () => {
+    setup(ko("f", "final", "p4", "p2", null, null))
+    expect(await updateMmMatchResult("sf1", "", false, "p1")).toEqual({ ok: true })
+    expect(await updateMmMatchResult("sf1", "6-2 6-2", false)).toEqual({ ok: true })
+    expect(final()).toMatchObject({ participant_1_id: "p4", participant_2_id: "p2" })
+  })
+
+  it("rechaza cambiar el ganador de una semi si la final ya se jugó con el otro", async () => {
+    setup(ko("f", "final", "p1", "p2", "p1", "6-4 6-4"))
+    const sf1 = () => state.tables.mid_master_matches.find((m) => m.id === "sf1")!
+    expect(await updateMmMatchResult("sf1", "", false, "p4")).toMatchObject({ ok: false, error: /final ya está jugada/ })
+    expect(await updateMmMatchResult("sf1", "0-6 0-6", false)).toMatchObject({ ok: false, error: /final ya está jugada/ })
+    expect(sf1()).toMatchObject({ winner_participant_id: "p1", score: "6-0 6-0" })
+    expect(final()).toMatchObject({ participant_1_id: "p1", participant_2_id: "p2", winner_participant_id: "p1" })
+  })
 })
 
 describe("sin la migración 025", () => {

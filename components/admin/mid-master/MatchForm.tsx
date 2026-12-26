@@ -73,8 +73,12 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
       match.id, isWalkover ? woScore : score.trim(), isFinal, isWalkover ? woWinnerId : null,
     )
     setLoading(false)
-    if (result.ok) { setSuccess("Resultado guardado."); setOpen(false) }
-    else setError(result.error)
+    if (result.ok) {
+      // El formulario queda igual a lo guardado: sin restos del otro modo.
+      if (isWalkover) setScore(woScore)
+      else setWoWinnerId("")
+      setSuccess("Resultado guardado."); setOpen(false)
+    } else setError(result.error)
   }
 
   async function handleClear() {
@@ -83,6 +87,7 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
     const result = await clearMmMatchResult(match.id)
     setLoading(false)
     if (result.ok) { setScore(""); setIsWalkover(false); setWoWinnerId("") }
+    else setError(result.error)
   }
 
   async function handleAssignPlayers() {
