@@ -159,13 +159,13 @@ return { rounds, champion: cur[0] ? cur[0].name : 'Por definir', finalScore };
 renderVals() {
 const L = ['Final', 'Semifinales', 'Cuartos de final', 'Octavos de final', '16avos de final'];
 const P = (seed, name) => ({ seed, name });
-const main = [P(1,'Rodriguez Cecilia'), P(8,'Staffolani Laura'), P(4,'Baum Fernanda'), P(5,'Moreno Karina'), P(3,'Gerez Carla'), P(6,'Zanetti Cecilia'), P(2,'Banegas Daiana'), P(7,'Feininger Laura')];
+const main = [P(1,'Paz Romina'), P(8,'Bravo Elena'), P(4,'Vidal Noelia'), P(5,'Sosa Irene'), P(3,'Rios Mara'), P(6,'Ferro Julia'), P(2,'Luna Paula'), P(7,'Campos Lia')];
 const results = [
 [['a','6-2 6-3'], ['b','4-6 6-3 7-6'], ['a','6-4 6-4'], ['a','6-1 6-2']],
 [['a','6-3 7-5'], ['b','7-6 6-4']],
 [['a','6-4 3-6 10-8']]
 ];
-const rep = [P(null,'Baum Fernanda'), P(null,'Staffolani Laura'), P(null,'Zanetti Cecilia'), P(null,'Feininger Laura')];
+const rep = [P(null,'Vidal Noelia'), P(null,'Bravo Elena'), P(null,'Ferro Julia'), P(null,'Campos Lia')];
 const repResults = [[['a','6-3 6-2'], ['b','7-5 6-4']], [['a','6-4 6-4']]];
 return {
 draw: this.build(main, results, L),

@@ -51,3 +51,8 @@ cypress.env.json
 cypress/screenshots
 cypress/videos
 cypress/downloads
+
+# datos reales de jugadores: se usan en local, no se versionan (ver data/templates/)
+/data/*.csv
+/scripts/nombres-propuestos.json
+/scripts/vinculos-participantes*.json
