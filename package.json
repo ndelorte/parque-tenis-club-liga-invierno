@@ -32,6 +32,7 @@
     "link:mid-master": "tsx scripts/link-mid-master-players.ts",
     "link:interparque": "tsx scripts/link-interparque-players.ts",
     "mark:wo": "tsx scripts/mark-circuito-walkovers.ts",
+    "mark:wo-master": "tsx scripts/mark-master-walkovers.ts",
     "preview:historial": "tsx scripts/preview-player-history.ts"
   },
   "dependencies": {

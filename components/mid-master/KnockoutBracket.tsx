@@ -62,7 +62,8 @@ function BracketMatch({
   const isCompleted = match.status === "played" || match.status === "walkover"
   const winnerA = isCompleted && match.winnerId === match.participantAId
   const winnerB = isCompleted && match.winnerId === match.participantBId
-  const sets = isCompleted ? parseSetScores(match.score) : []
+  const isWalkover = isCompleted && match.isWalkover
+  const sets = isCompleted && !isWalkover ? parseSetScores(match.score) : []
 
   return (
     <article
@@ -85,6 +86,7 @@ function BracketMatch({
         seed={seedA}
         name={match.participantALabel}
         isWinner={winnerA}
+        isWalkover={isWalkover}
         isPending={!match.participantAId}
         sets={sets}
         side="a"
@@ -94,6 +96,7 @@ function BracketMatch({
         seed={seedB}
         name={match.participantBLabel}
         isWinner={winnerB}
+        isWalkover={isWalkover}
         isPending={!match.participantBId}
         sets={sets}
         side="b"
@@ -113,6 +116,7 @@ function BracketSide({
   seed,
   name,
   isWinner,
+  isWalkover,
   isPending,
   sets,
   side,
@@ -121,6 +125,7 @@ function BracketSide({
   seed: string
   name: string
   isWinner: boolean
+  isWalkover?: boolean
   isPending: boolean
   sets: ReturnType<typeof parseSetScores>
   side: "a" | "b"
@@ -140,9 +145,14 @@ function BracketSide({
           }`}
         >
           {name}
-          {isWinner && <span className="sr-only"> (ganó)</span>}
+          {isWinner && <span className="sr-only">{isWalkover ? " (ganó por walkover)" : " (ganó)"}</span>}
         </p>
       </div>
+      {isWalkover && isWinner && (
+        <span aria-hidden="true" className="whitespace-nowrap font-heading text-[18px] font-semibold text-mm-text">
+          W.O.
+        </span>
+      )}
       {sets.length > 0 && (
         <span className="flex gap-1 font-heading text-[22px] font-semibold tabular-nums text-mm-text-muted">
           {sets.map((set, i) => {

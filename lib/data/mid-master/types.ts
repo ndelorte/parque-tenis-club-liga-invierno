@@ -56,6 +56,7 @@ export interface DbMmMatch {
   scheduled_time: string | null
   score: string | null
   status: string             // "pending" | "scheduled" | "played" | "walkover"
+  is_walkover?: boolean      // WO (migración 025; ausente si no se corrió)
   observations?: string | null
   created_at?: string
   updated_at?: string

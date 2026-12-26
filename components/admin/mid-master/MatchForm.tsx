@@ -40,6 +40,8 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
   const [date, setDate] = useState(match.scheduled_date ?? "")
   const [time, setTime] = useState(match.scheduled_time ?? "")
   const [score, setScore] = useState(match.score ?? "")
+  const [isWalkover, setIsWalkover] = useState(match.is_walkover === true)
+  const [woWinnerId, setWoWinnerId] = useState(match.winner_participant_id ?? "")
   const [p1Id, setP1Id] = useState(match.participant_1_id ?? "")
   const [p2Id, setP2Id] = useState(match.participant_2_id ?? "")
   const [loading, setLoading] = useState(false)
@@ -49,6 +51,11 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
   const nameA = participantName(participants, match.participant_1_id)
   const nameB = participantName(participants, match.participant_2_id)
   const isCompleted = match.status === "played"
+  // El marcador va participante 1 - participante 2.
+  const woScore =
+    woWinnerId && woWinnerId === match.participant_1_id ? "6-0 6-0"
+    : woWinnerId && woWinnerId === match.participant_2_id ? "0-6 0-6"
+    : ""
 
   async function handleSchedule() {
     setLoading(true); setError(""); setSuccess("")
@@ -59,19 +66,28 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
   }
 
   async function handleResult() {
-    if (!score.trim()) { setError("Ingresá el score."); return }
+    if (isWalkover && !woScore) { setError("Elegí quién ganó por WO."); return }
+    if (!isWalkover && !score.trim()) { setError("Ingresá el score."); return }
     setLoading(true); setError(""); setSuccess("")
-    const result = await updateMmMatchResult(match.id, score.trim(), isFinal)
+    const result = await updateMmMatchResult(
+      match.id, isWalkover ? woScore : score.trim(), isFinal, isWalkover ? woWinnerId : null,
+    )
     setLoading(false)
-    if (result.ok) { setSuccess("Resultado guardado."); setOpen(false) }
-    else setError(result.error)
+    if (result.ok) {
+      // El formulario queda igual a lo guardado: sin restos del otro modo.
+      if (isWalkover) setScore(woScore)
+      else setWoWinnerId("")
+      setSuccess("Resultado guardado."); setOpen(false)
+    } else setError(result.error)
   }
 
   async function handleClear() {
     if (!confirm("¿Borrar el resultado?")) return
     setLoading(true); setError("")
-    await clearMmMatchResult(match.id)
+    const result = await clearMmMatchResult(match.id)
     setLoading(false)
+    if (result.ok) { setScore(""); setIsWalkover(false); setWoWinnerId("") }
+    else setError(result.error)
   }
 
   async function handleAssignPlayers() {
@@ -101,7 +117,7 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
             </span>
             {isCompleted ? (
               <span className="shrink-0 font-mono text-xs font-semibold text-foreground">
-                {match.score}
+                {match.is_walkover ? "W.O." : match.score}
               </span>
             ) : (
               <span className="shrink-0 text-xs text-muted-foreground">vs</span>
@@ -258,10 +274,11 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
                 </label>
                 <input
                   type="text"
-                  value={score}
+                  value={isWalkover ? woScore : score}
+                  disabled={isWalkover}
                   onChange={(e) => setScore(e.target.value)}
                   placeholder={isFinal ? "6-4 6-2 (o 6-4 3-6 6-4)" : "6-4 6-2 (o 6-4 3-6 7-6)"}
-                  className="w-full rounded border border-border-strong bg-card px-2 py-1.5 font-mono text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                  className="w-full rounded border border-border-strong bg-card px-2 py-1.5 font-mono text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-50"
                 />
                 {!isFinal && (
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -269,6 +286,29 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
                   </p>
                 )}
               </div>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={isWalkover} onChange={(e) => setIsWalkover(e.target.checked)} />
+                Fue WO (no se presentó)
+              </label>
+              {isWalkover && match.participant_1_id && match.participant_2_id && (
+                <fieldset className="space-y-1">
+                  <legend className="mb-1 text-xs font-medium text-muted-foreground">Ganador por WO</legend>
+                  {[
+                    { id: match.participant_1_id, name: nameA },
+                    { id: match.participant_2_id, name: nameB },
+                  ].map((side) => (
+                    <label key={side.id} className="flex items-center gap-2 text-sm text-foreground">
+                      <input
+                        type="radio"
+                        name={`wo-${match.id}`}
+                        checked={woWinnerId === side.id}
+                        onChange={() => setWoWinnerId(side.id)}
+                      />
+                      {side.name}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
               <button
                 onClick={handleResult}
                 disabled={loading || !match.participant_1_id || !match.participant_2_id}

@@ -184,7 +184,7 @@ function buildKnockoutMatch(
   const idA = match?.participant_1_id ?? null
   const idB = match?.participant_2_id ?? null
   const winnerId = match?.winner_participant_id ?? null
-  const walkover = match?.status === "walkover"
+  const walkover = match?.status === "walkover" || match?.is_walkover === true
   const completed = match?.status === "played" || match?.status === "walkover"
   const parsed = parseSetScores(match?.score ?? undefined)
   const side = (id: string | null, seed: string, isA: boolean): KnockoutSideExport => {

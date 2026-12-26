@@ -70,15 +70,14 @@ llegó con un partido por WO.
 | Competencia | Tablas | Instancia | Campeón / finalista | Marca de WO |
 |---|---|---|---|---|
 | Circuito | `circuito_*` | `bracketTree.ts`, `bracketDisplay.ts` | árbol del cuadro; en zonas, `categoryStatus.ts` | `is_walkover` |
-| Mid / Final Master | `mid_master_*` (sin ediciones en borrador) | `phase` | partido `final` | hoy ninguna efectiva (OQ-59) |
+| Mid / Final Master | `mid_master_*` (sin ediciones en borrador) | `phase` | partido `final` | `is_walkover` (migración 025) |
 | Liga | `court_matches`, `series`, `rounds` | `rounds.phase` | serie `final` + `team_players` activos | `is_court_walkover`, `is_general_walkover`, serie `walkover` |
 | Interparque | `interparque_*` | todos contra todos | `is_champion` (no hay finalista) | no tiene (OQ-56) |
 
-- **WO en Mid Master y Final Master: hoy no hay forma efectiva de marcarlo, así que R5 no excluye nada ahí.** El código
-  respeta `status = 'walkover'` si llegara a existir, pero el panel nunca lo escribe (`app/actions/mid-master.ts` solo
-  escribe `played`, `scheduled` o `pending`; `app/actions/final-master.ts` inserta `pending`) y en producción
-  `mid_master_matches` no tiene ninguna fila con ese estado. Hay 55 partidos con 6-0 6-0 o 0-6 0-6, todos con ganador,
-  que cuentan en historial, récord, cara a cara y palmarés (OQ-59).
+- **WO en Mid Master y Final Master** (D37): se excluyen los partidos con `is_walkover = true`. Hasta correr la migración
+  025 y aplicar el marcado (`npm run mark:wo-master -- --file <csv revisado> --apply --out <reversión.csv>`), los 6-0 6-0
+  cargados cuentan como jugados en historial, récord, cara a cara y palmarés. De los 55 revisados por el dueño, 47 fueron
+  WO y 8 se jugaron.
 - **WO del Circuito todavía sin marcar**: en producción casi ningún 6-0 6-0 está marcado como WO (3 de 1080 partidos
   tienen `is_walkover = true`). Hay 176 candidatos sin marcar, de los cuales el dueño ya revisó y confirmó 166 como WO.
   Hasta correr `npm run mark:wo -- --file <csv revisado> --apply --out <reversión.csv>`, el historial y el récord cuentan
@@ -107,7 +106,6 @@ Nunca se adivina una ronda ni un campeón.
 - A2 (OQ-54): los marcadores incompletos cuentan y quedan marcados.
 - A3 (OQ-55): títulos de Liga cargados a mano.
 - OQ-56 (WO de Interparque), OQ-57 (2.º sin final), OQ-58 (finales perdidas que se listan).
-- OQ-59 (WO en Mid y Final Master).
 
 ## Informe de implementación (medido en producción el 2026-12-23)
 
@@ -116,7 +114,7 @@ Rutas relativas a `lib/`; las líneas son las de esta versión.
 | Competencia | Ronda | Campeón / finalista | WO |
 |---|---|---|---|
 | Circuito | `players/history/adapters/circuito.ts:96` (eliminación), `:137` (zonas), `:226`; usa `circuito/bracketTree.ts:317` y `:88`, `circuito/bracketDisplay.ts:318` | mismas funciones y `circuito/categoryStatus.ts:190` | `circuito.ts:300` |
-| Mid / Final Master | `players/history/adapters/master.ts:63` | `master.ts:116` | `master.ts:120` (nunca se cumple: OQ-59) |
+| Mid / Final Master | `players/history/adapters/master.ts:63` | `master.ts:116` | `master.ts`: `is_walkover` (D37; ver arriba) |
 | Liga | `players/history/adapters/liga.ts:47` | `liga.ts:128` (criterio de `data/playoffs.ts:110`) | `liga.ts:110` |
 | Interparque | `players/history/adapters/interparque.ts:64` | `interparque.ts:52` | no tiene (OQ-56) |
 
