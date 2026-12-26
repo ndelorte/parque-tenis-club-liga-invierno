@@ -20,7 +20,7 @@ El club no tenía web propia. El fixture, los resultados y las posiciones circul
 
 - **Liga de Invierno y de Verano:** equipos, fixture, tabla de posiciones, playoffs, inscripción online y planillas en PDF.
 - **Circuito del Parque:** torneos mensuales, con cuadros armados según la cantidad de inscriptos, repechaje y ranking anual.
-- **Mid Master y Final Master:** zonas, semifinales y final, con sorteo e imágenes para compartir.
+- **Mid Master y Final Master:** zonas, semifinales y final. El Final Master suma sorteo e imágenes para compartir.
 - **Interparque:** partidos y tabla para los alumnos del club.
 - **Paneles de administración** separados para la Liga, el Circuito e Interparque.
 
@@ -34,8 +34,8 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Supabase 
 - **El formato del torneo es un dato, no código repetido.** El motor recibe una especificación que define qué se juega con 4, 5, 6-7 u 8 o más inscriptos ([reglas](product/reglas-circuito-del-parque.md)).
 - **Cada competencia es un módulo aislado**, con sus tablas y su lógica. Las reglas se parecen, pero no son iguales, y un cambio en una no debe romper otra ([ADR-002](product/adr/ADR-002-mid-master-modulo-aislado.md), [ADR-006](product/adr/ADR-006-interparque-modulo-aislado.md)).
 - **La escritura tiene una sola puerta.** Las políticas RLS no permiten escribir con la clave pública ni con una sesión común: los paneles escriben desde el servidor, después de validar el rol ([migración 017](supabase/migrations/017_rls_solo_service_role.sql)).
-- **Los datos privados van aparte.** El DNI que pide la inscripción se guarda en `player_private`, separado de la tabla `players`, que es de lectura pública.
-- **Las páginas públicas usan ISR**, para no consultar la base en cada visita.
+- **Los datos privados van aparte.** El DNI que pide la inscripción nunca va en la tabla `players`, que es de lectura pública: se guarda en tablas sin acceso público (`liga_registration_players` y `player_private`).
+- **La mayoría de las páginas públicas usan ISR**, para no consultar la base en cada visita.
 
 Las decisiones de arquitectura están registradas en [`product/adr`](product/adr/README.md).
 
@@ -49,7 +49,7 @@ cp .env.example .env.local   # completar con los datos de tu proyecto
 npm run dev                  # http://localhost:3000
 ```
 
-Antes del primer uso, aplicar en orden las migraciones de `supabase/migrations/`. **No apuntes `.env.local` a una base real:** los scripts y las pruebas e2e escriben en ella.
+Antes del primer uso, aplicar en orden las migraciones de `supabase/migrations/`. **Limitación conocida:** cuatro tablas del Mid Master (`mid_master_categories`, `_groups`, `_participants` y `_matches`) no tienen migración que las cree, así que en una base nueva la `006_mid_master_editions.sql` falla si no se crean antes. **No apuntes `.env.local` a una base real:** los scripts y las pruebas e2e escriben en ella.
 
 ## Tests
 

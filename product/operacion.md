@@ -36,12 +36,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas en orden en el editor SQL de Supabase:
-
-```
-001_schema.sql   — tablas, FKs, índices
-002_rls.sql      — Row Level Security (lectura pública, escritura solo autenticados)
-```
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `023`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
