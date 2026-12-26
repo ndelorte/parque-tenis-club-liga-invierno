@@ -46,7 +46,7 @@ h1,h2,h3{text-wrap:balance}
 
 <div style="margin: 20px 16px 0; background: #1c3a2a; color: #f4f6f2; border-radius: 6px; padding: 14px 16px; display: flex; align-items: center; gap: 14px">
 <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#d4e04a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
-<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: rgba(244,246,242,.8)">Campeona</span><span class="cond" style="font-size: 26px; font-weight: 800; line-height: 1">Rodriguez Cecilia</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: rgba(244,246,242,.8)">Campeona</span><span class="cond" style="font-size: 26px; font-weight: 800; line-height: 1">Paz Romina</span></span>
 </div>
 
 <div role="group" aria-label="Ronda" style="margin: 20px 16px 0; display: flex">
@@ -68,7 +68,7 @@ h1,h2,h3{text-wrap:balance}
 </ol>
 
 <section style="margin: 36px 16px 0; padding-top: 20px; border-top: 1px solid #d3dbd2">
-<a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; text-decoration: none; color: #13241a"><span style="display: flex; flex-direction: column"><span class="cond" style="font-size: 26px; font-weight: 800">Repechaje</span><span style="font-size: 14px; color: #4f5f55">Ganó Baum Fernanda. No suma puntos.</span></span><span style="font-weight: 600; color: #af5122">Ver</span></a>
+<a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; text-decoration: none; color: #13241a"><span style="display: flex; flex-direction: column"><span class="cond" style="font-size: 26px; font-weight: 800">Repechaje</span><span style="font-size: 14px; color: #4f5f55">Ganó Vidal Noelia. No suma puntos.</span></span><span style="font-weight: 600; color: #af5122">Ver</span></a>
 </section>
 <p style="margin: 24px 16px 0; font-size: 13px; color: #4f5f55">Tocá una ronda para ver sus partidos. Resultados de ejemplo.</p>
 </div>
@@ -79,15 +79,15 @@ renderVals() {
 const P = (seed, name) => ({ seed, name });
 const rounds = [
 { label: 'Cuartos', next: ['Semifinal 1', 'Semifinal 1', 'Semifinal 2', 'Semifinal 2'], m: [
-[P(1,'Rodriguez Cecilia'), P(8,'Staffolani Laura'), 'a', '6-2 6-3'],
-[P(4,'Baum Fernanda'), P(5,'Moreno Karina'), 'b', '4-6 6-3 7-6'],
-[P(3,'Gerez Carla'), P(6,'Zanetti Cecilia'), 'a', '6-4 6-4'],
-[P(2,'Banegas Daiana'), P(7,'Feininger Laura'), 'a', '6-1 6-2']] },
+[P(1,'Paz Romina'), P(8,'Bravo Elena'), 'a', '6-2 6-3'],
+[P(4,'Vidal Noelia'), P(5,'Sosa Irene'), 'b', '4-6 6-3 7-6'],
+[P(3,'Rios Mara'), P(6,'Ferro Julia'), 'a', '6-4 6-4'],
+[P(2,'Luna Paula'), P(7,'Campos Lia'), 'a', '6-1 6-2']] },
 { label: 'Semis', next: ['la final', 'la final'], m: [
-[P(1,'Rodriguez Cecilia'), P(5,'Moreno Karina'), 'a', '6-3 7-5'],
-[P(3,'Gerez Carla'), P(2,'Banegas Daiana'), 'b', '7-6 6-4']] },
+[P(1,'Paz Romina'), P(5,'Sosa Irene'), 'a', '6-3 7-5'],
+[P(3,'Rios Mara'), P(2,'Luna Paula'), 'b', '7-6 6-4']] },
 { label: 'Final', next: [null], m: [
-[P(1,'Rodriguez Cecilia'), P(2,'Banegas Daiana'), 'a', '6-4 3-6 10-8']] }
+[P(1,'Paz Romina'), P(2,'Luna Paula'), 'a', '6-4 3-6 10-8']] }
 ];
 const sel = (this.state && this.state.sel) || 0;
 const r = rounds[sel];

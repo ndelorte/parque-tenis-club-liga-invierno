@@ -95,7 +95,7 @@ tr.q td:first-child{box-shadow:inset 4px 0 0 #d4622a;font-weight:700}
 <div style="flex: 1; display: flex; align-items: center">
 <div style="width: 100%; background: #1c3a2a; color: #f4f6f2; border-radius: 6px; border: 3px solid #141414; padding: 20px; display: flex; align-items: center; gap: 14px">
 <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#d4e04a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
-<span style="display: flex; flex-direction: column; gap: 4px"><span class="cond" style="font-size: 30px; font-weight: 800; line-height: .95">Banegas Daiana</span><span style="font-size: 14px; color: rgba(244,246,242,.8)">2000 puntos para el ranking</span></span>
+<span style="display: flex; flex-direction: column; gap: 4px"><span class="cond" style="font-size: 30px; font-weight: 800; line-height: .95">Luna Paula</span><span style="font-size: 14px; color: rgba(244,246,242,.8)">2000 puntos para el ranking</span></span>
 </div>
 </div>
 </div>
@@ -112,18 +112,18 @@ const M = (w, l, s) => ({ w, l, s });
 const S = (tag, name, score, cls) => ({ tag, name, score, cls });
 return {
 zones: [
-{ name: 'Zona A', r1: R('Rodriguez Cecilia', 2, '+4', '+14', true), r2: R('Moreno Karina', 1, '−1', '−5', true), r3: R('Baum Fernanda', 0, '−3', '−9', false),
-matches: [M('Rodriguez Cecilia', 'Baum Fernanda', '6-2 6-1'), M('Rodriguez Cecilia', 'Moreno Karina', '6-3 6-4'), M('Moreno Karina', 'Baum Fernanda', '6-4 3-6 7-6')] },
-{ name: 'Zona B', r1: R('Banegas Daiana', 2, '+4', '+13', true), r2: R('Gerez Carla', 1, '0', '+2', true), r3: R('Zanetti Cecilia', 0, '−4', '−15', false),
-matches: [M('Banegas Daiana', 'Gerez Carla', '7-5 6-4'), M('Banegas Daiana', 'Zanetti Cecilia', '6-1 6-2'), M('Gerez Carla', 'Zanetti Cecilia', '6-3 6-3')] }
+{ name: 'Zona A', r1: R('Paz Romina', 2, '+4', '+14', true), r2: R('Sosa Irene', 1, '−1', '−5', true), r3: R('Vidal Noelia', 0, '−3', '−9', false),
+matches: [M('Paz Romina', 'Vidal Noelia', '6-2 6-1'), M('Paz Romina', 'Sosa Irene', '6-3 6-4'), M('Sosa Irene', 'Vidal Noelia', '6-4 3-6 7-6')] },
+{ name: 'Zona B', r1: R('Luna Paula', 2, '+4', '+13', true), r2: R('Rios Mara', 1, '0', '+2', true), r3: R('Ferro Julia', 0, '−4', '−15', false),
+matches: [M('Luna Paula', 'Rios Mara', '7-5 6-4'), M('Luna Paula', 'Ferro Julia', '6-1 6-2'), M('Rios Mara', 'Ferro Julia', '6-3 6-3')] }
 ],
 rounds: [
 { label: 'Semifinales', cls: '', groups: [{ cls: 'pair', matches: [
-{ a: S('1.° A', 'Rodriguez Cecilia', '6-2 6-4', 'w'), b: S('2.° B', 'Gerez Carla', '', 'l') },
-{ a: S('1.° B', 'Banegas Daiana', '6-3 6-3', 'w'), b: S('2.° A', 'Moreno Karina', '', 'l') }
+{ a: S('1.° A', 'Paz Romina', '6-2 6-4', 'w'), b: S('2.° B', 'Rios Mara', '', 'l') },
+{ a: S('1.° B', 'Luna Paula', '6-3 6-3', 'w'), b: S('2.° A', 'Sosa Irene', '', 'l') }
 ] }] },
 { label: 'Final', cls: 'feed', groups: [{ cls: '', matches: [
-{ a: S('', 'Rodriguez Cecilia', '', 'l'), b: S('', 'Banegas Daiana', '7-5 6-4', 'w') }
+{ a: S('', 'Paz Romina', '', 'l'), b: S('', 'Luna Paula', '7-5 6-4', 'w') }
 ] }] }
 ]
 };
