@@ -49,7 +49,7 @@ cp .env.example .env.local   # completar con los datos de tu proyecto
 npm run dev                  # http://localhost:3000
 ```
 
-Antes del primer uso, aplicar en orden las migraciones de `supabase/migrations/`. **Limitación conocida:** hoy no se puede recrear la base completa solo con las migraciones. Cuatro tablas del Mid Master no tienen migración que las cree, y por eso fallan la `006_mid_master_editions` y las que dependen de ella. Los tests y el build corren sin base.
+Antes del primer uso, aplicar en orden las migraciones de `supabase/migrations/`. **Limitación conocida:** hoy no se puede recrear la base completa solo con las migraciones. Cuatro tablas del Mid Master no tienen migración que las cree, y por eso fallan la `006_mid_master_editions` y las que dependen de ella. Entre ellas está la que cierra la escritura del Circuito (`010`): no uses una base armada a medias con datos reales. Los tests y el build corren sin base.
 
 Para entrar a los paneles hace falta un usuario de Supabase Auth con `app_metadata: {"role": "admin"}`.
 
