@@ -3,7 +3,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { LinkChange } from "./plan"
-import type { WalkoverMatch } from "./walkovers"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, any, any>
@@ -30,8 +29,16 @@ export async function applyLinkChanges(
   return written
 }
 
+const CIRCUITO_WALKOVER = { table: "circuito_matches", patch: { is_walkover: true, status: "walkover" } }
+// Mid y Final Master: el status no cambia (las posiciones miran "played").
+export const MASTER_WALKOVER = { table: "mid_master_matches", patch: { is_walkover: true } }
+
 // Tandas de partidos con el mismo score, para exigirlo en el update.
-export async function applyWalkovers(db: Db, matches: readonly WalkoverMatch[]): Promise<string[]> {
+export async function applyWalkovers(
+  db: Db,
+  matches: ReadonlyArray<{ id: string; score: string | null }>,
+  target: { table: string; patch: Record<string, unknown> } = CIRCUITO_WALKOVER,
+): Promise<string[]> {
   const byScore = new Map<string, string[]>()
   for (const m of matches) byScore.set(m.score!, [...(byScore.get(m.score!) ?? []), m.id])
 
@@ -39,8 +46,8 @@ export async function applyWalkovers(db: Db, matches: readonly WalkoverMatch[]):
   for (const [score, ids] of byScore) {
     for (let i = 0; i < ids.length; i += WALKOVER_BATCH_SIZE) {
       const { data, error } = await db
-        .from("circuito_matches")
-        .update({ is_walkover: true, status: "walkover" })
+        .from(target.table)
+        .update(target.patch)
         .in("id", ids.slice(i, i + WALKOVER_BATCH_SIZE))
         .eq("score", score)
         .eq("is_walkover", false)

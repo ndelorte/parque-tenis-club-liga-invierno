@@ -13,7 +13,7 @@
 import * as dotenv from "dotenv"
 dotenv.config({ path: ".env.local", quiet: true })
 
-import { createReadClient, readAll, readText, readWhereIn, run, scriptArgs, writeOut } from "./lib/maintenance"
+import { applyWithRevert, createReadClient, readAll, readText, readWhereIn, run, scriptArgs, writeOut } from "./lib/maintenance"
 import { parseWalkoverList } from "../lib/players/linking/csv"
 import {
   estimateRankingImpact,
@@ -104,10 +104,8 @@ async function main() {
   if (impact.length > 0) throw new Error("El cambio movería puntos del ranking: no se aplica.")
   if (plan.toMark.length === 0) return console.log("No hay nada para marcar.")
 
-  // La reversión se guarda antes de escribir en la base.
-  writeOut(out!, revertCsv(plan.toMark), { overwrite: false })
   const { applyWalkovers } = await import("../lib/players/linking/apply")
-  const updated = await applyWalkovers(db, plan.toMark)
+  const updated = await applyWithRevert(out!, plan.toMark, revertCsv, () => applyWalkovers(db, plan.toMark))
   console.log(`Partidos marcados como WO: ${updated.length} de ${plan.toMark.length}. Reversión en ${out}`)
 }
 

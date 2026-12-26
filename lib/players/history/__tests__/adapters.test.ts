@@ -249,6 +249,14 @@ function master(type: string, slug = "mid-master-2026"): MasterRows {
 }
 
 describe("mid / final master", () => {
+  it("R5: excluye el WO marcado con is_walkover, y la final por WO sigue siendo título (D35)", () => {
+    const rows = master("single", "final-master-2026")
+    rows.matches = rows.matches.map((m) => (m.id === "g" || m.id === "f" ? { ...m, is_walkover: true } : m))
+    const h = adaptMaster(rows, "ana")
+    expect(h.partidos).toEqual([])
+    expect(h.logros).toEqual([expect.objectContaining({ tipo: "campeon", competencia: "final-master" })])
+  })
+
   it("single: zona y final, WO excluido (R5), sin ganador excluido, lado sin ficha", () => {
     const h = adaptMaster(master("single"), "ana")
     expect(h.partidos.map((p) => p.id)).toEqual(["mid-master:g", "mid-master:f"])

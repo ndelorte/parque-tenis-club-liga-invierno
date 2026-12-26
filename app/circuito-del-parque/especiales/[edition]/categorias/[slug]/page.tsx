@@ -120,7 +120,7 @@ export default async function CategoryPage({ params }: Props) {
                 Final ante {runnerUpName}
                 <br />
                 <b className="font-heading text-2xl font-bold tracking-[0.02em] text-mm-text tabular-nums">
-                  {final.score}
+                  {final.isWalkover ? "W.O." : final.score}
                 </b>
               </p>
             </section>

@@ -45,17 +45,6 @@ se lista.
 
 ---
 
-### OQ-59: ¿Hay WO en el Mid Master y en el Final Master, y qué son los 6-0 6-0 cargados?
-
-`product/reglas-mid-master.md` dice que **no hay walkover en el Mid Master**. `product/reglas-circuito-del-parque.md` dice
-que el WO del Circuito se registra como `6-0 6-0`, "mismo criterio que Liga/Mid Master". El panel no tiene forma de marcar un WO en ninguno de los dos torneos (nunca escribe
-`status = 'walkover'`) y en producción hay 55 partidos de `mid_master_matches` con 6-0 6-0 o 0-6 0-6.
-
-**Mientras tanto**: cuentan como jugados en el historial (`product/historial-jugador.md`). A definir: ¿existe el WO en
-estos torneos?, ¿cuáles de esos 55 partidos fueron WO?, ¿hace falta una marca en el panel?
-
----
-
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin
@@ -303,6 +292,15 @@ en la 2ª ronda.
 
 ---
 
+### ~~OQ-59~~: ¿Hay WO en el Mid Master y en el Final Master, y qué son los 6-0 6-0 cargados?
+
+**Respuesta** (2026-12-26, D37): sí hay WO. De los 55 partidos con 6-0 6-0 de producción, 47 fueron WO y 8 se jugaron.
+Se marcan con `mid_master_matches.is_walkover` (migración 025), sin cambiar marcador, ganador ni estado: las tablas y
+clasificados publicados no cambian. No hay ninguna regla escrita que trate distinto un WO en posiciones o desempates.
+Documentado en `reglas-mid-master.md`.
+
+---
+
 ### ~~OQ-08~~: ¿Qué pasa si un resultado cargado necesita convertirse en WO general?
 
 **Respuesta** (2026-09-27): El WO general transforma todo en 6-0 6-0: las 3 canchas se reemplazan por 6-0 6-0 a favor del presente. Documentado en `reglas-liga-invierno.md`.
@@ -542,7 +540,7 @@ de cada zona. Confirma el default que ya estaba implementado en
 
 ### ~~MM-04~~: ¿Hay walkover?
 
-**Respuesta**: No. El Mid Master no contempla walkover.
+**Respuesta**: No. El Mid Master no contempla walkover. **Reemplazada** el 2026-12-26 por D37 (ver OQ-59): sí hay WO.
 
 ---
 

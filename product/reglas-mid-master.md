@@ -94,7 +94,14 @@ Para H2H entre 3 o más: mini-tabla con los partidos entre el subconjunto empata
 
 ## Walkover
 
-**No hay walkover en el Mid Master.**
+**Sí hay WO** en el Mid Master y en el Final Master (decisión del dueño D37, 2026-12-26; reemplaza la regla anterior de
+que no había walkover).
+
+- Se registra como **`6-0 6-0`** para el que se presentó, igual que en el Circuito. En la base el marcador va participante
+  1 – participante 2: `6-0 6-0` o `0-6 0-6`.
+- El partido lleva la marca `is_walkover` (migración 025) y conserva marcador, ganador y estado jugado: las tablas de
+  zona y los clasificados lo cuentan igual que antes de marcarlo.
+- Los WO no figuran en el historial del jugador (`historial-jugador.md`, R5); una final ganada por WO sigue siendo título.
 
 ---
 

@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server"
 import { parseMmScore, determineWinner } from "@/lib/mid-master/parseMmScore"
 import { isPlayedMatch } from "@/lib/final-master/draw"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
+import { MIGRATION_025_MESSAGE } from "@/lib/mid-master/migration025"
+import { isMissingColumnError } from "@/lib/playoffs/migration021"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -47,6 +49,16 @@ async function finishedEditionError(table: "mid_master_matches" | "mid_master_pa
   // Solo el Final Master: es el único torneo que se puede reabrir desde el panel.
   // Un Mid Master finalizado sigue pudiendo corregir participantes y cruces.
   return edition?.status === "finished" && isFinalMasterSlug(edition.slug) ? FINISHED_EDITION_ERROR : null
+}
+
+// Guarda el resultado con la marca de WO. Sin la migración 025 un resultado
+// normal se guarda igual, sin la columna; un WO no se puede guardar.
+async function writeResult(matchId: string, values: Record<string, unknown>, isWalkover: boolean) {
+  const write = (v: Record<string, unknown>) => db().from("mid_master_matches").update(v).eq("id", matchId)
+  const { error } = await write({ ...values, is_walkover: isWalkover })
+  if (!isMissingColumnError(error)) return error
+  if (isWalkover) return { message: MIGRATION_025_MESSAGE, missingMigration: true }
+  return (await write(values)).error
 }
 
 // ── Auth ──────────────────────────────────────────────────────
@@ -92,14 +104,21 @@ export async function updateMmMatchResult(
   matchId: string,
   score: string,
   isFinal: boolean,
+  // Con valor (aunque sea ""), es un WO: el ganador lo fija el marcador.
+  walkoverWinnerId: string | null = null,
 ): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
-  let setsA: number, setsB: number
-  try {
-    const parsed = parseMmScore(score, isFinal)
-    setsA = parsed.setsA; setsB = parsed.setsB
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Score inválido." }
+  const isWalkover = walkoverWinnerId !== null
+  if (isWalkover && !walkoverWinnerId) return { ok: false, error: "Elegí quién ganó por WO." }
+
+  let setsA = 0, setsB = 0
+  if (!isWalkover) {
+    try {
+      const parsed = parseMmScore(score, isFinal)
+      setsA = parsed.setsA; setsB = parsed.setsB
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : "Score inválido." }
+    }
   }
 
   const { data: match, error: fetchError } = await db()
@@ -114,31 +133,49 @@ export async function updateMmMatchResult(
   }
 
   let winnerId: string
-  try {
-    winnerId = determineWinner(setsA, setsB, match.participant_1_id, match.participant_2_id)
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Error al determinar ganador." }
+  if (walkoverWinnerId !== null) {
+    if (walkoverWinnerId !== match.participant_1_id && walkoverWinnerId !== match.participant_2_id) {
+      return { ok: false, error: "El ganador por WO no juega este partido." }
+    }
+    winnerId = walkoverWinnerId
+    // El marcador va participante 1 - participante 2.
+    score = winnerId === match.participant_1_id ? "6-0 6-0" : "0-6 0-6"
+  } else {
+    try {
+      winnerId = determineWinner(setsA, setsB, match.participant_1_id, match.participant_2_id)
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : "Error al determinar ganador." }
+    }
   }
 
-  const { error } = await db()
-    .from("mid_master_matches")
-    .update({ score, winner_participant_id: winnerId, status: "played" })
-    .eq("id", matchId)
+  // Un WO queda "played": las posiciones no cambian; la marca es is_walkover.
+  const error = await writeResult(matchId, { score, winner_participant_id: winnerId, status: "played" }, isWalkover)
 
-  if (error) return { ok: false, error: `Error al guardar el resultado: ${error.message}` }
+  if (error) {
+    if ("missingMigration" in error) return { ok: false, error: error.message }
+    return { ok: false, error: `Error al guardar el resultado: ${error.message}` }
+  }
 
   // Si es semifinal, propagar ganadores a la final cuando ambas estén jugadas
   if (match.phase === "semifinal") {
     const { data: koMatches } = await db()
       .from("mid_master_matches")
-      .select("id, phase, winner_participant_id")
+      .select("id, phase, status, score, winner_participant_id, participant_1_id, participant_2_id")
       .eq("category_id", match.category_id)
       .is("group_id", null)
       .order("match_order", { ascending: true })
       .order("created_at", { ascending: true })
 
     if (koMatches) {
-      type KoRow = { id: string; phase: string; winner_participant_id: string | null }
+      type KoRow = {
+        id: string
+        phase: string
+        status: string | null
+        score: string | null
+        winner_participant_id: string | null
+        participant_1_id: string | null
+        participant_2_id: string | null
+      }
       const sfAll = (koMatches as KoRow[]).filter((m) => m.phase === "semifinal")
       const finalMatch = (koMatches as KoRow[]).find((m) => m.phase === "final")
       // Merge el ganador que acabamos de guardar
@@ -146,13 +183,16 @@ export async function updateMmMatchResult(
         m.id === matchId ? { ...m, winner_participant_id: winnerId } : m
       )
       if (finalMatch && updatedSfs.length === 2 && updatedSfs.every((m) => m.winner_participant_id)) {
-        await db()
-          .from("mid_master_matches")
-          .update({
-            participant_1_id: updatedSfs[0].winner_participant_id,
-            participant_2_id: updatedSfs[1].winner_participant_id,
-          })
-          .eq("id", finalMatch.id)
+        const [a, b] = updatedSfs.map((m) => m.winner_participant_id)
+        const current = [finalMatch.participant_1_id, finalMatch.participant_2_id]
+        // Una final jugada no se toca, y si ya tiene a los dos finalistas no se
+        // reordenan: el marcador está orientado participante 1 - participante 2.
+        if (!isPlayedMatch(finalMatch) && !(current.includes(a) && current.includes(b))) {
+          await db()
+            .from("mid_master_matches")
+            .update({ participant_1_id: a, participant_2_id: b })
+            .eq("id", finalMatch.id)
+        }
       }
     }
   }
@@ -165,10 +205,7 @@ export async function updateMmMatchResult(
 
 export async function clearMmMatchResult(matchId: string): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
-  const { error } = await db()
-    .from("mid_master_matches")
-    .update({ score: null, winner_participant_id: null, status: "pending" })
-    .eq("id", matchId)
+  const error = await writeResult(matchId, { score: null, winner_participant_id: null, status: "pending" }, false)
 
   if (error) return { ok: false, error: "Error al borrar el resultado." }
   revalidateMm()

@@ -31,12 +31,29 @@ export function scriptArgs(argv: string[]) {
   if (out && (out + sep).startsWith(process.cwd() + sep)) {
     throw new Error("--out tiene que apuntar fuera del repositorio (el archivo lleva nombres de personas)")
   }
+  if (typeof args.apply === "string") throw new Error(`--apply no lleva valor (recibido "${args.apply}")`)
   return { apply: args.apply === true, out, path }
 }
 
 export function writeOut(path: string, content: string, options: { overwrite: boolean } = { overwrite: true }) {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, content, { flag: options.overwrite ? "w" : "wx" })
+}
+
+// La reversión se guarda antes de escribir en la base (no pisa una anterior) y,
+// si la escritura termina, queda solo con lo efectivamente actualizado. Si se
+// corta a mitad, queda la lista completa de lo que se iba a actualizar.
+export async function applyWithRevert<T extends { id: string }>(
+  out: string,
+  rows: readonly T[],
+  toCsv: (rows: readonly T[]) => string,
+  apply: () => Promise<string[]>,
+): Promise<string[]> {
+  writeOut(out, toCsv(rows), { overwrite: false })
+  const updated = await apply()
+  const done = new Set(updated)
+  writeOut(out, toCsv(rows.filter((r) => done.has(r.id))))
+  return updated
 }
 
 export const readText = (path: string) => readFileSync(path, "utf8")
