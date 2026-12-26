@@ -78,6 +78,12 @@ scripts/      importadores y mantenimiento de datos
 product/      reglas, modelo de datos y decisiones (ADR)
 ```
 
+## Qué aprendí
+
+- **Tener sesión no es tener permiso.** Las primeras políticas de la base dejaban escribir a cualquier usuario autenticado, sin pasar por el panel. Las migraciones posteriores las sacan: la escritura queda del lado del servidor, que antes valida el rol.
+- **Actualizar cuando algo cambia, no cada tantos segundos.** Las páginas públicas se regeneraban cada 60 segundos con las visitas y consumían CPU en Vercel. Ahora se regeneran cuando el panel guarda un cambio, con una hora de intervalo como respaldo.
+- **La validación que cuenta es la del servidor.** Al cargar una serie se podía guardar un ganador que contradecía el resultado. Ahora el servidor lo rechaza y dice en qué cancha está el error.
+
 ## Cómo se hizo
 
 Lo desarrolla y mantiene Nicolas Delorte, estudiante de Ingeniería en Sistemas (UTN FRBA) y dueño del club. Se programa con asistencia de IA (Claude Code), como muestran los coautores de los commits.
