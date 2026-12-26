@@ -550,8 +550,14 @@ política pública solo de lectura. La vista pública consulta exclusivamente lo
 Módulo aislado (ver ADR-002/ADR-005) — torneos mensuales del circuito, prefijo `circuito_`,
 tipado en `lib/supabase/types.ts` desde el día 1 (no repetir el patrón `any` de `mid_master_*`).
 Reglas deportivas: `reglas-circuito-del-parque.md`. `players` es el único dato compartido con
-Liga/Mid Master (ADR-002). Todavía sin UI ni motor de cuadros (Sprint C4) ni recálculo de ranking
-(Sprint C5) — este sprint solo crea el esquema.
+Liga/Mid Master (ADR-002).
+
+El esquema nace en la migración 008 y suma `position` y `zone` en la 009. El módulo está en uso:
+motor de cuadros y cálculos puros en `lib/circuito/`, acceso a datos en `lib/data/circuito/`, panel
+en `/panel-circuito/mensual` y vistas públicas bajo `/circuito-del-parque` (torneos y ranking).
+
+RLS (migraciones 008 y 010): lectura pública y sin policies de escritura; escribe solo el service
+role desde las server actions.
 
 ### circuito_editions
 
@@ -634,3 +640,43 @@ El import histórico 2026 (Sprint C7, `scripts/import-circuito-ranking-sheet.ts`
 
 Unicidad: `(player_id, category_id, edition_id)` — un jugador tiene un único puntaje por
 categoría y edición.
+
+### Final Master (migraciones 018, 019 y 020)
+
+El Final Master reutiliza las tablas del Mid Master (`mid_master_editions`, `_categories`,
+`_groups`, `_participants`, `_matches`); se distingue por el slug de la edición
+(`final-master-YYYY`). `status`: `upcoming` = borrador (la web pública no lo muestra), `active` =
+publicado, `finished` = terminado.
+
+- **018**: `mid_master_participants` suma `player_id` y `player_2_id` (uuid FK → `players`,
+  nullable; en dobles se usan los dos) y `group_name` pasa a admitir null (inscriptos todavía sin
+  zona).
+- **019** (índices únicos, también aplican al Mid Master): zona `(category_id, name)`; cuadro final
+  `(category_id, phase, match_order)` con `group_id` null; partidos de zona
+  `(group_id, participant_1_id, participant_2_id)`; inscriptos `(category_id, player_id)` con
+  `player_id` cargado.
+- **020**: índice único `(category_id, player_2_id)` con `player_2_id` cargado.
+
+Las migraciones 019 y 020 omiten (con `NOTICE`) un índice si hay duplicados que lo impidan.
+
+---
+
+## Previsto (no implementado)
+
+**Plan, no esquema actual.** Nada de esta sección existe en la base. Los nombres de tablas y
+columnas que faltan se definen en la migración de cada etapa (`plan-circuito-2027.md`).
+
+| Cambio | Detalle | ADR |
+|--------|---------|-----|
+| `players.slug` | Nueva columna única para la dirección pública del jugador | ADR-008 |
+| Redirección de fichas unidas | Tabla nueva | ADR-008 |
+| `interparque_players.player_id` | Nueva columna, vínculo con `players` | ADR-008 |
+| `mid_master_participants.player_id` / `player_2_id` | Ya existen (migración 018); falta completarlas para el Mid Master | ADR-008 |
+| Vínculo cuenta ↔ jugador | Tabla nueva, con aprobación del club | ADR-009 |
+| Libro de movimientos de Parque Coin | Tabla nueva, solo-agregar, única por jugador + motivo + referencia; escribe solo el servidor | ADR-010 |
+| Reglas de acreditación con vigencia | Tabla nueva | ADR-010 |
+
+El plan suma además catálogo, pedidos de canje y la migración de creación de las tablas
+`mid_master_*` (`plan-circuito-2027.md`, PRs 1.1 y 6.1).
+
+La capa de lectura `lib/players/history` (ADR-007) no agrega tablas.

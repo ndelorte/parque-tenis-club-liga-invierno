@@ -7,6 +7,68 @@
 
 ## Pendientes
 
+### OQ-44: Circuito 2027 — ¿la tipografía Archivo es solo para el Circuito y las pantallas nuevas, o para todo el sitio?
+
+La tipografía elegida (D34) se decidió para el rediseño del Circuito. El plan asume que alcanza al Circuito y a las pantallas nuevas (perfil, cuenta); llevarla a home, Liga e Interparque sería una etapa aparte.
+
+---
+
+### OQ-45: Parque Coin — ¿se acreditan monedas por lo ya jugado?
+
+¿Se acreditan por los torneos de 2026 (y 2024–2025) o Parque Coin arranca en cero con la temporada 2027?
+
+---
+
+### OQ-46: Parque Coin — ¿cuáles son los precios vigentes de inscripción y cancha?
+
+Hacen falta para confirmar el catálogo: los usados hoy son los valores por defecto de `organizador-turnos`.
+
+---
+
+### OQ-47: Parque Coin — ¿qué prendas entran en el catálogo y a cuántas monedas?
+
+D20 incluye indumentaria del club, sin detalle de prendas ni precios.
+
+---
+
+### OQ-48: Perfil — ¿quienes solo jugaron Liga o Interparque también tienen página pública?
+
+El plan asume que sí (D1), pero falta confirmarlo.
+
+---
+
+### OQ-49: Parque Coin — ¿Mid Master, Final Master e Interparque tienen premio por podio, y el campeón de repechaje?
+
+D19 habla de campeón y finalista de cada categoría y D25 define el valor del "podio del Circuito". No dice si eso incluye Mid Master y Final Master, ni si hay premio en Interparque, ni si el campeón de repechaje recibe algo. No acreditar esos casos sin respuesta.
+
+---
+
+### OQ-50: Parque Coin — ¿qué cuenta como actividad para el vencimiento de 12 meses?
+
+D16 fija "12 meses sin actividad" sin definir actividad (ganar monedas, canjear, jugar, ingresar a la cuenta).
+
+---
+
+### OQ-51: Parque Coin — ¿el podio de Liga acredita a todo el plantel o solo a quienes jugaron?
+
+D26 dice "cada jugador del equipo"; falta confirmar qué pasa con quien está en la lista y no jugó ningún partido, o fue dado de baja.
+
+---
+
+### OQ-52: Perfil — ¿ganar el repechaje cuenta como título en el palmarés?
+
+D5 define que los partidos de repechaje cuentan en el récord, pero D10 (títulos y finales) no dice si el repechaje es un título.
+
+Hay hasta tres WO de 2026 en la última ronda del repechaje (Miami confirmado en Challonge; Us Open y China Open sin verificar; ver D36): D35 les aplica solo si la respuesta a esta pregunta es que sí.
+
+---
+
+### OQ-53: Parque Coin — ¿el finalista que perdió la final por WO cobra las monedas de finalista?
+
+D35 define que el campeón de una final ganada por WO conserva el título y sus monedas. No dice qué pasa con el finalista que no se presentó. Propuesta sin aprobar: no cobra. No acreditar ese caso sin respuesta.
+
+---
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin
@@ -500,6 +562,9 @@ de cada zona. Confirma el default que ya estaba implementado en
 ### ~~MM-05~~: ¿Se necesita página pública de jugador individual?
 
 **Respuesta**: No. Solo existe la página de categoría con zonas y bracket.
+
+**Revertida** (2026-12-23, decisión D1 de `investigacion-circuito-2027.md`): sí habrá perfil público de jugador. Ver
+`reglas-perfil-jugador.md`. Todavía no está implementado.
 
 ---
 
