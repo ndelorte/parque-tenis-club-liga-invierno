@@ -34,7 +34,7 @@ interface Props {
   part: "main" | "repechaje"
   // Repechaje con otra forma que la que corresponde (armado viejo con resultados).
   needsRebuild?: boolean
-  // Motivo por el que el repechaje no se pudo actualizar al abrir la página.
+  // Aviso de por qué el repechaje no está al día (import histórico o desactualizado).
   refreshNote?: string | null
   matches: CircuitoMatchView[]
   participantNames: Record<string, string>
