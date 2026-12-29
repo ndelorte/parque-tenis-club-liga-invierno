@@ -100,11 +100,31 @@ Valores definidos:
 | first_name | text | |
 | last_name | text | |
 | display_name | text | Nombre a mostrar públicamente |
+| slug | text unique not null | Identificador para la URL (migración 024). Sale de `display_name`; los homónimos llevan `-2`, `-3`... No cambia al editar el nombre |
 | active | boolean | Default true |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
 
 **No guardar teléfono. No guardar datos de contacto.**
+
+`slug` lo completa un trigger `before insert` cuando viene nulo (`slugify_player_name` en SQL;
+mismas reglas en `lib/players/slug.ts`). La migración `024_jugadores_identidad_estable.sql` se
+corre a mano.
+
+## player_redirects (migración 024)
+
+Una ficha unida (`lib/players/mergePlayers.ts`) sigue llevando a la que quedó. Sin cadenas.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| old_player_id | uuid PK FK → players (cascade) | Ficha que se unió |
+| new_player_id | uuid FK → players (cascade) | Ficha vigente; distinta de la anterior (check) |
+| old_slug | text unique nullable | Slug de la ficha que se unió |
+| created_at | timestamptz | |
+
+RLS: lectura pública (hace falta para redirigir URLs), sin policies de escritura (solo service role).
+Lectura: `getPlayerBySlug` (`lib/data/players/`), todavía sin uso en páginas. Las uniones hechas
+antes de correr la 024 no tienen redirección.
 
 ---
 
@@ -384,7 +404,8 @@ Medallas de podio que lleva un equipo por ediciones anteriores (Verano e Inviern
 ## Interparque
 
 Módulo aislado (ver ADR-006) — jugadores y partidos propios, sin relación
-con `players`/`teams` de Liga Invierno. Standings calculados en vivo desde
+con `players`/`teams` de Liga Invierno (salvo el vínculo opcional
+`interparque_players.player_id`, migración 024). Standings calculados en vivo desde
 `interparque_matches`, sin snapshot.
 
 ### interparque_editions
@@ -416,6 +437,7 @@ fila por edición.
 | first_name | text | |
 | last_name | text | |
 | active | boolean | Default true |
+| player_id | uuid FK → players nullable | Misma persona en `players` (migración 024, `on delete set null`). Todavía sin cargar |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
 
