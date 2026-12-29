@@ -7,51 +7,16 @@
 
 ## Pendientes
 
-### OQ-44: Circuito 2027 — ¿la tipografía Archivo es solo para el Circuito y las pantallas nuevas, o para todo el sitio?
-
-La tipografía elegida (D34) se decidió para el rediseño del Circuito. El plan asume que alcanza al Circuito y a las pantallas nuevas (perfil, cuenta); llevarla a home, Liga e Interparque sería una etapa aparte.
-
----
-
-### OQ-45: Parque Coin — ¿se acreditan monedas por lo ya jugado?
-
-¿Se acreditan por los torneos de 2026 (y 2024–2025) o Parque Coin arranca en cero con la temporada 2027?
-
----
-
-### OQ-46: Parque Coin — ¿cuáles son los precios vigentes de inscripción y cancha?
-
-Hacen falta para confirmar el catálogo: los usados hoy son los valores por defecto de `organizador-turnos`.
-
----
-
-### OQ-47: Parque Coin — ¿qué prendas entran en el catálogo y a cuántas monedas?
-
-D20 incluye indumentaria del club, sin detalle de prendas ni precios.
-
----
-
 ### OQ-48: Perfil — ¿quienes solo jugaron Liga o Interparque también tienen página pública?
 
 El plan asume que sí (D1), pero falta confirmarlo.
 
 ---
 
-### OQ-49: Parque Coin — ¿Mid Master, Final Master e Interparque tienen premio por podio, y el campeón de repechaje?
+### OQ-49: Parque Coin — ¿el campeón de repechaje recibe monedas?
 
-D19 habla de campeón y finalista de cada categoría y D25 define el valor del "podio del Circuito". No dice si eso incluye Mid Master y Final Master, ni si hay premio en Interparque, ni si el campeón de repechaje recibe algo. No acreditar esos casos sin respuesta.
-
----
-
-### OQ-50: Parque Coin — ¿qué cuenta como actividad para el vencimiento de 12 meses?
-
-D16 fija "12 meses sin actividad" sin definir actividad (ganar monedas, canjear, jugar, ingresar a la cuenta).
-
----
-
-### OQ-51: Parque Coin — ¿el podio de Liga acredita a todo el plantel o solo a quienes jugaron?
-
-D26 dice "cada jugador del equipo"; falta confirmar qué pasa con quien está en la lista y no jugó ningún partido, o fue dado de baja.
+Mid Master, Final Master e Interparque ya tienen valores (D53). La tabla no nombra el repechaje. No acreditarlo sin
+respuesta.
 
 ---
 
@@ -63,17 +28,14 @@ Hay hasta tres WO de 2026 en la última ronda del repechaje (Miami confirmado en
 
 ---
 
-### OQ-53: Parque Coin — ¿el finalista que perdió la final por WO cobra las monedas de finalista?
-
-D35 define que el campeón de una final ganada por WO conserva el título y sus monedas. No dice qué pasa con el finalista que no se presentó. Propuesta sin aprobar: no cobra. No acreditar ese caso sin respuesta.
-
----
-
 ### OQ-54: Historial — ¿un partido abandonado cuenta como jugado?
 
 Hay marcadores que no llegan a un partido terminado (por ejemplo "3-6 0-3") con un ganador cargado. No hay regla escrita
 sobre abandonos. **Mientras tanto**: cuentan como jugados, con el ganador cargado, en historial, récord y cara a cara, y
 quedan marcados como `marcadorIncompleto` (`product/historial-jugador.md`). Relacionada: OQ-V3-02.
+
+D44 (2026-12-29) define cómo cuenta un retiro en el Circuito 2027 (sets completos y games jugados, "Ret." en el renglón),
+pero no dice si el partido entra al récord y al cara a cara.
 
 ---
 
@@ -104,6 +66,89 @@ El ranking le da los puntos de finalista, pero no se juega ninguna final. **Mien
 
 **Mientras tanto**: se lista la final del cuadro principal, también si se perdió por WO; la final del repechaje perdida no
 se lista.
+
+---
+
+### OQ-60: Circuito 2027 — ¿cuánto vale un súper tie-break cortado por retiro?
+
+D44 dice que en un retiro cuentan solo los sets completos y los games jugados, y que un súper tie-break vale como un set
+7-6. No dice cuántos games deja uno cortado. Sugerencia sin aprobar: 0 games.
+
+---
+
+### OQ-61: Circuito 2027 — desempate de zona: ¿se elimina el "partido entre ellos"?
+
+La regla vigente (OQ-37, y la del Mid Master) tiene un cuarto criterio: partido entre ellos. D44 enumera tres (partidos,
+sets, games) y, con empate en el primer puesto, "Empate, a definir". Falta confirmar si el cuarto criterio se elimina, si
+alcanza también al Mid Master y al Final Master, qué pasa con un empate en otros puestos y cómo se resuelve después el "a
+definir" (quién y dónde lo carga).
+
+---
+
+### OQ-62: Circuito 2027 — ¿cuántos pasan de cada zona?
+
+El diseño de la página de zonas dice "El primero pasa a la final / semifinales" y muestra semifinales si hay más de dos
+zonas. Las reglas vigentes dicen otra cosa: con 4 inscriptos los 2 primeros de la zona única juegan la final, y con 6 o 7
+pasan los 2 primeros de cada una de las dos zonas a semifinales. No hay una decisión que cambie el formato. Hasta tener
+respuesta, valen las reglas vigentes.
+
+---
+
+### OQ-63: Circuito 2027 — ¿cuál es la regla exacta del Ranking de 12 meses?
+
+D43 define "últimos 12 meses con defensa de puntos". Falta: cuándo caen los puntos (al empezar o terminar el mismo torneo
+del año siguiente, o por fecha), qué cuenta como el mismo torneo, cómo pasan los puntos de 2026 a las categorías que se
+dividieron (+50 pasa a Primera y Segunda) y si se mantiene el desempate vigente (OQ-38). No implementar el cálculo sin
+respuesta.
+
+---
+
+### OQ-64: Circuito 2027 — clasificación a los Master
+
+D43 dice que clasifican los 8 primeros de la Carrera de cada categoría. Falta: hasta qué fecha suma la Carrera para el Mid
+Master y para el Final Master, qué pasa si alguno no puede jugar (hoy el organizador puede convocar al 9.º) y cómo se
+aplica en dobles, donde la Carrera es por jugador y clasifican parejas.
+
+---
+
+### OQ-65: Circuito 2027 — ¿cuál es la fecha real del Australia Open 2027?
+
+Hace falta para la pantalla sin torneo en juego. El calendario solo dice enero.
+
+---
+
+### OQ-66: Master — resultados de finales que falten en la base
+
+La página del Final Master muestra a los campeones. Si alguna final no está cargada, falta el dato; no se completa a mano
+en el código.
+
+---
+
+### OQ-67: Perfil — ¿qué fecha se muestra en los partidos del Circuito que no tienen día cargado?
+
+D47 reemplaza a D11 y agrega día, hora y sede por partido, pero los torneos ya jugados no los tienen. **Mientras tanto**:
+mes y año del torneo, como hoy.
+
+---
+
+### OQ-68: Circuito 2027 — ¿se puede publicar sola la historia diaria en Instagram?
+
+Hay que verificar si la cuenta y los permisos de Meta lo permiten. Si no, un botón del panel genera la imagen (D48).
+
+---
+
+### OQ-69: Americanos — ¿cómo se aplica el tope de 3 en el Ranking de 12 meses?
+
+D49 dice "los 3 mejores por categoría en el año". En la Carrera es el año calendario; en el Ranking de 12 meses, la
+ventana cruza dos años. Falta definir si ahí el tope es por año calendario o por ventana.
+
+---
+
+### OQ-70: Parque Coin — ¿qué se acumula y qué pasa con la participación en los Master?
+
+La tabla de D53 no dice si el campeón o el finalista cobran además las monedas por jugar (en torneos mensuales y en
+americanos), ni si jugar un Master sin llegar a la final da monedas (la regla anterior sí las daba). Tampoco si un partido
+de Interparque ganado por W.O. cuenta como ganado (relacionada: OQ-56).
 
 ---
 
@@ -277,6 +322,50 @@ general.
 **Contexto**: El PRD dice "el fixture ya existe hecho a mano y debe digitalizarse", y define un importador CSV.
 
 **Preguntar**: ¿El fixture está en Excel, papel, WhatsApp? ¿Hay que digitalizarlo primero o se puede exportar directamente a CSV?
+
+---
+
+## Resueltas — 2026-12-29 (Circuito 2027)
+
+### ~~OQ-44~~: Circuito 2027 — ¿la tipografía Archivo es solo para el Circuito y las pantallas nuevas, o para todo el sitio?
+
+**Respuesta** (2026-12-29): sin objeto. "Noche de finales" reemplaza a Archivo y alcanza solo al Circuito (D38).
+
+---
+
+### ~~OQ-45~~: Parque Coin — ¿se acreditan monedas por lo ya jugado?
+
+**Respuesta** (2026-12-29): arranca en cero con el Australia Open 2027 (D52).
+
+---
+
+### ~~OQ-46~~: Parque Coin — ¿cuáles son los precios vigentes de inscripción y cancha?
+
+**Respuesta** (2026-12-29): sin objeto. No hay catálogo: 1 moneda vale $1.000 en cualquier consumo del club (D51).
+
+---
+
+### ~~OQ-47~~: Parque Coin — ¿qué prendas entran en el catálogo y a cuántas monedas?
+
+**Respuesta** (2026-12-29): sin objeto. No hay catálogo (D51).
+
+---
+
+### ~~OQ-50~~: Parque Coin — ¿qué cuenta como actividad para el vencimiento de 12 meses?
+
+**Respuesta** (2026-12-29): sin objeto. Cada moneda vence a los 12 meses de ganada, haya o no actividad (D56).
+
+---
+
+### ~~OQ-51~~: Parque Coin — ¿el podio de Liga acredita a todo el plantel o solo a quienes jugaron?
+
+**Respuesta** (2026-12-29): sin objeto. La Liga no acredita (D53).
+
+---
+
+### ~~OQ-53~~: Parque Coin — ¿el finalista que perdió la final por WO cobra las monedas de finalista?
+
+**Respuesta** (2026-12-29): sí. Solo el W.O. en el primer partido de una categoría quita las monedas; en rondas posteriores no quita nada (D55).
 
 ---
 

@@ -271,44 +271,66 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
   Hasta que existan las cuentas de jugador, lo opcional arranca visible y el club puede ocultarlo a pedido.
 
 - **D10 (2026-12-23) — Mejores resultados: títulos y finales**, con año, torneo y categoría. Si el jugador no tiene ninguno, se muestra su mejor ronda alcanzada.
-- **D11 (2026-12-23) — Fechas del Circuito: solo mes y año del torneo.** No se agrega carga de fecha por partido; dentro de un torneo se ordena por ronda. Liga e Interparque muestran el día porque ya lo tienen.
+- **D11 (2026-12-23) — Fechas del Circuito: solo mes y año del torneo.** No se agrega carga de fecha por partido; dentro de un torneo se ordena por ronda. Liga e Interparque muestran el día porque ya lo tienen. **Reemplazada por D47** (2026-12-29).
 - **D12 (2026-12-23) — Menores:** no juegan menores; no hace falta tratamiento especial.
 - **D13 (2026-12-23) — Huecos de datos: completar antes de lanzar.** Primero la auditoría mide qué falta hoy; después se reimporta o se carga a mano, y "+50 Halle" se separa con ayuda del dueño.
 
-- **D14 (2026-12-23) — Moneda: canje por catálogo de premios** (no descuento libre sobre cualquier pago). Las monedas se cambian por cosas concretas: hora de cancha, inscripción, clase, etc. El catálogo y sus valores quedan por definir.
-- **D15 (2026-12-23) — Retorno objetivo: 3%** de lo pagado. Con catálogo, eso fija la relación entre monedas ganadas y precio en monedas de cada premio.
-- **D16 (2026-12-23) — Vencimiento: 12 meses sin actividad.**
+- **D14 (2026-12-23) — Moneda: canje por catálogo de premios** (no descuento libre sobre cualquier pago). Las monedas se cambian por cosas concretas: hora de cancha, inscripción, clase, etc. El catálogo y sus valores quedan por definir. **Reemplazada por D51** (2026-12-29).
+- **D15 (2026-12-23) — Retorno objetivo: 3%** de lo pagado. Con catálogo, eso fija la relación entre monedas ganadas y precio en monedas de cada premio. **Reemplazada por D51** (2026-12-29).
+- **D16 (2026-12-23) — Vencimiento: 12 meses sin actividad.** **Reemplazada por D56** (2026-12-29).
 - **D17 (2026-12-23) — Qué genera monedas:** cuotas de entrenamiento y escuela; torneos, Liga e Interparque; alquiler de cancha. Además se entregan **como premio en cada competencia**. **Clases particulares no acumulan.**
   - **Buffet: probablemente no en la primera etapa.** Las ventas se registran en otro proyecto (`organizador-turnos`, en `turnos.parquetenisclub.com.ar`) y los empleados no anotan el cliente en cada venta. Queda abierto cómo unificar los dos proyectos para que las monedas se acrediten solas.
 
 - **D18 (2026-12-23) — Alcance de la primera etapa (reemplaza la lista de D17):** por ahora **los pagos de `organizador-turnos` no generan monedas** (el personal no anota el cliente en cada compra y sería un cambio de rutina grande). **Solo cuentan los pagos de inscripciones**, más los premios de competencia. Cuotas, alquiler y buffet quedan para más adelante.
 - **D19 (2026-12-23) — Premios de competencia: campeón y finalista** de cada categoría reciben monedas.
-- **D20 (2026-12-23) — Catálogo de lanzamiento:** indumentaria del club, hora de cancha, inscripción a torneo mensual.
+- **D20 (2026-12-23) — Catálogo de lanzamiento:** indumentaria del club, hora de cancha, inscripción a torneo mensual. **Reemplazada por D51** (2026-12-29).
 - **D21 (2026-12-23) — El libro de monedas vive en la web** (Supabase), no en `organizador-turnos`.
   - Punto abierto que sale de D18 + D21: la web no registra pagos; hoy el cobro de inscripciones también se carga en `organizador-turnos`. Falta definir **cómo se entera la web de que una inscripción se pagó**.
 
-- **D22 (2026-12-23) — Acreditación por jugar el torneo:** las monedas se acreditan cuando el jugador figura inscripto y jugó; **si perdió todo por WO, no jugó y no recibe monedas.** No se verifica el pago (resuelve el punto abierto de D21: la web no necesita leer pagos).
-- **D23 (2026-12-23) — Qué competencias acreditan por participar:** torneos mensuales del Circuito, Mid Master, Final Master e Interparque. En **Interparque** cuenta haber jugado al menos un partido de la edición y se acredita **una única vez por edición**. La **Liga no acredita** por inscripción.
+- **D22 (2026-12-23) — Acreditación por jugar el torneo:** las monedas se acreditan cuando el jugador figura inscripto y jugó; **si perdió todo por WO, no jugó y no recibe monedas.** No se verifica el pago (resuelve el punto abierto de D21: la web no necesita leer pagos). **Reemplazada en parte por D55** (2026-12-29): cambia la regla del W.O.; sigue sin verificarse el pago.
+- **D23 (2026-12-23) — Qué competencias acreditan por participar:** torneos mensuales del Circuito, Mid Master, Final Master e Interparque. En **Interparque** cuenta haber jugado al menos un partido de la edición y se acredita **una única vez por edición**. La **Liga no acredita** por inscripción. **Reemplazada por D53** (2026-12-29).
 
-- **D24 (2026-12-23) — Se mantiene el 3%** de retorno: quedan aprobados los valores por participar (single 12, doble 8, Interparque 4) y la referencia de $100 por moneda para el catálogo, sujetos a confirmar los precios vigentes.
+- **D24 (2026-12-23) — Se mantiene el 3%** de retorno: quedan aprobados los valores por participar (single 12, doble 8, Interparque 4) y la referencia de $100 por moneda para el catálogo, sujetos a confirmar los precios vigentes. **Reemplazada por D51 y D53** (2026-12-29).
 
-- **D25 (2026-12-23) — Podio del Circuito:** campeón **50** monedas, finalista **25**, por categoría.
-- **D26 (2026-12-23) — Podio de la Liga: sí, a cada jugador del equipo** campeón y finalista (cantidad por jugador a definir). La Liga sigue sin acreditar por inscripción (D23).
-- **D27 (2026-12-23) — Canje desde la cuenta del jugador, con aprobación del club.** Consecuencia: no se puede canjear hasta que existan las cuentas de jugador; las monedas se pueden ir acreditando antes.
-- **D28 (2026-12-23) — Hora de cancha: cualquier horario**; con luz cuesta más monedas (100 sin luz, 140 con luz, a confirmar con precios vigentes).
+- **D25 (2026-12-23) — Podio del Circuito:** campeón **50** monedas, finalista **25**, por categoría. **Reemplazada por D53** (2026-12-29).
+- **D26 (2026-12-23) — Podio de la Liga: sí, a cada jugador del equipo** campeón y finalista (cantidad por jugador a definir). La Liga sigue sin acreditar por inscripción (D23). **Reemplazada por D53** (2026-12-29): la Liga no acredita.
+- **D27 (2026-12-23) — Canje desde la cuenta del jugador, con aprobación del club.** Consecuencia: no se puede canjear hasta que existan las cuentas de jugador; las monedas se pueden ir acreditando antes. **Reemplazada por D56** (2026-12-29).
+- **D28 (2026-12-23) — Hora de cancha: cualquier horario**; con luz cuesta más monedas (100 sin luz, 140 con luz, a confirmar con precios vigentes). **Reemplazada por D51** (2026-12-29).
 
-- **D29 (2026-12-23) — Podio de Liga por jugador:** campeón **25**, finalista **10**.
+- **D29 (2026-12-23) — Podio de Liga por jugador:** campeón **25**, finalista **10**. **Reemplazada por D53** (2026-12-29): la Liga no acredita.
 - **D30 (2026-12-23) — Login: Google + enlace por mail**, sin contraseña.
 - **D31 (2026-12-23) — Vinculación cuenta ↔ ficha:** el jugador elige su ficha y el club aprueba en el panel.
 - **D32 (2026-12-23) — Nombre: Parque Coin.**
 
-- **D33 (2026-12-23) — Dirección visual: A2 "Cancha iluminada"** (`product/refactor-visual/maquetas/2027/A2-cancha-iluminada.html`): página clara y editorial, cancha en perspectiva en la portada, calendario en lista con Grand Slam como franjas de polvo, cara a cara en dos mitades de cancha, chips Ganó / Perdió, títulos del palmarés como fichas amarillas.
-- **D34 (2026-12-23) — Tipografía: T1 "Archivo"** (`A2-T1-archivo.html`): Archivo variable (Omnibus-Type) condensada y pesada para títulos de sección, semiexpandida en caja mixta para nombres de personas y torneos, normal para lectura; Chivo Mono para marcadores, puntos y saldos.
-- **D35 (2026-12-23) — Final ganada por WO: el título cuenta.** El partido no figura en el historial ni en el récord (D6), pero el campeón suma el título al palmarés y cobra las monedas de campeón (D25). Si el finalista que no se presentó cobra las monedas de finalista queda abierto (OQ-53).
+- **D33 (2026-12-23) — Dirección visual: A2 "Cancha iluminada"** (`product/refactor-visual/maquetas/2027/A2-cancha-iluminada.html`): página clara y editorial, cancha en perspectiva en la portada, calendario en lista con Grand Slam como franjas de polvo, cara a cara en dos mitades de cancha, chips Ganó / Perdió, títulos del palmarés como fichas amarillas. **Reemplazada por D38** (2026-12-29).
+- **D34 (2026-12-23) — Tipografía: T1 "Archivo"** (`A2-T1-archivo.html`): Archivo variable (Omnibus-Type) condensada y pesada para títulos de sección, semiexpandida en caja mixta para nombres de personas y torneos, normal para lectura; Chivo Mono para marcadores, puntos y saldos. **Reemplazada por D38** (2026-12-29).
+- **D35 (2026-12-23) — Final ganada por WO: el título cuenta.** El partido no figura en el historial ni en el récord (D6), pero el campeón suma el título al palmarés y cobra las monedas de campeón (D25). Si el finalista que no se presentó cobra las monedas de finalista queda abierto (OQ-53). **Actualización (2026-12-29):** los valores son los de D53 y OQ-53 quedó resuelta por D55: el finalista cobra.
 - **D36 (2026-12-23) — Revisión de los partidos "6-0 6-0" sin marca de WO.** El dueño revisó los 176 candidatos de la auditoría del 2026-12-23: 166 fueron WO y 10 se jugaron. Contrastado con los cuadros de Challonge (2026-12-23): los cinco WO de categorías de cuatro jugadores (Australia Open Damas Segunda dobles y single, Roland Garros +50, Halle +50, Cincinnati Damas Segunda single) son partidos de zona, no finales; el dueño confirmó que igual fueron WO. La final de repechaje de Miami Open Intermedia sí es un WO (el rival figura como "Perdedor de Ciarlantini", sin nombre real). La final de repechaje de Us Open Tercera no tiene resultado cargado en Challonge y la de China Open Tercera no se encontró: quedan sin verificar. Challonge no marca ningún partido como WO; solo guarda el marcador. El marcado en la base se hace en el PR 1.2, primero en simulación.
 - **D37 (2026-12-26) — Mid Master y Final Master también tienen WO.** El dueño revisó los 55 partidos "6-0 6-0" de las dos competencias: 47 fueron WO (28 de Mid Master, 19 de Final Master) y 8 se jugaron. Entre los WO hay 6 semifinales y la final del Mid Master de Caballeros +50, que cuenta como título (D35). Hoy el modelo no tiene forma de marcarlos: hace falta agregar la marca antes de aplicar el marcado. Esto resuelve la contradicción entre `reglas-mid-master.md` y `reglas-circuito-del-parque.md` a favor de que sí hay WO.
 
-**Propuesta de valores** (premios de campeón y finalista sin decidir) — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
+**Decisiones del 2026-12-29** (rediseño y funcionalidades 2027). Ninguna está implementada.
+
+- **D38 — Identidad visual "Noche de finales".** Reemplaza la dirección A2 (D33) y la tipografía Archivo + Chivo Mono (D34). Alcanza solo al Circuito. Detalle en `circuito-2027-diseno.md`.
+- **D39 — Comportamiento y estructura de las pantallas del Circuito** (ronda de una categoría, partidos destacados, orden fijo por nivel, portada con uno o varios torneos, cuadro de 32, zonas, Ranking y Carrera, Master). Detalle en `circuito-2027-diseno.md`.
+- **D40 — Alcance del rediseño.** Reemplaza solo la Etapa 3 de `plan-circuito-2027.md`; las demás etapas siguen vigentes. Entran las 18 categorías, el calendario 2027, la sección de reglamento y Ranking/Carrera. Las funcionalidades van después, en fila: inscripción, horarios y sede, americanos, perfil, cuentas, Parque Coin.
+- **D41 — Rama `2027`.** Los PRs apuntan a `2027`. El paso de `2027` a `main` lo revisa y confirma el dueño.
+- **D42 — 18 categorías y calendario 2027.** Detalle en `reglas-circuito-del-parque.md`, "Temporada 2027".
+- **D43 — Dos tablas: Ranking y Carrera.** El Ranking suma los puntos de los últimos 12 meses con defensa de puntos y define los preclasificados. La Carrera suma desde enero y define los 8 de cada Master.
+- **D44 — Zonas y resultados.** Desempate por partidos ganados, diferencia de sets y diferencia de games; con empate en el primer puesto, "Empate, a definir" y no pasa nadie. W.O. como 6-0 6-0; súper tie-break como un set 7-6; reglas del retiro.
+- **D45 — Inscripción online** de torneos mensuales y americanos, pendiente hasta que un admin la confirma.
+- **D46 — Ascensos a mano**, con aviso en el panel.
+- **D47 — Día, hora y sede por partido.** Los carga el admin en el panel y se muestran en la web pública, con la sede siempre visible (diseño en `circuito-2027-diseno.md`). **Reemplaza D11.** La sede es un dato del partido: el Parque por defecto; semifinales, finales y Final Master, siempre en el Parque.
+- **D48 — Cronograma diario para Instagram** a partir de los datos de la web. Nunca se publica sin el OK del dueño.
+- **D49 — Americanos**: sección propia, resultados por escalón y puntos para las dos tablas.
+- **D50 — Compartir a Instagram** resultado, título o final, resumen del perfil y cara a cara. Solo el jugador con su cuenta. El nombre del rival aparece.
+- **D51 — Parque Coin: 1 moneda = $1.000**, canjeable por su valor en pesos en cualquier consumo del club, sin catálogo. Reemplaza D14, D15, D20, D24 y D28.
+- **D52 — Parque Coin arranca en cero con el Australia Open 2027.** Se acredita desde enero aunque el saldo no se vea hasta que existan las cuentas.
+- **D53 — Valores de Parque Coin**: tabla en `reglas-parque-coin.md`. La Liga no acredita, el Grand Slam no duplica el podio y los premios de temporada quedan fuera de la web. Reemplaza D23, D24, D25, D26 y D29.
+- **D54 — Racha de Parque Coin**: una por jugador, se cobra una vez por mes.
+- **D55 — W.O. y Parque Coin**: solo el W.O. en el primer partido de una categoría quita las monedas de esa categoría; nunca resta saldo. Reemplaza esa parte de D22.
+- **D56 — Vencimiento y canje de Parque Coin**: cada moneda vence a los 12 meses de ganada, se gastan primero las más viejas, y el canje va en dos pasos (descuento a mano en el panel; después, integración en `organizador-turnos`). Reemplaza D16 y D27.
+
+**Propuesta de valores del 2026-12-23, reemplazada por D51 y D53** (premios de campeón y finalista sin decidir) — precios tomados de los valores por defecto de `organizador-turnos` (`src/server/settings.ts`; los vigentes pueden ser otros): single $40.000, doble $28.000, cancha $10.000 sin luz / $14.000 con luz.
 
 Con una moneda de referencia de $100 y retorno 3% (D15):
 

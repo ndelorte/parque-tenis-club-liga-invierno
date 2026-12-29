@@ -1,7 +1,8 @@
 # Plan — Circuito 2027: perfil de jugador, cara a cara, cuentas y Parque Coin
 
 > **Estado:** propuesta para revisar (2026-12-23). **Nada de esto está implementado.** Se ejecuta solo con aprobación explícita, etapa por etapa.
-> **Base:** `investigacion-circuito-2027.md` (hallazgos y decisiones D1–D34) y los bocetos `refactor-visual/maquetas/2027/A2-T1-archivo.html`.
+> **Base:** `investigacion-circuito-2027.md` (hallazgos y decisiones D1–D56) y `circuito-2027-diseno.md`.
+> **Actualizado el 2026-12-29:** "Noche de finales" reemplaza la Etapa 3 (D38, D40); se suman las funcionalidades de la sección 1.1; cambian los valores y el canje de Parque Coin (D51–D56). Los PRs apuntan a la rama `2027`, no a `main` (D41).
 > **Regla del repo:** primero PRD y documentos, después código. No se infieren reglas: lo no decidido va a `open-questions.md`.
 
 ---
@@ -12,19 +13,33 @@
 |---|---|
 | Datos | Una ficha por persona con dirección propia; Mid Master e Interparque vinculados; historia 2024–2025 importada; WO marcados; torneos 2026 completos |
 | Historial | Una única lectura de "partidos de un jugador" que cruza Circuito, Mid/Final Master, Liga e Interparque |
-| Visual | Área Circuito con la dirección A2 y tipografía Archivo + Chivo Mono |
+| Visual | Área Circuito con la identidad "Noche de finales" (`circuito-2027-diseno.md`) |
 | Perfil | Página pública de jugador: récord single / dobles, palmarés, rivales, historial con filtros por modalidad y competencia |
 | Cara a cara | Comparación entre dos jugadores, por persona, con el compañero de cada cruce en dobles |
 | Cuentas | Login con Google o enlace por mail; el jugador elige su ficha y el club aprueba |
-| Parque Coin | Acreditación automática por jugar y por podio; saldo y movimientos; catálogo; pedido de canje con aprobación; vencimiento a 12 meses sin actividad |
+| Parque Coin | Acreditación por jugar y por podio; saldo y movimientos; canje por su valor en pesos, descontado a mano en el panel; cada moneda vence a los 12 meses (`reglas-parque-coin.md`) |
 
-Fuera de alcance: pagos, cuotas, alquiler y buffet como fuente de monedas (D18); cualquier cambio en `organizador-turnos`; recalcular puntos de ranking de 2024–2025.
+Fuera de alcance: pagos, cuotas, alquiler y buffet como fuente de monedas (D18); recalcular puntos de ranking de 2024–2025; cualquier cambio en `organizador-turnos` (el segundo paso del canje, D56, es un proyecto aparte).
+
+### 1.1 Orden desde el 2026-12-29 (D40)
+
+En fila, no en paralelo: primero el rediseño y después las funcionalidades. Objetivo: todo antes de febrero de 2027.
+
+1. Rediseño del Circuito (reemplaza la Etapa 3).
+2. Inscripción online y aviso de ascenso (D45, D46).
+3. Día, hora y sede por partido (D47) y cronograma diario (D48).
+4. Americanos (D49).
+5. Perfil, cara a cara y compartir (Etapa 4, D50).
+6. Cuentas de jugador (Etapa 5).
+7. Parque Coin (Etapa 6, con las reglas nuevas).
+
+Las reglas de los puntos 2 a 4 están en `reglas-circuito-del-parque.md`, "Temporada 2027".
 
 ---
 
 ## 2. Etapas y PRs
 
-Cada PR sale de `main`, es chico, pasa lint + typecheck + test + build, y se puede llevar a producción solo. Las migraciones se entregan como archivo numerado para correr a mano (práctica actual), con el código tolerando que todavía no estén aplicadas.
+Cada PR sale de `2027` y apunta a `2027` (D41), es chico, pasa lint + typecheck + test + build, y se puede llevar a producción solo. Las migraciones se entregan como archivo numerado para correr a mano (práctica actual), con el código tolerando que todavía no estén aplicadas.
 
 ### Etapa 0 — Documentos y medición (sin código de producto)
 | PR | Contenido |
@@ -46,7 +61,10 @@ Cada PR sale de `main`, es chico, pasa lint + typecheck + test + build, y se pue
 | 2.1 | `lib/players/history/`: tipo único de partido (competencia, modalidad, torneo, categoría, ronda, fecha o mes, lados con uno o dos jugadores, marcador, ganador, repechaje). Un adaptador por origen: circuito mensual, especiales, Liga, Interparque. Los WO se excluyen acá (D6) |
 | 2.2 | Cálculos puros con tests: récord single / dobles / total (D4), cara a cara por persona (D3), rivales frecuentes, palmarés de títulos y finales con mejor ronda de respaldo (D10), repechaje contado y etiquetado (D5) |
 
-### Etapa 3 — Sistema visual del Circuito
+### Etapa 3 — Sistema visual del Circuito (reemplazada)
+
+**Reemplazada por el rediseño "Noche de finales" (D38, D40).** La tabla queda como historia; lo vigente está en `circuito-2027-diseno.md`.
+
 | PR | Contenido |
 |---|---|
 | 3.1 | Tokens tipográficos Archivo + Chivo Mono dentro de la identidad del Circuito; piezas base: tablero de sets, chip Ganó / Perdió, ficha de título, franja de Grand Slam, cancha en perspectiva |
@@ -67,11 +85,14 @@ Cada PR sale de `main`, es chico, pasa lint + typecheck + test + build, y se pue
 | 5.2 | Pedido de vinculación (el jugador elige su ficha) y aprobación en el panel (D31); preferencias de visibilidad de logros, foto y récord (D9) |
 
 ### Etapa 6 — Parque Coin
+
+Valores, W.O., vencimiento y canje actualizados con D51–D56; no hay catálogo ni pedido de canje.
+
 | PR | Contenido |
 |---|---|
-| 6.1 | Migración: reglas con fecha de vigencia, libro de movimientos solo-agregar, catálogo, pedidos de canje. Escritura solo por funciones del servidor; cada jugador lee lo suyo. Lógica pura de acreditación con tests: por jugar (single 12, doble 8, Interparque 4 una vez por edición; excluye a quien perdió todo por WO), por podio (Circuito 50 / 25, Liga 25 / 10 por jugador). Una clave única por jugador + motivo + referencia impide acreditar dos veces |
-| 6.2 | Acreditación automática al terminar una categoría o edición; panel: saldos, movimientos, ajuste manual con motivo, reporte de emitidas / canjeadas / vencidas |
-| 6.3 | `/mi-cuenta/parque-coin`: saldo, movimientos, catálogo y "Pedir canje"; panel para aprobar o rechazar; vencimiento a 12 meses sin actividad; página de bases y condiciones |
+| 6.1 | Migración: reglas con fecha de vigencia, libro de movimientos solo-agregar. Escritura solo por funciones del servidor; cada jugador lee lo suyo. Lógica pura de acreditación con tests: por jugar, racha, podio y W.O. según `reglas-parque-coin.md`. Una clave única por jugador + motivo + referencia impide acreditar dos veces |
+| 6.2 | Acreditación automática al terminar una categoría o edición; panel: saldos, movimientos, descuento manual por canje (D56), ajuste manual con motivo, reporte de emitidas / canjeadas / vencidas |
+| 6.3 | `/mi-cuenta/parque-coin`: saldo y movimientos; vencimiento de cada moneda a los 12 meses de ganada; página de bases y condiciones |
 
 ### Etapa M — Mejoras fuera de las features (independientes, se pueden intercalar)
 | PR | Contenido |
@@ -131,8 +152,10 @@ Reglas del guion:
 
 ## 5. Puntos abiertos
 
-1. **Alcance de la tipografía Archivo**: solo el Circuito y las pantallas nuevas (perfil, cuenta), o todo el sitio. El plan asume lo primero; llevarla a home, Liga e Interparque sería una etapa aparte.
-2. **Monedas por lo ya jugado**: si se acreditan por los torneos de 2026 (y 2024–2025) o Parque Coin arranca en cero con la temporada 2027.
-3. **Precios vigentes** de inscripción y cancha, para confirmar el catálogo (los usados son los valores por defecto de `organizador-turnos`).
-4. **Indumentaria**: qué prendas entran y a cuántas monedas.
+Los pendientes viven en `open-questions.md`. De la lista original:
+
+1. ~~Alcance de la tipografía Archivo~~: sin objeto, la reemplaza "Noche de finales" (D38).
+2. ~~Monedas por lo ya jugado~~: arranca en cero con el Australia Open 2027 (D52).
+3. ~~Precios vigentes para el catálogo~~: sin objeto, no hay catálogo (D51).
+4. ~~Indumentaria del catálogo~~: sin objeto, no hay catálogo (D51).
 5. **Perfil de jugadores que solo jugaron Liga o Interparque**: si también tienen página pública (el plan asume que sí, D1).

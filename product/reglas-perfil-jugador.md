@@ -1,7 +1,7 @@
 # Reglas — Perfil de jugador (historial, récord, cara a cara, palmarés y visibilidad)
 
-> Documento canónico del perfil de jugador (Circuito 2027). Fuente: decisiones D1–D13 de
-> `investigacion-circuito-2027.md` (2026-12-23). **Todavía no está implementado**: el plan está en
+> Documento canónico del perfil de jugador (Circuito 2027). Fuente: decisiones D1–D13 (2026-12-23), D47 y
+> D50 (2026-12-29) de `investigacion-circuito-2027.md`. **Todavía no está implementado**: el plan está en
 > `plan-circuito-2027.md`.
 >
 > Cada regla cita su decisión. Lo que no está decidido vive en `open-questions.md`, no acá.
@@ -27,9 +27,10 @@
 
 ## Fechas y orden
 
-- En el Circuito se muestra **solo el mes y el año del torneo**; no se carga fecha por partido (D11).
-- Dentro de un torneo, los partidos se ordenan por ronda (D11).
-- Liga e Interparque muestran el día del partido, porque ya lo tienen (D11).
+- En el Circuito, **cada partido lleva día, hora y sede**, que carga el admin en el panel (D47). Reemplaza a D11, que
+  mostraba solo el mes y el año del torneo y ordenaba por ronda. Mientras D47 no esté implementada, el código sigue
+  aplicando D11. Qué se muestra en los partidos viejos, que no tienen día cargado, está abierto (OQ-67).
+- Liga e Interparque muestran el día del partido.
 
 ## Cara a cara
 
@@ -64,6 +65,12 @@ El perfil tiene una parte pública y una parte privada (D8). En la parte públic
 
 - Hasta que existan las cuentas de jugador, lo opcional arranca visible y el club puede ocultarlo a pedido (D9).
 - No juegan menores, así que no hace falta un tratamiento especial (D12).
+
+## Compartir a Instagram
+
+- Se puede compartir el resultado de un partido, un título o una final, el resumen del perfil y el cara a cara (D50).
+- **Solo puede hacerlo el jugador, con su cuenta** (D50).
+- El nombre del rival aparece (D50).
 
 ## Datos antes de publicar
 
