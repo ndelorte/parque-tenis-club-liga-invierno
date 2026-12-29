@@ -5,6 +5,7 @@ import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import type { CircuitoParticipant, DrawFormatKind } from "@/lib/circuito/types"
 import { canReorderBracket, computeSwapUpdates } from "@/lib/circuito/swapParticipants"
+import { HISTORICAL_REPECHAJE_NOTE } from "@/lib/circuito/repechajeSync"
 import { isPanelGeneratedBracket } from "@/lib/circuito/syncBracketSlots"
 import { toConfirmIds, walkoverScoreFor, winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
 import { ensureRepechajeStructure, syncCircuitoBracketSlots, toBracketSlotMatch } from "./bracket"
@@ -217,38 +218,39 @@ export async function swapCircuitoParticipants(
 
 // Pone al día el repechaje de un cuadro de eliminación armado por el panel
 // (forma fija + lugares según los resultados ya cargados). Nunca toca los
-// cuadros importados de Challonge ni los de otro formato. Es seguro llamarlo
-// en cada apertura de la página: solo escribe si algo cambia.
-export async function refreshRepechajeStructure(categoryId: string): Promise<{ ok: boolean; message: string | null }> {
+// cuadros importados de Challonge ni los de otro formato. Es idempotente (solo
+// escribe si algo cambia), pero escribe: se llama desde las acciones del panel,
+// nunca al renderizar una página
+// (lib/data/__tests__/circuito-render-write-boundary.test.ts).
+// `failed` distingue un error real de un import histórico (que no se recalcula).
+export async function refreshRepechajeStructure(
+  categoryId: string,
+): Promise<{ ok: boolean; failed: boolean; message: string | null }> {
   try {
     const supabase = createAdminClient()
     const { data: category } = await supabase.from("circuito_categories").select("draw_size").eq("id", categoryId).maybeSingle()
-    if (!category?.draw_size) return { ok: true, message: null }
+    if (!category?.draw_size) return { ok: true, failed: false, message: null }
     const rule = selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)
-    if (rule?.format !== "single_elimination") return { ok: true, message: null }
+    if (rule?.format !== "single_elimination") return { ok: true, failed: false, message: null }
 
-    try {
-      await assertPanelGeneratedBracket(supabase, categoryId)
-    } catch {
-      // import histórico: no se recalcula nada
-      return { ok: false, message: "Este cuadro no se armó desde el panel (es un import histórico): su repechaje no se recalcula." }
-    }
+    // import histórico: no se recalcula nada
+    if (!(await isPanelBracket(supabase, categoryId))) return { ok: false, failed: false, message: HISTORICAL_REPECHAJE_NOTE }
     await ensureRepechajeStructure(supabase, categoryId)
     // Siempre se recalculan los lugares: aunque la forma sea la misma, el
     // acomodo puede haber quedado de una versión anterior (idempotente: solo
     // escribe si algo cambia).
     await syncCircuitoBracketSlots(supabase, categoryId, rule.format)
-    return { ok: true, message: null }
+    return { ok: true, failed: false, message: null }
   } catch (e) {
     console.error("[circuito] no se pudo actualizar el repechaje", e)
-    return { ok: false, message: `No se pudo actualizar el repechaje: ${e instanceof Error ? e.message : String(e)}` }
+    return { ok: false, failed: true, message: `No se pudo actualizar el repechaje: ${e instanceof Error ? e.message : String(e)}` }
   }
 }
 
 // Vuelve a armar el repechaje desde cero (borra sus partidos y resultados: no
 // da puntos) con los que perdieron su primer partido. Para repechajes que
-// quedaron con el armado viejo y ya tienen resultados, que la apertura de la
-// página no rehace sola. Solo cuadros de eliminación armados por el panel.
+// quedaron con el armado viejo y ya tienen resultados, que «Actualizar» no
+// rehace. Solo cuadros de eliminación armados por el panel.
 export async function rebuildCircuitoRepechaje(categoryId: string): Promise<void> {
   const supabase = createAdminClient()
   const { data: category } = await supabase.from("circuito_categories").select("draw_size").eq("id", categoryId).maybeSingle()
@@ -266,6 +268,15 @@ export async function rebuildCircuitoRepechaje(categoryId: string): Promise<void
 // estructura no es la del motor y sus puntos vienen de la planilla del club
 // (scripts/import-circuito-ranking-sheet.ts). Se chequea ANTES de escribir.
 async function assertPanelGeneratedBracket(supabase: AdminClient, categoryId: string) {
+  if (!(await isPanelBracket(supabase, categoryId))) {
+    throw new Error(
+      "Este cuadro no se generó desde el panel (es un import histórico): sus resultados y puntos " +
+        "vienen de Challonge y de la planilla del club, no se editan desde acá.",
+    )
+  }
+}
+
+async function isPanelBracket(supabase: AdminClient, categoryId: string): Promise<boolean> {
   const [{ data: participantRows, error: participantsError }, { data: matchRows, error: matchesError }] =
     await Promise.all([
       supabase.from("circuito_participants").select("id, seed").eq("category_id", categoryId),
@@ -275,10 +286,5 @@ async function assertPanelGeneratedBracket(supabase: AdminClient, categoryId: st
 
   const participants: CircuitoParticipant[] = (participantRows ?? []).map((p) => ({ id: p.id, seed: p.seed }))
   const matches = ((matchRows ?? []) as CircuitoMatchRow[]).map(toBracketSlotMatch)
-  if (!isPanelGeneratedBracket(participants, matches, CIRCUITO_FORMAT_SPEC)) {
-    throw new Error(
-      "Este cuadro no se generó desde el panel (es un import histórico): sus resultados y puntos " +
-        "vienen de Challonge y de la planilla del club, no se editan desde acá.",
-    )
-  }
+  return isPanelGeneratedBracket(participants, matches, CIRCUITO_FORMAT_SPEC)
 }

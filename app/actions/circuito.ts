@@ -102,13 +102,16 @@ export async function confirmCircuitoParticipantAction(
 ): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   if (!playerId) return { ok: false, error: "Elegí un jugador." }
+  // Se revalida aunque falle: el jugador puede haber quedado confirmado y haber
+  // fallado recién el repechaje o el ranking.
+  let error: string | null = null
   try {
     await confirmCircuitoParticipant({ participantId, playerId, player2Id })
   } catch (e) {
-    return { ok: false, error: errorMessage(e, "Error al confirmar el jugador.") }
+    error = errorMessage(e, "Error al confirmar el jugador.")
   }
   revalidateCategory(editionSlug, categorySlug, true)
-  return { ok: true }
+  return error ? { ok: false, error } : { ok: true }
 }
 
 // No se pudo confirmar al rival: se le da el partido por ganado al otro.
