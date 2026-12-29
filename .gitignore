@@ -52,6 +52,9 @@ cypress/screenshots
 cypress/videos
 cypress/downloads
 
+# auditoría de datos (contiene nombres de personas)
+auditoria/
+
 # datos reales de jugadores: se usan en local, no se versionan (ver data/templates/)
 /data/*.csv
 /scripts/nombres-propuestos.json
