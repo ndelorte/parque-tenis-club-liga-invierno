@@ -313,7 +313,7 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D38 — Identidad visual "Noche de finales".** Reemplaza la dirección A2 (D33) y la tipografía Archivo + Chivo Mono (D34). Alcanza solo al Circuito. Detalle en `circuito-2027-diseno.md`.
 - **D39 — Comportamiento y estructura de las pantallas del Circuito** (ronda de una categoría, partidos destacados, orden fijo por nivel, portada con uno o varios torneos, cuadro de 32, zonas, Ranking y Carrera, Master). Detalle en `circuito-2027-diseno.md`.
 - **D40 — Alcance del rediseño.** Reemplaza solo la Etapa 3 de `plan-circuito-2027.md`; las demás etapas siguen vigentes. Entran las 18 categorías, el calendario 2027, la sección de reglamento y Ranking/Carrera. Las funcionalidades van después, en fila: inscripción, horarios y sede, americanos, perfil, cuentas, Parque Coin.
-- **D41 — Rama `2027`.** Los PRs apuntan a `2027`. El paso de `2027` a `main` lo revisa y confirma el dueño.
+- **D41 — Rama `2027`.** Los PRs apuntan a `2027` y se mergean ahí sin esperar al dueño si pasan compuertas, auditoría y criterios. Nunca a `main`: el paso de `2027` a `main` lo revisa y confirma el dueño.
 - **D42 — 18 categorías y calendario 2027.** Detalle en `reglas-circuito-del-parque.md`, "Temporada 2027".
 - **D43 — Dos tablas: Ranking y Carrera.** El Ranking suma los puntos de los últimos 12 meses con defensa de puntos y define los preclasificados. La Carrera suma desde enero y define los 8 de cada Master.
 - **D44 — Zonas y resultados.** Desempate por partidos ganados, diferencia de sets y diferencia de games; con empate en el primer puesto, "Empate, a definir" y no pasa nadie. W.O. como 6-0 6-0; súper tie-break como un set 7-6; reglas del retiro.

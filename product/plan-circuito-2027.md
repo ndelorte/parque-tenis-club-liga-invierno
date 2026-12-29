@@ -104,36 +104,41 @@ Valores, W.O., vencimiento y canje actualizados con D51–D56; no hay catálogo 
 | M.5 | Staging y registro de migraciones (requiere que el dueño cree un segundo proyecto de Supabase) |
 
 ### Orden y dependencias
+
+El orden es el de la sección 1.1, en fila y sin paralelismo (D40):
+
 ```
-0.1 ─► 0.2 ─► 1.1 ─► 1.2 ─► 1.3 ─► 1.4 ─► 2.1 ─► 2.2 ─► 4.1 ─► 4.2 ─► 4.3
-                │                                      ▲
-                └──────────► 3.1 ─► 3.2 ─► 3.3 ────────┘
-4.1 ─► 5.1 ─► 5.2 ─► 6.1 ─► 6.2 ─► 6.3          M.1–M.4 en cualquier momento
+Rediseño ─► inscripción y aviso de ascenso ─► día, hora y sede + cronograma ─► americanos
+         ─► perfil, cara a cara y compartir (4.1 ─► 4.2 ─► 4.3)
+         ─► cuentas (5.1 ─► 5.2) ─► Parque Coin (6.1 ─► 6.2 ─► 6.3)
 ```
-La Etapa 3 no depende de los datos y avanza en paralelo con las Etapas 1 y 2. Las monedas se empiezan a acreditar en 6.2, antes de que el jugador pueda canjear (6.3).
+
+La Etapa 4 necesita antes los datos y la lectura unificada (Etapas 1 y 2: 1.1 ─► 1.2 ─► 1.3 ─► 1.4 ─► 2.1 ─► 2.2). Los PRs M.1–M.4 no dependen de los demás.
+
+Las monedas se acreditan desde enero de 2027, aunque el saldo no se vea hasta que existan las cuentas (D52). El jugador no pide el canje en la web: el admin lo descuenta a mano en el panel (D56).
 
 ---
 
 ## 3. Orquestación multiagente determinista
 
-Cada PR se ejecuta con el mismo guion fijo, escrito como script de workflow: los pasos, su orden y las condiciones de corte están en el script, no a criterio de un agente. Los modelos siguen la tabla de `CLAUDE.md`.
+Cada PR se ejecuta con el mismo guion fijo, escrito como script de workflow: los pasos, su orden y las condiciones de corte están en el script, no a criterio de un agente. Los modelos son los decididos para el Circuito 2027 (2026-12-29): Opus implementa, audita y hace la revisión visual; Sonnet hace el relevamiento, la preauditoría, las compuertas y git. En estas corridas reemplazan a la tabla de `CLAUDE.md`.
 
 | # | Paso | Quién | Corte |
 |---|---|---|---|
 | 1 | **Especificación**: alcance del PR, archivos previstos, decisiones D aplicables, criterios de aceptación verificables | Sesión principal | El dueño aprueba la especificación antes de seguir |
 | 2 | **Relevamiento**: ubicar archivos, patrones y tests a imitar | Sonnet (solo lectura) | — |
-| 3 | **Implementación** en rama propia, con tests | Sonnet | — |
-| 4 | **Compuertas**: `npm run lint`, `typecheck`, `test`, `build` | Comandos, sin modelo | Si falla, vuelve al paso 3 con el error; máximo 3 vueltas, después se detiene y se informa |
-| 5 | **Revisión de código** por un agente que no vio la implementación: recibe el diff y la especificación, no el razonamiento | Sonnet | Hallazgos confirmados vuelven al paso 3 |
-| 6 | **Verificación contra criterios**: cada criterio de aceptación se comprueba y se marca cumplido / no cumplido con evidencia | Sonnet | Un "no cumplido" detiene el PR |
-| 7 | **Revisión visual** (PRs de Etapas 3 y 4): capturas en celular y escritorio comparadas contra el boceto aprobado | Sonnet | Diferencias vuelven al paso 3 |
+| 3 | **Implementación** en rama propia, con tests | Opus | — |
+| 4 | **Compuertas**: `npm run lint`, `typecheck`, `test`, `build` | Comandos, los corre Sonnet | Si falla, vuelve al paso 3 con el error; máximo 3 vueltas, después se detiene y se informa |
+| 5 | **Preauditoría** (pase mecánico sobre el diff) y **auditoría** por un agente que no vio la implementación: recibe el diff y la especificación, no el razonamiento | Preauditoría: Sonnet. Auditoría: Opus | Hallazgos confirmados vuelven al paso 3 |
+| 6 | **Verificación contra criterios**: cada criterio de aceptación se comprueba y se marca cumplido / no cumplido con evidencia | Opus | Un "no cumplido" detiene el PR |
+| 7 | **Revisión visual** (PRs del rediseño y de la Etapa 4): capturas en celular y escritorio comparadas contra el boceto aprobado | Opus | Diferencias vuelven al paso 3 |
 | 8 | **Auditoría de seguridad** (PRs 1.1, 5.x y 6.x: identidad, login, RLS, monedas) | Opus | Bloqueante |
 | 9 | **Git y PR**: commit, push y apertura del PR con resumen, migraciones a correr a mano y pasos de prueba | Sonnet (mecánica); el texto lo define la sesión principal | — |
-| 10 | **Cierre**: el dueño revisa y hace el merge. Ningún agente hace merge ni corre migraciones en producción |  |  |
+| 10 | **Cierre**: si pasan compuertas, auditoría y criterios, el PR se mergea a `2027` sin esperar al dueño. El paso de `2027` a `main` lo revisa y confirma el dueño (D41). Ningún agente mergea a `main` ni corre migraciones en producción | Sesión principal (`2027`); el dueño (`main`) | Si la corrida se detiene o queda un criterio sin cumplir, no se mergea y se informa |
 
 Reglas del guion:
 - **Un PR por corrida.** El script recibe el identificador del PR (por ejemplo `2.1`) y su especificación; no decide qué PR sigue.
-- **Paralelismo solo donde no hay dependencia**: la Etapa 3 junto a las Etapas 1 y 2, y los PRs M entre sí. Nunca dos PRs que toquen las mismas migraciones.
+- **En fila, sin paralelismo entre PRs**: cada corrida arranca con la anterior ya mergeada a `2027`, en el orden de la sección 1.1.
 - **Escrituras sobre datos reales** (scripts de la Etapa 1) corren siempre en simulación dentro del guion; el `--apply` lo ejecuta el dueño o se ejecuta con su aprobación explícita, después de leer el informe.
 - **Reintentos acotados**: ningún ciclo supera las 3 vueltas; al cortar, el guion entrega el estado y el motivo.
 - **Trazabilidad**: cada corrida deja en el PR la especificación, el resultado de las compuertas y la lista de criterios con su evidencia.
@@ -148,7 +153,8 @@ Reglas del guion:
 | Etapa 1 | Resolver los nombres dudosos de vinculación y el caso "+50 Halle"; acceso a los torneos 2024–2025 de Challonge |
 | Antes de 5.1 | Correr las consultas de verificación de la migración 017 en producción; crear las credenciales de Google para el login; configurar el envío de mails en Supabase |
 | Antes de 6.3 | Texto de bases y condiciones (propongo borrador) y consulta al contador sobre cómo se refleja un canje |
-| Cada PR | Correr a mano las migraciones que traiga y hacer el merge |
+| Cada PR | Correr a mano las migraciones que traiga. El merge a `2027` no lo espera (sección 3, paso 10) |
+| Paso de `2027` a `main` | Revisarlo y confirmarlo (D41) |
 
 ## 5. Puntos abiertos
 

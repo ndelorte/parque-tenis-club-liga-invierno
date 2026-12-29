@@ -76,12 +76,14 @@ D44 dice que en un retiro cuentan solo los sets completos y los games jugados, y
 
 ---
 
-### OQ-61: Circuito 2027 — desempate de zona: ¿se elimina el "partido entre ellos"?
+### OQ-61: Circuito 2027 — empates de zona: ¿cómo se resuelve el "a definir" y qué pasa fuera del primer puesto?
 
-La regla vigente (OQ-37, y la del Mid Master) tiene un cuarto criterio: partido entre ellos. D44 enumera tres (partidos,
-sets, games) y, con empate en el primer puesto, "Empate, a definir". Falta confirmar si el cuarto criterio se elimina, si
-alcanza también al Mid Master y al Final Master, qué pasa con un empate en otros puestos y cómo se resuelve después el "a
-definir" (quién y dónde lo carga).
+**Ya decidido (D44), no espera respuesta**: en las zonas del Circuito 2027 el orden es partidos ganados, diferencia de sets
+y diferencia de games. Si persiste el empate en el primer puesto con la zona terminada: "Empate, a definir", y no pasa
+nadie. El cuarto criterio de la regla anterior (OQ-37), partido entre ellos, no se usa para el primer puesto.
+
+**Falta definir**: qué pasa con un empate en otros puestos, si D44 alcanza también al Mid Master y al Final Master, y quién
+y dónde carga la resolución del "a definir".
 
 ---
 
