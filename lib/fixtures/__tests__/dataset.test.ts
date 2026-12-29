@@ -1,0 +1,272 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const supabaseJs = vi.hoisted(() => ({
+  createClient: vi.fn(() => {
+    throw new Error("intentó conectarse a Supabase")
+  }),
+}))
+vi.mock("@supabase/supabase-js", () => supabaseJs)
+
+import CircuitoLayout from "@/app/circuito-del-parque/layout"
+import CircuitoPage from "@/app/circuito-del-parque/page"
+import CategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
+import { categoryStatus } from "@/lib/circuito/categoryStatus"
+import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
+import { selectDrawRule } from "@/lib/circuito/generateBracket"
+import { repechajeSyncState } from "@/lib/circuito/repechajeSync"
+import type { BracketSlotMatch } from "@/lib/circuito/syncBracketSlots"
+import { toConfirmIds } from "@/lib/circuito/toConfirm"
+import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
+import { getCircuitoEditions } from "@/lib/data/circuito/editions"
+import { getCircuitoMatches } from "@/lib/data/circuito/matches"
+import { getCircuitoParticipants } from "@/lib/data/circuito/participants"
+import { getAnnualCircuitRanking, getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
+import type { CircuitoMatchRow } from "@/lib/data/circuito/types"
+import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
+import { getEnJuego } from "@/lib/data/home"
+import { getMmActiveEdition, getMmCategoriesForPublic, getMmEditions } from "@/lib/data/mid-master"
+import { getPlayerBySlug } from "@/lib/data/players"
+import { getPlayerHistory } from "@/lib/data/players/history"
+import { isUuid } from "@/lib/uuid"
+import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES } from "../categories"
+import { buildFixtureTables } from "../dataset"
+import { FIXTURE_SCENARIOS, type FixtureScenario } from "../mode"
+
+function use(scenario: FixtureScenario, date = "2027-06-10") {
+  vi.setSystemTime(new Date(`${date}T15:00:00Z`))
+  vi.stubEnv("CIRCUITO_FIXTURES", scenario)
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.stubEnv("NODE_ENV", "development")
+  vi.stubEnv("VERCEL", "")
+  vi.stubEnv("VERCEL_ENV", "")
+  vi.stubEnv("FINAL_MASTER_YEAR", "")
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  expect(supabaseJs.createClient).not.toHaveBeenCalled()
+})
+
+const toSlot = (m: CircuitoMatchRow): BracketSlotMatch => ({
+  id: m.id,
+  bracket: m.bracket,
+  round: m.round_number,
+  position: m.position,
+  zone: m.zone,
+  participantAId: m.participant_a_id,
+  participantBId: m.participant_b_id,
+  winnerId: m.winner_id,
+  score: m.score,
+})
+
+const activeEditions = async () => (await getCircuitoEditions()).filter((e) => e.status === "active")
+
+async function categoriesOf(editionId: string) {
+  const categories = await getCircuitoCategoriesForEdition(editionId)
+  return Promise.all(
+    categories.map(async (category) => {
+      const [participants, matches] = await Promise.all([
+        getCircuitoParticipants(category.id),
+        getCircuitoMatches(category.id),
+      ])
+      return { category, participants, matches, status: categoryStatus(category.draw_size ?? 0, matches, {}) }
+    }),
+  )
+}
+
+describe("escenarios, leídos con lib/data", () => {
+  // Enero (sin meses anteriores en el año), julio (Mid Master) y diciembre.
+  it.each(["2027-01-15", "2027-07-10", "2026-12-29"])("en-juego (%s): un solo torneo en juego, el del mes", async (date) => {
+    use("en-juego", date)
+    const active = await activeEditions()
+    expect(active.map((e) => `${e.year}-${String(e.month).padStart(2, "0")}`)).toEqual([date.slice(0, 7)])
+    expect(await getMmActiveEdition()).toBeNull()
+  })
+
+  it("en-juego cubre cuadros de 8, 16 y 32, los tres formatos de zona y categorías sin sortear y terminadas", async () => {
+    use("en-juego")
+    const [edition] = await activeEditions()
+    const categories = await categoriesOf(edition.id)
+    expect(categories).toHaveLength(18)
+
+    const mainRound1 = (size: number) =>
+      categories.filter(
+        (c) => (c.category.draw_size ?? 0) >= 8 && c.matches.filter((m) => m.bracket === "main" && m.round_number === 1).length === size / 2,
+      )
+    for (const size of [8, 16, 32]) expect(mainRound1(size).length).toBeGreaterThan(0)
+    for (const inscriptos of [4, 5, 6, 7]) expect(categories.some((c) => c.category.draw_size === inscriptos)).toBe(true)
+
+    expect(categories.some((c) => c.participants.length > 0 && c.matches.length === 0)).toBe(true)
+    expect(categories.some((c) => c.participants.length === 0)).toBe(true)
+    expect(categories.filter((c) => c.status.kind === "finished").length).toBeGreaterThan(0)
+    expect(categories.filter((c) => c.status.kind === "live").length).toBeGreaterThanOrEqual(7)
+    expect(categories.some((c) => c.matches.some((m) => m.is_walkover))).toBe(true)
+    expect(categories.some((c) => toConfirmIds(c.participants).size > 0)).toBe(true)
+  })
+
+  it("en-juego tiene una final con los dos finalistas y otra categoría con un finalista y una semifinal pendiente", async () => {
+    use("en-juego")
+    const [edition] = await activeEditions()
+    const rounds = Object.fromEntries(
+      (await categoriesOf(edition.id)).map(({ category, matches }) => {
+        const main = matches.filter((m) => m.bracket === "main")
+        const last = Math.max(0, ...main.map((m) => m.round_number))
+        const final = main.find((m) => m.round_number === last)
+        return [
+          category.slug,
+          {
+            finalists: [final?.participant_a_id, final?.participant_b_id].filter(Boolean).length,
+            finalPlayed: !!final?.winner_id,
+            semisPending: main.filter((m) => m.round_number === last - 1 && !m.winner_id).length,
+          },
+        ]
+      }),
+    )
+    expect(rounds["caballeros-primera-single"]).toEqual({ finalists: 2, finalPlayed: false, semisPending: 0 })
+    expect(rounds["caballeros-intermedia-single"]).toEqual({ finalists: 1, finalPlayed: false, semisPending: 1 })
+  })
+
+  it("en-juego tiene una zona terminada con los tres primeros empatados en partidos, sets y games", async () => {
+    use("en-juego")
+    const [edition] = await activeEditions()
+    const { matches, participants } = (await categoriesOf(edition.id)).find((c) => c.category.slug === "damas-primera-single")!
+    const zone = matches.filter((m) => m.round_number === 1)
+    expect(zone.every((m) => m.winner_id)).toBe(true)
+    const wins = participants.map((p) => zone.filter((m) => m.winner_id === p.id).length).sort()
+    expect(wins).toEqual([0, 2, 2, 2])
+    expect(new Set(zone.map((m) => m.score))).toEqual(new Set(["6-4 6-4", "4-6 4-6"]))
+  })
+
+  it("inicio: ninguna categoría llegó a semifinales y hay un cuadro de más de 32", async () => {
+    use("inicio")
+    const [edition, ...others] = await activeEditions()
+    expect(others).toEqual([])
+    const drawn = (await categoriesOf(edition.id)).filter((c) => c.matches.length > 0)
+    expect(drawn.some((c) => (c.category.draw_size ?? 0) > 32)).toBe(true)
+    for (const { matches } of drawn) expect(matches.every((m) => m.round_number === 1 || !m.winner_id)).toBe(true)
+  })
+
+  it("varios-en-juego: dos torneos en juego", async () => {
+    use("varios-en-juego", "2027-01-15")
+    expect((await activeEditions()).map((e) => e.slug)).toEqual(["circuito-2027-01", "circuito-2026-12"])
+  })
+
+  it("sin-torneo: nada en juego, el del mes por empezar y anteriores terminados", async () => {
+    use("sin-torneo")
+    const editions = await getCircuitoEditions()
+    expect(editions.filter((e) => e.status === "active")).toEqual([])
+    expect(editions.find((e) => e.year === 2027 && e.month === 6)?.status).toBe("upcoming")
+    expect(editions.find((e) => e.year === 2027 && e.month === 5)?.status).toBe("finished")
+    expect((await getMmEditions()).every((e) => e.status === "finished")).toBe(true)
+  })
+
+  it("master-en-juego: Mid Master y Final Master en juego, con categorías en cada etapa y 8 clasificados", async () => {
+    use("master-en-juego")
+    expect(await activeEditions()).toEqual([])
+    const editions = [await getMmActiveEdition(), await getCurrentFinalMasterEdition()]
+    expect(editions.map((e) => e?.slug)).toEqual(["mid-master-2027", "final-master-2027"])
+    for (const edition of editions) {
+      const categories = await getMmCategoriesForPublic(edition!.id)
+      expect(categories.some((c) => c.zones.every((z) => z.participants.length === 4))).toBe(true)
+      expect(categories.some((c) => c.knockout.final.winnerId)).toBe(true)
+      expect(categories.some((c) => !c.knockout.final.winnerId && c.knockout.final.participantAId)).toBe(true)
+      expect(categories.some((c) => c.knockout.semifinal1.winnerId && !c.knockout.semifinal2.winnerId)).toBe(true)
+      expect(categories.some((c) => c.zones[0].matches.some((m) => m.status !== "played"))).toBe(true)
+      expect(categories.some((c) => c.zones[1].matches.some((m) => m.isWalkover))).toBe(true)
+    }
+  })
+
+  it("vacio: sin torneos, ranking ni Master", async () => {
+    use("vacio")
+    expect(await getCircuitoEditions()).toEqual([])
+    expect(await getCircuitoCategoriesWithRanking(2027)).toEqual([])
+    expect(await getCurrentFinalMasterEdition()).toBeNull()
+  })
+
+  it("ranking: puntos del año en curso y del anterior, con más de 8 jugadores", async () => {
+    use("en-juego", "2027-01-15")
+    // En enero solo suma el torneo en juego; el año anterior está completo.
+    expect((await getCircuitoCategoriesWithRanking(2027)).length).toBeGreaterThan(0)
+    const previous = await getAnnualCircuitRanking(2026, "caballeros-segunda-single")
+    expect(previous.entries.length).toBeGreaterThan(8)
+    expect(previous.tournaments.length).toBeGreaterThan(6)
+    expect(previous.entries[0].points).toBeGreaterThan(previous.entries[8].points)
+  })
+})
+
+describe("coherencia de los datos", () => {
+  it.each(Object.keys(FIXTURE_SCENARIOS) as FixtureScenario[])("%s: cuadros como los deja el panel", async (scenario) => {
+    use(scenario)
+    const stale: string[] = []
+    for (const edition of (await getCircuitoEditions()).filter((e) => e.year === 2027)) {
+      for (const { category, participants, matches } of await categoriesOf(edition.id)) {
+        if (matches.length === 0) continue
+        const state = repechajeSyncState(
+          selectDrawRule(category.draw_size!, CIRCUITO_FORMAT_SPEC)!.format,
+          participants.map((p) => ({ id: p.id, seed: p.seed })),
+          matches.map(toSlot),
+          toConfirmIds(participants),
+          CIRCUITO_FORMAT_SPEC,
+        )
+        if (state !== "up_to_date") stale.push(`${edition.slug}/${category.slug}: ${state}`)
+        for (const m of matches.filter((x) => x.winner_id)) {
+          expect([m.participant_a_id, m.participant_b_id]).toContain(m.winner_id)
+          expect(m.score).toBeTruthy()
+        }
+      }
+    }
+    expect(stale).toEqual([])
+  })
+
+  it("son siempre los mismos, con ids uuid únicos", () => {
+    const now = new Date("2027-06-10T15:00:00Z")
+    const tables = buildFixtureTables("en-juego", now)
+    expect(buildFixtureTables("en-juego", now)).toEqual(tables)
+    const ids = Object.values(tables).flatMap((rows) => rows.map((r) => r.id))
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(isUuid(ids[0])).toBe(true)
+  })
+
+  it("personas inventadas y distintas, y nadie dos veces en la misma categoría", () => {
+    expect(new Set(FIXTURE_PLAYER_NAMES).size).toBe(FIXTURE_PLAYER_NAMES.length)
+    expect(FIXTURE_CATEGORIES).toHaveLength(18)
+    for (const { slug, type, entrants } of FIXTURE_CATEGORIES) {
+      const people = entrants.flat()
+      expect(new Set(people).size, slug).toBe(people.length)
+      expect(people.every((i) => FIXTURE_PLAYER_NAMES[i]), slug).toBe(true)
+      expect(entrants.every((e) => e.length === (type === "single" ? 1 : 2)), slug).toBe(true)
+    }
+  })
+})
+
+describe("páginas", () => {
+  it("la portada, el layout y todas las categorías del torneo en juego se renderizan con el modo activo", async () => {
+    use("en-juego")
+    expect(await CircuitoLayout({ children: null })).toBeTruthy()
+    expect(await CircuitoPage()).toBeTruthy()
+    const [edition] = await activeEditions()
+    for (const category of await getCircuitoCategoriesForEdition(edition.id)) {
+      if (!category.draw_size) continue
+      const params = Promise.resolve({ edition: edition.slug, categoria: category.slug })
+      expect(await CategoriaPage({ params }), category.slug).toBeTruthy()
+    }
+  })
+
+  it("la home muestra el Circuito de ejemplo y la Liga e Interparque sin datos", async () => {
+    use("en-juego")
+    const board = await getEnJuego()
+    expect(board.circuito.length).toBeGreaterThan(0)
+    expect(board.liga).toBeNull()
+  })
+
+  it("una persona de ejemplo tiene ficha e historial", async () => {
+    use("en-juego")
+    const found = await getPlayerBySlug("ejemplo-quebracho-tadeo")
+    expect(found?.player.display_name).toBe("Quebracho Tadeo")
+    const history = await getPlayerHistory(found!.player.id)
+    expect(history.partidos.length).toBeGreaterThan(0)
+  })
+})
