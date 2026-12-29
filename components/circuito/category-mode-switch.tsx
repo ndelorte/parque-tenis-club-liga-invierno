@@ -47,7 +47,7 @@ export function CategoryModeSwitch({ single, dobles, editionSlug }: Props) {
           className="press flex min-h-12 flex-1 items-center justify-center gap-2 rounded text-base font-semibold text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-court-net aria-pressed:text-board-foreground"
         >
           Single
-          <span className="text-[13px] opacity-80">{single.length}</span>
+          <span className="text-[13px]">{single.length}</span>
         </button>
         <button
           type="button"
@@ -56,7 +56,7 @@ export function CategoryModeSwitch({ single, dobles, editionSlug }: Props) {
           className="press flex min-h-12 flex-1 items-center justify-center gap-2 rounded text-base font-semibold text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-court-net aria-pressed:text-board-foreground"
         >
           Dobles
-          <span className="text-[13px] opacity-80">{dobles.length}</span>
+          <span className="text-[13px]">{dobles.length}</span>
         </button>
       </div>
 

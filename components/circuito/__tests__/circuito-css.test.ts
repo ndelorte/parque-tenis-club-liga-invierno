@@ -1,0 +1,116 @@
+import { readFileSync } from "fs"
+import { join } from "path"
+import { describe, expect, it } from "vitest"
+
+// La identidad del Circuito no puede salir del Circuito (la home también usa
+// data-identity="circuito") y sus colores tienen que leerse en los dos modos.
+
+const css = readFileSync(join(process.cwd(), "components/circuito/circuito.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "")
+const SCOPE = '.circuito[data-identity="circuito"]'
+
+interface Rule {
+  selector: string
+  body: string
+}
+
+// Reglas de primer nivel; adentro de @media y @layer se mira un nivel más.
+function rules(source: string): Rule[] {
+  const result: Rule[] = []
+  let depth = 0
+  let start = 0
+  let open = 0
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === "{" && depth++ === 0) open = i
+    if (source[i] === "}" && --depth === 0) {
+      const selector = source.slice(start, open).trim()
+      const body = source.slice(open + 1, i)
+      if (/^@(media|layer)/.test(selector)) result.push(...rules(body))
+      else if (!selector.startsWith("@keyframes")) result.push({ selector, body })
+      start = i + 1
+    }
+  }
+  return result
+}
+
+const all = rules(css)
+
+function tokens(selector: string): Record<string, string> {
+  const found = all.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
+  return Object.assign({}, ...found.map((r) => Object.fromEntries([...r.body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))))
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+const light = tokens(SCOPE)
+const dark = { ...light, ...tokens(`.dark ${SCOPE}`) }
+const darkBlock = { ...light, ...tokens(`${SCOPE} .dark`) }
+
+describe("circuito.css", () => {
+  it("toda regla está acotada al contenedor del Circuito", () => {
+    expect(all.length).toBeGreaterThan(5)
+    const loose = all.flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    expect(loose).toEqual([])
+  })
+
+  it("usa los colores de la identidad", () => {
+    expect(light).toMatchObject({
+      "--background": "#f4f6f2",
+      "--muted-foreground": "#4f5f55",
+      "--clay": "#d4622a",
+      "--accent": "#af5122",
+      "--board": "#1c3a2a",
+      "--brand": "#2c5a41",
+      "--ring": "#af5122",
+    })
+    expect(dark).toMatchObject({
+      "--background": "#0e1a13",
+      "--surface": "#13241a",
+      "--foreground": "#eef1ec",
+      "--muted-foreground": "#a7b4aa",
+      "--clay": "#d4622a",
+      "--ring": "#d4e04a",
+    })
+  })
+
+  it.each([
+    ["claro", light],
+    ["oscuro", dark],
+  ])("modo %s: texto 4,5:1, controles y foco 3:1", (_name, t) => {
+    const low: string[] = []
+    const check = (fg: string, bg: string, min: number) => {
+      const value = contrast(t[fg], t[bg])
+      if (value < min) low.push(`${fg} sobre ${bg}: ${value.toFixed(2)}`)
+    }
+    for (const bg of ["--background", "--surface", "--card"]) {
+      for (const fg of ["--foreground", "--muted-foreground", "--accent-dark"]) check(fg, bg, 4.5)
+      for (const fg of ["--border-strong", "--draw-line", "--ring", "--court-net"]) check(fg, bg, 3)
+    }
+    check("--cdp-tinta", "--background", 4.5)
+    for (const bg of ["--board", "--court-net"]) check("--board-foreground", bg, 4.5)
+    check("--accent-foreground", "--accent", 4.5)
+    check("--brand-foreground", "--brand", 4.5)
+    expect(low).toEqual([])
+  })
+
+  it("la barra del club y el menú, siempre oscuros, se leen en los dos modos", () => {
+    for (const bg of [light["--cdp-barra"], light["--cdp-menu"], dark["--cdp-barra"], dark["--cdp-menu"]]) {
+      expect(contrast(darkBlock["--foreground"], bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(darkBlock["--muted-foreground"], bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(darkBlock["--ring"], bg)).toBeGreaterThanOrEqual(3)
+      expect(contrast(darkBlock["--clay"], bg)).toBeGreaterThanOrEqual(3)
+    }
+    // Sección actual del menú y "Saltar al contenido": noche sobre polvo.
+    expect(contrast("#0e1a13", light["--clay"])).toBeGreaterThanOrEqual(4.5)
+  })
+})

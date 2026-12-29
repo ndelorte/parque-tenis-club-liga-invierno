@@ -89,7 +89,7 @@ function TopRow({ monthName, n }: { monthName: string; n: string }) {
   return (
     <span className="flex items-baseline justify-between text-sm font-semibold">
       <span>{monthName}</span>
-      <span className="tabular-nums opacity-75">{n}</span>
+      <span className="tabular-nums">{n}</span>
     </span>
   )
 }

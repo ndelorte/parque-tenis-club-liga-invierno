@@ -6,10 +6,8 @@ import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Menu, MessageCircle, X } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { CLUB, NAV_LINKS, waLink } from "@/lib/site"
+import { CLUB, NAV_LINKS, WA_GENERAL_MESSAGE, waLink } from "@/lib/site"
 import { cn } from "@/lib/utils"
-
-const WA_MESSAGE = "Hola! Quiero hacer una consulta sobre Parque Tenis Club."
 
 function isCurrent(pathname: string, href: string) {
   // Los links a secciones de la home (/#actividades) no marcan página actual.
@@ -62,7 +60,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <ThemeToggle />
           <a
-            href={waLink(WA_MESSAGE)}
+            href={waLink(WA_GENERAL_MESSAGE)}
             target="_blank"
             rel="noopener noreferrer"
             className="press hidden h-11 items-center gap-2 rounded-md bg-accent px-4 text-[15px] font-semibold text-accent-foreground transition-[filter] hover:brightness-110 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-board-foreground sm:inline-flex"
@@ -105,7 +103,7 @@ export function SiteHeader() {
             </Link>
           ))}
           <a
-            href={waLink(WA_MESSAGE)}
+            href={waLink(WA_GENERAL_MESSAGE)}
             target="_blank"
             rel="noopener noreferrer"
             className="press mb-2 mt-3 flex h-12 items-center justify-center gap-2 rounded-md bg-accent font-semibold text-accent-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-board-foreground"
