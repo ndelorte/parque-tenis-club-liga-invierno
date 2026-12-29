@@ -150,6 +150,7 @@ function adaptMatch(m: AnyRow): MmMatch {
     scheduledTime: m.scheduled_time ? m.scheduled_time.slice(0, 5) : undefined,
     score: m.score ?? undefined,
     winnerId: m.winner_participant_id ?? undefined,
+    isWalkover: m.is_walkover === true,
   }
 }
 
@@ -226,6 +227,7 @@ function adaptKnockout(knockoutMatches: AnyRow[], allParticipants: AnyRow[]): Mm
       scheduledTime: m.scheduled_time ? m.scheduled_time.slice(0, 5) : undefined,
       score: m.score ?? undefined,
       winnerId: m.winner_participant_id ?? undefined,
+      isWalkover: m.is_walkover === true,
     }
   }
 

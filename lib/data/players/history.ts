@@ -65,16 +65,28 @@ async function leerCircuito(db: Db, playerId: string): Promise<CircuitoRows> {
   return { editions, categories, participants, matches, players }
 }
 
+const PARTIDOS_MASTER =
+  "id, category_id, group_id, phase, match_order, participant_1_id, participant_2_id, winner_participant_id, scheduled_date, score, status"
+
+// Sin la migración 025 no existe is_walkover: se lee sin ella.
+async function columnasPartidosMaster(db: Db): Promise<string> {
+  const { error } = await db.from("mid_master_matches").select("is_walkover").limit(1)
+  if (!error) return `${PARTIDOS_MASTER}, is_walkover`
+  if (isMissingColumnError(error)) return PARTIDOS_MASTER
+  throw new Error(`No se pudo leer mid_master_matches: ${error.message}`)
+}
+
 async function leerMaster(db: Db, playerId: string): Promise<MasterRows> {
   const propios = await todas<{ category_id: string }>(db, "mid_master_participants", "category_id", {
     or: `player_id.eq.${playerId},player_2_id.eq.${playerId}`,
   })
   const categoryIds = propios.map((p) => p.category_id)
+  const columnasPartidos = await columnasPartidosMaster(db)
   const [categories, groups, participants, matches] = await Promise.all([
     donde<MasterRows["categories"][number]>(db, "mid_master_categories", "id, edition_id, name, type", "id", categoryIds),
     donde<MasterRows["groups"][number]>(db, "mid_master_groups", "id, name", "category_id", categoryIds),
     donde<MasterRows["participants"][number]>(db, "mid_master_participants", "id, category_id, name, player_id, player_2_id", "category_id", categoryIds),
-    donde<MasterRows["matches"][number]>(db, "mid_master_matches", "id, category_id, group_id, phase, match_order, participant_1_id, participant_2_id, winner_participant_id, scheduled_date, score, status", "category_id", categoryIds),
+    donde<MasterRows["matches"][number]>(db, "mid_master_matches", columnasPartidos, "category_id", categoryIds),
   ])
   const [editions, players] = await Promise.all([
     donde<MasterRows["editions"][number]>(db, "mid_master_editions", "id, slug, name, year, status", "id", categories.map((c) => c.edition_id)),

@@ -37,6 +37,7 @@ export interface MasterRows {
     scheduled_date: string | null
     score: string | null
     status: string
+    is_walkover?: boolean // ausente sin la migración 025
   }[]
   players: { id: string; display_name: string }[]
 }
@@ -117,7 +118,7 @@ export function adaptMaster(rows: MasterRows, playerId: string): HistorialJugado
         const gane = propios.has(w)
         out.logros.push({ ...base, fecha: contexto.fecha, tipo: gane ? "campeon" : "finalista", porEquipo: false })
       }
-      if (m.status === "walkover") continue // R5
+      if (m.is_walkover || m.status === "walkover") continue // R5
       out.partidos.push({
         ...contexto,
         id: `${base.competencia}:${m.id}`,

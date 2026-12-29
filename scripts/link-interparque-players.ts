@@ -12,7 +12,7 @@
 import * as dotenv from "dotenv"
 dotenv.config({ path: ".env.local", quiet: true })
 
-import { createReadClient, hasColumn, readActivePlayers, readAll, readText, run, scriptArgs, writeOut } from "./lib/maintenance"
+import { createReadClient, hasColumn, readActivePlayers, readAll, readText, run, scriptArgs, writeReport } from "./lib/maintenance"
 import { parseInterparqueDecisions } from "../lib/players/linking/csv"
 import { planInterparqueLinks } from "../lib/players/linking/plan"
 import { linkReport } from "../lib/players/linking/report"
@@ -70,7 +70,7 @@ async function main() {
     notes,
   )
   console.log(report)
-  if (out) writeOut(out, report)
+  if (out) writeReport(out, report)
 
   if (!apply) return console.log("Simulación: no se escribió nada en la base. Para aplicar: --apply")
   const { applyLinkChanges } = await import("../lib/players/linking/apply")
