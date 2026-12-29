@@ -3,10 +3,10 @@ import { notFound } from "next/navigation"
 import { getCircuitoEditionBySlug } from "@/lib/data/circuito/editions"
 import { getCircuitoCategoryBySlug } from "@/lib/data/circuito/categories"
 import { getCircuitoParticipants, getParticipantShownNames, getPlayersForSelect } from "@/lib/data/circuito/participants"
-import { getCircuitoMatches, refreshRepechajeStructure } from "@/lib/data/circuito/matches"
+import { getCircuitoMatches } from "@/lib/data/circuito/matches"
 import { getCircuitRanking } from "@/lib/data/circuito/ranking"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
-import { desiredRepechajeLineCount, repechajeShape } from "@/lib/circuito/repechajePlan"
+import { HISTORICAL_REPECHAJE_NOTE, OUTDATED_REPECHAJE_NOTE, repechajeSyncState } from "@/lib/circuito/repechajeSync"
 import { toBracketSlotMatch } from "@/lib/data/circuito/bracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
@@ -31,9 +31,6 @@ export default async function CircuitoCategoryPage({
 
   const participants = await getCircuitoParticipants(category.id)
   const hasBracket = category.draw_size !== null
-  // Cuadros armados antes de que el repechaje tuviera su forma fija: se
-  // actualizan la primera vez que se abre la categoría.
-  const repechajeRefresh = hasBracket ? await refreshRepechajeStructure(category.id) : { ok: true, message: null }
   const matches = hasBracket ? await getCircuitoMatches(category.id) : []
   const ranking = hasBracket ? await getCircuitRanking(edition.id, category.id) : []
   const players = await getPlayersForSelect()
@@ -43,15 +40,24 @@ export default async function CircuitoCategoryPage({
   const pendingIds = toConfirmIds(participants)
   const mainMatches = matches.filter((m) => m.bracket === "main")
   const repechajeMatches = matches.filter((m) => m.bracket === "repechaje")
-  // ¿El repechaje guardado tiene otra forma que la que corresponde hoy? (armado
-  // viejo con resultados cargados: la página no lo rehace sola)
-  const repechajeShapeNow = [...new Set(repechajeMatches.map((m) => m.round_number))]
-    .sort((a, b) => a - b)
-    .map((r) => repechajeMatches.filter((m) => m.round_number === r).length)
-  const repechajeNeedsRebuild =
-    repechajeMatches.length > 0 &&
-    JSON.stringify(repechajeShape(desiredRepechajeLineCount(matches.map(toBracketSlotMatch), pendingIds))) !== JSON.stringify(repechajeShapeNow)
   const format = category.draw_size ? (selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)?.format ?? null) : null
+  // Abrir la página no escribe: si el repechaje quedó desactualizado se avisa, y
+  // se corrige con los botones del panel.
+  const repechajeState = hasBracket
+    ? repechajeSyncState(
+        format,
+        participants.map((p) => ({ id: p.id, seed: p.seed })),
+        matches.map(toBracketSlotMatch),
+        pendingIds,
+        CIRCUITO_FORMAT_SPEC,
+      )
+    : "up_to_date"
+  const repechajeNote =
+    repechajeState === "historical_import"
+      ? HISTORICAL_REPECHAJE_NOTE
+      : repechajeState === "outdated"
+        ? OUTDATED_REPECHAJE_NOTE
+        : null
 
   return (
     <AdminShell
@@ -118,8 +124,8 @@ export default async function CircuitoCategoryPage({
             <MatchesList
               categoryId={category.id}
               part="repechaje"
-              needsRebuild={repechajeNeedsRebuild}
-              refreshNote={repechajeRefresh.message}
+              needsRebuild={repechajeState === "needs_rebuild"}
+              refreshNote={repechajeNote}
               matches={repechajeMatches}
               participantNames={participantNames}
               participantSeeds={participantSeeds}

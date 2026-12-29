@@ -56,8 +56,9 @@ export async function insertCircuitoBracket(
 // con todos los lugares vacíos — los va llenando syncCircuitoBracketSlots a
 // medida que alguien pierde su primer partido (lib/circuito/repechajePlan.ts).
 // Cuando ya se jugaron todos los primeros partidos, se achica al tamaño justo
-// (cuadro entre los perdedores). Idempotente; devuelve true si armó/rehízo filas. Un repechaje ya en juego con otra forma (armado con el
-// criterio anterior: solo perdedores de 1ª ronda) se deja como está.
+// (cuadro entre los perdedores). Idempotente; devuelve true si escribió algo.
+// Un repechaje ya en juego con otra forma (armado con el criterio anterior:
+// solo perdedores de 1ª ronda) se deja como está.
 export async function ensureRepechajeStructure(supabase: AdminClient, categoryId: string): Promise<boolean> {
   const [{ data, error }, { data: participantRows, error: participantsError }] = await Promise.all([
     supabase.from("circuito_matches").select("*").eq("category_id", categoryId),
@@ -96,7 +97,7 @@ export async function ensureRepechajeStructure(supabase: AdminClient, categoryId
       status: "pending" as const,
     })),
   )
-  if (empty.length === 0) return false
+  if (empty.length === 0) return existing.length > 0
   const { error: insertError } = await supabase.from("circuito_matches").insert(empty)
   if (insertError) throw new Error(`Error al armar el repechaje: ${insertError.message}`)
   return true
@@ -105,11 +106,12 @@ export async function ensureRepechajeStructure(supabase: AdminClient, categoryId
 // Aplica contra la DB lo que calcula lib/circuito/syncBracketSlots.ts:
 // recalcula todos los lugares derivados del cuadro (main + repechaje) desde
 // los resultados cargados. Idempotente — ver comentario en computeSlotUpdates.
+// Devuelve true si escribió algo.
 export async function syncCircuitoBracketSlots(
   supabase: AdminClient,
   categoryId: string,
   format: DrawFormatKind,
-): Promise<void> {
+): Promise<boolean> {
   const [{ data: participantRows, error: participantsError }, { data: matchRows, error: matchesError }] =
     await Promise.all([
       supabase.from("circuito_participants").select("id, seed, player_id, player_2_id, display_name").eq("category_id", categoryId),
@@ -123,7 +125,8 @@ export async function syncCircuitoBracketSlots(
   const rows = (matchRows ?? []) as CircuitoMatchRow[]
   const rowsById = new Map(rows.map((r) => [r.id, r]))
 
-  for (const update of computeSlotUpdates(format, participants, rows.map(toBracketSlotMatch), pending)) {
+  const updates = computeSlotUpdates(format, participants, rows.map(toBracketSlotMatch), pending)
+  for (const update of updates) {
     const row = rowsById.get(update.matchId)
     const resultReset = update.clearResult
       ? {
@@ -139,6 +142,22 @@ export async function syncCircuitoBracketSlots(
       .eq("id", update.matchId)
     if (error) throw new Error(`Error al actualizar el cuadro: ${error.message}`)
   }
+  return updates.length > 0
+}
+
+const MAX_SYNC_PASSES = 5
+
+// Eliminación simple: deja al día el cuadro y su repechaje. Una sola pasada no
+// alcanza al corregir un resultado ya cargado: borrar un resultado que dejó de
+// valer puede cambiar la forma del repechaje y quién avanza en sus rondas
+// siguientes. Se repite hasta que una pasada no escribe nada.
+export async function syncSingleEliminationBracket(supabase: AdminClient, categoryId: string): Promise<void> {
+  for (let pass = 0; pass < MAX_SYNC_PASSES; pass++) {
+    const reshaped = await ensureRepechajeStructure(supabase, categoryId)
+    const moved = await syncCircuitoBracketSlots(supabase, categoryId, "single_elimination")
+    if (!reshaped && !moved) return
+  }
+  throw new Error(`El repechaje no quedó estable después de ${MAX_SYNC_PASSES} pasadas. Volvé a intentarlo.`)
 }
 
 // Cabezas de serie desde el ranking vigente de la categoría

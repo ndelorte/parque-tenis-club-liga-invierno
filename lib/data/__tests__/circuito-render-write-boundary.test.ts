@@ -1,0 +1,155 @@
+import { readdirSync, readFileSync } from "fs"
+import { join } from "path"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+// Renderizar una página del Circuito nunca escribe en la base: el cuadro y el
+// repechaje se sincronizan solo desde las acciones del panel
+// (app/actions/circuito.ts).
+
+type Row = Record<string, unknown>
+const state = vi.hoisted(() => ({
+  tables: {} as Record<string, Record<string, unknown>[]>,
+  writes: [] as string[],
+  adminClients: 0,
+  failMatches: false,
+}))
+
+const fakeClient = vi.hoisted(() => () => ({
+  from(table: string) {
+    const filters: Array<(r: Record<string, unknown>) => boolean> = []
+    let single = false
+    let patch: Record<string, unknown> | null = null
+    const write = (op: string) => (p?: Record<string, unknown>) => {
+      state.writes.push(`${op} ${table}`)
+      if (op === "update") patch = p ?? null
+      return q
+    }
+    const run = () => {
+      if (state.failMatches && table === "circuito_matches") return { data: null, error: { message: "sin conexión" } }
+      const rows = (state.tables[table] ?? []).filter((r) => filters.every((f) => f(r)))
+      if (patch) rows.forEach((r) => Object.assign(r, patch))
+      return { data: single ? (rows[0] ?? null) : rows, error: null }
+    }
+    const q: Record<string, unknown> = {
+      select: () => q,
+      order: () => q,
+      range: () => q,
+      limit: () => q,
+      eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
+      in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),
+      maybeSingle: () => ((single = true), q),
+      insert: write("insert"),
+      update: write("update"),
+      upsert: write("upsert"),
+      delete: write("delete"),
+      then: (res: (v: unknown) => unknown) => Promise.resolve(run()).then(res),
+    }
+    return q
+  },
+}))
+
+vi.mock("@/lib/supabase/public", () => ({ createPublicClient: fakeClient }))
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => {
+    state.adminClients++
+    return fakeClient()
+  },
+}))
+const recalculateRanking = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock("@/lib/data/circuito/ranking", () => ({ recalculateAndPersistCircuitRanking: recalculateRanking }))
+const revalidatePath = vi.hoisted(() => vi.fn())
+vi.mock("next/cache", () => ({ revalidatePath }))
+vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: async () => true }))
+
+import { confirmCircuitoParticipantAction } from "@/app/actions/circuito"
+import CircuitoTorneoCategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
+import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
+import { generateBracket } from "@/lib/circuito/generateBracket"
+
+// 8 inscriptos con un resultado cargado y el repechaje sin armar: justo el caso
+// que antes hacía escribir a la página.
+function outdatedCategory() {
+  const participants: (Row & { id: string; seed: number })[] = Array.from({ length: 8 }, (_, i) => ({
+    id: `p${i + 1}`,
+    category_id: "c1",
+    seed: i + 1,
+    player_id: `pl${i + 1}`,
+    player_2_id: null,
+    display_name: `Jugador ${i + 1}`,
+  }))
+  const matches: Row[] = generateBracket(participants, CIRCUITO_FORMAT_SPEC).rounds.flatMap((round, r) =>
+    round.map((m, position) => ({
+      id: `m${r + 1}-${position}`,
+      category_id: "c1",
+      bracket: "main",
+      round_number: r + 1,
+      position,
+      zone: null,
+      participant_a_id: m.participantA?.id ?? null,
+      participant_b_id: m.participantB?.id ?? null,
+      winner_id: null,
+      score: null,
+      is_walkover: false,
+      status: "pending",
+      scheduled_date: null,
+    })),
+  )
+  Object.assign(matches[0], { winner_id: matches[0].participant_a_id, score: "6-0 6-0", status: "played" })
+  state.tables = {
+    circuito_editions: [{ id: "e1", slug: "marzo", name: "Marzo", month: 3, year: 2026, status: "active" }],
+    circuito_categories: [{ id: "c1", edition_id: "e1", slug: "a", name: "A", type: "single", draw_size: 8 }],
+    circuito_participants: participants,
+    circuito_matches: matches,
+    players: [{ id: "nuevo", display_name: "Jugador Nuevo" }],
+  }
+}
+
+beforeEach(() => {
+  state.writes = []
+  state.adminClients = 0
+  state.failMatches = false
+  vi.clearAllMocks()
+  outdatedCategory()
+})
+
+describe("render de las páginas del Circuito", () => {
+  it("la página pública de categoría no escribe ni usa el service role, aunque el repechaje esté desactualizado", async () => {
+    const before = structuredClone(state.tables)
+    const element = await CircuitoTorneoCategoriaPage({
+      params: Promise.resolve({ edition: "marzo", categoria: "a" }),
+    })
+
+    expect(element).toBeTruthy()
+    expect(state.writes).toEqual([])
+    expect(state.adminClients).toBe(0)
+    expect(state.tables).toEqual(before)
+  })
+
+  it("ninguna página ni layout del Circuito (público o panel) usa funciones que escriben el cuadro", () => {
+    const WRITERS =
+      /\b(createAdminClient|refreshRepechajeStructure|rebuildCircuitoRepechaje|ensureRepechajeStructure|syncCircuitoBracketSlots|syncSingleEliminationBracket|insertCircuitoBracket|generateAndPersistCircuitoBracket|regenerateCircuitoBracket|recalculateAndPersistCircuitRanking)\b/
+    const files = ["app/circuito-del-parque", "app/panel-circuito"].flatMap((dir) =>
+      readdirSync(join(process.cwd(), dir), { recursive: true, encoding: "utf-8" })
+        .filter((f) => /\.tsx?$/.test(f))
+        .map((f) => join(dir, f)),
+    )
+    expect(files.length).toBeGreaterThan(5)
+    expect(files.filter((f) => WRITERS.test(readFileSync(join(process.cwd(), f), "utf-8")))).toEqual([])
+  })
+})
+
+describe("confirmar un «A confirmar» cuando falla el repechaje", () => {
+  it("avisa que el jugador quedó confirmado, recalcula el ranking y revalida igual", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const pending = state.tables.circuito_participants[7]
+    Object.assign(pending, { player_id: null, display_name: "A confirmar" })
+    state.failMatches = true
+
+    const result = await confirmCircuitoParticipantAction("p8", "nuevo", null, "marzo", "a")
+
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("quedó confirmado") })
+    expect(pending.player_id).toBe("nuevo")
+    expect(recalculateRanking).toHaveBeenCalledWith("c1")
+    expect(revalidatePath).toHaveBeenCalledWith("/circuito-del-parque/torneos/marzo/a")
+  })
+})

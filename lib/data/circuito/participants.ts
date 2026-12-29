@@ -235,8 +235,12 @@ export async function confirmCircuitoParticipant(input: {
 
   // Si ya tenía un partido dado por perdido, ahora es un jugador real: le
   // corresponden su lugar en el repechaje y sus puntos.
-  await refreshRepechajeStructure(participant.category_id)
+  const repechaje = await refreshRepechajeStructure(participant.category_id)
   await recalculateAndPersistCircuitRanking(participant.category_id)
+  // Ninguna página lo corrige después al abrirse: si falló, hay que decirlo.
+  if (repechaje.failed) {
+    throw new Error("El jugador quedó confirmado, pero falló la actualización del repechaje. Tocá «Actualizar repechaje» para reintentar.")
+  }
 }
 
 export async function removeCircuitoParticipant(participantId: string): Promise<void> {
