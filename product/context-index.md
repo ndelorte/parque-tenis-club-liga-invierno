@@ -38,7 +38,7 @@ tener que abrirlos todos para saber cuál corresponde antes de tocar código.
 |---|---|
 | Esquema de tablas Supabase (Liga de Invierno + Mid Master + Interparque + Circuito del Parque) | `modelo-datos.md` |
 | Por qué se tomó una decisión estructural (rename de rutas, aislamiento de un módulo, etc.) | `adr/README.md` y el ADR correspondiente |
-| Ver las pantallas en local sin base ni credenciales | `CLAUDE.md`, "Datos de ejemplo locales" |
+| Ver las pantallas en local sin base ni credenciales | `README.md` (raíz), "Datos de ejemplo locales" |
 | Principios generales de desarrollo (no reglas deportivas) | `reglas.md` |
 | Estado de los datos de jugadores (duplicados, sin vincular, partidos calculables) | `npm run audit:jugadores` (`scripts/audit-player-data.ts`): solo lectura con la clave pública; informe en `auditoria/`, no versionado |
 

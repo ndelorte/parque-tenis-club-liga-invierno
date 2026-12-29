@@ -31,9 +31,8 @@ Web real para **Parque Tenis Club** (Argentina). Secciones:
 | `/product/reglas-interparque.md` | Reglas deportivas de Interparque (canónico) |
 | `/product/reglas-perfil-jugador.md` | Reglas del perfil de jugador: historial, récord, cara a cara, visibilidad (canónico) |
 | `/product/reglas-parque-coin.md` | Reglas de Parque Coin, la moneda del club (canónico) |
-| `/product/circuito-2027-diseno.md` | Rediseño del Circuito 2027: identidad "Noche de finales", pantallas y comportamiento (canónico) |
 | `/product/plan-circuito-2027.md` | Plan por etapas de Circuito 2027 |
-| `/product/investigacion-circuito-2027.md` | Hallazgos y decisiones D1–D56 de Circuito 2027 |
+| `/product/investigacion-circuito-2027.md` | Hallazgos y decisiones D1–D34 de Circuito 2027 |
 | `/product/reglas.md` | Principios y restricciones de desarrollo |
 | `/product/modelo-datos.md` | Esquema de tablas Supabase |
 | `/product/adr/` | Decisiones de arquitectura aceptadas (por qué, no qué) |
@@ -158,18 +157,6 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 ### WO en Mid Master y Final Master (migración 025)
 
 `025_master_walkover.sql` (`mid_master_matches.is_walkover`) se corre a mano en el SQL Editor. Sin ella el sitio anda igual: guardar un WO avisa que falta. Un WO conserva `status = 'played'` (las posiciones no cambian).
-
-### Datos de ejemplo locales
-
-`CIRCUITO_FIXTURES=<escenario> npm run dev` muestra las pantallas del Circuito y los Master con datos inventados, sin base ni credenciales (`lib/fixtures/`). Escenarios: `en-juego`, `inicio`, `varios-en-juego`, `sin-torneo`, `master-en-juego`, `vacio`.
-
-- Solo funciona con `next dev` y sin `VERCEL` ni `VERCEL_ENV` (`lib/fixtures/mode.ts`): nunca en producción, en vistas previas ni en un build. `vercel env pull` agrega `VERCEL_ENV` a `.env.local` y deja el modo apagado.
-- Reemplaza la fuente entera en `createPublicClient()`, sin mezclar: Liga e Interparque se ven vacías. No poner condiciones de fixtures en páginas ni componentes.
-- Con el modo activo, `createAdminClient()` y `createClient()` de servidor lanzan: el panel no puede leer ni guardar en la base real.
-- Los nombres son inventados (apellidos de árboles). Nunca usar personas de la base ni de los documentos.
-- Una columna nueva se agrega también a los datos de ejemplo; hasta entonces el cliente devuelve el mismo error que la base sin la migración (`42703`).
-- Las fechas son relativas a hoy. En enero el ranking del año solo tiene el torneo en juego; el año anterior está completo.
-- No dejarla en `.env.local` al correr Cypress: los e2e verían los ejemplos.
 
 ### Compartir links (WhatsApp, redes)
 

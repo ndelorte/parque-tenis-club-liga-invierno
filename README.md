@@ -55,6 +55,18 @@ Para entrar a los paneles hace falta un usuario de Supabase Auth con `app_metada
 
 **No apuntes `.env.local` a una base real:** los scripts y las pruebas e2e escriben en ella.
 
+### Datos de ejemplo locales
+
+`CIRCUITO_FIXTURES=<escenario> npm run dev` muestra las pantallas del Circuito y los Master con datos inventados, sin base ni credenciales (`lib/fixtures/`). Escenarios: `en-juego`, `inicio`, `varios-en-juego`, `sin-torneo`, `master-en-juego`, `vacio`.
+
+- Solo funciona con `next dev` y sin `VERCEL` ni `VERCEL_ENV` (`lib/fixtures/mode.ts`): nunca en producción, en vistas previas ni en un build. `vercel env pull` agrega `VERCEL_ENV` a `.env.local` y deja el modo apagado.
+- Reemplaza la fuente entera en `createPublicClient()`, sin mezclar: Liga e Interparque se ven vacías. No poner condiciones de fixtures en páginas ni componentes.
+- Con el modo activo, `createAdminClient()` y `createClient()` de servidor lanzan: el panel no puede leer ni guardar en la base real.
+- Los nombres son inventados (apellidos de árboles). Nunca usar personas de la base ni de los documentos.
+- Una columna nueva se agrega también a los datos de ejemplo; hasta entonces el cliente devuelve el mismo error que la base sin la migración (`42703`).
+- Las fechas son relativas a hoy. En enero el ranking del año solo tiene el torneo en juego; el año anterior está completo.
+- No dejarla en `.env.local` al correr Cypress: los e2e verían los ejemplos.
+
 ## Tests
 
 ```bash

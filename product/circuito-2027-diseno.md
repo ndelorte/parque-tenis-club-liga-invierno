@@ -124,4 +124,4 @@ Va después del rediseño, con la carga en el panel (D47).
 ## Ver las pantallas en local
 
 `CIRCUITO_FIXTURES=en-juego npm run dev` muestra datos de ejemplo sin base ni credenciales. Escenarios y límites en
-`CLAUDE.md`, "Datos de ejemplo locales".
+el `README.md` del repo, "Datos de ejemplo locales".
