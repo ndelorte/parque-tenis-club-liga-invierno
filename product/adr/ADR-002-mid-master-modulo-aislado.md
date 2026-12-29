@@ -2,6 +2,8 @@
 
 Status: Accepted
 
+Modificado en parte por [ADR-008](./ADR-008-identidad-unica-de-jugador.md).
+
 ## Contexto
 
 Mid Master es un torneo distinto a Liga de Invierno: formato individual

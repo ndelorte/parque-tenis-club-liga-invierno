@@ -24,6 +24,10 @@ tener que abrirlos todos para saber cuál corresponde antes de tocar código.
 | Qué falta, próximos sprints | `backlog.md` |
 | Refactor visual del sitio (sistema visual, fases, relevamiento de pantallas) | `plan-refactor-visual.md` |
 | Un gap o una duda sobre una regla existente | `open-questions.md` |
+| Perfil de jugador: historial, récord, cara a cara, palmarés y visibilidad (canónico) | `reglas-perfil-jugador.md` |
+| Parque Coin: qué acredita, podios, catálogo, canje y vencimiento (canónico) | `reglas-parque-coin.md` |
+| Etapas y PRs de Circuito 2027 | `plan-circuito-2027.md` |
+| Hallazgos y decisiones D1–D34 de Circuito 2027 | `investigacion-circuito-2027.md` |
 | Inscripción online a la Liga (formulario público, validación en el panel, DNI privado) y medallas de podio | `plan-liga-verano-inscripcion.md` |
 
 ## Arquitectura y decisiones

@@ -49,3 +49,7 @@ Qué implica para el código a futuro. Qué NO hay que hacer por error.
 | [ADR-004](./ADR-004-mid-master-multi-edicion.md) | Mid Master pasa de una edición implícita a N ediciones (`edition_id`) | Accepted |
 | [ADR-005](./ADR-005-prefijo-tablas-circuito.md) | Prefijo `circuito_` para las tablas nuevas del Circuito del Parque, tipadas desde el día 1 | Accepted |
 | [ADR-006](./ADR-006-interparque-modulo-aislado.md) | Interparque como módulo aislado (prefijo `interparque_`, jugadores propios, sin snapshot de standings) | Accepted |
+| [ADR-007](./ADR-007-lectura-transversal-de-partidos.md) | Lectura transversal de partidos por jugador (`lib/players/history`, un adaptador por módulo) | Aceptado (2026-12-23) |
+| [ADR-008](./ADR-008-identidad-unica-de-jugador.md) | Identidad única de jugador: Interparque y Mid Master vinculados a `players`, slug y redirección de fichas unidas | Aceptado (2026-12-23) |
+| [ADR-009](./ADR-009-cuentas-de-jugador.md) | Cuentas de jugador (Google y enlace por mail, vínculo aprobado por el club) | Aceptado (2026-12-23) |
+| [ADR-010](./ADR-010-libro-de-parque-coin.md) | Libro de Parque Coin en la web (solo-agregar, escritura solo por servidor) | Aceptado (2026-12-23) |

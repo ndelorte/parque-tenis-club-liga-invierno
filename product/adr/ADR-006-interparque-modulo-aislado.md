@@ -2,6 +2,8 @@
 
 Status: Accepted
 
+Modificado en parte por [ADR-008](./ADR-008-identidad-unica-de-jugador.md).
+
 ## Contexto
 
 Interparque es una modalidad de partidos de single, exclusiva para alumnos
