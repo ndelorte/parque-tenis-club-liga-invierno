@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { NAV_LINKS } from "@/lib/site"
-import { circuitoNavLinks, clubNavLinks } from "../navigation"
+import { circuitoNavLinks, clubNavLinks, menuMidMaster } from "../navigation"
 
 type Slugs = { midMasterSlug: string | null; finalMasterSlug: string | null }
 const slugs: Slugs = { midMasterSlug: "mid-master-2027", finalMasterSlug: "final-master-2027" }
@@ -43,6 +43,21 @@ describe("circuitoNavLinks", () => {
     expect(currents("/circuito-del-parque/especiales/mid-master-2027")).toEqual({ "Mid Master": "page" })
     expect(currents("/circuito-del-parque/especiales/mid-master-2027/categorias/primera")).toEqual({ "Mid Master": "true" })
     expect(currents("/circuito-del-parque/especiales/mid-master-2026")).toEqual({})
+  })
+})
+
+describe("menuMidMaster", () => {
+  const edition = (slug: string, year: number, status: string) => ({ slug, year, status })
+
+  it("prefiere la edición en juego; si no hay, la última terminada", () => {
+    const finished = [edition("mid-master-2025", 2025, "finished"), edition("mid-master-2026", 2026, "finished")]
+    expect(menuMidMaster(finished)?.slug).toBe("mid-master-2026")
+    expect(menuMidMaster([...finished, edition("mid-master-2024", 2024, "active")])?.slug).toBe("mid-master-2024")
+  })
+
+  it("no enlaza borradores ni el Final Master", () => {
+    expect(menuMidMaster([edition("mid-master-2027", 2027, "upcoming"), edition("final-master-2026", 2026, "finished")])).toBeNull()
+    expect(menuMidMaster([])).toBeNull()
   })
 })
 

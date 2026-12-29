@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 // data-identity="circuito") y sus colores tienen que leerse en los dos modos.
 
 const css = readFileSync(join(process.cwd(), "components/circuito/circuito.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "")
+const globals = readFileSync(join(process.cwd(), "app/globals.css"), "utf-8")
 const SCOPE = '.circuito[data-identity="circuito"]'
 
 interface Rule {
@@ -101,6 +102,18 @@ describe("circuito.css", () => {
     check("--accent-foreground", "--accent", 4.5)
     check("--brand-foreground", "--brand", 4.5)
     expect(low).toEqual([])
+  })
+
+  it("sobre la franja de polvo, el foco llega a 3:1 en los dos modos", () => {
+    const clay = globals.match(/--court-clay:\s*(#[0-9a-f]{6})/)![1]
+    expect(tokens(`${SCOPE} .court-stripe-header`)["--ring"]).toBe("var(--board-foreground)")
+    for (const t of [light, dark]) expect(contrast(t["--board-foreground"], clay)).toBeGreaterThanOrEqual(3)
+  })
+
+  it("fila ganadora de Mid y Final Master: texto 4,5:1 en los dos modos", () => {
+    for (const t of [light, dark])
+      for (const fg of ["--foreground", "--muted-foreground", "--accent-dark"])
+        expect(contrast(t[fg], t["--color-mm-green-deep"])).toBeGreaterThanOrEqual(4.5)
   })
 
   it("la barra del club y el menú, siempre oscuros, se leen en los dos modos", () => {

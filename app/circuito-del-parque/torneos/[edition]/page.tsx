@@ -104,7 +104,7 @@ export default async function CircuitoTorneoPage({
     <main>
       <section className="court-stripe-header px-4 py-11 text-board-foreground sm:px-6 lg:px-8 lg:py-14">
         <div className="mx-auto flex max-w-6xl flex-col gap-3">
-          <Link href="/circuito-del-parque" className="self-start text-[15px] font-semibold no-underline hover:underline">
+          <Link href="/circuito-del-parque" className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold no-underline hover:underline">
             Temporada {edition.year}
           </Link>
           <h1 className="font-heading text-7xl font-extrabold uppercase leading-[0.85] sm:text-8xl lg:text-[9rem]">
@@ -114,6 +114,9 @@ export default async function CircuitoTorneoPage({
             {MONTH_NAMES[edition.month - 1]} {edition.year}
             {grandSlam && ". Grand Slam: puntos dobles para el ranking."}
           </p>
+          <Link href="/circuito-del-parque" className="inline-flex min-h-11 items-center self-start font-semibold underline underline-offset-4">
+            Todos los torneos
+          </Link>
         </div>
       </section>
 

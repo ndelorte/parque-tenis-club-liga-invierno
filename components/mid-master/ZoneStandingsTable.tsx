@@ -21,7 +21,8 @@ export function ZoneStandingsTable({ zone, unitLabel = "Jugador" }: Props) {
       aria-label={`Tabla de la ${zone.name.toLowerCase()}`}
       tabIndex={0}
     >
-      <table className="w-full sm:min-w-[480px] text-[15px]">
+      <table className="w-full text-[15px]">
+        <caption className="sr-only">Posiciones de la {zone.name.toLowerCase()}</caption>
         <thead>
           <tr>
             <th scope="col" className="w-8 border-b border-mm-gold-muted py-2 text-left text-[13px] font-semibold text-mm-text-muted">

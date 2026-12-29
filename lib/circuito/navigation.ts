@@ -33,8 +33,19 @@ export function clubNavLinks(pathname: string): CircuitoNavLink[] {
 }
 
 /**
+ * Mid Master que enlaza el menú: el que está en juego o, si no hay, el último
+ * terminado. Los borradores (`upcoming`) no tienen página pública.
+ */
+export function menuMidMaster<T extends { slug: string; year: number; status: string }>(editions: T[]): T | null {
+  const published = editions
+    .filter((e) => !isFinalMasterSlug(e.slug) && (e.status === "active" || e.status === "finished"))
+    .sort((a, b) => b.year - a.year)
+  return published.find((e) => e.status === "active") ?? published[0] ?? null
+}
+
+/**
  * Menú del Circuito: Torneos, Ranking, Final Master y Mid Master. El Mid Master
- * solo aparece con una edición publicada: sin ella no hay página a la cual ir.
+ * falta solo si nunca se publicó una edición: no hay página a la cual ir (OQ-71).
  */
 export function circuitoNavLinks({
   pathname,

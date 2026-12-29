@@ -154,11 +154,11 @@ de Interparque ganado por W.O. cuenta como ganado (relacionada: OQ-56).
 
 ---
 
-### OQ-71: Circuito 2027 — ¿a dónde lleva "Mid Master" en el menú cuando no hay edición publicada?
+### OQ-71: Circuito 2027 — ¿a dónde lleva "Mid Master" en el menú si nunca se publicó una edición?
 
-El menú aprobado tiene cuatro entradas fijas (Torneos, Ranking, Final Master, Mid Master), pero el Mid Master no tiene
-página propia fuera de una edición publicada. **Mientras tanto**: la entrada aparece solo con una edición publicada, como
-antes. Se resuelve con la página del Mid Master.
+El menú aprobado tiene cuatro entradas fijas (Torneos, Ranking, Final Master, Mid Master). "Mid Master" lleva a la edición
+en juego o, si no hay, a la última terminada. Sin ninguna edición publicada no hay página a la cual ir. **Mientras tanto**:
+en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
 
 ---
 
