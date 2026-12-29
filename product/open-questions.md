@@ -69,6 +69,44 @@ D35 define que el campeón de una final ganada por WO conserva el título y sus 
 
 ---
 
+### OQ-54: Historial — ¿un partido abandonado cuenta como jugado?
+
+Hay marcadores que no llegan a un partido terminado (por ejemplo "3-6 0-3") con un ganador cargado. No hay regla escrita
+sobre abandonos. **Mientras tanto**: cuentan como jugados, con el ganador cargado, en historial, récord y cara a cara, y
+quedan marcados como `marcadorIncompleto` (`product/historial-jugador.md`). Relacionada: OQ-V3-02.
+
+---
+
+### OQ-55: Historial — ¿el podio de la Liga cargado a mano da título de equipo a los jugadores?
+
+El título de equipo sale solo de la serie de fase final (equipo ganador) y del plantel. Los campeones de las ediciones sin
+esa serie están cargados como texto (`categories.manual_champion_name`), que no dice quiénes integraban el equipo.
+**Mientras tanto**: no dan título a ningún jugador. ¿Se quiere vincular esos podios con equipos y planteles? ¿Alcanza con
+estar en el plantel para llevar el título, o hace falta haber jugado?
+
+---
+
+### OQ-56: Interparque — ¿cómo se distingue un WO?
+
+El reglamento registra el WO como "6-0 6-0" y el modelo no tiene marca de WO, así que no se puede distinguir de un partido
+ganado 6-0 6-0. **Mientras tanto**: todos cuentan como jugados. Haría falta una marca en el panel.
+
+---
+
+### OQ-57: Historial — ¿en un todos contra todos sin final (5 inscriptos) el 2.º cuenta como finalista?
+
+El ranking le da los puntos de finalista, pero no se juega ninguna final. **Mientras tanto**: solo se lista el campeón; el
+2.º no figura en finales.
+
+---
+
+### OQ-58: Historial — ¿qué finales perdidas se listan en el palmarés?
+
+**Mientras tanto**: se lista la final del cuadro principal, también si se perdió por WO; la final del repechaje perdida no
+se lista.
+
+---
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin
@@ -316,6 +354,15 @@ en la 2ª ronda.
 
 ---
 
+### ~~OQ-59~~: ¿Hay WO en el Mid Master y en el Final Master, y qué son los 6-0 6-0 cargados?
+
+**Respuesta** (2026-12-26, D37): sí hay WO. De los 55 partidos con 6-0 6-0 de producción, 47 fueron WO y 8 se jugaron.
+Se marcan con `mid_master_matches.is_walkover` (migración 025), sin cambiar marcador, ganador ni estado: las tablas y
+clasificados publicados no cambian. No hay ninguna regla escrita que trate distinto un WO en posiciones o desempates.
+Documentado en `reglas-mid-master.md`.
+
+---
+
 ### ~~OQ-08~~: ¿Qué pasa si un resultado cargado necesita convertirse en WO general?
 
 **Respuesta** (2026-09-27): El WO general transforma todo en 6-0 6-0: las 3 canchas se reemplazan por 6-0 6-0 a favor del presente. Documentado en `reglas-liga-invierno.md`.
@@ -555,7 +602,7 @@ de cada zona. Confirma el default que ya estaba implementado en
 
 ### ~~MM-04~~: ¿Hay walkover?
 
-**Respuesta**: No. El Mid Master no contempla walkover.
+**Respuesta**: No. El Mid Master no contempla walkover. **Reemplazada** el 2026-12-26 por D37 (ver OQ-59): sí hay WO.
 
 ---
 

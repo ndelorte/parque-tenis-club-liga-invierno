@@ -1,241 +1,93 @@
-# Parque Tenis Club Web
+# Parque Tenis Club · web y torneos
 
-Web institucional del Parque Tenis Club + Liga de Invierno.
+[![CI](https://github.com/ndelorte/parque-tenis-club-liga-invierno/actions/workflows/ci.yml/badge.svg)](https://github.com/ndelorte/parque-tenis-club-liga-invierno/actions/workflows/ci.yml)
 
-Stack: Next.js 16 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · Supabase · Vercel
+Web y sistema de torneos de un club de tenis de Quilmes, **en producción: [parquetenisclub.com.ar](https://www.parquetenisclub.com.ar)**.
 
----
+| Inicio | Circuito del Parque |
+|---|---|
+| ![Inicio con las competencias en juego](product/capturas/home-escritorio.png) | ![Calendario anual del circuito](product/capturas/circuito-escritorio.png) |
 
-## Pruebas e2e (Cypress)
+| Liga de Verano | En el celular |
+|---|---|
+| ![Tabla de posiciones y próxima fecha](product/capturas/liga-escritorio.png) | <img src="product/capturas/liga-celular.png" alt="Liga de Verano en el celular" width="240"> |
 
-Cubren el flujo del Final Master (panel + web pública). Trabajan con una edición de prueba del año **2099**, sin tocar la real.
+## Qué problema resuelve
 
-1. Crear en Supabase Auth un usuario admin de prueba con `app_metadata: {"role":"admin"}`.
-2. `cp cypress.env.example.json cypress.env.json` y completar `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (el archivo está en `.gitignore`; la service role solo la usa Node para limpiar datos).
-3. Terminal 1: `FINAL_MASTER_YEAR=2099 npm run dev` (la variable es solo para e2e, **no** setearla en Vercel).
-4. Terminal 2: `npm run e2e` (o `npm run e2e:open`).
+El club no tenía web propia. El fixture, los resultados y las posiciones circulaban por grupos de WhatsApp, y la información se perdía. Ahora los jugadores consultan todo desde el celular, y la organización carga los datos en un panel sin depender de un desarrollador.
 
-Datos de prueba: la edición `final-master-2099` y sus categorías/partidos/participantes se borran antes y después (la task rechaza años menores a 2090). Los jugadores "Zz E2E 01".."Zz E2E 12" se crean activos (el combobox solo lista activos) y al final se borran; si alguno quedó referenciado por otra tabla, se desactiva en vez de borrarse.
+## Qué hace
 
-Riesgos aceptados (la base de pruebas es la compartida):
-- Los jugadores "Zz E2E NN" existen **activos** en la base compartida durante la corrida y se borran (o desactivan si quedaron referenciados) al final.
-- La edición de prueba 2099 se **publica unos segundos** durante la corrida, así que sus páginas (`/circuito-del-parque/especiales/final-master-2099`) son accesibles por URL directa en ese lapso. Sin `FINAL_MASTER_YEAR`, la landing, el redirect de `/circuito-del-parque/final-master` y el panel ignoran ediciones de años mayores al año actual, por lo que la de prueba nunca reemplaza a la real.
-- El spec aborta si el server no corre con `FINAL_MASTER_YEAR=2099`.
+- **Liga de Invierno y de Verano:** equipos, fixture, tabla de posiciones, playoffs, inscripción online y planillas en PDF.
+- **Circuito del Parque:** torneos mensuales, con cuadros armados según la cantidad de inscriptos, repechaje y ranking anual.
+- **Mid Master y Final Master:** zonas, semifinales y final. El Final Master suma el armado de zonas por ranking e imágenes para compartir.
+- **Interparque:** partidos y tabla para los alumnos del club.
+- **Paneles de administración** separados para la Liga, el Circuito e Interparque.
 
-## Configuración inicial
+## Tecnologías
 
-### 1. Variables de entorno
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth y RLS) · Zod · Vitest · Cypress · GitHub Actions · Vercel
 
-```bash
-cp .env.example .env.local
-```
+## Decisiones técnicas
 
-Completar `.env.local` con los valores del proyecto Supabase:
+- **Las reglas deportivas son funciones puras, separadas de la interfaz y la base.** El armado de cuadros, los desempates y el ranking se prueban sin levantar nada (`lib/circuito`, `lib/tournament` y la mayor parte de `lib/playoffs`).
+- **El formato del torneo es un dato, no código repetido.** El motor recibe una especificación que define qué se juega con 4, 5, 6-7 u 8 o más inscriptos ([reglas](product/reglas-circuito-del-parque.md)).
+- **Las reglas de cada competencia están separadas.** Liga, Circuito, Mid Master e Interparque tienen sus propias tablas y su propio cálculo de posiciones, para que un cambio de reglas en una no rompa otra. Comparten lo que conviene: la ficha de jugador (salvo Interparque) y algunas utilidades. El Final Master reutiliza el modelo del Mid Master ([ADR-002](product/adr/ADR-002-mid-master-modulo-aislado.md), [ADR-006](product/adr/ADR-006-interparque-modulo-aislado.md)).
+- **La escritura tiene una sola puerta.** Las migraciones no dejan políticas RLS de escritura para la clave pública ni para una sesión común: los paneles escriben desde el servidor, después de validar el rol ([migración 017](supabase/migrations/017_rls_solo_service_role.sql)). Un test revisa que ninguna migración nueva lo cambie.
+- **Los datos privados van aparte.** El DNI que pide la inscripción nunca va en la tabla `players`, que es de lectura pública: se guarda en tablas sin acceso público (`liga_registration_players` y `player_private`).
+- **La mayoría de las páginas públicas usan ISR**, para no consultar la base en cada visita.
 
-| Variable | Descripción |
-|----------|-------------|
-| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto (Settings → API) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon/public key (Settings → API) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Service role key — **nunca exponer al browser** |
+Las decisiones de arquitectura están registradas en [`product/adr`](product/adr/README.md).
 
-### 2. Base de datos
+## Cómo correrlo
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas en orden en el editor SQL de Supabase:
-
-```
-001_schema.sql   — tablas, FKs, índices
-002_rls.sql      — Row Level Security (lectura pública, escritura solo autenticados)
-```
-
-### 3. Instalar dependencias
+Requiere Node 22 o superior (el CI usa la 24) y un proyecto de Supabase propio.
 
 ```bash
 npm install
+cp .env.example .env.local   # completar con los datos de tu proyecto
+npm run dev                  # http://localhost:3000
 ```
 
-### 4. Correr en desarrollo
+Antes del primer uso, aplicar en orden las migraciones de `supabase/migrations/`. **Limitación conocida:** hoy no se puede recrear la base completa solo con las migraciones. Cuatro tablas del Mid Master no tienen migración que las cree, y por eso fallan la `006_mid_master_editions` y las que dependen de ella. Entre ellas está la que cierra la escritura del Circuito (`010`): no uses una base armada a medias con datos reales. Los tests y el build corren sin base.
+
+Para entrar a los paneles hace falta un usuario de Supabase Auth con `app_metadata: {"role": "admin"}`.
+
+**No apuntes `.env.local` a una base real:** los scripts y las pruebas e2e escriben en ella.
+
+## Tests
 
 ```bash
-npm run dev
+npm test            # Vitest
+npm run typecheck
+npm run lint
 ```
 
-Abrir [http://localhost:3000](http://localhost:3000).
+Hay 1.190 tests unitarios en 114 archivos (diciembre de 2026). Cada PR corre lint, tipos, tests y build. El flujo del Final Master tiene además una prueba de punta a punta con Cypress.
 
----
+La carga de datos, las pruebas e2e y el deploy están en [`product/operacion.md`](product/operacion.md).
 
-## Scripts disponibles
-
-| Comando | Descripción |
-|---------|-------------|
-| `npm run dev` | Servidor de desarrollo |
-| `npm run build` | Build de producción |
-| `npm run lint` | ESLint |
-| `npm test` | Tests (Vitest) |
-| `npm run test:watch` | Tests en modo watch |
-| `npm run import:rosters` | Importar listas de buena fe desde CSV |
-| `npm run import:fixture` | Importar fixture desde CSV |
-| `npm run validate:data` | Validar datos importados |
-
----
-
-## Importación de datos iniciales
-
-### Orden de importación
+## Estructura
 
 ```
-1. Ejecutar migraciones SQL en Supabase
-2. Crear el torneo y las categorías en Supabase (manualmente o por SQL seed)
-3. Importar listas de buena fe (equipos y jugadores)
-4. Importar fixture (fechas y series)
-5. Validar datos
+app/          páginas públicas, paneles y server actions
+components/   componentes de React
+lib/          reglas de cada competencia, acceso a datos y utilidades
+supabase/     migraciones y seeds
+scripts/      importadores y mantenimiento de datos
+product/      reglas, modelo de datos y decisiones (ADR)
 ```
 
-### Listas de buena fe
+## Qué aprendí
 
-Copiá el template y completalo con los datos reales:
+- **Tener sesión no es tener permiso.** Las primeras políticas de la base dejaban escribir a cualquier usuario autenticado, sin pasar por el panel. Las migraciones posteriores las sacan: la escritura queda del lado del servidor, que antes valida el rol.
+- **Actualizar cuando algo cambia, no cada tantos segundos.** Las páginas públicas se regeneraban cada 60 segundos con las visitas y consumían CPU en Vercel. Ahora se regeneran cuando el panel guarda un cambio, con una hora de intervalo como respaldo.
+- **La validación que cuenta es la del servidor.** Al cargar una serie se podía guardar un ganador que contradecía el resultado. Ahora el servidor lo rechaza y dice en qué cancha está el error.
 
-```bash
-cp data/templates/lista-buena-fe.example.csv data/listas-buena-fe.csv
-# editá data/listas-buena-fe.csv con los datos reales
-```
+## Cómo se hizo
 
-**Formato** (`data/templates/lista-buena-fe.example.csv`):
+Lo desarrolla y mantiene Nicolas Delorte, estudiante de Ingeniería en Sistemas (UTN FRBA) y dueño del club. Se programa con asistencia de IA (Claude Code), como muestran los coautores de los commits.
 
-```
-categoria,equipo,capitan,jugador
-```
+## Licencia
 
-| Columna | Descripción |
-|---------|-------------|
-| `categoria` | Nombre **exacto** de la categoría en Supabase. Ej: `Caballeros A` |
-| `equipo` | Nombre del equipo. Se genera el slug automáticamente. |
-| `capitan` | Nombre completo del capitán. Debe ser igual en todas las filas del equipo. |
-| `jugador` | Nombre completo del jugador. **Una fila por jugador.** |
-
-**Reglas importantes:**
-- El capitán debe aparecer también como `jugador` en alguna fila del mismo equipo.
-- Si un equipo tiene 5 jugadores, tiene 5 filas (todas con el mismo `equipo` y `capitan`).
-- Un jugador puede estar en equipos de **distintas** categorías.
-- Un jugador **no puede** estar en dos equipos de la misma categoría (el importador lo rechaza).
-- Los nombres deben ser consistentes en todas las filas — una variación de mayúsculas o tilde crea un jugador duplicado.
-
-```bash
-# Validar el CSV sin escribir nada en la base
-npm run import:rosters -- --file ./data/listas-buena-fe.csv --dry-run
-
-# Importar
-npm run import:rosters -- --file ./data/listas-buena-fe.csv
-```
-
-### Fixture
-
-El fixture de la fase regular también se puede generar desde el panel (`/panel-liga?seccion=fixture`), sin CSV: todos contra todos, solo ida o ida y vuelta, con las fechas y los cruces sin día ni hora.
-
-Para importarlo por CSV, copiá el template y completalo con los datos reales:
-
-```bash
-cp data/templates/fixture.example.csv data/fixture.csv
-# editá data/fixture.csv con los datos reales
-```
-
-**Formato** (`data/templates/fixture.example.csv`):
-
-```
-categoria,fase,fecha_numero,fecha_nombre,equipo_local,equipo_visitante,dia,hora
-```
-
-| Columna | Descripción |
-|---------|-------------|
-| `categoria` | Nombre **exacto** de la categoría en Supabase. |
-| `fase` | `regular` \| `quarterfinal` \| `semifinal` \| `final` |
-| `fecha_numero` | Número entero de la fecha: `1`, `2`, `3`… |
-| `fecha_nombre` | Nombre legible: `Fecha 1`, `Semifinal`, etc. |
-| `equipo_local` | Nombre del equipo local (debe existir en la categoría). |
-| `equipo_visitante` | Nombre del equipo visitante (debe existir en la categoría). |
-| `dia` | Fecha en formato `YYYY-MM-DD`. Ej: `2026-07-10` |
-| `hora` | Hora de inicio en formato `HH:MM`. Ej: `20:00`. Se puede dejar vacío. |
-
-**Reglas importantes:**
-- Los equipos **deben existir** antes de importar el fixture. Si falta alguno, el importador falla con un mensaje claro indicando qué equipo y qué categoría.
-- El orden correcto siempre es: listas de buena fe → fixture.
-- Los nombres de equipos deben coincidir exactamente con los importados (mismo texto, mismas tildes).
-- Las series duplicadas (mismo round + mismo par de equipos) se omiten con un aviso, no con error.
-
-```bash
-# Validar el CSV sin escribir nada en la base
-npm run import:fixture -- --file ./data/fixture.csv --dry-run
-
-# Importar
-npm run import:fixture -- --file ./data/fixture.csv
-```
-
-### Validación
-
-```bash
-# Validar todos los datos
-npm run validate:data
-
-# Validar una categoría específica
-npm run validate:data -- --category "Caballeros A"
-```
-
-El validador reporta:
-- Cantidad de equipos por categoría vs. `teams_count` esperado en Supabase
-- Equipos sin jugadores o sin capitán asignado
-- Jugadores activos en dos equipos de la misma categoría
-- Series que referencian equipos fuera de la categoría
-- Series duplicadas en el mismo round
-- Series sin horario definido
-
----
-
-## Estructura principal
-
-```
-/
-├── app/                    # Next.js App Router
-│   ├── liga-invierno/      # Sección pública del torneo
-│   └── admin/              # Panel admin (no enlazado públicamente)
-├── components/             # Componentes React
-├── lib/
-│   ├── supabase/           # Clientes Supabase (server, client, admin)
-│   ├── data/               # Queries a Supabase (tournaments, categories, teams, series, standings)
-│   └── tournament/         # Lógica pura del torneo (sin UI, con tests)
-├── supabase/
-│   └── migrations/         # SQL migrations
-└── product/                # Documentación del producto
-```
-
----
-
-## Seguridad
-
-- `.env.local` está en `.gitignore` — nunca se commitea.
-- `SUPABASE_SERVICE_ROLE_KEY` solo se usa en el servidor (`lib/supabase/admin.ts`).
-- La lectura de la Liga de Invierno es pública (RLS con `SELECT using (true)`).
-- La escritura requiere usuario autenticado via Supabase Auth.
-- Teléfonos y datos de contacto de jugadores y capitanes nunca se almacenan ni exponen.
-
----
-
-## Deploy
-
-El proyecto se despliega en [Vercel](https://vercel.com). Agregar las variables de entorno en el panel de Vercel antes del primer deploy.
-
-### Preview de inscripción de Verano 26/27
-
-En Vercel, el formulario de prueba se habilita únicamente cuando `VERCEL_ENV=preview`
-y `VERCEL_GIT_COMMIT_REF=feat/liga-verano-inscripcion`. Usa la edición y seis categorías
-de muestra, sin modificar Supabase. El envío está bloqueado en el servidor.
-En producción y otras branches se sigue usando el estado real de la base.
-
-Para revisarlo localmente desde esta branch:
-
-```sh
-LIGA_REGISTRATION_PREVIEW=1 npm run dev
-```
-
-Abrir `/ligas-invierno-verano/liga-verano-2026-2027`. También funciona la ruta
-`/ligas-invierno-verano/liga-verano-2026-2027/inscripcion`. No ejecutar el seed
-`004_liga_verano_2026_2027.sql` sobre la base compartida para habilitar una preview:
-ese seed cambia el estado real de la edición para todos los despliegues.
+El código se publica con [licencia MIT](LICENSE). El nombre, los logos y las fotos del club y de los sponsors no están incluidos: ver [NOTICE](NOTICE.md).

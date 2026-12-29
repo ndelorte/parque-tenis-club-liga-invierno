@@ -42,7 +42,7 @@ export function editDistance(a: string, b: string): number {
 // Dos palabras "casi iguales": un error de tipeo (o dos letras cambiadas de
 // lugar) en palabras de 5+ letras, hasta dos errores en palabras de 7+, o una
 // inicial ("n" por "nicolas").
-function tokensClose(a: string, b: string): boolean {
+export function tokensClose(a: string, b: string): boolean {
   if (a === b) return true
   if (a.length === 1 || b.length === 1) return a[0] === b[0]
   const shortest = Math.min(a.length, b.length)
@@ -100,7 +100,10 @@ export interface DuplicateCluster<T extends NamedPlayer> {
 }
 
 // Agrupa los jugadores que parecen la misma persona (transitivo).
-export function clusterDuplicates<T extends NamedPlayer>(players: T[]): Array<DuplicateCluster<T>> {
+export function clusterDuplicates<T extends NamedPlayer>(
+  players: T[],
+  compare: (a: string, b: string) => NameMatch | null = compareNames,
+): Array<DuplicateCluster<T>> {
   const parent = players.map((_, i) => i)
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
 
@@ -119,7 +122,7 @@ export function clusterDuplicates<T extends NamedPlayer>(players: T[]): Array<Du
 
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
-      if (find(i) !== find(j) && compareNames(players[i].displayName, players[j].displayName)) parent[find(j)] = find(i)
+      if (find(i) !== find(j) && compare(players[i].displayName, players[j].displayName)) parent[find(j)] = find(i)
     }
   }
 

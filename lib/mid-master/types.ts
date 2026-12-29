@@ -15,6 +15,7 @@ export interface MmMatch {
   scheduledTime?: string
   score?: string
   winnerId?: string
+  isWalkover?: boolean
 }
 
 export interface MmStandingsRow {
@@ -53,6 +54,7 @@ export interface MmKnockoutMatch {
   scheduledTime?: string
   score?: string
   winnerId?: string
+  isWalkover?: boolean
 }
 
 export interface MmKnockout {

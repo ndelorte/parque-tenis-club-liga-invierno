@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { SupabaseClient } from "@supabase/supabase-js"
+
+vi.mock("@/lib/data/circuito/ranking", () => ({ mergeRankingPoints: vi.fn(async () => 0) }))
+
+import { mergeRankingPoints } from "@/lib/data/circuito/ranking"
+import { mergePlayers } from "../mergePlayers"
+
+type Row = Record<string, unknown>
+type DbError = { code: string; message: string }
+
+const KEEP = "11111111-1111-4111-8111-111111111111"
+const DROP = "22222222-2222-4222-8222-222222222222"
+const OLD = "33333333-3333-4333-8333-333333333333"
+
+let data: Record<string, Row[]>
+let writes: string[]
+let missing024: boolean
+
+// Supabase en memoria mínimo: select / update / delete / upsert con eq, in y or.
+function table(name: string) {
+  const filters: Array<(r: Row) => boolean> = []
+  let columns: string[] = []
+  let op: "select" | "update" | "delete" | "upsert" = "select"
+  let values: Row = {}
+
+  const run = (): { data: Row[] | null; error: DbError | null } => {
+    if (missing024) {
+      if (name === "player_redirects") return { data: null, error: { code: "PGRST205", message: "no table" } }
+      if (name === "interparque_players" && columns.includes("player_id")) {
+        return { data: null, error: { code: "42703", message: "no column" } }
+      }
+    }
+    const rows = (data[name] ??= [])
+    const hit = rows.filter((r) => filters.every((f) => f(r)))
+    if (op !== "select") writes.push(`${op} ${name}`)
+    if (op === "update") hit.forEach((r) => Object.assign(r, values))
+    if (op === "delete") data[name] = rows.filter((r) => !hit.includes(r))
+    if (op === "upsert") {
+      const existing = rows.find((r) => r.old_player_id === values.old_player_id)
+      if (existing) Object.assign(existing, values)
+      else rows.push({ ...values })
+    }
+    return { data: hit.map((r) => ({ ...r })), error: null }
+  }
+
+  const q = {
+    select: () => q,
+    update: (v: Row) => ((op = "update"), (values = v), (columns = [...columns, ...Object.keys(v)]), q),
+    upsert: (v: Row) => ((op = "upsert"), (values = v), q),
+    delete: () => ((op = "delete"), q),
+    eq: (k: string, v: unknown) => (columns.push(k), filters.push((r) => r[k] === v), q),
+    in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),
+    or: (expr: string) => {
+      const conds = expr.split(",").map((c) => c.split(".eq."))
+      filters.push((r) => conds.some(([k, v]) => r[k] === v))
+      return q
+    },
+    then: (res: (v: ReturnType<typeof run>) => unknown, rej?: (e: unknown) => unknown) =>
+      Promise.resolve().then(run).then(res, rej),
+  }
+  return q
+}
+
+const db = { from: table } as unknown as SupabaseClient
+const merge = () => mergePlayers(db, KEEP, DROP)
+
+beforeEach(() => {
+  writes = []
+  missing024 = false
+  vi.mocked(mergeRankingPoints).mockClear()
+  data = {
+    players: [
+      { id: KEEP, display_name: "Pérez Juan", slug: "perez-juan", active: true },
+      { id: DROP, display_name: "Juan Pérez", slug: "juan-perez", active: true },
+    ],
+    player_private: [],
+    liga_registration_players: [
+      { id: "r1", resolved_player_id: DROP },
+      { id: "r2", resolved_player_id: KEEP },
+    ],
+    interparque_players: [{ id: "i1", player_id: DROP }],
+    player_redirects: [{ old_player_id: OLD, new_player_id: DROP, old_slug: "perez-j" }],
+  }
+})
+
+describe("mergePlayers: ficha que queda", () => {
+  it("si está inactiva, rechaza antes de escribir nada", async () => {
+    data.players[0].active = false
+    await expect(merge()).rejects.toThrow(/está inactiva/)
+    expect(writes).toEqual([])
+    expect(mergeRankingPoints).not.toHaveBeenCalled()
+  })
+
+  it("si ya fue unificada con otra, rechaza antes de escribir nada", async () => {
+    data.player_redirects = [{ old_player_id: KEEP, new_player_id: DROP, old_slug: "perez-juan" }]
+    await expect(merge()).rejects.toThrow(/ya fue unificada/)
+    expect(writes).toEqual([])
+    expect(mergeRankingPoints).not.toHaveBeenCalled()
+  })
+})
+
+describe("mergePlayers: DNI", () => {
+  it("si las dos fichas tienen DNI distinto, rechaza antes de escribir nada", async () => {
+    data.player_private = [
+      { player_id: KEEP, dni: "11111111" },
+      { player_id: DROP, dni: "22222222" },
+    ]
+    await expect(merge()).rejects.toThrow(/DNI distintos/)
+    expect(writes).toEqual([])
+    expect(mergeRankingPoints).not.toHaveBeenCalled()
+  })
+
+  it("si solo la ficha que se va tiene DNI, pasa a la que queda", async () => {
+    data.player_private = [{ player_id: DROP, dni: "22222222" }]
+    await expect(merge()).resolves.toMatchObject({ playerPrivate: 1 })
+    expect(data.player_private).toEqual([{ player_id: KEEP, dni: "22222222" }])
+  })
+
+  it("si solo la que queda tiene DNI, no se toca", async () => {
+    data.player_private = [{ player_id: KEEP, dni: "11111111" }]
+    await expect(merge()).resolves.toMatchObject({ playerPrivate: 0 })
+    expect(writes).not.toContain("update player_private")
+  })
+})
+
+describe("mergePlayers: vínculos y redirección", () => {
+  it("mueve las inscripciones de la Liga y el vínculo de Interparque", async () => {
+    await expect(merge()).resolves.toMatchObject({ ligaRegistrationPlayers: 1, interparquePlayers: 1 })
+    expect(data.liga_registration_players.map((r) => r.resolved_player_id)).toEqual([KEEP, KEEP])
+    expect(data.interparque_players[0].player_id).toBe(KEEP)
+  })
+
+  it("registra la redirección con el slug viejo y no deja cadenas", async () => {
+    await expect(merge()).resolves.toMatchObject({ redirectRecorded: true, redirectsRepointed: 1 })
+    expect(data.player_redirects).toEqual([
+      { old_player_id: OLD, new_player_id: KEEP, old_slug: "perez-j" },
+      { old_player_id: DROP, new_player_id: KEEP, old_slug: "juan-perez" },
+    ])
+  })
+
+  it("se puede volver a correr sin cambiar el resultado", async () => {
+    data.player_private = [{ player_id: DROP, dni: "22222222" }]
+    await merge()
+    const snapshot = structuredClone(data)
+    await expect(merge()).resolves.toMatchObject({ playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0 })
+    expect(data).toEqual(snapshot)
+  })
+
+  it("sin la migración 024 unifica igual y el resumen lo informa", async () => {
+    missing024 = true
+    await expect(merge()).resolves.toMatchObject({
+      interparquePlayers: 0,
+      redirectRecorded: false,
+      redirectsRepointed: 0,
+      ligaRegistrationPlayers: 1,
+    })
+    expect(data.players[1].active).toBe(false)
+  })
+})
