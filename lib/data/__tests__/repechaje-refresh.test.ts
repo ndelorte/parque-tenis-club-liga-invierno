@@ -2,27 +2,31 @@
 import { describe, it, expect, vi } from "vitest"
 
 type Row = Record<string, any>
-const state = vi.hoisted(() => ({ tables: {} as Record<string, Row[]> }))
+const state = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, nextId: 0 }))
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }))
+vi.mock("../circuito/ranking", () => ({ recalculateAndPersistCircuitRanking: async () => {} }))
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    let id = 0
     const builder = (table: string) => {
       let op: "select" | "update" | "delete" | "insert" = "select"
       let payload: any
       let single = false
+      let sort: ((a: Row, b: Row) => number) | null = null
+      let max = Infinity
       const filters: Array<(r: Row) => boolean> = []
       const run = () => {
         const rows = state.tables[table]
         if (op === "insert") {
-          for (const r of payload) rows.push({ id: `${table}-${++id}`, score: null, winner_id: null, is_walkover: false, scheduled_date: null, ...r })
+          for (const r of payload) rows.push({ id: `${table}-${++state.nextId}`, score: null, winner_id: null, is_walkover: false, scheduled_date: null, ...r })
           return { data: null, error: null }
         }
         const matched = rows.filter((r) => filters.every((f) => f(r)))
         if (op === "update") matched.forEach((r) => Object.assign(r, payload))
         if (op === "delete") state.tables[table] = rows.filter((r) => !matched.includes(r))
-        return { data: single ? (matched[0] ?? null) : matched, error: null }
+        // Copias, como las devuelve la base: nadie ve cambios posteriores sin releer.
+        const result = (sort ? [...matched].sort(sort) : matched).slice(0, max).map((r) => ({ ...r }))
+        return { data: single ? (result[0] ?? null) : result, error: null }
       }
       const api: any = {
         select: () => api,
@@ -30,6 +34,9 @@ vi.mock("@/lib/supabase/admin", () => ({
         update: (p: Row) => ((op = "update"), (payload = p), api),
         delete: () => ((op = "delete"), api),
         eq: (c: string, v: any) => (filters.push((r) => r[c] === v), api),
+        in: (c: string, v: any[]) => (filters.push((r) => v.includes(r[c])), api),
+        order: (c: string, o?: { ascending?: boolean }) => ((sort = (a, b) => (o?.ascending === false ? b[c] - a[c] : a[c] - b[c])), api),
+        limit: (n: number) => ((max = n), api),
         maybeSingle: () => ((single = true), api),
         then: (res: any, rej: any) => Promise.resolve(run()).then(res, rej),
       }
@@ -41,8 +48,9 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { generateBracket } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
-import { ensureRepechajeStructure, insertCircuitoBracket, syncCircuitoBracketSlots } from "../circuito/bracket"
-import { refreshRepechajeStructure } from "../circuito/matches"
+import { repechajeSyncState } from "@/lib/circuito/repechajeSync"
+import { ensureRepechajeStructure, insertCircuitoBracket, syncCircuitoBracketSlots, toBracketSlotMatch } from "../circuito/bracket"
+import { rebuildCircuitoRepechaje, refreshRepechajeStructure, submitCircuitoMatchResult } from "../circuito/matches"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 describe("refreshRepechajeStructure", () => {
@@ -88,5 +96,90 @@ describe("refreshRepechajeStructure", () => {
       if (!(m.participant_a_id && m.participant_b_id)) expect(r2).toContain(m.participant_a_id ?? m.participant_b_id)
     }
     expect(withBoth.length).toBeLessThanOrEqual(r1.length)
+  })
+})
+
+// Ninguna página corrige el repechaje al abrirse: cada acción del panel tiene
+// que dejarlo al día por sí sola, también al corregir un resultado ya cargado.
+describe("las acciones dejan el repechaje al día", () => {
+  async function draw(n: number) {
+    const participants = Array.from({ length: n }, (_, i) => ({
+      id: `p${i + 1}`,
+      category_id: "c1",
+      seed: i + 1,
+      player_id: `pl${i + 1}`,
+      player_2_id: null,
+      display_name: `Jugador ${i + 1}`,
+    }))
+    state.tables = {
+      circuito_categories: [{ id: "c1", draw_size: n }],
+      circuito_participants: participants,
+      circuito_matches: [],
+    }
+    await insertCircuitoBracket(createAdminClient() as any, "c1", "main", generateBracket(participants, CIRCUITO_FORMAT_SPEC))
+    await refreshRepechajeStructure("c1")
+  }
+  const matches = () => state.tables.circuito_matches
+  const match = (bracket: string, round: number, position: number) =>
+    matches().find((m) => m.bracket === bracket && m.round_number === round && m.position === position)!
+  const win = (m: Row, winnerId: string) => {
+    expect([m.participant_a_id, m.participant_b_id]).toContain(winnerId)
+    return submitCircuitoMatchResult(m.id, winnerId === m.participant_a_id ? "6-0 6-0" : "0-6 0-6", false)
+  }
+  const syncState = () =>
+    repechajeSyncState(
+      "single_elimination",
+      state.tables.circuito_participants.map((p) => ({ id: p.id, seed: p.seed })),
+      (matches() as any[]).map(toBracketSlotMatch),
+      new Set(),
+      CIRCUITO_FORMAT_SPEC,
+    )
+
+  it("8 inscriptos: al corregir un primer partido, el finalista del repechaje que dependía de él sale de la final", async () => {
+    await draw(8)
+    await win(match("main", 1, 1), "p5")
+    expect(syncState()).toBe("up_to_date")
+    await win(match("main", 1, 0), "p8")
+    expect(syncState()).toBe("up_to_date")
+    await win(match("repechaje", 1, 0), "p4")
+    expect(syncState()).toBe("up_to_date")
+    const final = () => [match("repechaje", 2, 0).participant_a_id, match("repechaje", 2, 0).participant_b_id]
+    expect(final()).toContain("p4")
+
+    await win(match("main", 1, 0), "p1")
+
+    expect(syncState()).toBe("up_to_date")
+    const semi = match("repechaje", 1, 0)
+    expect([semi.participant_a_id, semi.participant_b_id].sort()).toEqual(["p4", "p8"])
+    expect(semi.winner_id).toBeNull()
+    expect(final()).toEqual([null, null])
+  })
+
+  it.each([9, 10, 11, 12])("%i inscriptos (con byes): cargas y correcciones al azar, siempre al día", async (n) => {
+    // Azar reproducible (LCG).
+    let seed = n
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+    const pick = <T,>(xs: T[]) => xs[Math.floor(random() * xs.length)]
+
+    let corrections = 0
+    for (let run = 0; run < 15; run++) {
+      await draw(n)
+      for (let step = 0; step < 30; step++) {
+        const playable = matches().filter((m) => m.participant_a_id && m.participant_b_id)
+        const played = playable.filter((m) => m.winner_id)
+        const pending = playable.filter((m) => !m.winner_id)
+        const correct = played.length > 0 && (pending.length === 0 || random() < 0.3)
+        const m = pick(correct ? played : pending)
+        if (correct) corrections++
+        const winnerId = correct
+          ? m.winner_id === m.participant_a_id ? m.participant_b_id : m.participant_a_id
+          : pick([m.participant_a_id, m.participant_b_id])
+        await win(m, winnerId)
+        expect(syncState(), `cuadro ${run}, carga ${step}`).toBe("up_to_date")
+      }
+      await rebuildCircuitoRepechaje("c1")
+      expect(syncState(), `cuadro ${run}, repechaje rehecho`).toBe("up_to_date")
+    }
+    expect(corrections).toBeGreaterThan(0)
   })
 })

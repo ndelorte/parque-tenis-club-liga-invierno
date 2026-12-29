@@ -8,7 +8,7 @@ import { canReorderBracket, computeSwapUpdates } from "@/lib/circuito/swapPartic
 import { HISTORICAL_REPECHAJE_NOTE } from "@/lib/circuito/repechajeSync"
 import { isPanelGeneratedBracket } from "@/lib/circuito/syncBracketSlots"
 import { toConfirmIds, walkoverScoreFor, winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
-import { ensureRepechajeStructure, syncCircuitoBracketSlots, toBracketSlotMatch } from "./bracket"
+import { syncCircuitoBracketSlots, syncSingleEliminationBracket, toBracketSlotMatch } from "./bracket"
 import { recalculateAndPersistCircuitRanking } from "./ranking"
 import type { CircuitoMatchRow } from "./types"
 
@@ -140,8 +140,8 @@ async function saveCircuitoMatchResult(
   // Todo lo que depende de este resultado se recalcula desde cero (no se
   // "avanza" solo este ganador): si se corrigió un resultado ya cargado, el
   // cambio se propaga en cascada — ver lib/circuito/syncBracketSlots.ts.
-  if (rule.format === "single_elimination") await ensureRepechajeStructure(supabase, match.category_id)
-  await syncCircuitoBracketSlots(supabase, match.category_id, rule.format)
+  if (rule.format === "single_elimination") await syncSingleEliminationBracket(supabase, match.category_id)
+  else await syncCircuitoBracketSlots(supabase, match.category_id, rule.format)
 
   // El resultado ya quedó guardado: si falla el ranking hay que decirlo así,
   // para que el organizador no crea que se perdió la carga.
@@ -235,11 +235,10 @@ export async function refreshRepechajeStructure(
 
     // import histórico: no se recalcula nada
     if (!(await isPanelBracket(supabase, categoryId))) return { ok: false, failed: false, message: HISTORICAL_REPECHAJE_NOTE }
-    await ensureRepechajeStructure(supabase, categoryId)
     // Siempre se recalculan los lugares: aunque la forma sea la misma, el
     // acomodo puede haber quedado de una versión anterior (idempotente: solo
     // escribe si algo cambia).
-    await syncCircuitoBracketSlots(supabase, categoryId, rule.format)
+    await syncSingleEliminationBracket(supabase, categoryId)
     return { ok: true, failed: false, message: null }
   } catch (e) {
     console.error("[circuito] no se pudo actualizar el repechaje", e)
@@ -260,8 +259,7 @@ export async function rebuildCircuitoRepechaje(categoryId: string): Promise<void
 
   const { error } = await supabase.from("circuito_matches").delete().eq("category_id", categoryId).eq("bracket", "repechaje")
   if (error) throw new Error(`Error al borrar el repechaje: ${error.message}`)
-  await ensureRepechajeStructure(supabase, categoryId)
-  await syncCircuitoBracketSlots(supabase, categoryId, rule.format)
+  await syncSingleEliminationBracket(supabase, categoryId)
 }
 
 // Los cuadros importados de Challonge no se editan desde el panel: su

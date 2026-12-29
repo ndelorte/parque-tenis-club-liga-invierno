@@ -127,7 +127,7 @@ describe("render de las páginas del Circuito", () => {
 
   it("ninguna página ni layout del Circuito (público o panel) usa funciones que escriben el cuadro", () => {
     const WRITERS =
-      /\b(createAdminClient|refreshRepechajeStructure|rebuildCircuitoRepechaje|ensureRepechajeStructure|syncCircuitoBracketSlots|insertCircuitoBracket|generateAndPersistCircuitoBracket|regenerateCircuitoBracket|recalculateAndPersistCircuitRanking)\b/
+      /\b(createAdminClient|refreshRepechajeStructure|rebuildCircuitoRepechaje|ensureRepechajeStructure|syncCircuitoBracketSlots|syncSingleEliminationBracket|insertCircuitoBracket|generateAndPersistCircuitoBracket|regenerateCircuitoBracket|recalculateAndPersistCircuitRanking)\b/
     const files = ["app/circuito-del-parque", "app/panel-circuito"].flatMap((dir) =>
       readdirSync(join(process.cwd(), dir), { recursive: true, encoding: "utf-8" })
         .filter((f) => /\.tsx?$/.test(f))
