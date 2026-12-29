@@ -1,6 +1,6 @@
 # Reglas — Parque Coin
 
-> Documento canónico de la moneda del club. Fuente: decisiones D14–D32 (2026-12-23), D35 y D51–D56 (2026-12-29)
+> Documento canónico de la moneda del club. Fuente: decisiones D14–D32 y D35 (2026-12-23) y D51–D56 (2026-12-29)
 > de `investigacion-circuito-2027.md`. Las del 2026-12-29 **reemplazan** los valores, el catálogo, el canje y el
 > vencimiento anteriores. **Todavía no está implementado**: el plan está en `plan-circuito-2027.md`.
 >
