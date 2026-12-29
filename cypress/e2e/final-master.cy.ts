@@ -1,4 +1,4 @@
-// E2E del Final Master. Requiere el server con FINAL_MASTER_YEAR=2099 (ver README, sección Pruebas e2e).
+// E2E del Final Master. Requiere el server con FINAL_MASTER_YEAR=2099 (ver product/operacion.md, sección Pruebas e2e).
 // Los tests son secuenciales y comparten estado en la base (edición final-master-2099).
 const YEAR = 2099
 const EDITION_SLUG = `final-master-${YEAR}`

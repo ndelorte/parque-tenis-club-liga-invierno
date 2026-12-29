@@ -25,6 +25,7 @@ export function MatchCard({ match, participants }: Props) {
   const winnerA = isCompleted && match.winnerId === match.participantAId
   const winnerB = isCompleted && match.winnerId === match.participantBId
   const sets = isCompleted ? parseSetScores(match.score) : []
+  const isWalkover = isCompleted && match.isWalkover
 
   const when =
     match.scheduledDate &&
@@ -37,7 +38,9 @@ export function MatchCard({ match, participants }: Props) {
       <span className={`text-[15px] ${winnerA ? "font-bold text-mm-gold-light" : "text-mm-text"}`}>
         {nameA}
       </span>
-      {isCompleted ? (
+      {isWalkover ? (
+        <WalkoverCell isWinner={winnerA} />
+      ) : isCompleted ? (
         <ScoreCells sets={sets} side="a" rawScore={match.score} />
       ) : (
         // Sin resultado, la columna derecha de la fila A quedaba vacía y la
@@ -50,8 +53,24 @@ export function MatchCard({ match, participants }: Props) {
       <span className={`text-[15px] ${winnerB ? "font-bold text-mm-gold-light" : "text-mm-text"}`}>
         {nameB}
       </span>
-      {isCompleted && <ScoreCells sets={sets} side="b" rawScore={match.score} />}
+      {isWalkover ? (
+        <WalkoverCell isWinner={winnerB} />
+      ) : (
+        isCompleted && <ScoreCells sets={sets} side="b" rawScore={match.score} />
+      )}
     </li>
+  )
+}
+
+// Como el cuadro del Circuito: "W.O." del lado del ganador. El otro lado deja
+// la celda vacía para no correr la grilla.
+function WalkoverCell({ isWinner }: { isWinner: boolean }) {
+  if (!isWinner) return <span />
+  return (
+    <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums text-mm-text">
+      <span aria-hidden="true">W.O.</span>
+      <span className="sr-only">Ganó por walkover</span>
+    </span>
   )
 }
 

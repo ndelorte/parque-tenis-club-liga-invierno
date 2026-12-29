@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { pairName } from "@/lib/final-master/partner"
 import { mergeRankingPoints } from "@/lib/data/circuito/ranking"
+import { isMissingColumnError } from "@/lib/playoffs/migration021"
+import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { assertUuids } from "@/lib/uuid"
 
 // Cliente de servicio, tipado o no (lo usan la app y los scripts).
@@ -15,6 +17,12 @@ export interface MergeSummary {
   teamPlayers: number
   courtMatches: number
   finalMasterParticipants: number
+  playerPrivate: number // fila de DNI movida (0 o 1)
+  ligaRegistrationPlayers: number
+  interparquePlayers: number
+  // false: falta la migración 024 y la redirección de la ficha no quedó guardada.
+  redirectRecorded: boolean
+  redirectsRepointed: number // redirecciones previas hacia dropId
 }
 
 async function must<T>(op: PromiseLike<{ data: T | null; error: { message: string } | null }>, what: string): Promise<T> {
@@ -23,9 +31,32 @@ async function must<T>(op: PromiseLike<{ data: T | null; error: { message: strin
   return (data ?? ([] as unknown)) as T
 }
 
+// Redirección de la ficha que se va (migración 024, se corre a mano). Sin
+// cadenas: lo que apuntaba a `dropId` pasa a apuntar a `keepId`.
+async function recordRedirect(db: Db, keepId: string, dropId: string): Promise<{ recorded: boolean; repointed: number }> {
+  const missing = { recorded: false, repointed: 0 }
+
+  const repointed = await db.from("player_redirects").update({ new_player_id: keepId }).eq("new_player_id", dropId).select("old_player_id")
+  if (isMissingTableError(repointed.error)) return missing
+  if (repointed.error) throw new Error(`Actualizando redirecciones: ${repointed.error.message}`)
+  const rows = await must<Array<{ slug: string | null }>>(
+    db.from("players").select("slug").eq("id", dropId),
+    "Leyendo el slug",
+  )
+  await must(
+    db.from("player_redirects").upsert(
+      { old_player_id: dropId, new_player_id: keepId, old_slug: rows[0]?.slug ?? null },
+      { onConflict: "old_player_id" },
+    ),
+    "Guardando la redirección",
+  )
+  return { recorded: true, repointed: repointed.data?.length ?? 0 }
+}
+
 // Unifica dos fichas de la misma persona: todo lo que apuntaba a `dropId`
-// pasa a `keepId` (inscripciones y puntos del Circuito, equipos y canchas de
-// la Liga) y la ficha sobrante se desactiva (no se borra, por si hay que
+// pasa a `keepId` (inscripciones y puntos del Circuito, equipos, canchas e
+// inscripciones online de la Liga, DNI, vínculo de Interparque), se registra la
+// redirección y la ficha sobrante se desactiva (no se borra, por si hay que
 // deshacer). Si `finalName` viene, `keepId` queda con ese nombre.
 //
 // Sin transacciones en el cliente de Supabase: cada paso es idempotente (se
@@ -33,7 +64,27 @@ async function must<T>(op: PromiseLike<{ data: T | null; error: { message: strin
 export async function mergePlayers(db: Db, keepId: string, dropId: string, finalName?: string): Promise<MergeSummary> {
   if (keepId === dropId) throw new Error("No se puede unificar un jugador consigo mismo.")
   assertUuids("mergePlayers", keepId, dropId) // se interpolan en filtros .or()
-  const summary: MergeSummary = { keepId, dropId, circuitoParticipants: 0, rankingRows: 0, teamPlayers: 0, courtMatches: 0, finalMasterParticipants: 0 }
+  const summary: MergeSummary = {
+    keepId, dropId, circuitoParticipants: 0, rankingRows: 0, teamPlayers: 0, courtMatches: 0, finalMasterParticipants: 0,
+    playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0, redirectRecorded: false, redirectsRepointed: 0,
+  }
+
+  // La ficha que queda tiene que ser la vigente: ni inactiva ni ya unida a otra
+  // (los datos quedarían en una ficha que no se muestra).
+  const keeper = await must<Array<{ active: boolean }>>(
+    db.from("players").select("active").eq("id", keepId),
+    "Leyendo la ficha que queda",
+  )
+  const mergedBefore = await db.from("player_redirects").select("new_player_id").eq("old_player_id", keepId)
+  if (mergedBefore.error && !isMissingTableError(mergedBefore.error)) {
+    throw new Error(`Leyendo redirecciones: ${mergedBefore.error.message}`)
+  }
+  if (mergedBefore.data?.length) {
+    throw new Error("La ficha elegida para quedar ya fue unificada con otra: usá la ficha vigente.")
+  }
+  if (keeper[0]?.active === false) {
+    throw new Error("La ficha elegida para quedar está inactiva: reactivala o elegí la otra.")
+  }
 
   // Final Master: índices únicos (category_id, player_id) y (category_id, player_2_id). Si
   // ambas fichas están en la misma categoría no se puede mover sin duplicar: se falla antes
@@ -53,6 +104,18 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
         "Las dos fichas están inscriptas en la misma categoría del Final Master: quitá una inscripción antes de unificar.",
       )
     }
+  }
+
+  // DNI (dato privado, único): dos DNI distintos son dos personas distintas.
+  // También se comprueba antes de escribir nada.
+  const dnis = await must<Array<{ player_id: string; dni: string }>>(
+    db.from("player_private").select("player_id, dni").in("player_id", [keepId, dropId]),
+    "Leyendo datos privados",
+  )
+  const keepDni = dnis.find((r) => r.player_id === keepId)
+  const dropDni = dnis.find((r) => r.player_id === dropId)
+  if (keepDni && dropDni && keepDni.dni !== dropDni.dni) {
+    throw new Error("Las dos fichas tienen DNI distintos: son dos personas distintas y no se pueden unificar.")
   }
 
   // Puntos de ranking (solo ranking.ts puede escribir esa tabla).
@@ -102,6 +165,29 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
     summary.courtMatches += moved.length
   }
 
+  // DNI: pasa a la ficha que queda si ella no tiene.
+  if (dropDni && !keepDni) {
+    const moved = await must<Array<{ player_id: string }>>(
+      db.from("player_private").update({ player_id: keepId }).eq("player_id", dropId).select("player_id"),
+      "Moviendo el DNI",
+    )
+    summary.playerPrivate = moved.length
+  }
+
+  // Inscripciones online de la Liga.
+  const movedRegistrations = await must<Array<{ id: string }>>(
+    db.from("liga_registration_players").update({ resolved_player_id: keepId }).eq("resolved_player_id", dropId).select("id"),
+    "Moviendo inscripciones de la Liga",
+  )
+  summary.ligaRegistrationPlayers = movedRegistrations.length
+
+  // Interparque: la columna player_id la crea la migración 024.
+  const interparque = await db.from("interparque_players").update({ player_id: keepId }).eq("player_id", dropId).select("id")
+  if (interparque.error && !isMissingColumnError(interparque.error)) {
+    throw new Error(`Moviendo el vínculo de Interparque: ${interparque.error.message}`)
+  }
+  summary.interparquePlayers = interparque.data?.length ?? 0
+
   const parts = finalName ? finalName.trim().replace(/\s+/g, " ") : null
   if (parts) {
     const [firstName, ...rest] = parts.split(" ")
@@ -111,6 +197,10 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
     )
   }
   await must(db.from("players").update({ active: false }).eq("id", dropId).select("id"), "Desactivando la ficha repetida")
+
+  const redirect = await recordRedirect(db, keepId, dropId)
+  summary.redirectRecorded = redirect.recorded
+  summary.redirectsRepointed = redirect.repointed
 
   // El nombre de cada inscripción del Circuito es una copia: se recalcula.
   const affected = await must<Array<{ id: string; player_id: string | null; player_2_id: string | null }>>(

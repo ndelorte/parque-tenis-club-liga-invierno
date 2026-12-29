@@ -100,11 +100,31 @@ Valores definidos:
 | first_name | text | |
 | last_name | text | |
 | display_name | text | Nombre a mostrar públicamente |
+| slug | text unique not null | Identificador para la URL (migración 024). Sale de `display_name`; los homónimos llevan `-2`, `-3`... No cambia al editar el nombre |
 | active | boolean | Default true |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
 
 **No guardar teléfono. No guardar datos de contacto.**
+
+`slug` lo completa un trigger `before insert` cuando viene nulo (`slugify_player_name` en SQL;
+mismas reglas en `lib/players/slug.ts`). La migración `024_jugadores_identidad_estable.sql` se
+corre a mano.
+
+## player_redirects (migración 024)
+
+Una ficha unida (`lib/players/mergePlayers.ts`) sigue llevando a la que quedó. Sin cadenas.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| old_player_id | uuid PK FK → players (cascade) | Ficha que se unió |
+| new_player_id | uuid FK → players (cascade) | Ficha vigente; distinta de la anterior (check) |
+| old_slug | text unique nullable | Slug de la ficha que se unió |
+| created_at | timestamptz | |
+
+RLS: lectura pública (hace falta para redirigir URLs), sin policies de escritura (solo service role).
+Lectura: `getPlayerBySlug` (`lib/data/players/`), todavía sin uso en páginas. Las uniones hechas
+antes de correr la 024 no tienen redirección.
 
 ---
 
@@ -384,7 +404,8 @@ Medallas de podio que lleva un equipo por ediciones anteriores (Verano e Inviern
 ## Interparque
 
 Módulo aislado (ver ADR-006) — jugadores y partidos propios, sin relación
-con `players`/`teams` de Liga Invierno. Standings calculados en vivo desde
+con `players`/`teams` de Liga Invierno (salvo el vínculo opcional
+`interparque_players.player_id`, migración 024). Standings calculados en vivo desde
 `interparque_matches`, sin snapshot.
 
 ### interparque_editions
@@ -416,6 +437,7 @@ fila por edición.
 | first_name | text | |
 | last_name | text | |
 | active | boolean | Default true |
+| player_id | uuid FK → players nullable | Misma persona en `players` (migración 024, `on delete set null`). Todavía sin cargar |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
 
@@ -445,6 +467,84 @@ guardan en la fila — nunca se editan a mano. La tabla de posiciones pública
 se arma sumando estas columnas en vivo sobre los partidos `completed`
 (`lib/interparque/calculateInterparqueStandings.ts`), sin tabla de
 snapshot.
+
+---
+
+## Scripts de mantenimiento: vínculo de jugadores y WO
+
+Los cuatro **simulan por defecto** (clave pública, solo lectura). Solo `--apply` escribe, y necesita
+`SUPABASE_SERVICE_ROLE_KEY`. `--out <archivo>` guarda el detalle fuera del repo (lleva nombres de personas).
+
+| Comando | Simulación | Con `--apply` |
+|---------|------------|---------------|
+| `npm run link:mid-master -- --out <informe.md>` | Qué `player_id` / `player_2_id` se completarían y qué queda a revisar | Completa solo los nulos |
+| `npm run link:interparque -- --out <informe.md>` | Ídem para `interparque_players.player_id` (requiere la migración 024 para aplicar) | Completa solo los nulos |
+| `npm run mark:wo -- --file <csv> --out <informe.md>` | Cuántos partidos se marcarían, cuáles se saltean y el impacto en el ranking | Pone `is_walkover = true` y `status = 'walkover'`; `--out` es obligatorio y recibe el archivo de reversión |
+| `npm run mark:wo-master -- --file <csv> --out <informe.md>` | Ídem para Mid y Final Master, con la validación de cada fila y la comparación de tablas de zona antes y después (sin la migración 025 lo informa y termina bien) | Pone `is_walkover = true`, sin tocar `status`; requiere la 025 y `--out` recibe el archivo de reversión |
+
+- Se vincula solo con una única ficha activa de mismo nombre (sin importar orden, tildes ni mayúsculas).
+  Lo demás se decide a mano con `--decisions <csv>`: `participant_id,player_id,player_2_id` (Mid Master)
+  o `interparque_player_id,player_id` (Interparque). Ningún script crea, une ni desactiva fichas.
+- El CSV de WO tiene las columnas `match_id,es_wo` (S/N); solo se procesan las filas con `S`, con
+  marcador `6-0 6-0` o `0-6 0-6` y ganador coherente. No cambia score, ganador ni puntos: en el sitio
+  el partido pasa a mostrarse como "W.O.".
+
+### Qué cambia cuando un partido del Circuito pasa a WO (relevado en el PR 1.2)
+
+Los números de línea son los del momento del relevamiento.
+
+- **Carga desde el panel**: guarda `score`, `winner_id`, `is_walkover = true` y `status = 'walkover'`
+  (`lib/data/circuito/matches.ts:128-136`). Un WO solo admite `6-0 6-0` o `0-6 0-6`
+  (`lib/circuito/calculateCircuitoMatchResult.ts:22-23` y `:35-39`). El script deja el mismo estado.
+- **Ranking y puntos**: no cambian. El recálculo no le pasa `is_walkover` ni `status` al cálculo
+  (`lib/data/circuito/ranking.ts:68-77`), la entrada del cálculo no tiene esos campos
+  (`lib/circuito/calculateRankingPoints.ts:6-15`) y la regla da al ganador por WO los mismos puntos
+  (`product/reglas-circuito-del-parque.md:123-124`). No hay conflicto con puntos ya publicados.
+- **Cuadro público y del panel**: en lugar del marcador dice "W.O." (`lib/circuito/bracketTree.ts:135`,
+  `components/circuito/bracket-match-card.tsx:57`, `components/admin/circuito/AdminBracketTree.tsx:58`),
+  y el texto para lectores de pantalla dice "por walkover" (`components/circuito/bracket-match-card.tsx:24`).
+- **Vista por zonas**: mira `status`, no `is_walkover`
+  (`app/circuito-del-parque/torneos/[edition]/[categoria]/page.tsx:361`); por eso se cambian los dos.
+- **Imagen exportada y export de zonas**: también usan `is_walkover`
+  (`components/admin/circuito/exportBracketImage.ts:297`, `:396`, `:561`;
+  `components/admin/circuito/groupStageExport.ts:73`).
+- **Sin cambio**: donde `walkover` cuenta igual que `played`
+  (`app/circuito-del-parque/especiales/[edition]/categorias/[slug]/page.tsx:74`,
+  `components/admin/circuito/MatchesList.tsx:191`).
+- **Tarjeta de campeón**: si el WO es la final, sigue mostrando "Final: 6-0 6-0" y no "W.O."
+  (`lib/circuito/bracketTree.ts:147-151`, `components/circuito/champion-card.tsx:46`). Este PR no lo cambia.
+
+### Marca de WO en Mid Master y Final Master (migración 025, D37)
+
+`mid_master_matches.is_walkover` (`boolean not null default false`; la migración se corre a mano). Un WO se guarda con
+`score` `6-0 6-0` o `0-6 0-6` (participante 1 – participante 2), `winner_participant_id`, **`status = 'played'`** y
+`is_walkover = true`. No se usa `status = 'walkover'` porque las posiciones solo cuentan `played`
+(`lib/mid-master/calculateZoneStandings.ts`). Sin la columna, las lecturas y la carga de resultados normales siguen
+andando y guardar un WO avisa que falta la 025.
+
+#### Relevamiento de posiciones y clasificación (PR 1.5, 2026-12-26)
+
+Los números de línea son los del momento del relevamiento. Mid Master y Final Master comparten tablas y cálculo.
+Ninguna de estas partes lee `is_walkover` para decidir posiciones o clasificados.
+
+| Qué decide | Dónde | De qué depende |
+|------------|-------|----------------|
+| Partidos que cuentan en la tabla de zona | `lib/mid-master/calculateZoneStandings.ts:45-51` | `status = 'played'`, los dos participantes y ganador |
+| Sets y games | `lib/mid-master/calculateZoneStandings.ts:65-84` | `score` y `winner_participant_id` |
+| Orden, desempates y quién pasa | `lib/mid-master/calculateZoneStandings.ts:105-129` | ganados, dif. de sets, dif. de games, H2H; `advances` = dos primeros |
+| Tabla pública | `lib/data/mid-master/index.ts:174-190` | la función anterior |
+| Tabla del panel | `components/admin/mid-master/ZoneAdmin.tsx:17` | la función anterior |
+| Imagen exportable del Final Master | `lib/final-master/exportImage.ts:211` (llaves en `:181-188`, campeón en `:245-246`) | la función anterior y `status` |
+| Cruces de semifinal | `app/actions/mid-master.ts:346-398` | la función anterior |
+| Pase de ganadores de semifinal a la final | `app/actions/mid-master.ts:159-197` | `winner_participant_id`; `isPlayedMatch` protege la final jugada |
+| Campeón en el sitio | `app/circuito-del-parque/especiales/[edition]/categorias/[slug]/page.tsx:73-82`, `components/mid-master/CategoryGrid.tsx:45-53` | `status` `played` o `walkover` y ganador |
+| Campeón en el panel | `components/admin/mid-master/KnockoutAdmin.tsx:14` | `status = 'played'` y ganador |
+| Partido jugado (bloquea rehacer cuadros) | `lib/final-master/draw.ts:86-101`, `app/actions/final-master.ts:332-342` | `status`, ganador o `score` |
+| Categoría sin final jugada (aviso al finalizar) | `lib/final-master/finish.ts:35-49`, `lib/data/final-master/index.ts:143-144` | ganador o `status` |
+
+Como el WO conserva `status = 'played'`, marcador y ganador, ninguna cambia su resultado al marcarlo. Con
+`status = 'walkover'` sí cambiarían la tabla de zona y el campeón del panel. **No se encontró ninguna regla que trate
+distinto un WO**, ni en el código de posiciones y clasificación ni en `reglas-mid-master.md`.
 
 ---
 
