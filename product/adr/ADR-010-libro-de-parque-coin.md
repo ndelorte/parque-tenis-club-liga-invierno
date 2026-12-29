@@ -22,6 +22,11 @@ Todavía no está implementado (ver `plan-circuito-2027.md`, Etapa 6).
    dos veces.
 5. **Escritura solo por servidor**; cada jugador lee únicamente lo suyo (D9).
 
+**Nota (2026-12-29):** el libro en la web, solo-agregar, sigue vigente (D21). Cambian los valores, el vencimiento (cada
+moneda vence a los 12 meses de ganada) y el canje (D51–D56). El segundo paso del canje (D56) es la decisión nueva que
+pide "Consecuencias" para integrar `organizador-turnos`: base compartida con la web y Parque Coin como medio de pago. Va
+como proyecto aparte y este ADR se revisa antes de empezarlo.
+
 ## Alternativas descartadas
 
 - **Libro en `organizador-turnos`** (junto a los pagos, con la web leyendo el saldo por API). Era la

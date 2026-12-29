@@ -1,8 +1,10 @@
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
+import { assertRealDatabaseAllowed } from "@/lib/fixtures/mode"
 import type { Database } from "./types"
 
 export async function createClient() {
+  assertRealDatabaseAllowed()
   const cookieStore = await cookies()
 
   return createServerClient<Database>(

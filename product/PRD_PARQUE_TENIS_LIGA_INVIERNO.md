@@ -1438,19 +1438,32 @@ El código debe derivarse del spec.
 
 ---
 
-## 31. Circuito 2027: perfil de jugador, cuentas y Parque Coin
+## 31. Circuito 2027: rediseño, inscripción, americanos, perfil de jugador, cuentas y Parque Coin
 
-Alcance definido el 2026-12-23 (decisiones D1–D34 en `investigacion-circuito-2027.md`). **Todavía no está implementado.** Revierte "sin página de jugador individual" (MM-05) (D1) y suma a la web:
+Alcance definido el 2026-12-23 y ampliado el 2026-12-29 (decisiones D1–D56 en `investigacion-circuito-2027.md`). **Todavía no está implementado**, salvo lo que diga `plan-circuito-2027.md`. Revierte "sin página de jugador individual" (MM-05) (D1).
 
-* **Perfil público de jugador** con historial de Liga, Circuito, Mid Master, Final Master e Interparque, filtrable por modalidad y competencia (D1, D2), récord de single y dobles (D4), cara a cara por persona (D3) y palmarés (D10). La visibilidad de cada dato está definida (D9).
+Primero, el **rediseño del Circuito** (D38–D44):
+
+* **Identidad "Noche de finales"**, solo en el Circuito, y pantallas nuevas (D38, D39). Reemplaza A2 y Archivo (D33, D34).
+* **18 categorías y calendario 2027** (D42).
+* **Dos tablas**: Ranking de 12 meses y Carrera desde enero, que define los 8 de cada Master (D43).
+* **Sección de reglamento** del Circuito (D40).
+
+Después, en este orden (D40):
+
+* **Inscripción online** a torneos mensuales y americanos, con confirmación del club (D45), y aviso de ascenso en el panel (D46).
+* **Día, hora y sede por partido** (D47) y cronograma diario para Instagram (D48).
+* **Americanos** que suman puntos (D49).
+* **Perfil público de jugador** con historial de Liga, Circuito, Mid Master, Final Master e Interparque, filtrable por modalidad y competencia (D1, D2), récord de single y dobles (D4), cara a cara por persona (D3) y palmarés (D10). La visibilidad de cada dato está definida (D9). El jugador puede compartir a Instagram (D50).
 * **Cuentas de jugador** con Google o enlace por mail, vinculadas a la ficha con aprobación del club (D30, D31).
-* **Parque Coin**, la moneda del club: monedas por jugar y por podio, catálogo de premios, canje con aprobación y vencimiento (D14–D32).
+* **Parque Coin**, la moneda del club: 1 moneda = $1.000 en cualquier consumo, sin catálogo; se gana jugando y por podio, y vence a los 12 meses (D51–D56).
 
 Documentos:
 
+* Identidad y pantallas: `circuito-2027-diseno.md`
+* Reglas del Circuito 2027: `reglas-circuito-del-parque.md`, "Temporada 2027"
 * Reglas del perfil: `reglas-perfil-jugador.md`
 * Reglas de la moneda: `reglas-parque-coin.md`
 * Plan de implementación: `plan-circuito-2027.md`
 * Decisiones de arquitectura: ADR-007 a ADR-010 en `adr/`
 * Puntos sin decidir: `open-questions.md`
-

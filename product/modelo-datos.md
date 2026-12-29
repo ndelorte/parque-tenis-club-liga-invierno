@@ -776,7 +776,7 @@ columnas que faltan se definen en la migración de cada etapa (`plan-circuito-20
 | Libro de movimientos de Parque Coin | Tabla nueva, solo-agregar, única por jugador + motivo + referencia; escribe solo el servidor | ADR-010 |
 | Reglas de acreditación con vigencia | Tabla nueva | ADR-010 |
 
-El plan suma además catálogo, pedidos de canje y la migración de creación de las tablas
-`mid_master_*` (`plan-circuito-2027.md`, PRs 1.1 y 6.1).
+El plan suma además la migración de creación de las tablas `mid_master_*`
+(`plan-circuito-2027.md`, PR 1.1). El catálogo y los pedidos de canje ya no van (D51, D56).
 
 La capa de lectura `lib/players/history` (ADR-007) no agrega tablas.

@@ -1,87 +1,92 @@
 # Reglas — Parque Coin
 
-> Documento canónico de la moneda del club. Fuente: decisiones D14–D32 de
-> `investigacion-circuito-2027.md` (2026-12-23). **Todavía no está implementado**: el plan está en
-> `plan-circuito-2027.md`.
+> Documento canónico de la moneda del club. Fuente: decisiones D14–D32 y D35 (2026-12-23) y D51–D56 (2026-12-29)
+> de `investigacion-circuito-2027.md`. Las del 2026-12-29 **reemplazan** los valores, el catálogo, el canje y el
+> vencimiento anteriores. **Todavía no está implementado**: el plan está en `plan-circuito-2027.md`.
 >
 > Cada regla cita su decisión. Lo que no está decidido vive en `open-questions.md`, no acá.
 
 ---
 
-## Nombre y esquema
+## Nombre y valor
 
 - La moneda se llama **Parque Coin** (D32).
-- Se canjea por un **catálogo de premios**, no como descuento libre sobre cualquier pago (D14).
-- El retorno objetivo es del **3%** de lo pagado (D15), y se mantiene (D24).
-- La referencia para fijar los precios del catálogo es de **$100 por moneda** (D24).
+- **1 moneda = $1.000** (D51).
+- Se canjea por su valor en pesos en **cualquier consumo del club**: algo de $4.000 son 4 monedas (D51).
+- **No hay catálogo** de precios en monedas (D51).
 
-## Alcance de la primera etapa
+## Inicio
 
-- La lista original de D17 (cuotas de entrenamiento y escuela; torneos, Liga e Interparque; alquiler de cancha; premios por competencia) fue **reemplazada por D18** (D17, D18).
-- En la primera etapa solo cuentan las **inscripciones** y los **premios de competencia** (D18).
-- **Los pagos de `organizador-turnos` no generan monedas** (D18).
-- **Cuotas, alquiler de cancha y buffet quedan afuera**, para más adelante (D18).
-- El libro de monedas vive en la web (Supabase), no en `organizador-turnos` (D21).
+- Arranca **en cero con el Australia Open 2027** (D52). No se acredita lo jugado antes.
+- Se acredita **desde enero** aunque no se vea; el saldo se ve cuando existan las cuentas de jugador (D52).
 
-## Acreditación por jugar
+## Cómo se gana
 
-- Las monedas se acreditan cuando el jugador figura **inscripto y jugó** (D22).
-- Si **perdió todo por WO**, no jugó y no recibe monedas (D22).
+| Se gana por | Monedas |
+|---|---|
+| Inscribirse y jugar un torneo mensual, por cada categoría jugada | 2, y sube de a 1 por cada mes seguido: 2, 3, 4, 5, 6 (tope 6) |
+| Campeón / finalista de un torneo mensual, a cada jugador | 25 / 10 |
+| Campeón / finalista de Mid Master y Final Master | 50 / 20 |
+| Americano: participar / campeón / finalista | 2 / 10 / 5 |
+| Interparque: por partido ganado / campeón de la edición | 2 / 25 |
+
+(D53)
+
+- **Grand Slam**: mismo podio, 25 / 10. No se duplica (D53).
+- **Liga: no acredita** (D53).
+- **Premios de temporada**: nada en la web, ni monedas ni mención (D53).
 - **No se verifica el pago** de la inscripción (D22).
-- Acreditan por participar: **torneos mensuales del Circuito, Mid Master, Final Master e Interparque** (D23).
-- En **Interparque** alcanza con haber jugado al menos un partido de la edición, y se acredita **una única vez por edición** (D23).
-- La **Liga no acredita** por inscripción (D23).
+- Los pagos de `organizador-turnos` (cuotas, alquiler, buffet) **no generan monedas** (D18).
+- Si la final se ganó por W.O., el campeón cobra igual sus monedas de campeón (D35).
 
-## Premios de competencia (podios)
+## Racha
 
-- Reciben monedas el **campeón y el finalista** de cada categoría (D19).
-- Circuito: campeón **50**, finalista **25**, por categoría (D25).
-- Si la final se ganó por WO, el campeón cobra igual sus monedas de campeón (D35). Si cobra el finalista que no se presentó está abierto (OQ-53).
-- Liga: reciben monedas los jugadores del equipo campeón y del equipo finalista (D26): **25** por jugador campeón y **10** por jugador finalista (D29).
+- Es **una por jugador** y se cobra **una sola vez por mes**; cada categoría adicional de ese mes cobra 2 fijas (D54).
+  Ejemplo, tercer mes seguido con single y doble: 4 + 2 = 6.
+- **Sigue** si ese mes jugó de verdad al menos una categoría; **se corta** si no jugó ninguna (D54).
+- Los americanos no la extienden ni la cortan (D54).
 
-## Valores aprobados
+## W.O.
 
-| Se gana por | Monedas | Decisión |
-|-------------|---------|----------|
-| Jugar un single (mensual o Master) | 12 | D24 |
-| Jugar un doble | 8 | D24 |
-| Interparque, una vez por edición | 4 | D23, D24 |
-| Campeón de una categoría (Circuito) | 50 | D25 |
-| Finalista (Circuito) | 25 | D25 |
-| Campeón de Liga, por jugador | 25 | D29 |
-| Finalista de Liga, por jugador | 10 | D29 |
-
-## Catálogo de lanzamiento
-
-El catálogo tiene **indumentaria del club, hora de cancha e inscripción a torneo mensual** (D20).
-
-| Premio | Precio en monedas | Estado | Decisión |
-|--------|-------------------|--------|----------|
-| Hora de cancha sin luz | 100 | A confirmar | D20, D28 |
-| Hora de cancha con luz | 140 | A confirmar | D20, D28 |
-| Inscripción doble | 280 | A confirmar | D20, D24 |
-| Inscripción single | 400 | A confirmar | D20, D24 |
-| Indumentaria | Según costo, a $100 por moneda | A confirmar | D20, D24 |
-
-- Los precios en monedas están **sujetos a confirmar los precios vigentes** en pesos (D24).
-- La hora de cancha se puede canjear en **cualquier horario**; con luz cuesta más monedas (D28).
-
-## Canje
-
-- El jugador pide el canje **desde su cuenta** y el club lo **aprueba** (D27).
-- No se puede canjear hasta que existan las cuentas de jugador; las monedas se pueden acreditar antes (D27).
-- El ingreso a la cuenta es con **Google o enlace por mail**, sin contraseña (D30).
-- El jugador elige su ficha y el club aprueba el vínculo en el panel (D31).
+- Solo el W.O. en el **primer partido** de una categoría le quita las monedas de esa categoría (D55).
+- Un W.O. en rondas posteriores **no quita nada** (D55).
+- Nunca resta saldo (D55).
 
 ## Vencimiento
 
-- Las monedas vencen a los **12 meses sin actividad** (D16).
+- Cada moneda **vence a los 12 meses de ganada** (D56).
+- Al canjear se gastan **primero las monedas más viejas** (D56).
 
-## Privacidad
+## Canje
 
+En dos pasos (D56):
+
+1. La web acredita y guarda los saldos, y **el admin descuenta a mano** en el panel.
+2. Proyecto aparte, en `organizador-turnos`: base compartida con la web, Parque Coin como medio de pago con descuento
+   automático, y saldo visible en "clientes".
+
+El libro de movimientos vive en la web (D21).
+
+## Cuentas y privacidad
+
+- El ingreso a la cuenta es con **Google o enlace por mail**, sin contraseña (D30).
+- El jugador elige su ficha y el club aprueba el vínculo en el panel (D31).
 - El saldo y los movimientos son **privados** (D9).
+
+## Decisiones reemplazadas
+
+| Decía | Decisión | Reemplazada por |
+|---|---|---|
+| Canje por catálogo de premios; indumentaria, hora de cancha e inscripción; precios en monedas | D14, D20, D28 | D51 |
+| Retorno objetivo del 3 % y referencia de $100 por moneda; single 12, doble 8, Interparque 4 por edición | D15, D23, D24 | D51, D53 |
+| Vencimiento a los 12 meses sin actividad | D16 | D56 |
+| Podio del Circuito 50 / 25 | D25 | D53 |
+| Podio de la Liga 25 / 10 por jugador | D26, D29 | D53 |
+| Sin monedas solo si perdió todo por W.O. | D22 (en parte) | D55 |
+| Pedido de canje desde la cuenta con aprobación del club | D27 | D56 |
 
 ## Documentos relacionados
 
 - Arquitectura: `adr/ADR-009-cuentas-de-jugador.md`, `adr/ADR-010-libro-de-parque-coin.md`.
 - Perfil de jugador: `reglas-perfil-jugador.md`.
+- Americanos: `reglas-circuito-del-parque.md`, "Temporada 2027".

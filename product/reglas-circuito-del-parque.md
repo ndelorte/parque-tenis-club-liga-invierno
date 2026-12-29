@@ -222,6 +222,130 @@ comprimen así:
 
 ---
 
+## Temporada 2027 (decidido, sin implementar)
+
+Decisiones D42–D49 de `investigacion-circuito-2027.md` (2026-12-29). **El código todavía aplica las reglas de arriba.**
+Lo que esta sección no nombra no cambia. Lo no decidido está en `open-questions.md` (OQ-60 a OQ-69).
+
+### Categorías 2027 (18), en orden fijo por nivel (D42)
+
+| Modalidad | Niveles |
+|---|---|
+| Single Caballeros | Primera, Intermedia, Segunda, Tercera |
+| Single Caballeros +50 | Primera, Segunda |
+| Single Damas | Primera, Intermedia, Segunda |
+| Doble Caballeros | Primera, Intermedia, Segunda |
+| Doble Damas | Primera, Intermedia, Segunda |
+| Doble Mixto | Primera, Intermedia, Segunda |
+
+El orden entre modalidades es el que ya usa `lib/circuito/fixedCategories.ts`.
+
+### Calendario 2027 (D42)
+
+| Mes | Torneo |
+|---|---|
+| Enero | Australia Open (Grand Slam) |
+| Febrero | Argentina Open |
+| Marzo | Miami Open |
+| Abril | Monte Carlo |
+| Mayo | Roland Garros (Grand Slam) |
+| Junio | Halle Open |
+| Julio | Mid Master y Wimbledon (Grand Slam) |
+| Agosto | Cincinnati Open |
+| Septiembre | US Open (Grand Slam) |
+| Octubre | China Open |
+| Noviembre | Paris Open |
+| Diciembre | Belgrado Open y Final Master |
+
+Grand Slam = puntos dobles.
+
+### Ranking y Carrera (D43)
+
+- **Ranking**: puntos de los últimos 12 meses, con defensa de puntos. Define los preclasificados.
+- **Carrera**: puntos desde enero; arranca de cero cada año. Los **8 primeros de la Carrera** de cada categoría
+  clasifican al Mid Master y al Final Master.
+- La regla exacta de la defensa de puntos falta definir (OQ-63).
+
+### Zonas y resultados (D44)
+
+- **Posiciones**: partidos ganados, después diferencia de sets, después diferencia de games. Si persiste el empate en
+  el primer puesto con la zona terminada: "Empate, a definir", y no pasa nadie (ver OQ-61).
+- **W.O.**: cuenta como 6-0 6-0 a favor del ganador. Se muestra "W.O." en el renglón del que perdió.
+- **Set completo**: 6 con dos de diferencia, 7-5 o 7-6. El súper tie-break es a 10 con dos de diferencia, como tercer
+  set.
+- **Retiro**: un set cortado no cuenta como ganado; cuentan solo los sets completos y los games jugados. Se muestra
+  "Ret." en el renglón del que se retiró.
+- **Súper tie-break en el desempate**: vale como un set 7-6 a favor del ganador; no suma sus puntos como games. El dato
+  tiene que distinguirlo de un tercer set normal, sin deducirlo del puntaje. Uno cortado por retiro: OQ-60.
+
+### Inscripción online (D45)
+
+- Un solo sistema para torneos mensuales y americanos. La inscripción queda **pendiente** hasta que un admin la confirma.
+- Campos: nombre y apellido, número de contacto, categorías y nombre del compañero en dobles. Sin disponibilidad
+  horaria.
+- Un envío permite varias categorías (hasta una por modalidad), con el compañero de cada doble.
+- En dobles alcanza con que se anote uno; si se anotan los dos, el panel avisa el duplicado. En americanos de dobles o
+  mixto la inscripción es siempre en pareja.
+- Al confirmar, el panel sugiere la ficha de jugador más parecida y el admin vincula o crea una nueva.
+- La lista de inscriptos es **pública**, solo con los confirmados y por categoría. Nunca muestra teléfono ni DNI.
+- El pago es en el club. El admin puede marcar "pagó".
+- Con menos de 4 confirmados la categoría no se juega; el panel lo avisa al cerrar la inscripción.
+
+### Ascensos (D46)
+
+- Se hacen **a mano**.
+- Los puntos son por categoría: al ascender cuentan los que sume en la nueva, que arranca de cero. No se trasladan.
+- Si con los puntos de la categoría vieja queda entre los 8 de un Master, **decide el admin en cada caso**: el panel
+  permite dejarlo o sacarlo de esa Carrera.
+- El panel avisa, en la lista de inscriptos, cuando alguien con **2 títulos en el año en esa categoría** se vuelve a
+  inscribir en la misma. No bloquea. Cuentan solo títulos de torneos mensuales de ese año y esa categoría; no cuentan
+  americanos, repechaje, Mid Master ni Final Master.
+
+### Día, hora y sede por partido (D47)
+
+- Los carga el admin en el panel, por partido: día, hora y sede. Sin número de cancha.
+- La sede es el Parque por defecto. Semifinales, finales y Final Master se juegan siempre en el Parque.
+- Se muestran en la web pública en cuadro, zonas y destacados. La sede se muestra **siempre**. Un partido sin programar
+  no muestra nada. Diseño en `circuito-2027-diseno.md`, "Día, hora y sede".
+
+### Cronograma diario para Instagram (D48)
+
+- Historia con los partidos del día, con la identidad del Circuito, a partir de los datos de la web.
+- Preferencia: publicación automática con el OK previo del dueño. Si no se puede, un botón del panel genera la imagen y
+  el dueño la sube (OQ-68). **Nunca se publica sin su OK.**
+
+### Americanos (D49)
+
+- Sección propia en el menú del Circuito, con las fechas del año. Cada uno: fecha, modalidad, inscripción, inscriptos y
+  resultados. Las categorías se definen cerca de cada fecha.
+
+| Fecha 2027 | Modalidad |
+|---|---|
+| 24/3 | Doble |
+| 26/3 | Single |
+| 2/4 | Mixto |
+| 25/5 | Doble |
+| 20/6 | Single |
+| 9/7 | Mixto |
+| 16/8 | Doble |
+| 3/10 | Aniversario, por equipos (no suma puntos) |
+| 11/10 | Single |
+| 20/11 | Mixto |
+
+- **Resultados**: el admin carga solo el escalón final de cada jugador; varios pueden compartirlo. No se cargan partidos.
+
+| Campeón | Subcampeón | Semifinal | Cuartos | Octavos | Participó |
+|---|---|---|---|---|---|
+| 250 | 160 | 100 | 50 | 25 | 10 |
+
+- Los puntos suman a **las dos tablas**, en la categoría del americano. En dobles, a cada jugador.
+- Cuentan los **3 mejores por categoría** en el año.
+- En el ranking figuran dentro del desglose por torneo, marcados "Americano"; los que no cuentan por el tope se ven en
+  gris.
+- No cuentan para el ascenso.
+
+---
+
 ## Import histórico 2026 (Sprint C7)
 
 **Fuente real usada**: el club ya lleva el ranking anual a mano en una planilla de Google Sheets

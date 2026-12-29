@@ -26,6 +26,9 @@ Todavía no está implementado (ver `plan-circuito-2027.md`, Etapa 2).
 
 No se unifican las tablas de partidos.
 
+**Nota (2026-12-29):** D47 reemplaza a D11: el Circuito va a cargar día, hora y sede por partido. El adaptador del
+Circuito sigue mostrando mes y año hasta que eso se implemente. El resto de este ADR no cambia.
+
 ## Consecuencias
 
 - Es la única excepción de lectura al aislamiento: no habilita que un módulo importe lógica

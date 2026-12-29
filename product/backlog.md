@@ -331,13 +331,16 @@ El MVP está terminado cuando todos estos puntos están en verde:
 
 ## Circuito 2027
 
-Perfil de jugador, cara a cara, cuentas y Parque Coin. El detalle de cada PR está en
-[`plan-circuito-2027.md`](./plan-circuito-2027.md) (sección 2); se ejecuta con aprobación, etapa por etapa.
+Rediseño del Circuito, inscripción, horarios y sede, americanos, perfil, cuentas y Parque Coin. El orden y el detalle de cada PR está en
+[`plan-circuito-2027.md`](./plan-circuito-2027.md) (secciones 1.1 y 2); se ejecuta con aprobación, etapa por etapa.
 
 - [ ] Etapa 0 — Documentos y medición
 - [ ] Etapa 1 — Datos
 - [ ] Etapa 2 — Lectura unificada
-- [ ] Etapa 3 — Sistema visual del Circuito
+- [ ] Rediseño "Noche de finales" (reemplaza la Etapa 3, `circuito-2027-diseno.md`)
+- [ ] Inscripción online y aviso de ascenso
+- [ ] Día, hora y sede por partido; cronograma diario
+- [ ] Americanos
 - [ ] Etapa 4 — Perfil y cara a cara
 - [ ] Etapa 5 — Cuentas de jugador
 - [ ] Etapa 6 — Parque Coin
