@@ -1,0 +1,161 @@
+import { Fragment, type CSSProperties } from "react"
+import Link from "next/link"
+import { Carrusel } from "./carrusel"
+import { displayWidthEm } from "@/lib/circuito/displayText"
+import { TOP_SEED_LABEL } from "@/lib/circuito/featuredMatches"
+import type { LandingChampion, LandingFeatured, LandingSide } from "@/lib/circuito/tournamentLanding"
+
+// Ancho, en em del nombre, de "(6)" y de "vs" con sus separaciones (torneo.css).
+const SEED_EM = 0.95
+const VS_EM = 1.05
+
+const sideWidth = (side: LandingSide) => displayWidthEm(side.name) + (side.seed ? SEED_EM : 0)
+
+// Renglones de la bandera: "Semi / finales", "Primer / preclasificado".
+const FLAG_LINES: Record<string, [string, string]> = {
+  Semifinales: ["Semi", "finales"],
+  [TOP_SEED_LABEL]: ["Primer ", "preclasificado"],
+}
+
+function Flag({ label }: { label: string }) {
+  const lines = FLAG_LINES[label]
+  return (
+    <p className="cdp-bandera">
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true">
+        {lines ? (
+          <>
+            {lines[0]}
+            <br />
+            {lines[1]}
+          </>
+        ) : (
+          label
+        )}
+      </span>
+    </p>
+  )
+}
+
+function Side({ side }: { side: LandingSide }) {
+  return (
+    <span className="cdp-lado" data-falta={!side.known || undefined}>
+      {side.name}
+      {side.seed && (
+        <>
+          {" "}
+          <b className="cdp-pre">
+            (<span className="sr-only">preclasificado </span>
+            {side.seed})
+          </b>
+        </>
+      )}
+    </span>
+  )
+}
+
+function CategoryLine({ text, href, linkText }: { text: string; href: string; linkText: string }) {
+  return (
+    <p className="cdp-lamina-cat">
+      <span>{text}</span>
+      <Link href={href} className="cdp-enlace">
+        {linkText}
+        <span className="sr-only">, {text}</span>
+      </Link>
+    </p>
+  )
+}
+
+/** "Partidos destacados". Sin partidos, la sección no se muestra. */
+export function TorneoDestacados({ matches, base }: { matches: LandingFeatured[]; base: string }) {
+  if (matches.length === 0) return null
+  const wide = matches.some((m) => m.label === TOP_SEED_LABEL)
+  return (
+    <section className="cdp-franja dark" data-bandera={wide ? "larga" : undefined} aria-labelledby="t-destacados">
+      <h2 id="t-destacados">Partidos destacados</h2>
+      <Carrusel
+        label="Partidos destacados"
+        itemName="Partido"
+        slides={matches.map((match) => {
+          const [a, b] = match.sides.map(sideWidth)
+          const style = { "--ancho": a + VS_EM + b, "--ancho-celular": Math.max(a, b) } as CSSProperties
+          return {
+            id: match.id,
+            content: (
+              <>
+                <Flag label={match.label} />
+                <div className="cdp-lamina-texto">
+                  <p className="cdp-cruce" data-dobles={match.isDoubles || undefined} style={style}>
+                    <Side side={match.sides[0]} /> <i>vs</i> <Side side={match.sides[1]} />
+                  </p>
+                  <CategoryLine text={match.categoryText} href={`${base}/${match.categorySlug}`} linkText={match.linkText} />
+                </div>
+              </>
+            ),
+          }
+        })}
+      />
+    </section>
+  )
+}
+
+/** Torneo finalizado: campeones de cada categoría, solo con texto. */
+export function TorneoCampeones({ champions, base }: { champions: LandingChampion[]; base: string }) {
+  if (champions.length === 0) return null
+  return (
+    <section className="cdp-franja dark" aria-labelledby="t-campeones">
+      <h2 id="t-campeones">Campeones</h2>
+      <Carrusel
+        label="Campeones"
+        itemName="Campeón"
+        slides={champions.map((champion) => {
+          const parts = champion.name.split("/").map((part) => part.trim())
+          const widths = parts.map(displayWidthEm)
+          const style = {
+            "--ancho": displayWidthEm(champion.name),
+            "--ancho-celular": Math.max(...widths) + (parts.length > 1 ? 0.5 : 0),
+          } as CSSProperties
+          return {
+            id: champion.categorySlug,
+            content: (
+              <>
+                <p className="cdp-bandera">
+                  Las <br />
+                  finales
+                </p>
+                <div className="cdp-lamina-texto">
+                  <p className="cdp-cruce" data-campeon style={style}>
+                    {parts.map((part, i) => (
+                      <Fragment key={part}>
+                        <span className="cdp-lado">
+                          {part}
+                          {i < parts.length - 1 && " /"}
+                        </span>{" "}
+                      </Fragment>
+                    ))}
+                  </p>
+                  {champion.final && (
+                    <p className="cdp-final">
+                      <i>le ganó a</i> <span>{champion.final.opponent}</span>{" "}
+                      {champion.final.sets.map((set, i) => (
+                        <Fragment key={i}>
+                          <b>{set}</b>{" "}
+                        </Fragment>
+                      ))}
+                      {champion.final.ending && <b>{champion.final.ending}</b>}
+                    </p>
+                  )}
+                  <CategoryLine
+                    text={champion.categoryText}
+                    href={`${base}/${champion.categorySlug}`}
+                    linkText={champion.linkText}
+                  />
+                </div>
+              </>
+            ),
+          }
+        })}
+      />
+    </section>
+  )
+}

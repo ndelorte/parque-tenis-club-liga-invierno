@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const supabaseJs = vi.hoisted(() => ({
@@ -12,7 +13,8 @@ vi.mock("@/lib/fonts/circuito", () => ({ circuitoFontVariables: "" }))
 import CircuitoLayout from "@/app/circuito-del-parque/layout"
 import CircuitoPage from "@/app/circuito-del-parque/page"
 import CategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
-import { categoryRound } from "@/lib/circuito/categoryRound"
+import TorneoPage from "@/app/circuito-del-parque/torneos/[edition]/page"
+import { categoryRound, isCompactCategoryList } from "@/lib/circuito/categoryRound"
 import { categoryStatus } from "@/lib/circuito/categoryStatus"
 import { selectFeaturedMatches } from "@/lib/circuito/featuredMatches"
 import { CIRCUITO_CATEGORIES_2027 } from "@/lib/circuito/fixedCategories"
@@ -195,6 +197,19 @@ describe("escenarios, leídos con lib/data", () => {
     for (const { matches } of drawn) expect(matches.every((m) => m.round_number === 1 || !m.winner_id)).toBe(true)
   })
 
+  it.each(["2027-06-10", "2026-12-29"])("inscripcion-abierta (%s): pocas categorías y abierta la del mes siguiente", async (date) => {
+    use("inscripcion-abierta", date)
+    const editions = await getCircuitoEditions()
+    const [active, ...others] = editions.filter((e) => e.status === "active")
+    expect(others).toEqual([])
+    const open = editions.filter((e) => e.registration_open)
+    expect(open.map((e) => [e.slug, e.status])).toEqual([
+      [date.startsWith("2027") ? "circuito-2027-07" : "circuito-2027-01", "upcoming"],
+    ])
+    const drawn = (await categoriesOf(active.id)).filter((c) => c.category.draw_size)
+    expect(isCompactCategoryList(drawn.length)).toBe(false)
+  })
+
   it("varios-en-juego: dos torneos en juego", async () => {
     use("varios-en-juego", "2027-01-15")
     expect((await activeEditions()).map((e) => e.slug)).toEqual(["circuito-2027-01", "circuito-2026-12"])
@@ -299,6 +314,14 @@ describe("páginas", () => {
       if (!category.draw_size) continue
       const params = Promise.resolve({ edition: edition.slug, categoria: category.slug })
       expect(await CategoriaPage({ params }), category.slug).toBeTruthy()
+    }
+  })
+
+  it.each(Object.keys(FIXTURE_SCENARIOS) as FixtureScenario[])("%s: la landing de cada torneo se renderiza", async (scenario) => {
+    use(scenario)
+    for (const { slug } of await getCircuitoEditions()) {
+      const page = await TorneoPage({ params: Promise.resolve({ edition: slug }) })
+      expect(renderToStaticMarkup(page), slug).toContain('id="t-cuadros"')
     }
   })
 

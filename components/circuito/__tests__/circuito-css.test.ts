@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest"
 // La identidad del Circuito no puede salir del Circuito (la home también usa
 // data-identity="circuito") y sus colores tienen que leerse en los dos modos.
 
-const css = readFileSync(join(process.cwd(), "components/circuito/circuito.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "")
+const read = (file: string) =>
+  readFileSync(join(process.cwd(), "components/circuito", file), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "")
+const css = read("circuito.css")
 const globals = readFileSync(join(process.cwd(), "app/globals.css"), "utf-8")
 const SCOPE = '.circuito[data-identity="circuito"]'
 
@@ -34,9 +36,10 @@ function rules(source: string): Rule[] {
 }
 
 const all = rules(css)
+const torneo = rules(read("torneo.css"))
 
-function tokens(selector: string): Record<string, string> {
-  const found = all.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
+function tokens(selector: string, source = all): Record<string, string> {
+  const found = source.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
   return Object.assign({}, ...found.map((r) => Object.fromEntries([...r.body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))))
 }
 
@@ -60,7 +63,8 @@ const darkBlock = { ...light, ...tokens(`${SCOPE} .dark`) }
 describe("circuito.css", () => {
   it("toda regla está acotada al contenedor del Circuito", () => {
     expect(all.length).toBeGreaterThan(5)
-    const loose = all.flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    expect(torneo.length).toBeGreaterThan(1)
+    const loose = [...all, ...torneo].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 
@@ -125,5 +129,19 @@ describe("circuito.css", () => {
     }
     // Sección actual del menú y "Saltar al contenido": noche sobre polvo.
     expect(contrast("#0e1a13", light["--clay"])).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it("landing de torneo: textos sobre zócalo, tablero y polvo, 4,5:1", () => {
+    const own = tokens(SCOPE, torneo)
+    const socles = [own["--cdp-zocalo"], tokens(`.dark ${SCOPE}`, torneo)["--cdp-zocalo"], light["--board"], own["--cdp-noche"]]
+    for (const bg of socles) {
+      expect(contrast(darkBlock["--foreground"], bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(darkBlock["--muted-foreground"], bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(own["--cdp-suave"], bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(darkBlock["--ring"], bg)).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(own["--cdp-noche"], light["--clay"])).toBeGreaterThanOrEqual(4.5)
+    for (const t of [light, dark])
+      for (const bg of ["--accent", "--brand"]) expect(contrast("#ffffff", t[bg])).toBeGreaterThanOrEqual(4.5)
   })
 })
