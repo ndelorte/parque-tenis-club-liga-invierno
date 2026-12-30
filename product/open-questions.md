@@ -214,17 +214,18 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
 
 ### OQ-85: Circuito 2027 — inscripción online: lo que D45 y D46 no dicen
 
-- **Confirmar y marcar "pagó"**: ¿es por envío o por categoría? **Mientras tanto** se guardan por categoría, que permite
-  las dos cosas: confirmar todo junto o rechazar solo una.
-- **"Al cerrar la inscripción"**: la base guarda solo si está abierta o no, sin fecha de cierre (el boceto muestra una). No
-  se distingue una inscripción cerrada de una que nunca se abrió. **Mientras tanto** el aviso del mínimo sale siempre que
-  no esté abierta.
-- **Los inscriptos cargados a mano** cuentan todos para el mínimo de 4 (Nico, 2026-12-30). Falta hacerlo: el cálculo
-  (`lib/circuito/registration/minimum.ts`) cuenta las entradas confirmadas que recibe; lo define el panel. En dobles cada
-  pareja cuenta como un inscripto, igual que en el cuadro.
-- **La misma persona se anota dos veces en la misma categoría de single**: se marca en el panel, no se rechaza (Nico,
-  2026-12-30). Falta hacerlo. En dobles, la misma pareja repetida ya se marca.
-- **Pareja duplicada**: se compara por nombre escrito, así que un apodo no se reconoce y dos personas de nombres parecidos
+- **Resuelto** (Nico, 2026-12-30), hecho en el panel: confirmar, rechazar y "pagó" son por categoría, con un botón para
+  confirmar todo el envío; la fecha de cierre es solo informativa y no cierra nada; para el mínimo de 4 cuentan todos los
+  inscriptos, también los cargados a mano; la misma persona repetida en una categoría de single se marca y no se rechaza.
+- **"Al cerrar la inscripción"**: no se distingue una inscripción cerrada de una que nunca se abrió. **Mientras tanto** el
+  aviso del mínimo sale siempre que no esté abierta y el torneo no haya terminado.
+- **Fecha de cierre ya pasada con la inscripción todavía abierta**: la web sigue mostrando "Cierra el…" con esa fecha.
+  Falta definir si tiene que dejar de mostrarse.
+- **Volver atrás una inscripción rechazada o confirmada**: no está definido. **Mientras tanto** el panel no lo ofrece: a
+  una persona rechazada se la inscribe a mano, y quitar de la categoría a una confirmada deja la inscripción marcada como
+  "ya no está entre los inscriptos". Una rechazada puede quedar con "pagó".
+- **Compañero anotado solo con el apellido**: se sugieren fichas solo si coinciden hasta 3. Con más, el admin busca.
+- **Pareja duplicada o persona repetida**: se compara por nombre escrito, así que un apodo no se reconoce y dos personas de nombres parecidos
   se marcan de más. Si solo coincide uno de los dos (se anotó con dos parejas distintas) no se marca.
 - **Formato del número de contacto**: **mientras tanto**, 8 dígitos como mínimo (lo que valida el boceto) y solo números,
   espacios, `+`, paréntesis y guiones (lo mismo que la Liga).
@@ -269,7 +270,10 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
   con ese slug (es +50 Primera), así que no tomaría el orden de la Carrera. Hay que cambiarlo **antes de crear la edición
   2027**. El panel tampoco crea ediciones del Mid Master.
 - **Orden de los inscriptos en el panel**: usa los puntos de todo el año, sin corte, y desempata con el orden de carga.
-  Falta definir si tiene que usar la Carrera al momento del corte.
+  Falta definir si tiene que usar la Carrera al momento del corte. Tampoco mira a quién se sacó de la Carrera (ascenso).
+- **Quien se saca de la Carrera por un ascenso**: ¿se ve de alguna forma en la página? **Mientras tanto** no figura en esa
+  Carrera y los de abajo suben un puesto; en el Ranking de 12 meses sigue igual. Como la base no registra los ascensos, el
+  panel ofrece "Sacar" para cualquiera de los que hoy clasifican, sin señalar quién ascendió.
 
 ---
 
@@ -290,6 +294,9 @@ existan.
 **Sin definir**: qué torneo nombra la franja con más de una abierta. **Mientras tanto** nombra el más próximo. Sin torneo
 en juego, si el próximo no tiene la inscripción abierta pero otro sí (en julio, el próximo es el Mid Master y Wimbledon
 puede estar abierto), la entrada muestra la franja con ese otro.
+
+Tampoco está definido si la franja va con un Mid Master o un Final Master en juego, ni en `/torneos` con varios torneos en
+juego a la vez. **Mientras tanto** esas dos pantallas no la muestran.
 
 ---
 
