@@ -403,12 +403,14 @@ export function seasonSummary(season: readonly SeasonEntry[], year: number): str
 
 // ── Textos del ranking ───────────────────────────────────────────────────────
 
-// Hasta 2026 el ranking anual clasifica al Final Master. Desde 2027 clasifica la
-// Carrera (D43), que todavía no tiene página: el acceso no lo afirma del ranking.
+// Hasta 2026 el ranking anual clasifica al Final Master. Desde 2027, la Carrera
+// (D43), que es la otra pestaña de la página del ranking.
 export function rankingAccessText(categoryCount: number, year: number): string | null {
   if (categoryCount === 0) return null
   const count = `${plural(categoryCount, "categoría", "categorías")}.`
-  return usesRules2027(year) ? count : `${count} Los 8 mejores de cada una juegan el Final Master.`
+  return usesRules2027(year)
+    ? `${count} Los 8 primeros de la Carrera de cada una juegan el Final Master.`
+    : `${count} Los 8 mejores de cada una juegan el Final Master.`
 }
 
 export function aboutText(year: number): string {

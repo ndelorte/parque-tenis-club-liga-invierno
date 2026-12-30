@@ -62,7 +62,10 @@ export function CuadroEncabezado({ page, tournament, base, categories, currentSl
             <span>{page.detail[0]}</span> <span>{page.detail[1]}</span>
           </p>
         </div>
-        <CuadroSelector options={categories} current={currentSlug} base={base} />
+        <CuadroSelector
+          options={categories.map(({ slug, name }) => ({ href: `${base}/${slug}`, name }))}
+          current={`${base}/${currentSlug}`}
+        />
       </div>
     </>
   )

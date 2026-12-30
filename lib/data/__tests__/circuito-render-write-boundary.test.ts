@@ -58,12 +58,13 @@ vi.mock("@/lib/supabase/admin", () => ({
 const recalculateRanking = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock("@/lib/data/circuito/ranking", () => ({
   recalculateAndPersistCircuitRanking: recalculateRanking,
-  getCircuitoCategoriesWithRanking: async () => [],
 }))
+// El Ranking tiene su propio test: circuito-ranking-render-boundary.test.ts.
+vi.mock("@/lib/data/circuito/rankingPage", () => ({ getRankingCategoryCount: async () => 0 }))
 vi.mock("@/lib/data/mid-master", () => ({ getMmEditions: async () => [], getMmCategoriesForPublic: async () => [] }))
 vi.mock("@/lib/data/final-master", () => ({ getCurrentFinalMasterEdition: async () => null }))
 const revalidatePath = vi.hoisted(() => vi.fn())
-vi.mock("next/cache", () => ({ revalidatePath }))
+vi.mock("next/cache", () => ({ revalidatePath, unstable_cache: <T,>(read: T) => read }))
 vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: async () => true }))
 
 import { confirmCircuitoParticipantAction } from "@/app/actions/circuito"
@@ -195,7 +196,7 @@ describe("confirmar un «A confirmar» cuando falla el repechaje", () => {
     expect(result).toEqual({ ok: false, error: expect.stringContaining("quedó confirmado") })
     expect(pending.player_id).toBe("nuevo")
     expect(recalculateRanking).toHaveBeenCalledWith("c1")
-    for (const path of ["", "/torneos", "/torneos/marzo", "/torneos/marzo/a"])
+    for (const path of ["", "/torneos", "/torneos/marzo", "/torneos/marzo/a", "/ranking"])
       expect(revalidatePath).toHaveBeenCalledWith(`/circuito-del-parque${path}`)
   })
 })

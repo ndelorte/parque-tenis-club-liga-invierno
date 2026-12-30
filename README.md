@@ -64,7 +64,7 @@ Para entrar a los paneles hace falta un usuario de Supabase Auth con `app_metada
 - Con el modo activo, `createAdminClient()` y `createClient()` de servidor lanzan: el panel no puede leer ni guardar en la base real.
 - Los nombres son inventados (apellidos de árboles). Nunca usar personas de la base ni de los documentos.
 - Una columna nueva se agrega también a los datos de ejemplo; hasta entonces el cliente devuelve el mismo error que la base sin la migración (`42703`).
-- Las fechas son relativas a hoy. En enero el ranking del año solo tiene el torneo en juego; el año anterior está completo.
+- Las fechas son relativas a hoy. En enero la Carrera solo tiene el torneo en juego (un Grand Slam); el año anterior está completo. Los puntos en vivo se ven desde 2027.
 - No dejarla en `.env.local` al correr Cypress: los e2e verían los ejemplos.
 
 ## Tests

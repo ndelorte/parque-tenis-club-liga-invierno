@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import {
   CIRCUITO_FIRST_YEAR,
   isViewingPastRankingYear,
-  pastRankingMeta,
   rankingHref,
+  rankingMeta,
   rankingNeighborYears,
   resolveRankingYear,
 } from "../rankingYear"
@@ -46,11 +46,16 @@ describe("rankingNeighborYears", () => {
 describe("rankingHref", () => {
   it("el año actual va sin anio", () => {
     expect(rankingHref(BASE, 2027, 2027)).toBe(BASE)
-    expect(rankingHref(BASE, 2027, 2027, "single-1")).toBe(`${BASE}?categoria=single-1`)
+    expect(rankingHref(BASE, 2027, 2027, { categoria: "single-1" })).toBe(`${BASE}?categoria=single-1`)
   })
   it("un año anterior lleva anio y conserva la categoría", () => {
     expect(rankingHref(BASE, 2026, 2027)).toBe(`${BASE}?anio=2026`)
-    expect(rankingHref(BASE, 2026, 2027, "single-1")).toBe(`${BASE}?anio=2026&categoria=single-1`)
+    expect(rankingHref(BASE, 2026, 2027, { categoria: "single-1" })).toBe(`${BASE}?anio=2026&categoria=single-1`)
+  })
+  it("la Carrera del año lleva tabla; la de un año anterior, solo anio", () => {
+    expect(rankingHref(BASE, 2027, 2027, { tab: "carrera" })).toBe(`${BASE}?tabla=carrera`)
+    expect(rankingHref(BASE, 2027, 2027, { tab: "carrera", categoria: "a" })).toBe(`${BASE}?tabla=carrera&categoria=a`)
+    expect(rankingHref(BASE, 2026, 2027, { tab: "carrera" })).toBe(`${BASE}?anio=2026`)
   })
 })
 
@@ -65,10 +70,14 @@ describe("isViewingPastRankingYear", () => {
   })
 })
 
-describe("pastRankingMeta", () => {
-  it("lleva el año en el título y la descripción", () => {
-    const meta = pastRankingMeta(2026)
-    expect(meta.title).toBe("Ranking 2026 | Circuito del Parque")
-    expect(meta.description).toContain("2026")
+describe("rankingMeta", () => {
+  it("el corte de los 8 solo en la Carrera, que lleva el año", () => {
+    const ranking = rankingMeta("ranking", 2027, 2027)
+    expect(ranking.title).toBe("Ranking | Circuito del Parque")
+    expect(ranking.description).not.toContain("Final Master")
+    expect(rankingMeta("carrera", 2027, 2027).description).toContain("clasifican al Final Master")
+    const past = rankingMeta("carrera", 2026, 2027)
+    expect(past.title).toBe("Carrera 2026 | Circuito del Parque")
+    expect(past.description).toContain("clasificaron al Final Master")
   })
 })

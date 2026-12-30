@@ -249,9 +249,11 @@ describe("temporada", () => {
 })
 
 describe("textos y accesos", () => {
-  it("ranking: el pase al Final Master solo hasta 2026", () => {
+  it("ranking: desde 2027 el pase al Final Master sale de la Carrera", () => {
     expect(rankingAccessText(18, 2026)).toBe("18 categorías. Los 8 mejores de cada una juegan el Final Master.")
-    expect(rankingAccessText(1, 2027)).toBe("1 categoría.")
+    expect(rankingAccessText(1, 2027)).toBe(
+      "1 categoría. Los 8 primeros de la Carrera de cada una juegan el Final Master.",
+    )
     expect(rankingAccessText(0, 2027)).toBeNull()
     expect(aboutText(2026)).toContain("ranking anual")
     expect(aboutText(2027)).not.toContain("anual")

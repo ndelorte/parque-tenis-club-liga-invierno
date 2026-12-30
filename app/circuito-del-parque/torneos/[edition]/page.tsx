@@ -20,7 +20,7 @@ import {
 } from "@/lib/circuito/tournamentLanding"
 import { getCircuitoEditionBySlug, getCircuitoEditions, withLandingStatus } from "@/lib/data/circuito/editions"
 import { getLandingCategories } from "@/lib/data/circuito/landing"
-import { getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
+import { getRankingCategoryCount } from "@/lib/data/circuito/rankingPage"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getMmEditions } from "@/lib/data/mid-master"
 import { getArgentinaYear } from "@/lib/dates/argentina"
@@ -64,10 +64,10 @@ export default async function CircuitoTorneoPage({
   const currentYear = getArgentinaYear()
   // El ranking de un año que todavía no empezó no existe: va el del actual.
   const rankingYear = Math.min(edition.year, currentYear)
-  const [categories, allEditions, rankedCategories, midMasters, finalMaster] = await Promise.all([
+  const [categories, allEditions, rankedCount, midMasters, finalMaster] = await Promise.all([
     getLandingCategories(edition.id),
     getCircuitoEditions().then(withLandingStatus),
-    getCircuitoCategoriesWithRanking(rankingYear),
+    getRankingCategoryCount(rankingYear, currentYear),
     getMmEditions(),
     getCurrentFinalMasterEdition(),
   ])
@@ -86,9 +86,10 @@ export default async function CircuitoTorneoPage({
       <TorneoCampeones champions={landing.champions} base={base} />
       <TorneoCuadros rows={landing.rows} compact={landing.compact} summary={landing.summary} base={base} />
       <RankingAcceso
+        title={rankingYear === currentYear ? "Ranking" : "Carrera"}
         year={rankingYear}
         href={rankingHref("/circuito-del-parque/ranking", rankingYear, currentYear)}
-        text={rankingAccessText(rankedCategories.length, rankingYear)}
+        text={rankingAccessText(rankedCount, rankingYear)}
       />
       <Temporada
         year={edition.year}

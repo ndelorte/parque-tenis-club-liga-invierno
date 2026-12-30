@@ -39,6 +39,7 @@ const all = rules(css)
 const torneo = rules(read("torneo.css"))
 const cuadro = rules(read("cuadro.css"))
 const zonas = rules(read("zonas.css"))
+const ranking = rules(read("ranking.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
   const found = source.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
@@ -68,7 +69,8 @@ describe("circuito.css", () => {
     expect(torneo.length).toBeGreaterThan(1)
     expect(cuadro.length).toBeGreaterThan(0)
     expect(zonas.length).toBeGreaterThan(0)
-    const loose = [...all, ...torneo, ...cuadro, ...zonas].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    expect(ranking.length).toBeGreaterThan(0)
+    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 
@@ -163,5 +165,21 @@ describe("circuito.css", () => {
       for (const bg of ["--surface", "--background"]) expect(contrast(t["--clay"], t[bg])).toBeGreaterThanOrEqual(3)
     }
     expect(contrast("#ffffff", "#1c3a2a")).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it("ranking: textos 4,5:1; flechas, barras y foco 3:1 en los dos modos", () => {
+    const own = tokens(SCOPE, torneo)
+    const leader = tokens(`${SCOPE} .cdp-torneo.cdp-k`, ranking)["--cdp-lider"]
+    // El 1: blanco, cal atenuada y foco de pelota sobre tablero.
+    for (const fg of ["#ffffff", own["--cdp-suave"], "#d4e04a"]) expect(contrast(fg, leader)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(own["--cdp-suave"], own["--cdp-noche"])).toBeGreaterThanOrEqual(4.5) // franja de meses
+    for (const t of [light, dark]) {
+      for (const bg of ["--background", "--surface"])
+        for (const fg of ["--cdp-tinta", "--muted-foreground"]) expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5)
+      // Pestaña activa, bandera del 1 y corte: noche sobre polvo. Fila señalada: blanco sobre polvo oscuro.
+      expect(contrast(own["--cdp-noche"], t["--clay"])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast("#ffffff", t["--accent"])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(t["--clay"], t["--background"])).toBeGreaterThanOrEqual(3)
+    }
   })
 })

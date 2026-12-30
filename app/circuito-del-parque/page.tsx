@@ -15,7 +15,7 @@ import {
   withNextTournament,
 } from "@/lib/circuito/seasonTournaments"
 import { aboutLinks, aboutText, buildSeasonLine, rankingAccessText } from "@/lib/circuito/tournamentLanding"
-import { getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
+import { getRankingCategoryCount } from "@/lib/data/circuito/rankingPage"
 import { getCircuitoSeason, getTournamentChampions } from "@/lib/data/circuito/season"
 import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 import { pageMetadata } from "@/lib/seo/metadata"
@@ -41,9 +41,9 @@ export default async function CircuitoDelParquePage() {
 
   const next = nextTournament(tournaments, now)
   const last = lastFinishedTournament(tournaments, now)
-  const [lastChampions, rankedCategories] = await Promise.all([
+  const [lastChampions, rankedCount] = await Promise.all([
     last && getTournamentChampions(last, editions),
-    getCircuitoCategoriesWithRanking(year),
+    getRankingCategoryCount(year, year),
   ])
   const season = buildSeasonLine(editions, year)
   const hero = entryHero(next)
@@ -57,7 +57,7 @@ export default async function CircuitoDelParquePage() {
       <RankingAcceso
         year={year}
         href="/circuito-del-parque/ranking"
-        text={rankingAccessText(rankedCategories.length, year)}
+        text={rankingAccessText(rankedCount, year)}
       />
       <Temporada
         year={year}
