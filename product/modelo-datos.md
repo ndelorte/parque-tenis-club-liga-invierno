@@ -498,7 +498,7 @@ Los números de línea son los del momento del relevamiento.
   (`lib/circuito/calculateCircuitoMatchResult.ts:22-23` y `:35-39`). El script deja el mismo estado.
 - **Ranking y puntos**: en los torneos de 2026 no cambian (desde 2027 sí intervienen: `pointsUnder2027Rules`, en
   `lib/circuito/tournamentLivePoints.ts`). El recálculo no le pasa `is_walkover` ni `status` al cálculo
-  (`lib/data/circuito/ranking.ts:68-77`), la entrada del cálculo no tiene esos campos
+  (`lib/data/circuito/ranking.ts:68-77`), la regla de esos torneos no mira esos campos
   (`lib/circuito/calculateRankingPoints.ts:6-15`) y la regla da al ganador por WO los mismos puntos
   (`product/reglas-circuito-del-parque.md:123-124`). No hay conflicto con puntos ya publicados.
 - **Cuadro público y del panel**: en lugar del marcador dice "W.O." (`lib/circuito/bracketTree.ts`,
