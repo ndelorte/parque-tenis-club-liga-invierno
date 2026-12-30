@@ -1,7 +1,7 @@
 import { Fragment, type CSSProperties } from "react"
 import Link from "next/link"
 import { Carrusel } from "./carrusel"
-import { displayWidthEm, titleLines } from "@/lib/circuito/displayText"
+import { displayWidthEm, needsLongFlag, titleLines } from "@/lib/circuito/displayText"
 import { TOP_SEED_LABEL } from "@/lib/circuito/featuredMatches"
 import type { LandingChampion, LandingFeatured, LandingSide } from "@/lib/circuito/tournamentLanding"
 
@@ -99,9 +99,6 @@ export function TorneoDestacados({ matches, base }: { matches: LandingFeatured[]
   )
 }
 
-// Hasta este ancho (en em) el nombre de un torneo entra en la bandera común.
-const FLAG_MAX_EM = 2.71
-
 /**
  * Campeones de cada categoría, solo con texto. En la landing de un torneo
  * finalizado, "Campeones"; sin torneo en juego, "Últimos campeones" con el
@@ -119,9 +116,8 @@ export function TorneoCampeones({
   if (champions.length === 0) return null
   const title = tournament ? "Últimos campeones" : "Campeones"
   const flag = tournament ? titleLines(tournament) : ["Las", "finales"]
-  const wide = flag.some((line) => displayWidthEm(line) > FLAG_MAX_EM)
   return (
-    <section className="cdp-franja dark" data-bandera={wide ? "larga" : undefined} aria-labelledby="t-campeones">
+    <section className="cdp-franja dark" data-bandera={needsLongFlag(flag) ? "larga" : undefined} aria-labelledby="t-campeones">
       <h2 id="t-campeones">{title}</h2>
       <Carrusel
         label={title}

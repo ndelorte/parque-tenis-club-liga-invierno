@@ -68,11 +68,14 @@ async function withDerivedStatus(editions: CircuitoEditionRow[]): Promise<Circui
   })
 }
 
-// Desde 2027, una edición "terminada" con una zona en "Empate, a definir" sigue
-// en juego (landingEditionStatus): la entrada y la página de torneos tienen que
-// decir lo mismo que la landing de ese torneo.
+// La entrada, la página de torneos y la línea de la temporada tienen que decir lo
+// mismo que la landing de cada torneo (landingEditionStatus): desde 2027, una
+// edición "terminada" con una zona en "Empate, a definir" sigue en juego, y una
+// "en juego" sin ningún partido está por jugarse.
 export async function withLandingStatus(editions: CircuitoEditionRow[]): Promise<CircuitoEditionRow[]> {
-  const doubtful = editions.filter((e) => e.status === "finished" && usesRules2027(e.year))
+  const doubtful = editions.filter(
+    (e) => e.status === "active" || (e.status === "finished" && usesRules2027(e.year)),
+  )
   if (doubtful.length === 0) return editions
   const categories = await readCategoriesWithMatches<CircuitoMatchRow>(doubtful.map((e) => e.id), "*")
   if (!categories) return editions

@@ -244,21 +244,34 @@ function roundCounts(rounds: readonly CategoryRound[]): string {
   return joinList(parts)
 }
 
-function landingStatus(edition: LandingEditionInput, prepared: readonly Prepared[]): EditionStatus {
+function landingStatus(
+  edition: LandingEditionInput,
+  prepared: readonly Prepared[],
+  hasMatches: boolean,
+): EditionStatus {
   const drawn = prepared.filter((p) => p.category.matches.length > 0)
   if (drawn.length > 0 && drawn.every((p) => p.round.kind === "finished")) return "finished"
   // El estado de la edición se deriva con los desempates de 2026: desde 2027 una
   // zona con "Empate, a definir" todavía no terminó.
   if (usesRules2027(edition.year) && drawn.length > 0 && edition.status === "finished") return "active"
+  // Sin ningún partido, "active" es solo el valor por fecha con el que se creó la
+  // edición en su propio mes (statusForMonth): todavía no se sorteó nada.
+  if (!hasMatches && edition.status === "active") return "upcoming"
   return edition.status
 }
+
+// Como deriveEditionStatus: cuenta cualquier categoría con cuadro, tenga o no un
+// formato válido.
+const hasAnyMatch = (categories: readonly Pick<LandingCategoryInput, "drawSize" | "matches">[]) =>
+  categories.some((c) => c.drawSize && c.matches.length > 0)
 
 // Solo las que se juegan este mes: con un formato válido (4 inscriptos o más).
 const isPlayedThisMonth = (c: Pick<LandingCategoryInput, "drawSize">) => formatOf(c.drawSize) !== null
 
 /**
- * El mismo estado que muestra la landing, sin leer los inscriptos. Solo desde
- * 2027: antes, si una categoría terminó puede depender de ellos.
+ * El mismo estado que muestra la landing, sin leer los inscriptos. Para una
+ * edición "finished", solo desde 2027: antes, si una categoría terminó puede
+ * depender de ellos.
  */
 export function landingEditionStatus(
   edition: LandingEditionInput,
@@ -267,7 +280,7 @@ export function landingEditionStatus(
   const prepared = categories
     .filter(isPlayedThisMonth)
     .map((c) => prepare({ ...c, name: "", slug: "", type: "single", participants: [], shownNames: {} }, edition.year))
-  return landingStatus(edition, prepared)
+  return landingStatus(edition, prepared, hasAnyMatch(categories))
 }
 
 export function buildTournamentLanding(
@@ -277,7 +290,7 @@ export function buildTournamentLanding(
   const { year } = edition
   const listed = orderRankedCategories(categories.filter(isPlayedThisMonth), year)
   const prepared = listed.map((c) => prepare(c, year))
-  const status = landingStatus(edition, prepared)
+  const status = landingStatus(edition, prepared, hasAnyMatch(categories))
   const highlighted = new Set(mostAdvancedCategories(prepared))
   const compact = isCompactCategoryList(listed.length)
 

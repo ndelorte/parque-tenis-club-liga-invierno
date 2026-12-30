@@ -249,6 +249,8 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
   incluidos. Uno de un mes pasado que quedó sin resultados no cuenta como próximo.
 - **Una zona que quedó en "Empate, a definir"** (OQ-61) mantiene al torneo en juego, en su página y en la entrada, hasta
   que se resuelva: mientras tanto cuenta como torneo activo.
+- **Un torneo cargado en su propio mes, sin ningún partido** (se guarda como "active" por la fecha) está por jugarse
+  hasta que se sortea y se carga el primer resultado: no cuenta como activo y puede ser el próximo.
 
 ---
 

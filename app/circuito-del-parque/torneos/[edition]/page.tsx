@@ -18,7 +18,7 @@ import {
   rankingAccessText,
   seasonSummary,
 } from "@/lib/circuito/tournamentLanding"
-import { getCircuitoEditionBySlug, getCircuitoEditions } from "@/lib/data/circuito/editions"
+import { getCircuitoEditionBySlug, getCircuitoEditions, withLandingStatus } from "@/lib/data/circuito/editions"
 import { getLandingCategories } from "@/lib/data/circuito/landing"
 import { getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
@@ -66,7 +66,7 @@ export default async function CircuitoTorneoPage({
   const rankingYear = Math.min(edition.year, currentYear)
   const [categories, allEditions, rankedCategories, midMasters, finalMaster] = await Promise.all([
     getLandingCategories(edition.id),
-    getCircuitoEditions(),
+    getCircuitoEditions().then(withLandingStatus),
     getCircuitoCategoriesWithRanking(rankingYear),
     getMmEditions(),
     getCurrentFinalMasterEdition(),

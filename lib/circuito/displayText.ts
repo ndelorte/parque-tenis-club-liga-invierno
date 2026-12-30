@@ -34,6 +34,15 @@ export function roundLines(label: string): [string] | [string, string] {
   return label.endsWith(suffix) ? [label.slice(0, -suffix.length), suffix.trim()] : [label]
 }
 
+// Ancho máximo de un renglón en la bandera común de las láminas, en em. La
+// referencia es "finales" (2,713), que tiene que entrar.
+const FLAG_MAX_EM = 2.75
+
+/** ¿Algún renglón necesita la bandera larga? */
+export function needsLongFlag(lines: readonly string[]): boolean {
+  return lines.some((line) => displayWidthEm(line) > FLAG_MAX_EM)
+}
+
 // Sangría del segundo renglón en la primera pantalla de escritorio, en em.
 export const TITLE_INDENT = 1.02
 

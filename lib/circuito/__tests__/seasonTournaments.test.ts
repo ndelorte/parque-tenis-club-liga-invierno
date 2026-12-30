@@ -218,6 +218,16 @@ describe("landingEditionStatus", () => {
   it("sin cuadros queda el estado guardado", () => {
     expect(landingEditionStatus(edition(2027, 6, "finished"), [{ drawSize: null, matches: [] }])).toBe("finished")
   })
+
+  it.each([null, 8])("en juego sin ningún partido (cuadro de %s): por jugarse, también en su landing", (drawSize) => {
+    const june = edition(2027, 6, "active")
+    const category = { name: "Damas Primera", slug: "damas-primera-single", type: "single" as const, drawSize, participants: [], matches: [], shownNames: {} }
+    expect(landingEditionStatus(june, [category])).toBe("upcoming")
+    expect(landingEditionStatus(june, [])).toBe("upcoming")
+    expect(buildTournamentLanding(june, [category])).toMatchObject({ status: "upcoming", statusText: "Por jugarse" })
+    const drawn = { ...category, drawSize: 8, ...drawCategory(8, 1, 1) }
+    expect(landingEditionStatus(june, [category, drawn])).toBe("active")
+  })
 })
 
 describe("Mid y Final Master", () => {
