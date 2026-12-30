@@ -127,7 +127,7 @@ const isUndecided = ({ table }: Zone) => table.firstPlace.kind === "tie" || tabl
 function toZoneView(
   zone: Zone,
   participants: Participants,
-  // goesTo: adónde pasa el primero; null si no hay final. resolved: ya se jugó
+  // goesTo: adónde pasan los dos primeros; null si no hay final. resolved: ya se jugó
   // una semifinal o la final, así que el empate se definió por fuera.
   { goesTo, resolved }: { goesTo: string | null; resolved: boolean },
 ): ZoneView {
@@ -136,7 +136,7 @@ function toZoneView(
   const cut = (): ZoneView["cut"] => {
     if (firstPlace.kind === "tie") return resolved ? null : { after: firstPlace.ids.length, label: "Empate, a definir" }
     if (firstPlace.kind === "score_pending" || !goesTo) return null
-    return { after: 1, label: `El primero pasa a ${goesTo}` }
+    return { after: 2, label: `Los dos primeros pasan a ${goesTo}` }
   }
   return {
     name: zone.name,
@@ -182,9 +182,10 @@ function knockoutMatch(
     if (id || !source) return { id, text: TO_DEFINE }
     if ("semifinal" in source) return { id: null, text: `Ganador de la semifinal ${source.semifinal}` }
     if (undecided.includes(source.zone)) return { id: null, text: undecidedText(source.zone) }
-    if (!source.first) return { id: null, text: TO_DEFINE }
+    // El segundo no se completa desde la tabla: un empate en ese puesto no tiene regla (OQ-61).
+    if (!source.first) return { id: null, text: `2.º de la ${source.zone.name}` }
     const { firstPlace } = source.zone.table
-    return { id: firstPlace.kind === "winner" ? firstPlace.id : null, text: `Ganador de la ${source.zone.name}` }
+    return { id: firstPlace.kind === "winner" ? firstPlace.id : null, text: `1.º de la ${source.zone.name}` }
   }
   const slots = [resolve(row.participant_a_id, sources[0] ?? null), resolve(row.participant_b_id, sources[1] ?? null)]
   const match = toMatch(

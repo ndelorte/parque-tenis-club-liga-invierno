@@ -234,8 +234,15 @@ describe("escenarios, leídos con lib/data", () => {
     ].map((text) => (text.startsWith("Semifinal ") ? expect.stringContaining("Semifinal ") : text)))
     const tied = await html("damas-primera-single")
     expect(tied).toContain("Empate, a definir")
-    expect(tied).not.toContain("El primero pasa")
-    expect(await html("caballeros-mas50-primera-single")).toContain("W.O.")
+    expect(tied).not.toContain("Los dos primeros pasan")
+    // Un renglón por inscripto, con la línea de corte debajo del segundo.
+    const table = (page: string) => [...page.matchAll(/<tr( class="cdp-z-corte")?/g)].slice(1).map((m) => !!m[1])
+    const four = await html("caballeros-mas50-primera-single")
+    expect(four).toContain("W.O.")
+    expect(four).toContain("Los dos primeros pasan a la final")
+    expect(table(four)).toEqual([false, false, true, false, false])
+    expect(await html("damas-segunda-single")).toContain("Los dos primeros pasan a semifinales")
+    expect(await html("caballeros-mas50-segunda-single")).not.toContain("cdp-z-corte")
   })
 
   it.each(["2027-06-10", "2026-12-29"])("inscripcion-abierta (%s): pocas categorías y abierta la del mes siguiente", async (date) => {

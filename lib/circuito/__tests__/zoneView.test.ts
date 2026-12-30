@@ -128,12 +128,12 @@ describe("seis inscriptos: dos zonas, semifinales y final", () => {
   it("recién sorteado: tablas en cero y de dónde sale cada lugar", () => {
     const b = body(6, drawn(6))
     expect(b.zones.map((z) => [z.name, z.rows.length, z.leader, z.cut])).toEqual([
-      ["Zona A", 3, "open", { after: 1, label: "El primero pasa a semifinales" }],
-      ["Zona B", 3, "open", { after: 1, label: "El primero pasa a semifinales" }],
+      ["Zona A", 3, "open", { after: 2, label: "Los dos primeros pasan a semifinales" }],
+      ["Zona B", 3, "open", { after: 2, label: "Los dos primeros pasan a semifinales" }],
     ])
     expect(b.semifinals.map(names)).toEqual([
-      ["Ganador de la Zona A", "Por definir"],
-      ["Ganador de la Zona B", "Por definir"],
+      ["1.º de la Zona A", "2.º de la Zona B"],
+      ["1.º de la Zona B", "2.º de la Zona A"],
     ])
     expect(names(b.final)).toEqual(["Ganador de la semifinal 1", "Ganador de la semifinal 2"])
     expect(b.final!.story).toBe("Ganador de la semifinal 1 contra Ganador de la semifinal 2.")
@@ -145,7 +145,10 @@ describe("seis inscriptos: dos zonas, semifinales y final", () => {
     const rows = playRound(6, drawn(6), 1).map((m) => (m.id === "r1-5" ? { ...m, winner_id: null, score: null } : m))
     const b = body(6, sync(6, rows))
     expect(b.zones.map((z) => z.leader)).toEqual(["closed", "open"])
-    expect(b.semifinals.map(names)).toEqual([["Jugador 1", "Por definir"], ["Ganador de la Zona B", "Por definir"]])
+    expect(b.semifinals.map(names)).toEqual([
+      ["Jugador 1", "2.º de la Zona B"],
+      ["1.º de la Zona B", "2.º de la Zona A"],
+    ])
   })
 
   it("terminado: semifinales cruzadas, campeón y partidos de zona aparte", () => {
@@ -166,6 +169,21 @@ describe("seis inscriptos: dos zonas, semifinales y final", () => {
   })
 })
 
+describe("cuatro inscriptos: zona única y final", () => {
+  it("recién sorteado: pasan los dos primeros y la final dice de qué puesto sale cada lugar", () => {
+    const b = body(4, drawn(4))
+    expect(b.zones[0]).toMatchObject({ leader: "open", cut: { after: 2, label: "Los dos primeros pasan a la final" } })
+    expect(names(b.final)).toEqual(["1.º de la Zona única", "2.º de la Zona única"])
+    expect(b.final!.story).toBe("1.º de la Zona única contra 2.º de la Zona única.")
+  })
+
+  it("zona terminada: juegan la final los dos que quedaron sobre la línea de corte", () => {
+    const b = body(4, playRound(4, drawn(4), 1))
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a la final" } })
+    expect(names(b.final)).toEqual(b.zones[0].rows.slice(0, b.zones[0].cut!.after).map((r) => r.name))
+  })
+})
+
 describe("empate en el primer puesto", () => {
   it("«Empate, a definir» y no pasa nadie, aunque el panel ya haya cargado la final", () => {
     const rows = playRound(4, drawn(4), 1, TRIPLE_TIE)
@@ -182,7 +200,7 @@ describe("empate en el primer puesto", () => {
   it("con dos zonas, solo espera la empatada", () => {
     // Zona A: p1, p4 y p5.
     const b = body(6, playRound(6, drawn(6), 1, { "p1-p5": { winner: "p5" } }))
-    expect(b.zones.map((z) => z.cut?.label)).toEqual(["Empate, a definir", "El primero pasa a semifinales"])
+    expect(b.zones.map((z) => z.cut?.label)).toEqual(["Empate, a definir", "Los dos primeros pasan a semifinales"])
     expect(b.semifinals.map(names)).toEqual([
       ["Empate en la Zona A, a definir", "Jugador 3"],
       ["Jugador 2", "Empate en la Zona A, a definir"],
@@ -201,7 +219,28 @@ describe("empate en el primer puesto", () => {
     const rows = playRound(4, drawn(4), 1, TRIPLE_TIE)
     const b = body(4, rows, { year: 2026 })
     expect(order(b)).toEqual([[1, "p1"], [2, "p2"], [3, "p3"], [4, "p4"]])
-    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 1, label: "El primero pasa a la final" } })
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a la final" } })
+    expect(names(b.final)).toEqual(["Jugador 1", "Jugador 2"])
+  })
+})
+
+// Sin regla decidida (OQ-61): fija lo que hoy resulta, no una decisión.
+describe("empate solo en el segundo puesto", () => {
+  // p1 gana todo; p2, p3 y p4 se ganan entre ellos por el mismo marcador.
+  const rows = playRound(4, drawn(4), 1, { "p2-p4": { winner: "p4" } })
+
+  it("no se anuncia: la línea va debajo del segundo renglón y juega la final el que cargó el panel", () => {
+    const b = body(4, rows)
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a la final" } })
+    expect(order(b).map(([position]) => position)).toEqual([1, 2, 3, 4])
+    const loaded = rows.find((m) => m.round_number === 2)!
+    expect(names(b.final)).toEqual([loaded.participant_a_id, loaded.participant_b_id].map((id) => `Jugador ${id!.slice(1)}`))
+  })
+
+  it("puede jugar la final alguien que la tabla deja debajo de la línea", () => {
+    // La tabla los deja en orden de entrada; el panel, por preclasificación.
+    const b = body(4, rows, { participants: people(4).toReversed() })
+    expect(order(b)[1]).toEqual([2, "p4"])
     expect(names(b.final)).toEqual(["Jugador 1", "Jugador 2"])
   })
 })
@@ -228,7 +267,7 @@ describe("retiro que cambia al primero: la tabla no cuenta el set cortado y el p
     const rows = play(6, SIX)
     expect(rows.find((m) => m.round_number === 2 && m.position === 0)!.participant_a_id).toBe("p4")
     const b = body(6, rows)
-    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 1, label: "El primero pasa a semifinales" } })
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a semifinales" } })
     expect(order(b)[0]).toEqual([1, "p1"])
     expect(b.semifinals.map(names)).toEqual([["Por definir", "Jugador 3"], ["Jugador 2", "Por definir"]])
   })

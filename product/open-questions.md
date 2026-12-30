@@ -103,10 +103,9 @@ unificar el cálculo antes de permitir cargar retiros.
 
 ### OQ-62: Circuito 2027 — ¿cuántos pasan de cada zona?
 
-El diseño de la página de zonas dice "El primero pasa a la final / semifinales" y muestra semifinales si hay más de dos
-zonas. Las reglas vigentes dicen otra cosa: con 4 inscriptos los 2 primeros de la zona única juegan la final, y con 6 o 7
-pasan los 2 primeros de cada una de las dos zonas a semifinales. No hay una decisión que cambie el formato. Hasta tener
-respuesta, valen las reglas vigentes.
+**Resuelta** (Nico, 2026-12-30): el formato no cambia; cambia el texto del diseño, que decía "El primero pasa a la final /
+semifinales". Con 4 inscriptos los 2 primeros de la zona única juegan la final, y con 6 o 7 pasan los 2 primeros de cada
+una de las dos zonas a semifinales. La página dice "Los dos primeros pasan a la final / a semifinales".
 
 ---
 
@@ -276,12 +275,14 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 
 ### OQ-82: Circuito 2027 — detalles de la página de zonas que no están decididos
 
-- **"El primero pasa a la final / semifinales"** es el texto aprobado, pero hoy pasan los dos primeros de cada zona
-  (OQ-62): el segundo queda debajo de la línea de corte y aparece igual en la semifinal o la final. **Mientras tanto** se
-  muestra el texto aprobado. Hay que decidir si cambia el texto o el formato.
-- **Semifinales**: el diseño las pide con más de dos zonas. Nunca hay más de dos y con 6 o 7 inscriptos se juegan.
-  **Mientras tanto** se muestran siempre que el formato las tiene. En un lugar todavía vacío, "Ganador de la Zona X" va
-  solo en el del primero; el del segundo dice "Por definir".
+- **Quiénes pasan: resuelto** (Nico, 2026-12-30). El texto es "Los dos primeros pasan a la final / a semifinales", con la
+  línea de corte debajo del segundo; el formato no cambia (OQ-62). En un lugar todavía vacío va "1.º de la Zona X" o
+  "2.º de la Zona X", según el cruce. Lo demás de esta lista sigue abierto.
+- **Empate solo en el segundo puesto**, con la zona terminada: no hay regla (OQ-61). **Mientras tanto** no se anuncia: los
+  empatados quedan en orden de entrada, la línea de corte los separa igual y pasa el que cargó el panel con el desempate
+  anterior (OQ-37). Puede pasar uno que la tabla deja debajo de la línea. Lo mismo si un retiro cambia al segundo.
+- **Semifinales**: el diseño las pide con más de dos zonas. Nunca hay más de dos y con 6 o 7 inscriptos se juegan. Se
+  muestran siempre que el formato las tiene (dos zonas).
 - **Cinco inscriptos (sin final)**: el diseño no lo contempla. **Mientras tanto** no hay línea de corte y el campeón, que
   es el primero de la tabla, va debajo de ella.
 - **Torneos de 2026**: las posiciones conservan el desempate con el que se jugaron (OQ-37), que siempre define un primero.

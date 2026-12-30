@@ -123,8 +123,10 @@ Va después del rediseño, con la carga en el panel (D47).
 - **Cuadro de 32**: en escritorio, el árbol completo en una sola vista, con letra de 14 px como mínimo y sin scroll
   horizontal; en celular, pestañas "16avos, 8vos, 4tos, Semis, Final". Con más de 32, un mensaje sobrio, nunca una
   página vacía.
-- **Zonas**: mismo encabezado que el cuadro; tablas de posiciones ("El primero pasa a la final / semifinales" o "Empate, a
-  definir"), después semifinales si las hay, final con el campeón y, al final, los partidos (ver OQ-61, OQ-62 y OQ-82).
+- **Zonas**: mismo encabezado que el cuadro; tablas de posiciones ("Los dos primeros pasan a la final / a semifinales", con la
+  línea de corte debajo del segundo, o "Empate, a definir"), después semifinales si el formato las tiene (dos zonas),
+  final con el campeón y, al final, los partidos (ver OQ-61 y OQ-82). El texto de quiénes pasan lo decidió Nico el
+  2026-12-30; el formato no cambia (OQ-62).
 - **Ranking y Carrera**: una sola página con dos pestañas y selector de categoría. La línea de corte de los 8 va **solo
   en Carrera**. Los 8 destacados, del 9 en adelante compacto; por jugador, torneos jugados y desglose desplegable de
   puntos por torneo, con los Grand Slam indicados.
