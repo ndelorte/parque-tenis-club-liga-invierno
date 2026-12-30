@@ -322,7 +322,10 @@ sorteo todavía no lo usan**:
 - En dobles alcanza con que se anote uno; si se anotan los dos, el panel avisa el duplicado. En americanos de dobles o
   mixto la inscripción es siempre en pareja.
 - Al confirmar, el panel sugiere la ficha de jugador más parecida y el admin vincula o crea una nueva.
-- La lista de inscriptos es **pública**, solo con los confirmados y por categoría. Nunca muestra teléfono ni DNI.
+- La lista de inscriptos **no se publica**, tampoco en americanos: solo la ve el panel (Nico, 2026-12-30; reemplaza la
+  lista pública de confirmados).
+- Con más de una inscripción abierta, el jugador elige en una página con todas. Después de enviar se le avisa que el club
+  la tiene que confirmar, con el link al WhatsApp del Circuito.
 - El pago es en el club. El admin puede marcar "pagó".
 - Con menos de 4 confirmados la categoría no se juega; el panel lo avisa al cerrar la inscripción y no cierra ni borra
   nada solo. El mínimo es **solo para el panel**: ninguna página, formulario ni mensaje público lo menciona (Nico,
