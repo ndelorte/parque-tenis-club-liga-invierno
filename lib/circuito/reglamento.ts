@@ -165,8 +165,9 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
         text: "Quienes no pasan de la zona suman los puntos de 16avos. Con 5 inscriptos, los suman el tercero, el cuarto y el quinto.",
       },
       {
+        // Sin mencionar a quien pasa la primera ronda sin jugar: está sin definir (OQ-63)
         term: "Torneo en juego",
-        text: "En los cuadros de eliminación, un jugador empieza a sumar cuando juega su primer partido: si lo pierde, suma los puntos de la primera ronda; si lo gana, los de la segunda, y así con cada partido que gana.",
+        text: "En los cuadros de eliminación, un jugador empieza a sumar cuando juega su primer partido. Quien juega la primera ronda suma los puntos de esa ronda si pierde y los de la segunda si gana, y así con cada partido que gana.",
       },
     ],
   },
