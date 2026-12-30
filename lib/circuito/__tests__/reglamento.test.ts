@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest"
+import { CIRCUITO_CALENDAR_2027 } from "../calendar2027"
+import { CIRCUITO_CATEGORIES_2027 } from "../fixedCategories"
+import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
+import { pointsForInstance, type CircuitoInstance } from "../pointsTable"
+import { REGLAMENTO, REGLAMENTO_INTRO } from "../reglamento"
+import { categoryFullName } from "../tournamentLanding"
+
+const section = (id: string) => REGLAMENTO.find((s) => s.id === id)!
+const rows = (id: string) => section(id).table!.rows
+const allText = [REGLAMENTO_INTRO, JSON.stringify(REGLAMENTO)].join(" ")
+
+describe("reglamento: coincide con las reglas del código", () => {
+  it("categorías 2027, en el orden fijo", () => {
+    const listed = rows("categorias").flatMap(([mode, levels]) => levels.split(", ").map((level) => `${mode} ${level}`))
+    expect(listed).toEqual(CIRCUITO_CATEGORIES_2027.map(categoryFullName))
+  })
+
+  it("calendario 2027, con los Grand Slam marcados", () => {
+    const month = (n: number) => new Intl.DateTimeFormat("es-AR", { month: "long" }).format(new Date(2027, n - 1, 15))
+    const expected = Array.from({ length: 12 }, (_, i) => [
+      month(i + 1),
+      CIRCUITO_CALENDAR_2027.filter((t) => t.month === i + 1)
+        .map((t) => (t.isGrandSlam ? `${t.name} (Grand Slam)` : t.name))
+        .join(" y "),
+    ])
+    expect(rows("calendario").map(([name, tournaments]) => [name.toLowerCase(), tournaments])).toEqual(expected)
+  })
+
+  it("puntos de cada instancia", () => {
+    const instances: CircuitoInstance[] = [
+      "champion",
+      "runner_up",
+      "semifinalist",
+      "quarterfinalist",
+      "round_of_16",
+      "round_of_32_plus",
+    ]
+    expect(rows("puntos").map(([, normal, grandSlam]) => [Number(normal), Number(grandSlam)])).toEqual(
+      instances.map((i) => [pointsForInstance(i, false), pointsForInstance(i, true)]),
+    )
+  })
+
+  it("un formato por cada tramo de inscriptos", () => {
+    const label = ({ minN, maxN }: { minN: number; maxN: number | null }) =>
+      maxN === null ? `${minN} o más` : minN === maxN ? `${minN}` : `${minN} o ${maxN}`
+    expect(rows("formato").map(([n]) => n)).toEqual(CIRCUITO_FORMAT_SPEC.drawRules.map(label))
+    expect(section("categorias").rules[0].text).toContain(`menos de ${CIRCUITO_FORMAT_SPEC.drawRules[0].minN} inscriptos`)
+  })
+})
+
+describe("reglamento: lo que no se publica", () => {
+  it("sin notas internas, temas abiertos ni temas fuera de la web", () => {
+    const banned = /\bOQ-|\bD\d{2}\b|a definir|pendiente|parque coin|sponsor|premio|americano|ascen|online|panel|\.ts\b/i
+    expect(allText.match(banned)).toBeNull()
+  })
+})
+
+describe("reglamento: estructura", () => {
+  it("anclas únicas y válidas, y tablas con todas sus celdas", () => {
+    const ids = REGLAMENTO.map((s) => s.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const id of ids) expect(id).toMatch(/^[a-z][a-z-]*$/)
+    for (const { table } of REGLAMENTO) {
+      for (const row of table?.rows ?? []) expect(row).toHaveLength(table!.columns.length)
+    }
+  })
+})
