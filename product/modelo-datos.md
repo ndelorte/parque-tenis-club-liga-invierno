@@ -669,6 +669,7 @@ role desde las server actions.
 | month | int | 1-12. Enero/Mayo/Julio/Septiembre son "Grand Slam" (ver reglas) |
 | year | int | |
 | status | text | `upcoming`, `active`, `finished` |
+| registration_open | boolean | Default `false`. Inscripción abierta: la web lo anuncia (migración 028, a mano; sin ella se toma como cerrada) |
 | created_at | timestamptz | |
 
 ### circuito_categories
@@ -677,7 +678,7 @@ role desde las server actions.
 |-------|------|-------------|
 | id | uuid PK | |
 | edition_id | uuid FK → circuito_editions | |
-| name | text | Una de las 13 categorías fijas (ver reglas) |
+| name | text | Una de las categorías fijas de la temporada (13 en 2026, 18 desde 2027; ver reglas) o una agregada a mano |
 | slug | text | Único por `edition_id` |
 | type | text | `single`, `dobles` |
 | draw_size | int nullable | Cantidad de inscriptos ese mes — **no es fijo**, varía mes a mes; `null` hasta que cierran inscripciones |
@@ -710,6 +711,8 @@ role desde las server actions.
 | score | text nullable | Tercer set `7-6` fijo salvo en la final (score real); WO se registra `6-0 6-0` |
 | winner_id | uuid FK → circuito_participants, nullable | |
 | is_walkover | boolean | Default `false` |
+| is_retirement | boolean | Default `false`. Terminó por retiro: se retiró el que perdió y `score` guarda lo jugado (`6-4 2-2`). Excluyente con `is_walkover` (migración 026, a mano) |
+| third_set_is_super_tiebreak | boolean nullable | El tercer set fue súper tie-break (`true`) o set normal (`false`); `null` = no se sabe o no hubo. No se deduce del puntaje (migración 027, a mano) |
 | status | text | `pending`, `scheduled`, `played`, `walkover` |
 | scheduled_date / scheduled_time | date / time, nullable | |
 | created_at / updated_at | timestamptz | |

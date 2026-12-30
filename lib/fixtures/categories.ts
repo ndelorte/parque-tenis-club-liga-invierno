@@ -2,9 +2,8 @@ import { categorySlug } from "@/lib/circuito/fixedCategories"
 import { FIXTURE_MEN, FIXTURE_WOMEN } from "./people"
 
 // Las 18 categorías de 2027 (product/reglas-circuito-del-parque.md, "Temporada
-// 2027"), en su orden por nivel. Es solo la lista de los datos de ejemplo: la
-// del sitio es CIRCUITO_FIXED_CATEGORIES y todavía tiene las 13 de 2026.
-// Los nombres siguen la forma de la base.
+// 2027"), en su orden por nivel, con los inscriptos de ejemplo de cada una. La
+// lista del sitio es CIRCUITO_CATEGORIES_2027; un test comprueba que coincidan.
 export interface FixtureCategory {
   name: string
   slug: string

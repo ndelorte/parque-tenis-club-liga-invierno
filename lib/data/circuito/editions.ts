@@ -97,6 +97,6 @@ export async function createCircuitoEdition(input: {
 
   if (error || !data) throw new Error(`Error al crear la edición: ${error?.message ?? "sin datos"}`)
 
-  await createFixedCategoriesForEdition(data.id)
+  await createFixedCategoriesForEdition(data.id, input.year)
   return data
 }

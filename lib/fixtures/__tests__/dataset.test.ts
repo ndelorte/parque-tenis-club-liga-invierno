@@ -12,7 +12,10 @@ vi.mock("@/lib/fonts/circuito", () => ({ circuitoFontVariables: "" }))
 import CircuitoLayout from "@/app/circuito-del-parque/layout"
 import CircuitoPage from "@/app/circuito-del-parque/page"
 import CategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
+import { categoryRound } from "@/lib/circuito/categoryRound"
 import { categoryStatus } from "@/lib/circuito/categoryStatus"
+import { selectFeaturedMatches } from "@/lib/circuito/featuredMatches"
+import { CIRCUITO_CATEGORIES_2027 } from "@/lib/circuito/fixedCategories"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { repechajeSyncState } from "@/lib/circuito/repechajeSync"
@@ -142,6 +145,47 @@ describe("escenarios, leídos con lib/data", () => {
     expect(new Set(zone.map((m) => m.score))).toEqual(new Set(["6-4 6-4", "4-6 4-6"]))
   })
 
+  it("en-juego: ronda y destacados de cada categoría con las reglas de 2027", async () => {
+    use("en-juego")
+    const [edition] = await activeEditions()
+    const categories = await categoriesOf(edition.id)
+    const rounds = categories.map(({ category, matches }) => {
+      const { label } = categoryRound({ year: edition.year, drawSize: category.draw_size, matches })
+      return `${category.slug}: ${label}`
+    })
+    expect(rounds).toEqual([
+      "caballeros-primera-single: Final",
+      "caballeros-intermedia-single: Semifinales",
+      "caballeros-segunda-single: Octavos de final",
+      "caballeros-tercera-single: 16avos de final",
+      "caballeros-mas50-primera-single: Zonas",
+      "caballeros-mas50-segunda-single: Zonas",
+      "damas-primera-single: Zonas", // empate a definir
+      "damas-intermedia-single: Semifinales",
+      "damas-segunda-single: Zonas",
+      "caballeros-primera-dobles: Finalizado",
+      "caballeros-intermedia-dobles: Cuartos de final",
+      "caballeros-segunda-dobles: Octavos de final",
+      "damas-primera-dobles: Sin sortear",
+      "damas-intermedia-dobles: Sin sortear",
+      "damas-segunda-dobles: Sin sortear",
+      "mixto-primera-dobles: Sin sortear",
+      "mixto-intermedia-dobles: Semifinales",
+      "mixto-segunda-dobles: Sin sortear",
+    ])
+
+    const featured = selectFeaturedMatches(
+      categories.map(({ category, participants, matches }) => ({ ...category, drawSize: category.draw_size, participants, matches })),
+      edition.year,
+    )
+    expect(featured.slice(0, 3).map((f) => `${f.category.slug}: ${f.label}`)).toEqual([
+      "caballeros-primera-single: Final",
+      "caballeros-intermedia-single: Semifinales",
+      "caballeros-intermedia-single: Final",
+    ])
+    expect(featured.every((f) => ["Final", "Semifinales"].includes(f.label))).toBe(true)
+  })
+
   it("inicio: ninguna categoría llegó a semifinales y hay un cuadro de más de 32", async () => {
     use("inicio")
     const [edition, ...others] = await activeEditions()
@@ -234,7 +278,8 @@ describe("coherencia de los datos", () => {
 
   it("personas inventadas y distintas, y nadie dos veces en la misma categoría", () => {
     expect(new Set(FIXTURE_PLAYER_NAMES).size).toBe(FIXTURE_PLAYER_NAMES.length)
-    expect(FIXTURE_CATEGORIES).toHaveLength(18)
+    // Las mismas 18 del sitio, en el mismo orden.
+    expect(FIXTURE_CATEGORIES.map(({ name, slug, type }) => ({ name, slug, type }))).toEqual(CIRCUITO_CATEGORIES_2027)
     for (const { slug, type, entrants } of FIXTURE_CATEGORIES) {
       const people = entrants.flat()
       expect(new Set(people).size, slug).toBe(people.length)

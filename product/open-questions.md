@@ -72,7 +72,9 @@ se lista.
 ### OQ-60: Circuito 2027 — ¿cuánto vale un súper tie-break cortado por retiro?
 
 D44 dice que en un retiro cuentan solo los sets completos y los games jugados, y que un súper tie-break vale como un set
-7-6. No dice cuántos games deja uno cortado. Sugerencia sin aprobar: 0 games.
+7-6. No dice cuántos games deja uno cortado. Sugerencia sin aprobar: 0 games. **Mientras tanto**: ese partido suma como
+ganado y perdido, pero no aporta sets ni games, y si de eso depende el primer puesto la zona queda sin definir
+(`score_pending` en `lib/circuito/zoneTable.ts`).
 
 ---
 
@@ -84,6 +86,11 @@ nadie. El cuarto criterio de la regla anterior (OQ-37), partido entre ellos, no 
 
 **Falta definir**: qué pasa con un empate en otros puestos, si D44 alcanza también al Mid Master y al Final Master, y quién
 y dónde carga la resolución del "a definir".
+
+**Mientras tanto**: la tabla de 2027 (`lib/circuito/zoneTable.ts`) informa el empate y la categoría sigue en "Zonas", sin
+semifinal ni final en destacados. El avance del cuadro y los puntos (`syncCircuitoBracketSlots`, `calculateRankingPoints`) todavía
+usan el desempate anterior (OQ-37): si no pasara nadie, hoy no habría forma de cargar quién pasa y el torneo se trabaría.
+Hay que resolverlo antes de jugar la primera zona de 2027.
 
 ---
 
@@ -159,6 +166,41 @@ de Interparque ganado por W.O. cuenta como ganado (relacionada: OQ-56).
 El menú aprobado tiene cuatro entradas fijas (Torneos, Ranking, Final Master, Mid Master). "Mid Master" lleva a la edición
 en juego o, si no hay, a la última terminada. Sin ninguna edición publicada no hay página a la cual ir. **Mientras tanto**:
 en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
+
+---
+
+### OQ-72: Circuito 2027 — detalles de "ronda de una categoría" y "Partidos destacados" que la regla no dice
+
+- **Repechaje**: ¿cuenta para la ronda de la categoría o para destacados? **Mientras tanto**: no, solo el cuadro principal.
+- **Próximo partido del preclasificado 1 en una zona**: puede tener varios pendientes. **Mientras tanto**: el de fecha más
+  cercana y, sin fechas cargadas, el primero en el orden del cuadro.
+- **Categoría sin preclasificado 1**, o con el 1 ya eliminado: **mientras tanto** no aporta ningún partido.
+- **Una categoría ya terminó o llegó a semifinales y no queda ninguna semifinal ni final por jugar con jugadores
+  conocidos, mientras otras siguen en rondas anteriores**: la regla muestra al preclasificado 1 solo si *ninguna* categoría
+  llegó a semifinales. **Mientras tanto** se aplica literal: la sección no se muestra.
+
+---
+
+### OQ-73: Circuito 2027 — ¿cómo se carga el resultado de un súper tie-break?
+
+La convención vigente registra el tercer set siempre como 7-6. D44 dice que el súper tie-break es a 10 con dos de
+diferencia. Falta definir si desde 2027 se carga el puntaje real (10-8) o se sigue con 7-6. **Mientras tanto**: el panel no
+cambia, y la tabla de 2027 cuenta bien las dos formas.
+
+---
+
+### OQ-74: Final Master 2027 — ¿qué categorías tiene?
+
+La lista vigente (`lib/final-master/categories.ts`) son 10 y se decidió para 2026. Incluye "+50", que en 2027 se divide en
+Primera y Segunda: con esa lista, el Final Master 2027 buscaría sus clasificados en una categoría que ya no existe. D43
+dice "cada categoría", pero no si se juegan las 18. No cambiar la lista sin respuesta.
+
+---
+
+### OQ-75: Circuito 2027 — ¿qué pasa si hay empate total en el corte de los 8 de un Master?
+
+Después de puntos, menos torneos jugados y más torneos ganados (OQ-38) no hay otro criterio. **Mientras tanto**:
+`lib/circuito/masterQualifiers.ts` informa quiénes empatan en el corte y no da por clasificado a ninguno de ellos.
 
 ---
 
