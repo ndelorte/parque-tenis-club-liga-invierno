@@ -10,10 +10,7 @@ import type { DrawFormatKind } from "./types"
 // es qué (mismo criterio que la página pública: bracketDisplay.ts).
 //
 // Si el cuadro ya viene numerado como lo arma el motor, se devuelve igual.
-export function normalizeZoneMatches(
-  format: DrawFormatKind,
-  matches: CircuitoBracketMatchResult[],
-): CircuitoBracketMatchResult[] {
+export function normalizeZoneMatches<T extends CircuitoBracketMatchResult>(format: DrawFormatKind, matches: T[]): T[] {
   if (format === "single_elimination") return matches
 
   const main = matches.filter((m) => m.bracket === "main")
