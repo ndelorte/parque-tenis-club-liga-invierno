@@ -1,13 +1,13 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs"
 import { tmpdir } from "os"
-import { join } from "path"
+import { join, resolve } from "path"
 import { describe, expect, it } from "vitest"
 import { applyWithRevert, scriptArgs, writeReport } from "../../../../scripts/lib/maintenance"
 
 describe("scriptArgs", () => {
   it("acepta --flag=valor", () => {
     const { apply, out, path } = scriptArgs(["--file=/x/a=b.csv", "--out=/x/r.csv", "--apply"])
-    expect({ apply, out, file: path("file") }).toEqual({ apply: true, out: "/x/r.csv", file: "/x/a=b.csv" })
+    expect({ apply, out, file: path("file") }).toEqual({ apply: true, out: resolve("/x/r.csv"), file: resolve("/x/a=b.csv") })
   })
 
   it("rechaza --apply con valor", () => {
