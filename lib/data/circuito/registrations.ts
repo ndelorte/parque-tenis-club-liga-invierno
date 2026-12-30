@@ -3,21 +3,24 @@
 // Lo que devuelve getCircuitoRegistrations es para el panel; una página pública
 // nunca puede usarlo.
 
+import { issuesByField } from "@/lib/circuito/registration/form"
+import {
+  REGISTRATION_CHECK_FIELDS,
+  REGISTRATION_CLOSED,
+  REGISTRATION_NOT_SENT,
+} from "@/lib/circuito/registration/messages"
 import { buildCircuitoRegistrationSchema } from "@/lib/circuito/registration/schema"
 import type { RegistrationStatus } from "@/lib/circuito/registration/types"
-import { isCircuitoRegistrationOpen } from "@/lib/circuito/registrationOpen"
+import { acceptsRegistration } from "@/lib/circuito/registrationOpen"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getCircuitoCategoriesForEdition } from "./categories"
-import { getCircuitoEditionBySlug } from "./editions"
+import { getEditionForRegistration } from "./editions"
 
 export type CreateRegistrationResult =
   | { ok: true }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
-
-const NOT_SENT = "No pudimos enviar la inscripción. Probá de nuevo en unos minutos."
-const CLOSED = "La inscripción está cerrada."
 
 /**
  * Alta de una inscripción pendiente. Revalida todo contra la base: que la edición
@@ -27,17 +30,21 @@ const CLOSED = "La inscripción está cerrada."
  * Es para la action pública del formulario, que suma el freno de envíos (X3).
  */
 export async function createCircuitoRegistration(editionSlug: string, input: unknown): Promise<CreateRegistrationResult> {
-  const edition = await getCircuitoEditionBySlug(editionSlug)
-  if (!edition || edition.status === "finished" || !isCircuitoRegistrationOpen(edition)) return { ok: false, error: CLOSED }
+  let edition: Awaited<ReturnType<typeof getEditionForRegistration>>
+  try {
+    edition = await getEditionForRegistration(editionSlug)
+  } catch {
+    console.error("No se guardó una inscripción del Circuito: no se pudo leer la edición")
+    return { ok: false, error: REGISTRATION_NOT_SENT }
+  }
+  if (!edition || !acceptsRegistration(edition)) return { ok: false, error: REGISTRATION_CLOSED }
 
   const categories = await getCircuitoCategoriesForEdition(edition.id)
-  if (categories.length === 0) return { ok: false, error: NOT_SENT }
+  if (categories.length === 0) return { ok: false, error: REGISTRATION_NOT_SENT }
 
   const parsed = buildCircuitoRegistrationSchema(categories).safeParse(input)
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {}
-    for (const issue of parsed.error.issues) fieldErrors[issue.path.join(".")] ??= issue.message
-    return { ok: false, error: "Revisá los datos marcados en el formulario.", fieldErrors }
+    return { ok: false, error: REGISTRATION_CHECK_FIELDS, fieldErrors: issuesByField(parsed.error.issues) }
   }
   const { playerName, contactPhone, entries } = parsed.data
 
@@ -58,7 +65,9 @@ export async function createCircuitoRegistration(editionSlug: string, input: unk
   )
   if (entriesError) {
     // Sin categorías no sirve, y dejaría guardado un número de contacto suelto.
-    await supabase.from("circuito_registrations").delete().eq("id", registration.id)
+    const { error: cleanupError } = await supabase.from("circuito_registrations").delete().eq("id", registration.id)
+    if (cleanupError)
+      console.error("Quedó guardada una inscripción del Circuito sin categorías:", cleanupError.code ?? "sin código")
     return notSent(entriesError)
   }
   return { ok: true }
@@ -67,7 +76,7 @@ export async function createCircuitoRegistration(editionSlug: string, input: unk
 // Solo el código: el detalle del error puede traer el nombre y el teléfono.
 function notSent(error: { code?: string } | null): CreateRegistrationResult {
   console.error("No se guardó una inscripción del Circuito:", error?.code ?? "sin código")
-  return { ok: false, error: NOT_SENT }
+  return { ok: false, error: REGISTRATION_NOT_SENT }
 }
 
 export interface CircuitoRegistration {
