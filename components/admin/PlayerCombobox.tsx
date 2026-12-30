@@ -32,6 +32,7 @@ interface Props {
   initialQuery?: string // texto con el que arranca, sin elegir a nadie
   label?: string // nombre accesible; sin él queda el placeholder
   inputClassName?: string
+  clearClassName?: string // el botón de borrar
 }
 
 // Autocompletar de jugadores: se escribe parte del nombre o apellido y
@@ -46,12 +47,16 @@ export function PlayerCombobox({
   initialQuery = "",
   label,
   inputClassName,
+  clearClassName,
 }: Props) {
   const listId = useId()
   const [query, setQuery] = useState(initialQuery)
   const [selected, setSelected] = useState<ComboboxPlayer | null>(null)
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(0)
+  // «Crear jugador nuevo» se marca solo bajando con la flecha: con Enter apenas se
+  // escribe no se crea a nadie.
+  const [createHighlighted, setCreateHighlighted] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState("")
   const [similar, setSimilar] = useState<Array<ComboboxPlayer & { match: "same" | "similar" }>>([])
@@ -93,14 +98,21 @@ export function PlayerCombobox({
     onChange("")
   }
 
+  const showList = open && !selected && query.trim() !== ""
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
       e.preventDefault()
       setOpen(true)
-      setHighlighted((i) => Math.min(i + 1, suggestions.length - 1))
+      if (showList && onCreate && highlighted >= suggestions.length - 1) setCreateHighlighted(true)
+      setHighlighted((i) => Math.max(0, Math.min(i + 1, suggestions.length - 1)))
     } else if (e.key === "ArrowUp") {
       e.preventDefault()
-      setHighlighted((i) => Math.max(i - 1, 0))
+      if (createHighlighted) setCreateHighlighted(false)
+      else setHighlighted((i) => Math.max(i - 1, 0))
+    } else if (e.key === "Enter" && showList && createHighlighted) {
+      e.preventDefault()
+      void create()
     } else if (e.key === "Enter" && open && suggestions[highlighted]) {
       e.preventDefault()
       choose(suggestions[highlighted])
@@ -108,8 +120,6 @@ export function PlayerCombobox({
       setOpen(false)
     }
   }
-
-  const showList = open && !selected && query.trim() !== ""
 
   return (
     <div className="relative min-w-[10rem] flex-1">
@@ -119,6 +129,15 @@ export function PlayerCombobox({
         aria-expanded={showList}
         aria-controls={listId}
         aria-autocomplete="list"
+        aria-activedescendant={
+          !showList
+            ? undefined
+            : createHighlighted
+              ? `${listId}-crear`
+              : suggestions[highlighted]
+                ? `${listId}-${highlighted}`
+                : undefined
+        }
         aria-label={label}
         value={query}
         placeholder={placeholder}
@@ -127,6 +146,7 @@ export function PlayerCombobox({
           setCreateError("")
           setSimilar([])
           setHighlighted(0)
+          setCreateHighlighted(false)
           setOpen(true)
           // Editar el texto después de elegir descarta la selección.
           if (selected) {
@@ -146,7 +166,10 @@ export function PlayerCombobox({
         <button
           type="button"
           onClick={clear}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+          className={cn(
+            "absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground",
+            clearClassName,
+          )}
           title="Borrar"
           aria-label="Borrar"
         >
@@ -166,28 +189,36 @@ export function PlayerCombobox({
             suggestions.map((p, i) => (
               <li
                 key={p.id}
+                id={`${listId}-${i}`}
                 role="option"
-                aria-selected={i === highlighted}
+                aria-selected={i === highlighted && !createHighlighted}
                 // mousedown (no click) para elegir antes de que el blur cierre la lista
                 onMouseDown={(e) => {
                   e.preventDefault()
                   choose(p)
                 }}
-                onMouseEnter={() => setHighlighted(i)}
-                className={`cursor-pointer px-3 py-1.5 ${i === highlighted ? "bg-muted text-foreground" : "text-foreground"}`}
+                onMouseEnter={() => {
+                  setHighlighted(i)
+                  setCreateHighlighted(false)
+                }}
+                className={`cursor-pointer px-3 py-1.5 ${i === highlighted && !createHighlighted ? "bg-muted text-foreground" : "text-foreground"}`}
               >
                 {p.displayName}
               </li>
             ))}
           {onCreate && (
             <li
+              id={`${listId}-crear`}
               role="option"
-              aria-selected={false}
+              aria-selected={createHighlighted}
               onMouseDown={(e) => {
                 e.preventDefault()
                 void create()
               }}
-              className="cursor-pointer border-t border-border px-3 py-1.5 font-medium text-foreground hover:bg-muted"
+              className={cn(
+                "cursor-pointer border-t border-border px-3 py-1.5 font-medium text-foreground hover:bg-muted",
+                createHighlighted && "bg-muted",
+              )}
             >
               {creating ? "Creando..." : `+ Crear jugador nuevo «${query.trim()}»`}
             </li>

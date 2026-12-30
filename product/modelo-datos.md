@@ -496,8 +496,9 @@ Los números de línea son los del momento del relevamiento.
 - **Carga desde el panel**: guarda `score`, `winner_id`, `is_walkover = true` y `status = 'walkover'`
   (`lib/data/circuito/matches.ts:128-136`). Un WO solo admite `6-0 6-0` o `0-6 0-6`
   (`lib/circuito/calculateCircuitoMatchResult.ts:22-23` y `:35-39`). El script deja el mismo estado.
-- **Ranking y puntos**: no cambian. El recálculo no le pasa `is_walkover` ni `status` al cálculo
-  (`lib/data/circuito/ranking.ts:68-77`), la entrada del cálculo no tiene esos campos
+- **Ranking y puntos**: en los torneos de 2026 no cambian (desde 2027 sí intervienen: `pointsUnder2027Rules`, en
+  `lib/circuito/tournamentLivePoints.ts`). El recálculo no le pasa `is_walkover` ni `status` al cálculo
+  (`lib/data/circuito/ranking.ts:68-77`), la regla de esos torneos no mira esos campos
   (`lib/circuito/calculateRankingPoints.ts:6-15`) y la regla da al ganador por WO los mismos puntos
   (`product/reglas-circuito-del-parque.md:123-124`). No hay conflicto con puntos ya publicados.
 - **Cuadro público y del panel**: en lugar del marcador dice "W.O." (`lib/circuito/bracketTree.ts`,
@@ -695,7 +696,7 @@ role desde las server actions.
 | player_id | uuid FK → players, nullable | `null` en participantes importados de Challonge sin reconciliar todavía (Sprint C7) y en los lugares "A confirmar" (sin jugadores y `display_name = 'A confirmar'`, ver `lib/circuito/toConfirm.ts`) |
 | player_2_id | uuid FK → players, nullable | Pareja, solo en categorías `dobles` |
 | display_name | text | Nombre a mostrar; guarda el nombre crudo del import cuando `player_id` es `null` |
-| seed | int nullable | Cabeza de serie (ver reglas: ranking vigente / manual en el primer torneo 2026) |
+| seed | int nullable | Cabeza de serie (ver reglas: ranking vigente / manual en el primer torneo 2026; desde 2027, Ranking de 12 meses y elección del organizador) |
 | created_at / updated_at | timestamptz | |
 
 ### circuito_matches
@@ -777,7 +778,7 @@ de inscriptos, solo para el panel (`minimum.ts`), aviso de ascenso (`promotion.t
 | partner_name | text nullable | Compañero, obligatorio en `dobles` (lo valida el servidor); `null` en `single`. Máx. 80 |
 | status | text | `pending` (default), `confirmed`, `rejected` |
 | paid | boolean | Default `false`. "Pagó", en el club. No es público ni condiciona nada |
-| participant_id | uuid FK → circuito_participants (set null) | El inscripto que quedó al confirmar (migración 031). `null` en una confirmada: se lo quitó de la categoría |
+| participant_id | uuid FK → circuito_participants (set null) | El inscripto que quedó al confirmar (migración 031). `null` en una confirmada: se lo quitó de la categoría, se confirmó antes de la 031 o no se pudo guardar |
 | created_at / updated_at | timestamptz | |
 
 ### Fuera de la Carrera (migración 031, a mano)
@@ -793,6 +794,19 @@ devuelve. Sin la migración, nadie está afuera (`lib/data/circuito/raceExclusio
 | category_slug | text | La categoría en el Ranking (`rankingCategorySlug`). Única por año y jugador |
 | year | int | |
 | created_at | timestamptz | |
+
+### Ranking de cada sorteo (migración 032, a mano)
+
+**circuito_draw_rankings**: con qué Ranking se sorteó cada categoría desde 2027, para que rehacer el sorteo dé el mismo
+orden (`lib/data/circuito/drawSeeding.ts`). RLS activada sin policies: solo la service role. Sin la migración se sortea
+igual: al rehacer se usan el Ranking de ese momento y el orden de los preclasificados que había, y el panel lo avisa.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| category_id | uuid PK, FK → circuito_categories (cascade) | |
+| positions | jsonb | Puesto de cada jugador justo antes del sorteo: `{player_id: puesto}` |
+| choices | jsonb | Lo que eligió el organizador, en orden: `[{picked, among}]`, con `player_id` del primer jugador de cada inscripto |
+| created_at / updated_at | timestamptz | |
 
 ### Límite de envíos de formularios públicos (migración 030, a mano)
 

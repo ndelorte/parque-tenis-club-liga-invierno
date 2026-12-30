@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { SeedTieError } from "@/lib/circuito/drawSeeding"
 
 // Confirmar, rechazar y marcar el pago de una inscripción, sobre tablas en memoria.
 
@@ -115,6 +116,19 @@ describe("confirmar", () => {
     expect(entry()).toMatchObject({ status: "pending", participant_id: null })
   })
 
+  it("con un empate en el Ranking sigue pendiente y devuelve entre quiénes elegir; con la elección se inscribe", async () => {
+    const ties = [{ position: 2, firstSeed: 2, slots: 2, entrants: [{ id: "ana", name: "Ana" }, { id: "bea", name: "Bea" }] }]
+    add.mockRejectedValueOnce(new SeedTieError(ties))
+    expect(await confirm()).toEqual({ ok: false, error: expect.stringContaining("empate"), ties })
+    expect(entry()).toMatchObject({ status: "pending", participant_id: null })
+    expect(participants()).toEqual([])
+
+    const seedChoices = [{ picked: ["bea", "ana"], among: ["ana", "bea"] }]
+    expect(await confirm({ seedChoices })).toEqual({ ok: true })
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ playerId: "ana", seedChoices }))
+    expect(entry().status).toBe("confirmed")
+  })
+
   it("si se inscribió y falló el sorteo nuevo, queda confirmada y lo avisa", async () => {
     add.mockImplementation(async () => {
       participants().push({ id: "x1", category_id: "cat-single", player_id: "ana", player_2_id: null })
@@ -138,6 +152,13 @@ describe("confirmar", () => {
     expect(await confirm()).toEqual({ ok: true })
     expect(entry().status).toBe("confirmed")
     expect(logged).not.toHaveBeenCalled()
+  })
+
+  it("si falla guardar el vínculo queda confirmada y lo avisa", async () => {
+    db.failWrite = "participant_id"
+    expect(await confirm()).toEqual({ ok: true, notice: expect.stringContaining("va a figurar sin vínculo") })
+    expect(entry().status).toBe("confirmed")
+    expect(participants()).toHaveLength(1)
   })
 
   it("una rechazada o inexistente no se confirma", async () => {

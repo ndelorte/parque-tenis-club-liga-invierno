@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { mergeInDrawRanking, type DrawRanking } from "@/lib/circuito/drawSeeding"
+import { fetchAllRows } from "@/lib/data/fetchAll"
 import { pairName } from "@/lib/final-master/partner"
 import { mergeRankingPoints } from "@/lib/data/circuito/ranking"
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
@@ -72,6 +74,27 @@ async function moveRaceExclusions(db: Db, keepId: string, dropId: string): Promi
     await must((repeated ? table.delete() : table.update({ player_id: keepId })).eq("id", row.id).select("id"), "Moviendo las Carreras")
   }
   return rows.length
+}
+
+// El Ranking con el que se sorteó cada categoría (migración 032, se corre a mano): si no
+// siguiera a la ficha que queda, al rehacer el sorteo esa persona no sería preclasificada.
+async function moveInDrawRankings(db: Db, keepId: string, dropId: string): Promise<void> {
+  const { data, error } = await fetchAllRows<DrawRanking & { category_id: string }>((from, to) =>
+    db.from("circuito_draw_rankings").select("category_id, positions, choices").order("category_id").range(from, to),
+  )
+  if (isMissingTableError(error)) return
+  if (error) throw new Error(`Leyendo los sorteos: ${error.message}`)
+  for (const { category_id, positions, choices } of data ?? []) {
+    if (positions[dropId] === undefined && !choices.some((c) => c.among.includes(dropId))) continue
+    await must(
+      db
+        .from("circuito_draw_rankings")
+        .update(mergeInDrawRanking({ positions, choices }, keepId, dropId))
+        .eq("category_id", category_id)
+        .select("category_id"),
+      "Moviendo el sorteo",
+    )
+  }
 }
 
 // Unifica dos fichas de la misma persona: todo lo que apuntaba a `dropId`
@@ -210,6 +233,7 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
   summary.interparquePlayers = interparque.data?.length ?? 0
 
   summary.raceExclusions = await moveRaceExclusions(db, keepId, dropId)
+  await moveInDrawRankings(db, keepId, dropId)
 
   const parts = finalName ? finalName.trim().replace(/\s+/g, " ") : null
   if (parts) {

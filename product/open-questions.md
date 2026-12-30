@@ -116,30 +116,34 @@ una de las dos zonas a semifinales. La página dice "Los dos primeros pasan a la
 el desempate y la categoría sin puntos. También cuándo caen los puntos: primero eligió "al terminar el torneo" y después
 confirmó que salen cuando **empieza** (cuadro sorteado). Ese momento está en una sola función (`replacesLastYear`).
 
-**Falta definir**. "Mientras tanto" es lo que hace el cálculo (`tournamentLivePoints.ts` y `ranking12Months.ts`, en
-`lib/circuito/`). Lo usa la página "Ranking y Carrera"; el sorteo, todavía no:
+**También resuelto** (Nico, 2026-12-30), hecho en el sorteo y en los puntos, solo desde 2027: pase libre, W.O. en el primer
+partido, puntos en vivo en las zonas y puesto compartido al preclasificar (lo elige el organizador). Lo que esas reglas no
+dicen está en OQ-86.
 
-1. **Pase libre y "primer partido jugado"**: ¿pasar sin jugar cuenta como haber jugado? Y quien pasó libre y pierde su primer
-   partido, que ya es de segunda ronda, ¿suma los puntos de primera o los de segunda? **Mientras tanto**: no suma en vivo
-   hasta jugar un partido; desde ahí, los de la ronda a la que llegó, que son los que la tabla vigente le da al terminar.
-2. **W.O. en el primer partido**: ¿suma en vivo quien lo gana? ¿Y quien no se presentó suma algo al terminar el torneo?
-   **Mientras tanto**: en vivo no suma ninguno de los dos (el ganador, hasta que juegue un partido). Al terminar valen los
-   puntos finales de siempre, que **sí le dan los de esa ronda a quien no se presentó**, aunque el motivo de la regla es que
-   no los reciba. Es W.O. solo el que está marcado: no se deduce de un 6-0 6-0.
-3. **Puntos en vivo en categorías por zonas** (4 a 7 inscriptos). **Mientras tanto**: nadie suma en vivo, tampoco en
-   semifinales y final; los puntos entran juntos al terminar la categoría. Los del año anterior ya salieron con el sorteo.
-4. **¿"Empieza" y "termina" son del torneo o de cada categoría?** Cada categoría se sortea aparte. **Mientras tanto**: de cada
+**Falta definir**. "Mientras tanto" es lo que hace el cálculo (`tournamentLivePoints.ts` y `ranking12Months.ts`, en
+`lib/circuito/`):
+
+1. **¿"Empieza" y "termina" son del torneo o de cada categoría?** Cada categoría se sortea aparte. **Mientras tanto**: de cada
    categoría. Si una no se juega, sus puntos no salen con el torneo sino a los 12 meses.
-5. **¿Cuándo se cumplen los 12 meses si no hay torneo?** La base guarda solo mes y año. **Mientras tanto**: al terminar ese
+2. **¿Cuándo se cumplen los 12 meses si no hay torneo?** La base guarda solo mes y año. **Mientras tanto**: al terminar ese
    mes (los de marzo de 2026 salen el 1 de abril de 2027), porque hasta entonces el torneo todavía se puede sortear.
-6. **Puesto compartido al preclasificar**: el sorteo necesita un orden y toma solo a los 8 primeros. Falta quién va antes.
-   **Mientras tanto**: el cálculo informa el puesto compartido y el orden alfabético entre ellos no es un criterio. Hay que
-   resolverlo antes de que el sorteo use este Ranking (en el corte de los Master lo define el organizador, OQ-75).
 
 El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo no los incluye.
 
-**Mientras tanto**, la página del ranking muestra este cálculo tal cual, y los cabezas de serie y la página del Final Master
-siguen con el ranking anual de puntos guardados: con un torneo de 2027 en juego, pueden no coincidir con la Carrera.
+---
+
+### OQ-86: Circuito 2027 — lo que las reglas del sorteo, el W.O. y las zonas no dicen
+
+"Mientras tanto" es lo que hace hoy `calculateRankingPoints.ts` con la regla de 2027.
+
+1. **No presentarse al primer partido de una zona**: los partidos de zona no tienen un orden guardado. **Mientras tanto**: se
+   queda sin puntos solo quien perdió por W.O. todos los de su zona. Quien faltó a uno y jugó otro suma los que le tocan.
+2. **Eliminado en la zona, con las semifinales o la final en juego**: ¿suma ya sus puntos o al terminar? **Mientras tanto**:
+   al terminar la categoría.
+3. **Ganar el primero por W.O. y perder el segundo también por W.O.**, sin haber jugado nunca. **Mientras tanto**: se aplica
+   la regla tal como está escrita, o sea que en vivo no suma y al terminar recibe los puntos de la ronda a la que llegó.
+4. **Confirmar a quien ocupaba un lugar "A confirmar"** no rehace el sorteo (regla anterior, OQ-43), así que tampoco pregunta
+   por un empate: recién se pregunta si después se rehace el cuadro.
 
 ---
 
@@ -223,7 +227,7 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
   Falta definir si tiene que dejar de mostrarse.
 - **Volver atrás una inscripción rechazada o confirmada**: no está definido. **Mientras tanto** el panel no lo ofrece: a
   una persona rechazada se la inscribe a mano, y quitar de la categoría a una confirmada deja la inscripción marcada como
-  "ya no está entre los inscriptos". Una rechazada puede quedar con "pagó".
+  que no figura vinculada a ningún inscripto. Una rechazada puede quedar con "pagó".
 - **Compañero anotado solo con el apellido**: se sugieren fichas solo si coinciden hasta 3. Con más, el panel avisa que
   hay varias parecidas y el admin busca.
 - **Pareja duplicada o persona repetida**: se compara por nombre escrito, así que un apodo no se reconoce y dos personas de nombres parecidos

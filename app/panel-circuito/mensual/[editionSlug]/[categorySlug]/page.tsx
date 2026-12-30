@@ -14,6 +14,7 @@ import { buildRaceControl } from "@/lib/circuito/raceExclusions"
 import { buildRace, rankingCategorySlug } from "@/lib/circuito/ranking12Months"
 import { playersToPromote } from "@/lib/circuito/registration/promotion"
 import { usesRules2027 } from "@/lib/circuito/season"
+import { getDrawSeedingStatus } from "@/lib/data/circuito/drawSeeding"
 import { getMonthlyTitles } from "@/lib/data/circuito/monthlyTitles"
 import { getRaceExclusions } from "@/lib/data/circuito/raceExclusions"
 import { getCategoryTournaments } from "@/lib/data/circuito/ranking12Months"
@@ -62,6 +63,11 @@ export default async function CircuitoCategoryPage({
   // Aviso de ascenso y Carrera de la categoría (D46, desde 2027). Si no se pueden
   // leer se avisa, y el resto del panel sigue andando.
   const season = usesRules2027(edition.year) ? await loadSeason(edition, category.slug).catch(() => null) : undefined
+
+  // Preclasificados desde 2027. Si el Ranking no se puede leer, el sorteo mismo lo dice.
+  const seeding = usesRules2027(edition.year)
+    ? await getDrawSeedingStatus(category, edition, participants).catch(() => ({ canPickSeeds: false, migrationMissing: false }))
+    : undefined
 
   const participantNames = await getParticipantShownNames(participants, category.type)
   const participantSeeds = Object.fromEntries(participants.map((p) => [p.id, p.seed]))
@@ -114,6 +120,7 @@ export default async function CircuitoCategoryPage({
           players={players}
           hasBracket={hasBracket}
           promotionIds={season?.promotionIds}
+          seeding={seeding}
         />
       </div>
 

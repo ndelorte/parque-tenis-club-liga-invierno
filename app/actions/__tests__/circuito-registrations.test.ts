@@ -115,6 +115,18 @@ describe("confirmar todo el envío", () => {
     )
   })
 
+  it("devuelve el empate de una categoría y, al reintentar, manda lo elegido", async () => {
+    const ties = [{ position: 1, firstSeed: 1, slots: 2, entrants: [] }]
+    mocks.confirm.mockResolvedValueOnce({ ok: false, error: "Hay un empate", ties })
+    expect(await confirmRegistrationEntriesAction({ editionSlug: EDITION, entries: [entry(1)] })).toEqual({
+      ok: true,
+      results: [{ entryId: id(1), ok: false, error: "Hay un empate", ties }],
+    })
+    const seedChoices = [{ picked: [id(8)], among: [id(8), id(9)] }]
+    await confirmRegistrationEntriesAction({ editionSlug: EDITION, entries: [{ ...entry(1), seedChoices }] })
+    expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ entryId: id(1), seedChoices }))
+  })
+
   it("sin la ficha elegida no se confirma nada", async () => {
     const entries = [{ ...entry(1), playerId: "" }]
     expect(await confirmRegistrationEntriesAction({ editionSlug: EDITION, entries })).toMatchObject({ ok: false })

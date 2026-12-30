@@ -7,6 +7,8 @@ import { isGrandSlamMonth } from "@/lib/circuito/pointsTable"
 import { isLivePointsEdition } from "@/lib/circuito/livePoints"
 import { buildAnnualRanking, type AnnualRanking } from "@/lib/circuito/buildAnnualRanking"
 import { pointsByPlayer as computePointsByPlayer } from "@/lib/circuito/pointsByPlayer"
+import { usesRules2027 } from "@/lib/circuito/season"
+import { pointsUnder2027Rules } from "@/lib/circuito/tournamentLivePoints"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import type { CircuitoParticipant } from "@/lib/circuito/types"
 import type { SupabaseClient } from "@supabase/supabase-js"
@@ -44,7 +46,7 @@ export async function computeCircuitRankingForCategory(categoryId: string): Prom
 
   const { data: edition, error: editionError } = await supabase
     .from("circuito_editions")
-    .select("month, slug")
+    .select("year, month, slug")
     .eq("id", category.edition_id)
     .maybeSingle()
   if (editionError) throw new Error(`Error leyendo la edición: ${editionError.message}`)
@@ -64,6 +66,18 @@ export async function computeCircuitRankingForCategory(categoryId: string): Prom
     .select("*")
     .eq("category_id", categoryId)
   if (matchesError) throw new Error(`Error leyendo partidos: ${matchesError.message}`)
+  if (usesRules2027(edition.year)) {
+    return {
+      editionId: category.edition_id,
+      pointsByPlayer: pointsUnder2027Rules({
+        month: edition.month,
+        drawSize: category.draw_size,
+        participants: participantsRaw,
+        matches: matchRows ?? [],
+      }),
+    }
+  }
+
   const matches: CircuitoBracketMatchResult[] = (matchRows ?? []).map((m) => ({
     bracket: m.bracket,
     round: m.round_number,

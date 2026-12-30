@@ -6,6 +6,8 @@ import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { isLivePointsEdition } from "@/lib/circuito/livePoints"
 import { pointsByPlayer } from "@/lib/circuito/pointsByPlayer"
 import { isGrandSlamMonth } from "@/lib/circuito/pointsTable"
+import { usesRules2027 } from "@/lib/circuito/season"
+import { pointsUnder2027Rules } from "@/lib/circuito/tournamentLivePoints"
 import { TO_CONFIRM_NAME } from "@/lib/circuito/toConfirm"
 import type {
   CircuitoCategoryRow,
@@ -257,25 +259,27 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
       })
       matches.push(...drawn)
 
-      const points = pointsByPlayer(
-        entered,
-        calculateRankingPoints({
-          format: selectDrawRule(plan.size, CIRCUITO_FORMAT_SPEC)!.format,
-          participants: entered.map((p) => ({ id: p.id, seed: p.seed })),
-          matches: drawn.map((m) => ({
-            bracket: m.bracket,
-            round: m.round_number,
-            position: m.position,
-            zone: m.zone,
-            participantAId: m.participant_a_id,
-            participantBId: m.participant_b_id,
-            winnerId: m.winner_id,
-            score: m.score,
-          })),
-          isGrandSlam: isGrandSlamMonth(edition.month),
-          live: isLivePointsEdition(edition.slug),
-        }),
-      )
+      const points = usesRules2027(edition.year)
+        ? pointsUnder2027Rules({ month: edition.month, drawSize: plan.size, participants: entered, matches: drawn })
+        : pointsByPlayer(
+            entered,
+            calculateRankingPoints({
+              format: selectDrawRule(plan.size, CIRCUITO_FORMAT_SPEC)!.format,
+              participants: entered.map((p) => ({ id: p.id, seed: p.seed })),
+              matches: drawn.map((m) => ({
+                bracket: m.bracket,
+                round: m.round_number,
+                position: m.position,
+                zone: m.zone,
+                participantAId: m.participant_a_id,
+                participantBId: m.participant_b_id,
+                winnerId: m.winner_id,
+                score: m.score,
+              })),
+              isGrandSlam: isGrandSlamMonth(edition.month),
+              live: isLivePointsEdition(edition.slug),
+            }),
+          )
       for (const [playerId, value] of points) {
         rankingPoints.push({
           id: nextId("circuito_ranking_points"),

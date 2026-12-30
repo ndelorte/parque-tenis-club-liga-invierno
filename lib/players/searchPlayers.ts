@@ -30,3 +30,9 @@ export function searchPlayers<T extends { displayName: string }>(players: T[], q
     .slice(0, limit)
     .map((m) => m.player)
 }
+
+/** Suma los jugadores recién creados, sin repetir los que ya vinieron al recargar los datos. */
+export function withCreatedPlayers<T extends { id: string }>(players: readonly T[], created: readonly T[]): T[] {
+  const known = new Set(players.map((p) => p.id))
+  return [...players, ...created.filter((p) => !known.has(p.id))]
+}

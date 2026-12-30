@@ -3,6 +3,7 @@
 // Lo que devuelve getCircuitoRegistrations es para el panel; una página pública
 // nunca puede usarlo.
 
+import { SeedTieError, type SeedChoice, type SeedTie } from "@/lib/circuito/drawSeeding"
 import { issuesByField } from "@/lib/circuito/registration/form"
 import {
   REGISTRATION_CHECK_FIELDS,
@@ -93,7 +94,7 @@ export interface CircuitoRegistration {
     partnerName: string | null
     status: RegistrationStatus
     paid: boolean
-    // El inscripto que quedó al confirmar. null: sin confirmar, o se lo quitó
+    // El inscripto que quedó al confirmar. null: sin confirmar, sin vínculo guardado, o se lo quitó
     // después de la categoría. undefined: falta la migración 031 y no se sabe.
     participantId?: string | null
   }[]
@@ -152,7 +153,8 @@ export async function getCircuitoRegistrations(editionId: string): Promise<Circu
 // ── Confirmar, rechazar y "pagó" ─────────────────────────────────────────────
 // Cada fila es una categoría de un envío: se resuelven por separado (I7).
 
-export type RegistrationWriteResult = { ok: true; notice?: string } | { ok: false; error: string }
+// `ties`: no se confirmó porque hay que elegir quién va antes en el sorteo (S2).
+export type RegistrationWriteResult = { ok: true; notice?: string } | { ok: false; error: string; ties?: SeedTie[] }
 
 const WRITE_FAILED: RegistrationWriteResult = { ok: false, error: "No se pudo guardar el cambio. Probá de nuevo." }
 
@@ -212,6 +214,7 @@ export async function confirmCircuitoRegistrationEntry(input: {
   entryId: string
   playerId: string
   player2Id: string | null
+  seedChoices?: SeedChoice[]
 }): Promise<RegistrationWriteResult> {
   const supabase = createAdminClient()
   const { data, error } = await entriesTable(supabase)
@@ -247,19 +250,24 @@ export async function confirmCircuitoRegistrationEntry(input: {
   try {
     participantId = await findParticipant(supabase, entry.category_id, playerIds)
   } catch (e) {
-    return releaseEntry(supabase, input.entryId, reasonOf(e))
+    return releaseEntry(supabase, input.entryId, e)
   }
   if (participantId) {
     // Ya está en la categoría (cargado a mano, por ejemplo): solo se vincula.
     notice = "Ya estaba entre los inscriptos de la categoría: no se lo agregó de nuevo."
   } else {
     try {
-      const { id } = await addCircuitoParticipant({ categoryId: entry.category_id, playerId: input.playerId, player2Id })
+      const { id } = await addCircuitoParticipant({
+        categoryId: entry.category_id,
+        playerId: input.playerId,
+        player2Id,
+        seedChoices: input.seedChoices,
+      })
       participantId = id
     } catch (e) {
       // Puede haber quedado inscripto y haber fallado recién el sorteo nuevo.
       participantId = await findParticipant(supabase, entry.category_id, playerIds).catch(() => null)
-      if (!participantId) return releaseEntry(supabase, input.entryId, reasonOf(e))
+      if (!participantId) return releaseEntry(supabase, input.entryId, e)
       notice = `Quedó entre los inscriptos, pero no se pudo rehacer el cuadro: revisá la categoría. ${reasonOf(e)}`
     }
   }
@@ -270,19 +278,21 @@ export async function confirmCircuitoRegistrationEntry(input: {
   // Sin la migración 031 no hay dónde guardar el vínculo; la inscripción vale igual.
   if (linkError && !isMissingColumnError(linkError)) {
     logWriteError("No se guardó el vínculo de una inscripción del Circuito", linkError)
+    notice = [notice, "Quedó confirmada, pero no se pudo guardar con qué inscripto: va a figurar sin vínculo."].filter(Boolean).join(" ")
   }
   return notice ? { ok: true, notice } : { ok: true }
 }
 
 const reasonOf = (e: unknown) => (e instanceof Error ? e.message : "No se pudo inscribir.")
 
-async function releaseEntry(supabase: AdminClient, entryId: string, reason: string): Promise<RegistrationWriteResult> {
+async function releaseEntry(supabase: AdminClient, entryId: string, cause: unknown): Promise<RegistrationWriteResult> {
   const released = await changeStatus(supabase, entryId, "confirmed", "pending").catch(() => false)
+  if (released && cause instanceof SeedTieError) return { ok: false, error: cause.message, ties: cause.ties }
   return {
     ok: false,
     error: released
-      ? reason
-      : `${reason} La inscripción quedó como confirmada sin estar entre los inscriptos: cargala a mano en la categoría.`,
+      ? reasonOf(cause)
+      : `${reasonOf(cause)} La inscripción quedó como confirmada sin estar entre los inscriptos: cargala a mano en la categoría.`,
   }
 }
 

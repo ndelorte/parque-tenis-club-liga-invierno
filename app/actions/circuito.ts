@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache"
 import { SimilarPlayersError } from "@/lib/players/similarNames"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
+import { SeedTieError, type SeedChoice, type SeedTie } from "@/lib/circuito/drawSeeding"
+import { seedChoicesSchema } from "@/lib/circuito/seedChoiceSchema"
 import { addCategoryToEdition } from "@/lib/data/circuito/categories"
 import { createCircuitoEdition } from "@/lib/data/circuito/editions"
 import { addCircuitoParticipant, addCircuitoToConfirmParticipant, confirmCircuitoParticipant, createPlayerByName, removeCircuitoParticipant, renameCircuitoParticipant, mergeParticipantIntoExistingPlayer } from "@/lib/data/circuito/participants"
@@ -13,6 +15,16 @@ import { giveWinOverToConfirm, rebuildCircuitoRepechaje, refreshRepechajeStructu
 type ActionResult = { ok: true } | { ok: false; error: string }
 
 const UNAUTHORIZED: ActionResult = { ok: false, error: "No autorizado." }
+
+// Lo que sortea puede encontrar un empate en el Ranking (S2): vuelven los empates, el
+// panel pregunta quién va antes y repite la acción con `seedChoices`.
+type DrawActionResult = { ok: true } | { ok: false; error: string; ties?: SeedTie[] }
+
+const INVALID_CHOICES: DrawActionResult = { ok: false, error: "La elección no es válida. Actualizá la página y probá de nuevo." }
+
+function drawFailure(e: unknown, fallback: string): DrawActionResult {
+  return { ok: false, error: errorMessage(e, fallback), ...(e instanceof SeedTieError && { ties: e.ties }) }
+}
 
 function errorMessage(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback
@@ -48,14 +60,17 @@ export async function addCircuitoParticipantAction(
   player2Id: string | null,
   editionSlug: string,
   categorySlug: string,
-): Promise<ActionResult> {
+  seedChoices: SeedChoice[] = [],
+): Promise<DrawActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   if (!playerId) return { ok: false, error: "Elegí un jugador." }
+  const choices = seedChoicesSchema.safeParse(seedChoices)
+  if (!choices.success) return INVALID_CHOICES
 
   try {
-    await addCircuitoParticipant({ categoryId, playerId, player2Id })
+    await addCircuitoParticipant({ categoryId, playerId, player2Id, seedChoices: choices.data })
   } catch (e) {
-    return { ok: false, error: errorMessage(e, "Error al agregar el participante.") }
+    return drawFailure(e, "Error al agregar el participante.")
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
@@ -72,12 +87,15 @@ export async function addCircuitoToConfirmAction(
   categoryId: string,
   editionSlug: string,
   categorySlug: string,
-): Promise<ActionResult> {
+  seedChoices: SeedChoice[] = [],
+): Promise<DrawActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const choices = seedChoicesSchema.safeParse(seedChoices)
+  if (!choices.success) return INVALID_CHOICES
   try {
-    await addCircuitoToConfirmParticipant(categoryId)
+    await addCircuitoToConfirmParticipant(categoryId, choices.data)
   } catch (e) {
-    return { ok: false, error: errorMessage(e, "Error al agregar el lugar a confirmar.") }
+    return drawFailure(e, "Error al agregar el lugar a confirmar.")
   }
   revalidateCategory(editionSlug, categorySlug)
   return { ok: true }
@@ -128,12 +146,15 @@ export async function removeCircuitoParticipantAction(
   participantId: string,
   editionSlug: string,
   categorySlug: string,
-): Promise<ActionResult> {
+  seedChoices: SeedChoice[] = [],
+): Promise<DrawActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const choices = seedChoicesSchema.safeParse(seedChoices)
+  if (!choices.success) return INVALID_CHOICES
   try {
-    await removeCircuitoParticipant(participantId)
+    await removeCircuitoParticipant(participantId, choices.data)
   } catch (e) {
-    return { ok: false, error: errorMessage(e, "Error al borrar el participante.") }
+    return drawFailure(e, "Error al borrar el participante.")
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
@@ -149,12 +170,15 @@ export async function generateCircuitoBracketAction(
   categoryId: string,
   editionSlug: string,
   categorySlug: string,
-): Promise<ActionResult> {
+  seedChoices: SeedChoice[] = [],
+): Promise<DrawActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const choices = seedChoicesSchema.safeParse(seedChoices)
+  if (!choices.success) return INVALID_CHOICES
   try {
-    await generateAndPersistCircuitoBracket(categoryId)
+    await generateAndPersistCircuitoBracket(categoryId, choices.data)
   } catch (e) {
-    return { ok: false, error: errorMessage(e, "Error al generar el cuadro.") }
+    return drawFailure(e, "Error al generar el cuadro.")
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)

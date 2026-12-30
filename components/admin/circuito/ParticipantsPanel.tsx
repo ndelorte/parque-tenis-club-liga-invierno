@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Pencil, Trash2, UserCheck } from "lucide-react"
 import {
   addCircuitoParticipantAction,
@@ -16,6 +16,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
 import { PromotionNotice } from "@/components/admin/circuito/registrations/PromotionNotice"
+import { SeedSelects, SeedTiePicker } from "@/components/admin/circuito/SeedPicker"
+import { Notice } from "@/components/admin/states"
+import type { SeedChoice, SeedTie } from "@/lib/circuito/drawSeeding"
+import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
+import { MIGRATION_032_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { withCreatedPlayers } from "@/lib/players/searchPlayers"
 import { isToConfirmParticipant } from "@/lib/circuito/toConfirm"
 
 interface Participant {
@@ -41,7 +47,20 @@ interface Props {
   hasBracket: boolean
   // Fichas con 2 títulos o más del año en la categoría (aviso de ascenso, I11).
   promotionIds?: string[]
+  // Sorteo desde 2027 (S1 y S2). Sin esto, el de 2026.
+  seeding?: { canPickSeeds: boolean; migrationMissing: boolean }
 }
+
+type DrawResult = { ok: true } | { ok: false; error: string; ties?: SeedTie[] }
+// Un empate en el Ranking que frenó un sorteo, y cómo repetirlo con lo elegido.
+interface PendingTie {
+  ties: SeedTie[]
+  submitLabel: string
+  run: (choices: SeedChoice[]) => Promise<DrawResult>
+  onDone?: () => void
+}
+
+const ADD_WITH_ORDER = "Agregar con este orden"
 
 export const REDRAW_WARNING =
   "El cuadro ya está generado: se vuelve a sortear (se pierden los cambios de lugar manuales). Solo es posible si no hay resultados cargados."
@@ -55,10 +74,11 @@ export function ParticipantsPanel({
   players: initialPlayers,
   hasBracket,
   promotionIds = [],
+  seeding,
 }: Props) {
   // Los jugadores creados desde acá se suman a la lista sin recargar.
   const [createdPlayers, setCreatedPlayers] = useState<Player[]>([])
-  const players = [...initialPlayers, ...createdPlayers]
+  const players = withCreatedPlayers(initialPlayers, createdPlayers)
   const [playerId, setPlayerId] = useState("")
   const [player2Id, setPlayer2Id] = useState("")
   const [loading, setLoading] = useState(false)
@@ -72,34 +92,52 @@ export function ParticipantsPanel({
   const isDobles = categoryType === "dobles"
   const canAdd = playerId && (!isDobles || (player2Id && player2Id !== playerId))
 
-  async function handleAdd() {
-    if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar y rehacer el cuadro?`)) return
+  const [pendingTie, setPendingTie] = useState<PendingTie | null>(null)
+  const headingRef = useRef<HTMLParagraphElement>(null)
+  const picksToAdd = useRef(0) // cuántas veces cambió a quién se agrega
+
+  // Todo lo que sortea o rehace el cuadro pasa por acá: si hay un empate en el
+  // Ranking no se cambió nada, y se pregunta quién va antes.
+  async function draw(submitLabel: string, run: PendingTie["run"], onDone?: () => void, choices: SeedChoice[] = []) {
     setLoading(true)
     setError("")
-    const result = await addCircuitoParticipantAction(
-      categoryId,
-      playerId,
-      isDobles ? player2Id : null,
-      editionSlug,
-      categorySlug,
-    )
+    const picksBefore = picksToAdd.current
+    const result = await run(choices).catch((): DrawResult => ({ ok: false, error: "No se pudo guardar el cambio. Probá de nuevo." }))
     setLoading(false)
-    if (result.ok) {
-      setPlayerId("")
-      setPlayer2Id("")
-      setResetKey((k) => k + 1)
-    } else {
-      setError(result.error)
-    }
+    const ties = result.ok ? undefined : result.ties
+    // Si mientras tanto cambió a quién se agrega, el empate ya no es el de esa persona.
+    const outdated = submitLabel === ADD_WITH_ORDER && picksToAdd.current !== picksBefore
+    setPendingTie(ties && !outdated ? { ties, submitLabel, run, onDone } : null)
+    if (result.ok) onDone?.()
+    else if (!ties) setError(result.error)
+    // El cuadro de la elección se va con el foco adentro.
+    if (choices.length > 0 && pendingTie && !ties) headingRef.current?.focus()
   }
 
-  async function handleAddToConfirm() {
+  // El empate de un alta era con lo elegido antes: no se agrega a otra persona que la del campo.
+  function pickToAdd(set: (id: string) => void, id: string) {
+    set(id)
+    picksToAdd.current += 1
+    setPendingTie((prev) => (prev?.submitLabel === ADD_WITH_ORDER ? null : prev))
+  }
+
+  function handleAdd() {
+    if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar y rehacer el cuadro?`)) return
+    void draw(
+      ADD_WITH_ORDER,
+      (choices) =>
+        addCircuitoParticipantAction(categoryId, playerId, isDobles ? player2Id : null, editionSlug, categorySlug, choices),
+      () => {
+        setPlayerId("")
+        setPlayer2Id("")
+        setResetKey((k) => k + 1)
+      },
+    )
+  }
+
+  function handleAddToConfirm() {
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar un lugar «A confirmar» y rehacer el cuadro?`)) return
-    setLoading(true)
-    setError("")
-    const result = await addCircuitoToConfirmAction(categoryId, editionSlug, categorySlug)
-    setLoading(false)
-    if (!result.ok) setError(result.error)
+    void draw(ADD_WITH_ORDER, (choices) => addCircuitoToConfirmAction(categoryId, editionSlug, categorySlug, choices))
   }
 
   // Confirmar quién ocupa un lugar "A confirmar" (también con el cuadro armado).
@@ -182,27 +220,29 @@ export function ParticipantsPanel({
     }
   }
 
-  async function handleRemove(participantId: string) {
+  function handleRemove(participantId: string) {
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Quitar y rehacer el cuadro?`)) return
-    setLoading(true)
-    setError("")
-    const result = await removeCircuitoParticipantAction(participantId, editionSlug, categorySlug)
-    setLoading(false)
-    if (!result.ok) setError(result.error)
+    void draw("Quitar con este orden", (choices) =>
+      removeCircuitoParticipantAction(participantId, editionSlug, categorySlug, choices),
+    )
   }
 
-  async function handleGenerate() {
+  // Nadie de la categoría tiene puntos: los preclasificados los puede elegir el organizador.
+  const [manualSeeds, setManualSeeds] = useState<string[]>([])
+  const eligible = participants.flatMap((p) => (p.player_id ? [{ id: p.player_id, name: p.display_name }] : []))
+  const pickedSeeds = manualSeeds.filter((id) => eligible.some((e) => e.id === id))
+
+  function handleGenerate() {
     if (!confirm(`¿Generar el cuadro con ${participants.length} inscriptos? No se puede deshacer.`)) return
-    setLoading(true)
-    setError("")
-    const result = await generateCircuitoBracketAction(categoryId, editionSlug, categorySlug)
-    setLoading(false)
-    if (!result.ok) setError(result.error)
+    const manual = seeding?.canPickSeeds && pickedSeeds.length > 0 ? [{ picked: pickedSeeds, among: eligible.map((e) => e.id) }] : []
+    void draw("Generar con este orden", (choices) =>
+      generateCircuitoBracketAction(categoryId, editionSlug, categorySlug, [...manual, ...choices]),
+    )
   }
 
   return (
     <div className="rounded-lg border border-border bg-card p-4">
-      <p className="mb-3 text-sm font-semibold text-foreground">
+      <p ref={headingRef} tabIndex={-1} className="mb-3 text-sm font-semibold text-foreground">
         Participantes ({participants.length})
       </p>
 
@@ -362,7 +402,7 @@ export function ParticipantsPanel({
               key={`p1-${resetKey}`}
               players={players}
               onCreate={handleCreatePlayer}
-              onChange={setPlayerId}
+              onChange={(id) => pickToAdd(setPlayerId, id)}
               placeholder={isDobles ? "Jugador/a 1 — escribí nombre o apellido" : "Escribí nombre o apellido"}
               excludeIds={[...inscribedIds, player2Id].filter(Boolean)}
             />
@@ -371,7 +411,7 @@ export function ParticipantsPanel({
                 key={`p2-${resetKey}`}
                 players={players}
                 onCreate={handleCreatePlayer}
-                onChange={setPlayer2Id}
+                onChange={(id) => pickToAdd(setPlayer2Id, id)}
                 placeholder="Jugador/a 2 — escribí nombre o apellido"
                 excludeIds={[...inscribedIds, playerId].filter(Boolean)}
               />
@@ -390,11 +430,31 @@ export function ParticipantsPanel({
 
           {!hasBracket && (
           <div className="mt-4 border-t border-border pt-4">
+            {seeding?.canPickSeeds && participants.length >= 4 && eligible.length > 0 && (
+              <fieldset className="mb-4 grid gap-2">
+                <legend className="mb-1 text-sm font-semibold">Preclasificados (opcional)</legend>
+                <p className="text-sm text-muted-foreground">
+                  Nadie de la categoría tiene puntos en el Ranking. Si querés, elegí vos a los preclasificados; si no, se
+                  sortean todos.
+                </p>
+                <SeedSelects
+                  growing
+                  firstSeed={1}
+                  slots={Math.min(CIRCUITO_FORMAT_SPEC.seededCount, eligible.length)}
+                  entrants={eligible}
+                  picked={pickedSeeds}
+                  onChange={setManualSeeds}
+                  disabled={loading}
+                />
+              </fieldset>
+            )}
             <Button onClick={handleGenerate} disabled={loading || participants.length < 4} className="w-full">
               {loading ? "Generando..." : "Generar cuadro"}
             </Button>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Los cabezas de serie se asignan solos desde el ranking de la categoría al generar el cuadro.
+              {seeding
+                ? "Los preclasificados salen del Ranking de 12 meses tal como está antes de sortear. Si dos o más comparten un puesto y eso los cambia, vas a elegir quién va antes."
+                : "Los cabezas de serie se asignan solos desde el ranking de la categoría al generar el cuadro."}
             </p>
             {participants.length < 4 && (
               <p className="mt-1.5 text-xs text-muted-foreground">
@@ -405,7 +465,32 @@ export function ParticipantsPanel({
           )}
       </>
 
-      {error && <p className="mt-3 text-sm text-loss">{error}</p>}
+      {pendingTie && (
+        <div className="mt-4">
+          <SeedTiePicker
+            key={JSON.stringify(pendingTie.ties)}
+            title="Hay un empate en el Ranking que cambia a los preclasificados"
+            ties={pendingTie.ties}
+            submitLabel={pendingTie.submitLabel}
+            busy={loading}
+            onSubmit={(choices) => void draw(pendingTie.submitLabel, pendingTie.run, pendingTie.onDone, choices)}
+            onCancel={() => {
+              setPendingTie(null)
+              headingRef.current?.focus()
+            }}
+          />
+        </div>
+      )}
+      {seeding?.migrationMissing && (
+        <Notice variant="error" title="El sorteo anda, pero falta una migración" className="mt-4">
+          {MIGRATION_032_MESSAGE}
+        </Notice>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-loss">
+          {error}
+        </p>
+      )}
     </div>
   )
 }

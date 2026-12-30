@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowRight } from "lucide-react"
-import { getCircuitoEditionBySlug } from "@/lib/data/circuito/editions"
+import { getEditionForRegistration } from "@/lib/data/circuito/editions"
 import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
 import { AddCategoryForm } from "@/components/admin/circuito/AddCategoryForm"
 import { RegistrationsSection } from "@/components/admin/circuito/registrations/RegistrationsSection"
@@ -17,7 +17,8 @@ export default async function CircuitoEditionPage({
   params: Promise<{ editionSlug: string }>
 }) {
   const { editionSlug } = await params
-  const edition = await getCircuitoEditionBySlug(editionSlug)
+  // Mismo estado que la web: si para ella el torneo terminó, para el panel también.
+  const edition = await getEditionForRegistration(editionSlug)
   if (!edition) notFound()
 
   const categories = await getCircuitoCategoriesForEdition(edition.id)
@@ -47,7 +48,7 @@ export default async function CircuitoEditionPage({
 
       <RegistrationsSection edition={edition} categories={categories} />
 
-      <h2 id="categorias" className="scroll-mt-24 font-heading text-2xl font-extrabold uppercase">
+      <h2 id="categorias" className="scroll-mt-36 md:scroll-mt-24 font-heading text-2xl font-extrabold uppercase">
         Categorías
       </h2>
 

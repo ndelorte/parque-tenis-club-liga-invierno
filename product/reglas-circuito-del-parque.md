@@ -60,6 +60,8 @@ El armado del cuadro **cambia según N** (cantidad de inscriptos ese mes). Esto 
 
 ## Seeding (cabezas de serie y reparto de byes)
 
+> Hasta 2026. Desde 2027 cambia de dónde salen: ver "Preclasificados desde 2027". La ubicación en el cuadro es la misma.
+
 - **Fuente**: el **ranking vigente del circuito** (acumulado del año en curso hasta ese momento).
   Los mejores ubicados reciben los byes cuando hace falta completar potencia de 2 (formato 8+).
 - **Sin ranking del año en curso todavía** (primeros torneos de años futuros, antes de que haya
@@ -121,7 +123,8 @@ Solo existe cuando el formato es **eliminación simple** (8+ inscriptos).
   Invierno y Mid Master) — **excepto en la final** de cada categoría, donde el tercer set se
   juega **completo** y se registra con el **score real**.
 - **Walkover**: existe. Se registra como **`6-0 6-0`** (mismo criterio que Liga/Mid Master). El
-  ganador por WO recibe **los mismos puntos de ranking** que si hubiera ganado jugando.
+  ganador por WO recibe **los mismos puntos de ranking** que si hubiera ganado jugando. Desde 2027 cambia (ver "Ranking
+  y Carrera").
 
 ---
 
@@ -224,8 +227,8 @@ comprimen así:
 
 ## Temporada 2027 (decidido, implementación en curso)
 
-Decisiones D42–D49 de `investigacion-circuito-2027.md` (2026-12-29). **Las pantallas, el avance del
-cuadro y los puntos todavía aplican las reglas de arriba.** Ya están escritas, listas para usar y con tests:
+Decisiones D42–D49 de `investigacion-circuito-2027.md` (2026-12-29). **El avance del cuadro todavía aplica las reglas de
+arriba.** El sorteo y los puntos ya usan las de esta sección, solo para los torneos de 2027 en adelante. Ya están escritas, listas para usar y con tests:
 
 | Regla | Archivo en `lib/circuito/` |
 |---|---|
@@ -235,7 +238,8 @@ cuadro y los puntos todavía aplican las reglas de arriba.** Ya están escritas,
 | Ronda de una categoría, resaltado y lista compacta | `categoryRound.ts` |
 | Partidos destacados | `featuredMatches.ts` |
 | Los 8 de cada Master desde la Carrera | `masterQualifiers.ts` |
-| Puntos de un torneo, también en vivo (Ranking y Carrera) | `tournamentLivePoints.ts` |
+| Puntos de un torneo, también en vivo: los que se guardan y los del Ranking y la Carrera | `tournamentLivePoints.ts` |
+| Preclasificados y puesto compartido | `drawSeeding.ts` |
 | Ranking de 12 meses, y Carrera con puntos en vivo | `ranking12Months.ts` |
 
 Lo que esta sección no nombra no cambia. Lo no decidido está en `open-questions.md` (desde OQ-60).
@@ -278,9 +282,8 @@ Grand Slam = puntos dobles.
 - **Carrera**: puntos desde enero; arranca de cero cada año. Los **8 primeros de la Carrera** de cada categoría
   clasifican al Mid Master y al Final Master.
 
-Regla del Ranking y de los puntos en vivo (respuestas de Nico a OQ-63, 2026-12-30). Lo muestra la página
-"Ranking y Carrera", y la clasificación provisoria del Final Master usa la Carrera; **los puntos que se guardan y el
-sorteo todavía no lo usan**:
+Regla del Ranking y de los puntos en vivo (respuestas de Nico a OQ-63, 2026-12-30). La usan la página "Ranking y
+Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria del Final Master usa la Carrera:
 
 - **Ventana**: los últimos 12 meses. "El mismo torneo" es el del **mismo mes**.
 - **Defensa de puntos**: los puntos del año anterior salen cuando **empieza** el torneo del mismo mes, con el cuadro
@@ -290,14 +293,33 @@ sorteo todavía no lo usan**:
   suma los puntos de primera ronda; si lo ganó, los de segunda; y así al ganar cada partido. Motivo: que un inscripto que
   no se presenta no reciba puntos que después haya que quitarle. Los torneos de 2026 conservan la regla con la que se
   jugaron.
+- **Pase libre**: quien pasa sin jugar no suma en vivo hasta jugar un partido. Si pierde el primero que juega, suma los
+  puntos de la ronda a la que llegó.
+- **W.O. en el primer partido**: quien no se presenta **no suma nada**, tampoco al terminar. Quien lo gana no suma en vivo
+  hasta jugar un partido; al terminar recibe los puntos de la ronda a la que llegó. Quien ya jugó y después pierde por
+  W.O. conserva los de la ronda a la que llegó. Es W.O. solo el marcado como tal, nunca un 6-0 6-0.
+- **Zonas**: con 4, 6 o 7 inscriptos se suma en vivo desde las semifinales o la final: quien llega ya tiene los puntos de
+  esa ronda. Durante la zona no suma nadie. Con 5, que es solo la zona, los puntos entran al terminar.
 - **Desempate**: el vigente (menos torneos jugados, después más torneos ganados), contado dentro de los 12 meses. Si sigue
   el empate, **comparten puesto**.
 - **+50**: los puntos de "Caballeros +50" de 2026 cuentan en **+50 Primera** hasta caer. +50 Segunda y las categorías
   nuevas arrancan de cero.
 - **Ascensos**: los puntos de la categoría vieja siguen en el Ranking de esa categoría hasta caer.
-- **Sin puntos en los 12 meses**: los preclasificados los elige el organizador.
-- **Sin definir** (OQ-63): pase libre y W.O. en el primer partido, puntos en vivo en zonas y otros detalles. El tope de
-  americanos es OQ-69.
+- **Sin definir**: OQ-63 (cuándo empieza y termina cada categoría) y OQ-86 (W.O. y zonas). El tope de americanos es OQ-69.
+
+### Preclasificados desde 2027
+
+- **De dónde salen**: del Ranking de 12 meses **tal como está justo antes del sorteo**. Los puntos del mismo mes del año
+  anterior todavía cuentan: salen recién con el cuadro sorteado.
+- **Rehacer el sorteo** (agregar, quitar o confirmar una inscripción con el cuadro armado) usa el mismo Ranking y da el
+  mismo orden que la primera vez. Se guarda en `circuito_draw_rankings` (migración 032).
+- **Puesto compartido**: si cambia quién es preclasificado o en qué orden, **el organizador elige quién va antes** y sin esa
+  elección no se sortea. No se pregunta si el empate está después de los 8 o si de los empatados se anotó uno solo.
+  Lo elegido vale para los sorteos siguientes de esa categoría; si aparece alguien nuevo en ese puesto, se pregunta de nuevo.
+- **Dobles**: la pareja toma la posición de su mejor jugador; dos parejas pueden compartir puesto.
+- **Nadie de la categoría tiene puntos en los 12 meses**: los preclasificados los elige el organizador. Es opcional: sin
+  elegir, se sortean todos.
+- **Si no se puede leer el Ranking, no se sortea** y el panel lo dice. En ningún caso se pierde el cuadro que había.
 
 ### Zonas y resultados (D44)
 

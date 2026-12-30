@@ -7,6 +7,8 @@ import type { CircuitoBracket, CircuitoParticipant, DrawFormatKind } from "@/lib
 import { assignSeedsFromRanking } from "@/lib/circuito/assignSeedsFromRanking"
 import { canReorderBracket } from "@/lib/circuito/swapParticipants"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
+import type { SeedChoice } from "@/lib/circuito/drawSeeding"
+import { prepareDrawSeeding } from "./drawSeeding"
 import type { CircuitoMatchRow } from "./types"
 import { getAnnualCircuitRanking } from "./ranking"
 
@@ -160,6 +162,7 @@ export async function syncSingleEliminationBracket(supabase: AdminClient, catego
   throw new Error(`El repechaje no quedó estable después de ${MAX_SYNC_PASSES} pasadas. Volvé a intentarlo.`)
 }
 
+// Torneos de 2026 (desde 2027, drawSeeding.ts).
 // Cabezas de serie desde el ranking vigente de la categoría
 // (reglas-circuito-del-parque.md, "Seeding"): el ranking del año de la
 // edición; si todavía no hay ranking de ese año, el final del año anterior.
@@ -196,7 +199,20 @@ async function assignSeedsForCategory(supabase: AdminClient, categoryId: string)
   }
 }
 
-export async function generateAndPersistCircuitoBracket(categoryId: string): Promise<void> {
+// Desde 2027: los preclasificados que preparó prepareDrawSeeding.
+async function applyDrawSeeding(supabase: AdminClient, categoryId: string, seeding: ReadonlyMap<string, number>): Promise<void> {
+  const { data, error } = await supabase.from("circuito_participants").select("id, player_id, seed").eq("category_id", categoryId)
+  if (error) throw new Error(`Error al leer participantes: ${error.message}`)
+  for (const p of data ?? []) {
+    const seed = (p.player_id && seeding.get(p.player_id)) || null
+    if (seed === p.seed) continue
+    const { error: seedError } = await supabase.from("circuito_participants").update({ seed }).eq("id", p.id)
+    if (seedError) throw new Error(`Error al asignar los preclasificados: ${seedError.message}`)
+  }
+}
+
+/** Sortea por primera vez. `choices`: lo que eligió el organizador para los preclasificados (drawSeeding.ts). */
+export async function generateAndPersistCircuitoBracket(categoryId: string, choices: SeedChoice[] = []): Promise<void> {
   const supabase = createAdminClient()
 
   const { data: existing } = await supabase
@@ -208,7 +224,13 @@ export async function generateAndPersistCircuitoBracket(categoryId: string): Pro
     throw new Error("El cuadro de esta categoría ya fue generado.")
   }
 
-  await assignSeedsForCategory(supabase, categoryId)
+  await drawBracket(supabase, categoryId, await prepareDrawSeeding(supabase, categoryId, { redraw: false, choices }))
+}
+
+// `seeding` null: torneo de 2026, con el ranking anual.
+async function drawBracket(supabase: AdminClient, categoryId: string, seeding: ReadonlyMap<string, number> | null): Promise<void> {
+  if (seeding) await applyDrawSeeding(supabase, categoryId, seeding)
+  else await assignSeedsForCategory(supabase, categoryId)
 
   const { data: participantRows, error } = await supabase
     .from("circuito_participants")
@@ -264,7 +286,8 @@ export async function assertBracketResettable(supabase: AdminClient, categoryId:
 // Borra el cuadro (sin resultados) y lo vuelve a sortear con los inscriptos
 // actuales. Con menos de 4 inscriptos queda sin cuadro, listo para generarlo
 // de nuevo desde el panel. Los intercambios manuales previos se pierden.
-export async function regenerateCircuitoBracket(categoryId: string): Promise<void> {
+// `seeding` es lo que devolvió prepareDrawSeeding antes de cambiar los inscriptos.
+export async function regenerateCircuitoBracket(categoryId: string, seeding: ReadonlyMap<string, number> | null): Promise<void> {
   const supabase = createAdminClient()
   await assertBracketResettable(supabase, categoryId)
 
@@ -281,7 +304,7 @@ export async function regenerateCircuitoBracket(categoryId: string): Promise<voi
     .from("circuito_participants")
     .select("id", { count: "exact", head: true })
     .eq("category_id", categoryId)
-  if ((count ?? 0) >= 4) await generateAndPersistCircuitoBracket(categoryId)
+  if ((count ?? 0) >= 4) await drawBracket(supabase, categoryId, seeding)
 }
 
 export async function getCircuitoDrawFormat(categoryId: string) {

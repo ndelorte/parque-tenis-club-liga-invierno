@@ -915,6 +915,28 @@ export type Database = {
           year?: number
         }
       }
+      // Migración 032. Privada: solo la service role.
+      circuito_draw_rankings: {
+        Row: {
+          category_id: string
+          positions: Record<string, number>
+          choices: { picked: string[]; among: string[] }[]
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          category_id: string
+          positions: Record<string, number>
+          choices?: { picked: string[]; among: string[] }[]
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          positions?: Record<string, number>
+          choices?: { picked: string[]; among: string[] }[]
+          updated_at?: string
+        }
+      }
       // Migración 030.
       public_form_submissions: {
         Row: {

@@ -123,7 +123,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
       },
       {
         term: "W.O.",
-        text: "Cuenta como 6-0 6-0. El ganador recibe los mismos puntos que si hubiera ganado jugando.",
+        text: "Cuenta como 6-0 6-0. Quien lo gana en su primer partido empieza a sumar cuando juega uno; al terminar, recibe los puntos de la ronda a la que llegó. Quien no se presenta a su primer partido no suma puntos.",
       },
     ],
   },
@@ -165,9 +165,8 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
         text: "Quienes no pasan de la zona suman los puntos de 16avos. Con 5 inscriptos, los suman el tercero, el cuarto y el quinto.",
       },
       {
-        // Sin mencionar a quien pasa la primera ronda sin jugar: está sin definir (OQ-63)
         term: "Torneo en juego",
-        text: "En los cuadros de eliminación, un jugador empieza a sumar cuando juega su primer partido. Quien juega la primera ronda suma los puntos de esa ronda si pierde y los de la segunda si gana, y así con cada partido que gana.",
+        text: "En los cuadros de eliminación, un jugador empieza a sumar cuando juega su primer partido. Quien juega la primera ronda suma los puntos de esa ronda si pierde y los de la segunda si gana, y así con cada partido que gana. Quien pasa la primera ronda sin jugar y pierde su primer partido suma los de la ronda a la que llegó. En las zonas se suma desde las semifinales o la final; con 5 inscriptos, al terminar.",
       },
     ],
   },

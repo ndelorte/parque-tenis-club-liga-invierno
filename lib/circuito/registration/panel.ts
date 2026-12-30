@@ -62,7 +62,8 @@ export interface PanelEntry {
   paid: boolean
   duplicates: string[] // las otras inscripciones que parecen la misma
   participantName: string | null // el inscripto que quedó al confirmar
-  // Confirmada, pero ya no figura en la categoría (lo quitaron a mano).
+  // Confirmada, pero sin vínculo con un inscripto: lo quitaron, se confirmó antes de
+  // la migración 031 o no se pudo guardar.
   participantMissing: boolean
   promoted: string[] // fichas ya vinculadas con aviso de ascenso
 }

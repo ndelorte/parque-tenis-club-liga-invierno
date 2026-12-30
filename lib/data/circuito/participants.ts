@@ -6,7 +6,9 @@ import { mergePlayers } from "@/lib/players/mergePlayers"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { fetchActivePlayers } from "@/lib/players/fetchActivePlayers"
 import { recalculateAndPersistCircuitRanking } from "./ranking"
+import type { SeedChoice } from "@/lib/circuito/drawSeeding"
 import { assertBracketResettable, regenerateCircuitoBracket } from "./bracket"
+import { prepareDrawSeeding } from "./drawSeeding"
 import { pairDisplayName } from "@/lib/circuito/pairDisplayName"
 import { assertUuids } from "@/lib/uuid"
 import { isToConfirmParticipant, TO_CONFIRM_NAME } from "@/lib/circuito/toConfirm"
@@ -141,11 +143,14 @@ export async function getParticipantShownNames(
 // display_name se deriva automáticamente del/los jugador/es (queda como
 // campo propio solo para poder sobrescribirlo en el import de Challonge,
 // Sprint C7, cuando todavía no hay un player_id que matchee).
+// Con el cuadro armado, un empate sin resolver entre preclasificados lanza
+// SeedTieError sin inscribir a nadie; `seedChoices` es lo que eligió el organizador.
 export async function addCircuitoParticipant(input: {
   categoryId: string
   playerId: string
   player2Id?: string | null
   seed?: number | null
+  seedChoices?: SeedChoice[]
 }): Promise<CircuitoParticipantRow> {
   const supabase = createAdminClient()
 
@@ -174,6 +179,14 @@ export async function addCircuitoParticipant(input: {
     ? `${nameOf(input.playerId)} / ${nameOf(input.player2Id)}`
     : nameOf(input.playerId)
 
+  const seeding = hadBracket
+    ? await prepareDrawSeeding(supabase, input.categoryId, {
+        redraw: true,
+        adding: { playerId: input.playerId, player2Id: input.player2Id ?? null, name: displayName },
+        choices: input.seedChoices,
+      })
+    : null
+
   const { data, error } = await supabase
     .from("circuito_participants")
     .insert({
@@ -187,7 +200,7 @@ export async function addCircuitoParticipant(input: {
     .single()
 
   if (error || !data) throw new Error(`Error al agregar participante: ${error?.message ?? "sin datos"}`)
-  if (hadBracket) await regenerateCircuitoBracket(input.categoryId)
+  if (hadBracket) await regenerateCircuitoBracket(input.categoryId, seeding)
   return data
 }
 
@@ -195,9 +208,19 @@ export async function addCircuitoParticipant(input: {
 // inscripto para armar el cuadro, pero no tiene jugador: no suma puntos de
 // ranking. Después se confirma (confirmCircuitoParticipant) o, si no aparece,
 // se le da el partido por ganado al rival (giveWinOverToConfirm).
-export async function addCircuitoToConfirmParticipant(categoryId: string): Promise<CircuitoParticipantRow> {
+export async function addCircuitoToConfirmParticipant(
+  categoryId: string,
+  seedChoices?: SeedChoice[],
+): Promise<CircuitoParticipantRow> {
   const supabase = createAdminClient()
   const hadBracket = await assertBracketResettable(supabase, categoryId)
+  const seeding = hadBracket
+    ? await prepareDrawSeeding(supabase, categoryId, {
+        redraw: true,
+        adding: { playerId: null, player2Id: null, name: TO_CONFIRM_NAME },
+        choices: seedChoices,
+      })
+    : null
 
   const { data, error } = await supabase
     .from("circuito_participants")
@@ -205,7 +228,7 @@ export async function addCircuitoToConfirmParticipant(categoryId: string): Promi
     .select("*")
     .single()
   if (error || !data) throw new Error(`Error al agregar el lugar a confirmar: ${error?.message ?? "sin datos"}`)
-  if (hadBracket) await regenerateCircuitoBracket(categoryId)
+  if (hadBracket) await regenerateCircuitoBracket(categoryId, seeding)
   return data
 }
 
@@ -271,7 +294,7 @@ export async function confirmCircuitoParticipant(input: {
   }
 }
 
-export async function removeCircuitoParticipant(participantId: string): Promise<void> {
+export async function removeCircuitoParticipant(participantId: string, seedChoices?: SeedChoice[]): Promise<void> {
   const supabase = createAdminClient()
   const { data: participant } = await supabase
     .from("circuito_participants")
@@ -281,6 +304,13 @@ export async function removeCircuitoParticipant(participantId: string): Promise<
   if (!participant) throw new Error("No se encontró el participante.")
 
   const hadBracket = await assertBracketResettable(supabase, participant.category_id)
+  const seeding = hadBracket
+    ? await prepareDrawSeeding(supabase, participant.category_id, {
+        redraw: true,
+        removingId: participantId,
+        choices: seedChoices,
+      })
+    : null
   // Hay que soltar el cuadro antes: los partidos referencian al participante.
   if (hadBracket) {
     const { error: matchesError } = await supabase.from("circuito_matches").delete().eq("category_id", participant.category_id)
@@ -288,7 +318,7 @@ export async function removeCircuitoParticipant(participantId: string): Promise<
   }
   const { error } = await supabase.from("circuito_participants").delete().eq("id", participantId)
   if (error) throw new Error(`Error al borrar participante: ${error.message}`)
-  if (hadBracket) await regenerateCircuitoBracket(participant.category_id)
+  if (hadBracket) await regenerateCircuitoBracket(participant.category_id, seeding)
 }
 
 function splitName(fullName: string): { displayName: string; firstName: string; lastName: string } {

@@ -12,6 +12,17 @@ export interface CircuitoBracketMatchResult {
   participantBId: string | null
   winnerId: string | null
   score: string | null
+  isWalkover?: boolean // solo lo usa la regla de 2027
+}
+
+/**
+ * W.O., pase libre y zonas desde 2027 (reglas-circuito-del-parque.md, "Ranking y
+ * Carrera"). Los torneos de 2026 no la llevan: siguen con la regla de siempre.
+ */
+export interface Rules2027 {
+  inPlay: boolean // la categoría no terminó: valen los puntos en vivo
+  // Lugares sin jugador ("A confirmar"): ganarles cuenta como pase libre (OQ-43).
+  withoutPlayer: ReadonlySet<string>
 }
 
 export interface CalculateRankingPointsInput {
@@ -24,6 +35,7 @@ export interface CalculateRankingPointsInput {
   // un partido (o pasa por bye) suma ya los puntos de la ronda a la que llegó,
   // sin esperar a perder. Nunca resta: queda el mayor de los dos.
   live?: boolean
+  rules2027?: Rules2027 // con esta regla, `live` no se usa
 }
 
 // Puntos por participante según la instancia alcanzada. El repechaje nunca
@@ -54,6 +66,8 @@ export function calculateRankingPoints(input: CalculateRankingPointsInput): Map<
       break
   }
 
+  if (input.rules2027) return pointsUnder2027(input, input.rules2027, mainMatches, instances)
+
   const guaranteed = input.live ? resolveGuaranteedInstances(format, mainMatches) : new Map<string, CircuitoInstance>()
 
   const points = new Map<string, number>()
@@ -65,6 +79,57 @@ export function calculateRankingPoints(input: CalculateRankingPointsInput): Map<
     points.set(p.id, Math.max(finalPoints, floorPoints))
   }
   return points
+}
+
+// Regla de 2027. En vivo suma quien ya jugó un partido, por la ronda a la que
+// llegó; en las zonas, recién desde semifinales o final, y durante la zona nadie.
+// Al terminar valen los puntos finales, menos para quien no se presentó a su
+// primer partido. Es W.O. solo el marcado, nunca un 6-0 6-0.
+function pointsUnder2027(
+  { format, participants, isGrandSlam }: CalculateRankingPointsInput,
+  { inPlay, withoutPlayer }: Rules2027,
+  mainMatches: CircuitoBracketMatchResult[],
+  instances: Map<string, CircuitoInstance>,
+): Map<string, number> {
+  const valueOf = (instance: CircuitoInstance | undefined) => (instance ? pointsForInstance(instance, isGrandSlam) : 0)
+
+  if (!inPlay) {
+    const noShows = firstMatchNoShows(format, participants, mainMatches, withoutPlayer)
+    return new Map(participants.map((p) => [p.id, noShows.has(p.id) ? 0 : valueOf(instances.get(p.id))]))
+  }
+
+  const counted = format === "single_elimination" ? mainMatches : mainMatches.filter((m) => m.round > 1)
+  const reached = resolveGuaranteedInstances(format, counted)
+  const played = new Set(
+    mainMatches.filter((m) => loserOf(m) !== null && !m.isWalkover).flatMap((m) => [m.participantAId, m.participantBId]),
+  )
+  return new Map(
+    participants.map((p) => [
+      p.id,
+      played.has(p.id) && reached.has(p.id) ? Math.max(valueOf(reached.get(p.id)), valueOf(instances.get(p.id))) : 0,
+    ]),
+  )
+}
+
+// Quiénes no se presentaron a su primer partido. En una zona los partidos no tienen
+// orden: solo es seguro que faltó al primero quien perdió todos por W.O. (OQ-86).
+function firstMatchNoShows(
+  format: DrawFormatKind,
+  participants: CircuitoParticipant[],
+  mainMatches: CircuitoBracketMatchResult[],
+  withoutPlayer: ReadonlySet<string>,
+): Set<string> {
+  const lostByWalkover = (m: CircuitoBracketMatchResult, id: string) => !!m.isWalkover && loserOf(m) === id
+  const noShows = new Set<string>()
+  for (const { id } of participants) {
+    const own = mainMatches
+      .filter((m) => m.participantAId && m.participantBId && (m.participantAId === id || m.participantBId === id))
+      .filter((m) => !withoutPlayer.has(m.participantAId === id ? m.participantBId! : m.participantAId!))
+      .sort((a, b) => a.round - b.round)
+    const first = format === "single_elimination" ? own.slice(0, 1) : own
+    if (first.length > 0 && first.every((m) => lostByWalkover(m, id))) noShows.add(id)
+  }
+  return noShows
 }
 
 // Instancia mínima asegurada por cada participante del cuadro principal:
