@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+// Confirmar, rechazar y marcar el pago de una inscripción, sobre tablas en memoria.
+
+type Row = Record<string, unknown>
+const db = vi.hoisted(() => ({
+  tables: {} as Record<string, Record<string, unknown>[]>,
+  writes: [] as { table: string; values: Record<string, unknown> }[],
+  missing: [] as string[], // columnas o tablas que faltan en la base
+  failWrite: "",
+}))
+const add = vi.hoisted(() => vi.fn())
+vi.mock("../participants", () => ({ addCircuitoParticipant: add }))
+vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => ({}) }))
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from(table: string) {
+      const filters: ((r: Row) => boolean)[] = []
+      let write: ((hit: Row[]) => void) | null = null
+      let error: { code: string; message: string } | null = null
+      let single = false
+      const q: Record<string, unknown> = {
+        select: () => q,
+        maybeSingle: () => ((single = true), q),
+        eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
+        match: (m: Row) => (filters.push((r) => Object.entries(m).every(([k, v]) => r[k] === v)), q),
+        update: (values: Row) => {
+          if (Object.keys(values).some((k) => db.missing.includes(k))) error = { code: "PGRST204", message: "no column" }
+          else if (db.failWrite in values) error = { code: "57014", message: `timeout 11 5555 0142` }
+          db.writes.push({ table, values })
+          write = (hit) => hit.forEach((r) => Object.assign(r, values))
+          return q
+        },
+        upsert: (values: Row) => {
+          write = () => {
+            const rows = db.tables[table]
+            if (!rows.some((r) => Object.entries(values).every(([k, v]) => r[k] === v))) rows.push({ ...values })
+          }
+          return q
+        },
+        delete: () => ((write = (hit) => (db.tables[table] = db.tables[table].filter((r) => !hit.includes(r)))), q),
+        then: (resolve: (v: unknown) => unknown) => {
+          if (db.missing.includes(table)) error = { code: "PGRST205", message: "no table" }
+          const hit = (db.tables[table] ?? []).filter((r) => filters.every((f) => f(r)))
+          if (!error) write?.(hit)
+          const rows = hit.map((r) => ({ ...r }))
+          return Promise.resolve({ data: error ? null : single ? (rows[0] ?? null) : rows, error }).then(resolve)
+        },
+      }
+      return q
+    },
+  }),
+}))
+
+import { setRegistrationClosesOn, setRegistrationOpen } from "../editions"
+import { setRaceExclusion } from "../raceExclusions"
+import {
+  confirmCircuitoRegistrationEntry,
+  rejectCircuitoRegistrationEntry,
+  setCircuitoRegistrationPaid,
+} from "../registrations"
+
+const entry = (id = "e1") => db.tables.circuito_registration_categories.find((r) => r.id === id)!
+const participants = () => db.tables.circuito_participants
+const confirm = (over: object = {}) =>
+  confirmCircuitoRegistrationEntry({ entryId: "e1", playerId: "ana", player2Id: null, ...over })
+
+let logged: ReturnType<typeof vi.spyOn>
+beforeEach(() => {
+  const row = (id: string, type: string) => ({
+    id, category_id: `cat-${type}`, status: "pending", paid: false, participant_id: null, circuito_categories: { type },
+  })
+  Object.assign(db, { writes: [], missing: [], failWrite: "-" })
+  db.tables = {
+    circuito_registration_categories: [row("e1", "single"), row("d1", "dobles")],
+    circuito_participants: [],
+    circuito_editions: [{ id: "ed", registration_open: false, registration_closes_on: null }],
+    circuito_race_exclusions: [],
+  }
+  add.mockReset()
+  add.mockImplementation(async (i: { categoryId: string; playerId: string; player2Id: string | null }) => {
+    const participant = { id: `x${participants().length + 1}`, category_id: i.categoryId, player_id: i.playerId, player_2_id: i.player2Id }
+    participants().push(participant)
+    return participant
+  })
+  logged = vi.spyOn(console, "error").mockImplementation(() => {})
+  logged.mockClear()
+})
+
+describe("confirmar", () => {
+  it("inscribe por el mismo camino que la carga a mano y guarda qué inscripto quedó", async () => {
+    expect(await confirm()).toEqual({ ok: true })
+    expect(add).toHaveBeenCalledWith({ categoryId: "cat-single", playerId: "ana", player2Id: null })
+    expect(entry()).toMatchObject({ status: "confirmed", participant_id: "x1" })
+  })
+
+  it("repetirla, seguida o a la vez, no inscribe dos veces", async () => {
+    const both = await Promise.all([confirm(), confirm()])
+    expect(both.filter((r) => r.ok)).toHaveLength(1)
+    expect(await confirm()).toEqual({ ok: true, notice: "Ya estaba confirmada." })
+    expect(participants()).toHaveLength(1)
+  })
+
+  it("si ya estaba cargado a mano, no lo agrega otra vez: queda vinculado", async () => {
+    participants().push({ id: "mano", category_id: "cat-dobles", player_id: "bea", player_2_id: "ana" })
+    const result = await confirm({ entryId: "d1", player2Id: "bea" })
+    expect(result).toEqual({ ok: true, notice: expect.stringContaining("Ya estaba entre los inscriptos") })
+    expect(add).not.toHaveBeenCalled()
+    expect(entry("d1")).toMatchObject({ status: "confirmed", participant_id: "mano" })
+  })
+
+  it("si la carga a mano no lo deja (hay resultados, ya está con otra pareja), vuelve a quedar pendiente con el motivo", async () => {
+    add.mockRejectedValue(new Error("Ya hay resultados cargados: no se puede modificar."))
+    expect(await confirm()).toEqual({ ok: false, error: "Ya hay resultados cargados: no se puede modificar." })
+    expect(entry()).toMatchObject({ status: "pending", participant_id: null })
+  })
+
+  it("si se inscribió y falló el sorteo nuevo, queda confirmada y lo avisa", async () => {
+    add.mockImplementation(async () => {
+      participants().push({ id: "x1", category_id: "cat-single", player_id: "ana", player_2_id: null })
+      throw new Error("falló el sorteo")
+    })
+    expect(await confirm()).toEqual({ ok: true, notice: expect.stringContaining("no se pudo rehacer el cuadro") })
+    expect(entry()).toMatchObject({ status: "confirmed", participant_id: "x1" })
+  })
+
+  it("en dobles hacen falta las dos fichas, distintas; en single la segunda se ignora", async () => {
+    for (const player2Id of [null, "ana"]) {
+      expect(await confirm({ entryId: "d1", player2Id })).toMatchObject({ ok: false })
+    }
+    expect(entry("d1").status).toBe("pending")
+    await confirm({ player2Id: "bea" })
+    expect(add).toHaveBeenCalledWith({ categoryId: "cat-single", playerId: "ana", player2Id: null })
+  })
+
+  it("sin la migración 031 inscribe igual, sin guardar el vínculo", async () => {
+    db.missing = ["participant_id"]
+    expect(await confirm()).toEqual({ ok: true })
+    expect(entry().status).toBe("confirmed")
+    expect(logged).not.toHaveBeenCalled()
+  })
+
+  it("una rechazada o inexistente no se confirma", async () => {
+    entry().status = "rejected"
+    expect(await confirm()).toMatchObject({ ok: false })
+    expect(await confirm({ entryId: "otra" })).toMatchObject({ ok: false })
+    expect(add).not.toHaveBeenCalled()
+  })
+})
+
+describe("rechazar y marcar el pago", () => {
+  it("rechaza solo una pendiente, sin borrar nada", async () => {
+    expect(await rejectCircuitoRegistrationEntry("e1")).toEqual({ ok: true })
+    expect(entry().status).toBe("rejected")
+    await confirm({ entryId: "d1", player2Id: "bea" })
+    expect(await rejectCircuitoRegistrationEntry("d1")).toMatchObject({ ok: false })
+    expect(entry("d1").status).toBe("confirmed")
+  })
+
+  it("el pago es de esa categoría y no cambia el estado", async () => {
+    expect(await setCircuitoRegistrationPaid("e1", true)).toEqual({ ok: true })
+    expect([entry("e1").paid, entry("d1").paid, entry().status]).toEqual([true, false, "pending"])
+    await setCircuitoRegistrationPaid("e1", false)
+    expect(entry().paid).toBe(false)
+    expect(await setCircuitoRegistrationPaid("otra", true)).toMatchObject({ ok: false })
+  })
+
+  it("si falla registra el código y nada más", async () => {
+    db.failWrite = "paid"
+    expect(await setCircuitoRegistrationPaid("e1", true)).toMatchObject({ ok: false })
+    expect(logged.mock.calls).toEqual([[expect.any(String), "57014"]])
+  })
+})
+
+describe("abrir, cerrar y fecha de cierre", () => {
+  const edition = () => db.tables.circuito_editions[0]
+
+  it("cada cosa cambia solo lo suyo: la fecha no abre ni cierra", async () => {
+    expect(await setRegistrationOpen("ed", true)).toEqual({ ok: true })
+    expect(await setRegistrationClosesOn("ed", "2027-01-29")).toEqual({ ok: true })
+    expect(edition()).toMatchObject({ registration_open: true, registration_closes_on: "2027-01-29" })
+    expect(db.writes.map((w) => Object.keys(w.values))).toEqual([["registration_open"], ["registration_closes_on"]])
+    await setRegistrationClosesOn("ed", null)
+    expect(edition()).toMatchObject({ registration_open: true, registration_closes_on: null })
+  })
+
+  it("sin las migraciones dice cuál falta", async () => {
+    db.missing = ["registration_open", "registration_closes_on"]
+    expect(await setRegistrationOpen("ed", true)).toMatchObject({ ok: false, error: expect.stringContaining("028") })
+    expect(await setRegistrationClosesOn("ed", null)).toMatchObject({ ok: false, error: expect.stringContaining("031") })
+  })
+
+  it("una edición que no existe no se da por guardada", async () => {
+    expect(await setRegistrationOpen("otra", true)).toMatchObject({ ok: false })
+  })
+})
+
+describe("fuera de la Carrera", () => {
+  const input = { playerId: "ana", categorySlug: "segunda", year: 2027 }
+
+  it("sacar dos veces deja una fila y devolver la borra", async () => {
+    await setRaceExclusion({ ...input, excluded: true })
+    expect(await setRaceExclusion({ ...input, excluded: true })).toEqual({ ok: true })
+    expect(db.tables.circuito_race_exclusions).toEqual([{ player_id: "ana", category_slug: "segunda", year: 2027 }])
+    expect(await setRaceExclusion({ ...input, excluded: false })).toEqual({ ok: true })
+    expect(db.tables.circuito_race_exclusions).toEqual([])
+  })
+
+  it("sin la migración 031 lo dice", async () => {
+    db.missing = ["circuito_race_exclusions"]
+    expect(await setRaceExclusion({ ...input, excluded: true })).toMatchObject({ ok: false, error: expect.stringContaining("031") })
+  })
+})

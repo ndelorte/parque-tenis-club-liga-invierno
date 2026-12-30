@@ -13,10 +13,13 @@ import { buildCircuitoRegistrationSchema } from "@/lib/circuito/registration/sch
 import type { RegistrationStatus } from "@/lib/circuito/registration/types"
 import { acceptsRegistration } from "@/lib/circuito/registrationOpen"
 import { fetchAllRows } from "@/lib/data/fetchAll"
+import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
+import type { Database } from "@/lib/supabase/types"
 import { getCircuitoCategoriesForEdition } from "./categories"
 import { getEditionForRegistration } from "./editions"
+import { addCircuitoParticipant } from "./participants"
 
 export type CreateRegistrationResult =
   | { ok: true }
@@ -90,6 +93,9 @@ export interface CircuitoRegistration {
     partnerName: string | null
     status: RegistrationStatus
     paid: boolean
+    // El inscripto que quedó al confirmar. null: sin confirmar, o se lo quitó
+    // después de la categoría. undefined: falta la migración 031 y no se sabe.
+    participantId?: string | null
   }[]
 }
 
@@ -104,6 +110,7 @@ interface RegistrationRow {
     partner_name: string | null
     status: RegistrationStatus
     paid: boolean
+    participant_id?: string | null
   }[]
 }
 
@@ -117,9 +124,8 @@ export async function getCircuitoRegistrations(editionId: string): Promise<Circu
   const { data, error } = await fetchAllRows<RegistrationRow>((from, to) =>
     supabase
       .from("circuito_registrations")
-      .select(
-        "id, player_name, contact_phone, created_at, circuito_registration_categories(id, category_id, partner_name, status, paid)",
-      )
+      // Con `*`, participant_id llega solo si se corrió la migración 031.
+      .select("id, player_name, contact_phone, created_at, circuito_registration_categories(*)")
       .eq("edition_id", editionId)
       .order("created_at")
       .order("id")
@@ -138,6 +144,164 @@ export async function getCircuitoRegistrations(editionId: string): Promise<Circu
       partnerName: entry.partner_name,
       status: entry.status,
       paid: entry.paid,
+      participantId: entry.participant_id,
     })),
   }))
+}
+
+// ── Confirmar, rechazar y "pagó" ─────────────────────────────────────────────
+// Cada fila es una categoría de un envío: se resuelven por separado (I7).
+
+export type RegistrationWriteResult = { ok: true; notice?: string } | { ok: false; error: string }
+
+const WRITE_FAILED: RegistrationWriteResult = { ok: false, error: "No se pudo guardar el cambio. Probá de nuevo." }
+
+type AdminClient = ReturnType<typeof createAdminClient>
+type EntryUpdate = Database["public"]["Tables"]["circuito_registration_categories"]["Update"]
+
+const entriesTable = (supabase: AdminClient) => supabase.from("circuito_registration_categories")
+const now = () => new Date().toISOString()
+
+function logWriteError(what: string, error: { code?: string }) {
+  console.error(`${what}:`, error.code || "sin código")
+}
+
+/**
+ * Pasa una inscripción de un estado a otro en una sola escritura. false: ya no
+ * estaba en el primero (otro clic u otro admin llegó antes).
+ */
+async function changeStatus(
+  supabase: AdminClient,
+  entryId: string,
+  from: RegistrationStatus,
+  to: RegistrationStatus,
+): Promise<boolean> {
+  const update: EntryUpdate = { status: to, updated_at: now() }
+  const { data, error } = await entriesTable(supabase).update(update).eq("id", entryId).eq("status", from).select("id")
+  if (error) {
+    logWriteError("No se cambió el estado de una inscripción del Circuito", error)
+    throw new Error("No se pudo guardar el cambio. Probá de nuevo.")
+  }
+  return (data ?? []).length > 0
+}
+
+/** El inscripto de la categoría con exactamente esos jugadores, en cualquier orden. */
+async function findParticipant(supabase: AdminClient, categoryId: string, playerIds: string[]): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("circuito_participants")
+    .select("id, player_id, player_2_id")
+    .eq("category_id", categoryId)
+  if (error) throw new Error("No se pudieron leer los inscriptos de la categoría. Probá de nuevo.")
+  const same = (data ?? []).find((p) => {
+    const ids = [p.player_id, p.player_2_id].filter(Boolean)
+    return ids.length === playerIds.length && playerIds.every((id) => ids.includes(id))
+  })
+  return same?.id ?? null
+}
+
+/**
+ * Confirma una inscripción y la deja como inscripto de su categoría, por el mismo
+ * camino que la carga a mano (addCircuitoParticipant, I10). Las fichas las eligió el
+ * admin: acá no se vincula a nadie por el nombre.
+ *
+ * Primero toma la inscripción (pendiente → confirmada en una sola escritura): si se
+ * repite la confirmación, la segunda ya no la encuentra pendiente y no inscribe otra
+ * vez. Si después no se puede inscribir, vuelve a quedar pendiente.
+ */
+export async function confirmCircuitoRegistrationEntry(input: {
+  entryId: string
+  playerId: string
+  player2Id: string | null
+}): Promise<RegistrationWriteResult> {
+  const supabase = createAdminClient()
+  const { data, error } = await entriesTable(supabase)
+    .select("id, status, category_id, circuito_categories(type)")
+    .eq("id", input.entryId)
+    .maybeSingle()
+  if (error) {
+    logWriteError("No se pudo leer una inscripción del Circuito", error)
+    return WRITE_FAILED
+  }
+  if (!data) return { ok: false, error: "No se encontró la inscripción." }
+  const entry = data as unknown as {
+    status: RegistrationStatus
+    category_id: string
+    circuito_categories: { type: "single" | "dobles" } | null
+  }
+  if (entry.status === "confirmed") return { ok: true, notice: "Ya estaba confirmada." }
+  if (entry.status === "rejected") return { ok: false, error: "Esta inscripción ya fue rechazada." }
+
+  const isDoubles = entry.circuito_categories?.type === "dobles"
+  if (isDoubles && (!input.player2Id || input.player2Id === input.playerId)) {
+    return { ok: false, error: "Elegí la ficha de cada integrante de la pareja." }
+  }
+  const player2Id = isDoubles ? input.player2Id : null
+  const playerIds = [input.playerId, ...(player2Id ? [player2Id] : [])]
+
+  if (!(await changeStatus(supabase, input.entryId, "pending", "confirmed"))) {
+    return { ok: false, error: "Esta inscripción ya se había resuelto. Actualizá la página para ver cómo quedó." }
+  }
+
+  let participantId: string | null
+  let notice: string | undefined
+  try {
+    participantId = await findParticipant(supabase, entry.category_id, playerIds)
+  } catch (e) {
+    return releaseEntry(supabase, input.entryId, reasonOf(e))
+  }
+  if (participantId) {
+    // Ya está en la categoría (cargado a mano, por ejemplo): solo se vincula.
+    notice = "Ya estaba entre los inscriptos de la categoría: no se lo agregó de nuevo."
+  } else {
+    try {
+      const { id } = await addCircuitoParticipant({ categoryId: entry.category_id, playerId: input.playerId, player2Id })
+      participantId = id
+    } catch (e) {
+      // Puede haber quedado inscripto y haber fallado recién el sorteo nuevo.
+      participantId = await findParticipant(supabase, entry.category_id, playerIds).catch(() => null)
+      if (!participantId) return releaseEntry(supabase, input.entryId, reasonOf(e))
+      notice = `Quedó entre los inscriptos, pero no se pudo rehacer el cuadro: revisá la categoría. ${reasonOf(e)}`
+    }
+  }
+
+  const { error: linkError } = await entriesTable(supabase)
+    .update({ participant_id: participantId, updated_at: now() } satisfies EntryUpdate)
+    .eq("id", input.entryId)
+  // Sin la migración 031 no hay dónde guardar el vínculo; la inscripción vale igual.
+  if (linkError && !isMissingColumnError(linkError)) {
+    logWriteError("No se guardó el vínculo de una inscripción del Circuito", linkError)
+  }
+  return notice ? { ok: true, notice } : { ok: true }
+}
+
+const reasonOf = (e: unknown) => (e instanceof Error ? e.message : "No se pudo inscribir.")
+
+async function releaseEntry(supabase: AdminClient, entryId: string, reason: string): Promise<RegistrationWriteResult> {
+  const released = await changeStatus(supabase, entryId, "confirmed", "pending").catch(() => false)
+  return {
+    ok: false,
+    error: released
+      ? reason
+      : `${reason} La inscripción quedó como confirmada sin estar entre los inscriptos: cargala a mano en la categoría.`,
+  }
+}
+
+/** Rechaza una inscripción pendiente. No borra nada. */
+export async function rejectCircuitoRegistrationEntry(entryId: string): Promise<RegistrationWriteResult> {
+  const supabase = createAdminClient()
+  if (await changeStatus(supabase, entryId, "pending", "rejected")) return { ok: true }
+  return { ok: false, error: "Esta inscripción ya se había resuelto. Actualizá la página para ver cómo quedó." }
+}
+
+/** Marca o desmarca "pagó". No es público ni condiciona nada. */
+export async function setCircuitoRegistrationPaid(entryId: string, paid: boolean): Promise<RegistrationWriteResult> {
+  const { data, error } = await entriesTable(createAdminClient())
+    .update({ paid, updated_at: now() } satisfies EntryUpdate)
+    .eq("id", entryId)
+    .select("id")
+  if (error) {
+    logWriteError("No se guardó el pago de una inscripción del Circuito", error)
+    return WRITE_FAILED
+  }
+  return (data ?? []).length > 0 ? { ok: true } : { ok: false, error: "No se encontró la inscripción." }
 }
