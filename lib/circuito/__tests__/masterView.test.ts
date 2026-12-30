@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { MmCategory, MmKnockoutMatch, MmMatch, MmParticipant, MmZone } from "@/lib/mid-master/types"
 import type { AnnualRanking } from "../buildAnnualRanking"
+import { displayWidthEm } from "../displayText"
 import type { RankedCategory } from "../fixedCategories"
 import {
   buildMasterCategoryPage,
@@ -63,6 +64,13 @@ describe("página de una edición", () => {
       [3, "p3", "Campeón"],
       [4, "p4", null],
     ])
+  })
+
+  it("cada clasificado trae el ancho del nombre completo y el de su palabra más larga", () => {
+    const zones: MmCategory["zones"] = [zone("Zona A", [{ id: "x", displayName: "Guayacán Oriana", seed: 1 }]), zone("Zona B", [])]
+    const [row] = buildMasterLanding(edition, [category({ zones })]).qualifiers[0].rows
+    expect(row.widthEm).toBe(displayWidthEm("Guayacán Oriana"))
+    expect(row.longestWordEm).toBe(displayWidthEm("Guayacán"))
   })
 
   it("sin todos los puestos guardados no se inventa un número: orden de las zonas", () => {

@@ -337,6 +337,10 @@
       padding-right: 32px;
       clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
     }
+    /* El campeón de singles va en renglones: solo se achica si no entra una palabra. */
+    .cdp-m-clasificados li[data-campeon] .cdp-m-nombre:not([data-dobles]) > span {
+      font-size: max(24px, min(var(--letra), 98cqi / var(--palabra)));
+    }
     .cdp-cuadros {
       padding-bottom: 84px;
     }
@@ -354,6 +358,17 @@
     .cdp-m-cierre .cdp-grande {
       font-size: 22vw;
       line-height: 0.84;
+    }
+  }
+
+  @media (max-width: 350px) {
+    .cdp-m-clasificados li[data-campeon] {
+      --letra: 34px;
+    }
+    /* Le deja lugar al nombre para no quedar más chico que los demás. */
+    .cdp-m-clasificados li[data-campeon]:not(:has([data-dobles])) i {
+      padding-left: 8px;
+      font-size: 18px;
     }
   }
 }

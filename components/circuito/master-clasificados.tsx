@@ -31,7 +31,7 @@ export function MasterClasificados({
                 </b>
               )}{" "}
               <span className="cdp-m-nombre" data-dobles={row.parts.length > 1 || undefined}>
-                <span style={{ "--ancho": row.widthEm } as CSSProperties}>
+                <span style={{ "--ancho": row.widthEm, "--palabra": row.longestWordEm } as CSSProperties}>
                   {row.parts.map((part, i) => (
                     <span key={i}>{part} </span>
                   ))}

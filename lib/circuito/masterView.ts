@@ -55,6 +55,7 @@ export interface QualifierRow {
   position: number | null // null: la base no guardó el orden de entrada
   parts: string[] // un renglón por jugador en dobles
   widthEm: number
+  longestWordEm: number
   mark: string | null // "Campeón"; "A definir" si empata en el corte
   isChampion: boolean
 }
@@ -66,10 +67,16 @@ export interface QualifierGroup {
   notes: string[]
 }
 
-function qualifierRow(id: string, name: string, over: Omit<QualifierRow, "id" | "parts" | "widthEm">): QualifierRow {
+function qualifierRow(id: string, name: string, over: Pick<QualifierRow, "position" | "mark" | "isChampion">): QualifierRow {
   const names = name.split("/").map((part) => part.trim())
   const parts = names.map((part, i) => (i < names.length - 1 ? `${part} /` : part))
-  return { id, parts, widthEm: Math.max(...parts.map(displayWidthEm)), ...over }
+  return {
+    id,
+    parts,
+    widthEm: Math.max(...parts.map(displayWidthEm)),
+    longestWordEm: Math.max(...name.split(/\s+/).map(displayWidthEm)),
+    ...over,
+  }
 }
 
 // Los inscriptos guardados de una edición publicada, por su puesto. Si los
