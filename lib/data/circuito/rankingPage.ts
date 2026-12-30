@@ -10,7 +10,8 @@ import { getCategoryTournaments } from "./ranking12Months"
 // Lecturas de la página "Ranking y Carrera". La página lee la URL, así que se
 // arma en cada visita; lo que se guarda son estas lecturas, que traen todos los
 // partidos de una categoría en dos o tres años. Las invalida
-// revalidatePath("/circuito-del-parque/ranking") desde app/actions/circuito.ts;
+// revalidateTournamentPages() de app/actions/circuito.ts, que revalida las dos
+// rutas que las usan (/ranking y /final-master);
 // 1 h es la red de seguridad. Un error lanza y no queda guardado.
 
 // Los datos de ejemplo cambian con la fecha y el escenario: no se guardan.
