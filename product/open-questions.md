@@ -115,6 +115,11 @@ una de las dos zonas a semifinales. La página dice "Los dos primeros pasan a la
 preclasificados (D43). Grand Slam puntúa con la tabla doble, los puntos son por jugador, en dobles la pareja toma la
 posición de su mejor jugador, y al ascender los puntos no se trasladan (D46).
 
+**Orientación escrita, sin confirmar**: la fuente original de las decisiones 2027 (`decisiones-circuito-2027.md`, de Nico,
+fuera del repo) dice "últimos 12 meses, con defensa de puntos estilo ATP". D43 no recogió "estilo ATP". Nico tiene que
+confirmar si vale y cómo se aplica a los puntos 1 a 4. Hasta entonces orienta la pregunta, no la cierra: no se deduce la
+regla a partir de la de la ATP.
+
 **Falta definir**:
 
 1. **Cuándo caen los puntos**: al empezar o al terminar el mismo torneo del año siguiente, o por fecha. La base guarda solo
