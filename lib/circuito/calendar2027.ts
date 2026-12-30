@@ -1,7 +1,7 @@
 // Calendario 2027 del Circuito (reglas-circuito-del-parque.md, "Calendario
 // 2027", D42), en orden de temporada. Es configuración: no crea ni renombra
-// ediciones, que siguen saliendo de la base. Solo tiene el mes; las fechas
-// exactas no están definidas (OQ-65).
+// ediciones, que siguen saliendo de la base. Solo tiene el mes (la fecha real
+// del Australia Open está sin definir, OQ-65).
 
 import { isGrandSlamMonth } from "./pointsTable"
 

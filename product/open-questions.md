@@ -88,7 +88,7 @@ nadie. El cuarto criterio de la regla anterior (OQ-37), partido entre ellos, no 
 y dónde carga la resolución del "a definir".
 
 **Mientras tanto**: la tabla de 2027 (`lib/circuito/zoneTable.ts`) informa el empate y la categoría sigue en "Zonas", sin
-semifinal ni final en destacados. El avance del cuadro y los puntos (`syncBracketSlots`, `calculateRankingPoints`) todavía
+semifinal ni final en destacados. El avance del cuadro y los puntos (`syncCircuitoBracketSlots`, `calculateRankingPoints`) todavía
 usan el desempate anterior (OQ-37): si no pasara nadie, hoy no habría forma de cargar quién pasa y el torneo se trabaría.
 Hay que resolverlo antes de jugar la primera zona de 2027.
 

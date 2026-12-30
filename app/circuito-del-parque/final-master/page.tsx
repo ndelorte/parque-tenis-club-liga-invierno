@@ -30,7 +30,7 @@ export default async function CircuitoFinalMasterPage({
     redirect(`/circuito-del-parque/especiales/${finalMaster.slug}`)
   }
   const year = finalMaster?.year ?? getFinalMasterYear()
-  // Todas las categorías que se jugaron en el año (las 13 fijas y las que se
+  // Todas las categorías que se jugaron en el año (las fijas y las que se
   // agregaron a mano a algún torneo): las que tienen jugadores con puntos. Si
   // la pedida no tiene, se muestra la primera que sí.
   const categories = await getCircuitoCategoriesWithRanking(year)
