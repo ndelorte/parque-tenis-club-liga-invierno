@@ -44,9 +44,9 @@ describe("panel de inscripciones", () => {
       ["seg", "Ana Salas"],
       ["dob", "Ana Salas / Rivas"],
     ])
-    expect(first.suggestions).toEqual([players[0]])
-    expect(first.entries[1].partnerSuggestions).toEqual([players[1]])
-    expect(second.suggestions).toEqual([])
+    expect(first.suggestions.players).toEqual([players[0]])
+    expect(first.entries[1].partnerSuggestions.players).toEqual([players[1]])
+    expect(second.suggestions).toEqual({ players: [], tooMany: false })
   })
 
   it("cada categoría dice cuántos inscriptos tiene (también los cargados a mano) y si ya se sorteó", () => {

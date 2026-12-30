@@ -224,7 +224,8 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
 - **Volver atrás una inscripción rechazada o confirmada**: no está definido. **Mientras tanto** el panel no lo ofrece: a
   una persona rechazada se la inscribe a mano, y quitar de la categoría a una confirmada deja la inscripción marcada como
   "ya no está entre los inscriptos". Una rechazada puede quedar con "pagó".
-- **Compañero anotado solo con el apellido**: se sugieren fichas solo si coinciden hasta 3. Con más, el admin busca.
+- **Compañero anotado solo con el apellido**: se sugieren fichas solo si coinciden hasta 3. Con más, el panel avisa que
+  hay varias parecidas y el admin busca.
 - **Pareja duplicada o persona repetida**: se compara por nombre escrito, así que un apodo no se reconoce y dos personas de nombres parecidos
   se marcan de más. Si solo coincide uno de los dos (se anotó con dos parejas distintas) no se marca.
 - **Formato del número de contacto**: **mientras tanto**, 8 dígitos como mínimo (lo que valida el boceto) y solo números,

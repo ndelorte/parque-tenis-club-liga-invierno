@@ -7,7 +7,7 @@ import { categoryFullName } from "../tournamentLanding"
 import { findDuplicatePairs } from "./duplicatePairs"
 import { findDuplicateSingles } from "./duplicateSingles"
 import { playersToPromote, type MonthlyTitles } from "./promotion"
-import { suggestPlayers } from "./suggestPlayers"
+import { NO_SUGGESTIONS, suggestPlayers, type PlayerSuggestions } from "./suggestPlayers"
 import type { RegistrationStatus } from "./types"
 
 interface RegistrationInput {
@@ -57,7 +57,7 @@ export interface PanelEntry {
   categoryId: string
   names: string // "Salas Martín" o "Salas Martín / Rivas Juan", como los escribieron
   partnerName: string | null
-  partnerSuggestions: NamedPlayer[]
+  partnerSuggestions: PlayerSuggestions
   status: RegistrationStatus
   paid: boolean
   duplicates: string[] // las otras inscripciones que parecen la misma
@@ -72,7 +72,7 @@ export interface PanelRegistration {
   playerName: string
   contactPhone: string
   createdAt: string
-  suggestions: NamedPlayer[]
+  suggestions: PlayerSuggestions
   entries: PanelEntry[] // en el orden de las categorías del torneo
 }
 
@@ -106,7 +106,7 @@ export function buildRegistrationsPanel({
   const order = new Map(categories.map((c, i) => [c.id, i]))
   const slugOf = new Map(categories.map((c) => [c.id, c.slug]))
 
-  const suggested = new Map<string, NamedPlayer[]>()
+  const suggested = new Map<string, PlayerSuggestions>()
   const suggest = (name: string) => {
     const known = suggested.get(name) ?? suggestPlayers(players, name)
     suggested.set(name, known)
@@ -133,7 +133,7 @@ export function buildRegistrationsPanel({
         playerName: r.playerName,
         contactPhone: r.contactPhone,
         createdAt: r.createdAt,
-        suggestions: pending ? suggest(r.playerName) : [],
+        suggestions: pending ? suggest(r.playerName) : NO_SUGGESTIONS,
         entries: r.entries
           .toSorted((a, b) => (order.get(a.categoryId) ?? Infinity) - (order.get(b.categoryId) ?? Infinity))
           .map((e) => {
@@ -147,7 +147,7 @@ export function buildRegistrationsPanel({
               categoryId: e.categoryId,
               names: namesOf(r.playerName, e.partnerName),
               partnerName: e.partnerName,
-              partnerSuggestions: e.status === "pending" && e.partnerName ? suggest(e.partnerName) : [],
+              partnerSuggestions: e.status === "pending" && e.partnerName ? suggest(e.partnerName) : NO_SUGGESTIONS,
               status: e.status,
               paid: e.paid,
               duplicates: (duplicates.get(e.id) ?? []).map((id) => namesById.get(id)!),

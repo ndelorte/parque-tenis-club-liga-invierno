@@ -2,6 +2,7 @@
 
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
 import { Button } from "@/components/ui/button"
+import type { PlayerSuggestions } from "@/lib/circuito/registration/suggestPlayers"
 import type { NamedPlayer } from "@/lib/players/similarNames"
 import type { createCircuitoPlayerAction } from "@/app/actions/circuito"
 
@@ -19,7 +20,7 @@ export function PlayerPick({
   disabled,
 }: {
   writtenName: string
-  suggestions: NamedPlayer[]
+  suggestions: PlayerSuggestions
   players: NamedPlayer[]
   excludeId?: string
   value: NamedPlayer | null
@@ -27,7 +28,7 @@ export function PlayerPick({
   onCreate: (name: string, force?: boolean) => ReturnType<typeof createCircuitoPlayerAction>
   disabled: boolean
 }) {
-  const offered = suggestions.filter((p) => p.id !== excludeId)
+  const offered = suggestions.players.filter((p) => p.id !== excludeId)
   return (
     <div role="group" aria-label={`Ficha de ${writtenName}`} className="grid min-w-0 gap-2">
       <p className="text-sm">
@@ -66,7 +67,9 @@ export function PlayerPick({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">No hay una ficha parecida.</p>
+            <p className="text-sm text-muted-foreground">
+              {suggestions.tooMany ? "Hay varias fichas parecidas: buscá la que corresponde." : "No hay una ficha parecida."}
+            </p>
           )}
           <div className="grid gap-1.5">
             <p className="text-sm text-muted-foreground">Buscar otra ficha o crear una nueva:</p>

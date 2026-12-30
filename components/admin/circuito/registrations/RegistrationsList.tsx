@@ -369,8 +369,8 @@ function Review({
           const partner = partnerOf(entry)
           // Con la ficha elegida, el aviso es sobre ella; si no, sobre las sugeridas.
           const people = [
-            ...(player ? [player] : registration.suggestions),
-            ...(partner ? [partner] : entry.partnerSuggestions),
+            ...(player ? [player] : registration.suggestions.players),
+            ...(partner ? [partner] : entry.partnerSuggestions.players),
           ].filter((p) => category.promotionIds.includes(p.id))
           return (
             <li key={entry.id} className="grid gap-3 rounded-md border border-border bg-surface p-3.5">
