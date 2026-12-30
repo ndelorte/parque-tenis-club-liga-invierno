@@ -140,8 +140,8 @@ function BracketSide({
       <div className="min-w-0">
         <p className="text-[12.5px] leading-tight text-mm-text-muted">{seed}</p>
         <p
-          className={`text-balance break-words text-sm ${isFinal ? "font-mm-display text-[19px]" : ""} ${
-            isWinner ? "font-bold text-mm-gold-light" : isPending ? "italic text-mm-text-muted" : "text-mm-text"
+          className={`text-balance break-words text-sm ${isFinal ? "font-mm-display text-[19px]" : isPending ? "text-[17px]" : ""} ${
+            isWinner ? "font-bold text-mm-gold-light" : isPending ? "cdp-acento italic text-mm-text-muted" : "text-mm-text"
           }`}
         >
           {name}

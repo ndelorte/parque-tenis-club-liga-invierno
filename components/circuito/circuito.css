@@ -1,0 +1,547 @@
+/*
+ * Identidad del Circuito, "Noche de finales" (product/circuito-2027-diseno.md).
+ * Todo va bajo `.circuito[data-identity="circuito"]`, el contenedor que arma
+ * circuito-shell.tsx. El atributo solo no alcanza: la home también lo usa
+ * (components/home/en-juego-board.tsx) y no cambia con esta identidad.
+ */
+
+/* ── Tokens ───────────────────────────────────────────────────────────────── */
+.circuito[data-identity="circuito"] {
+  /* `font-sans` y `font-heading` resuelven estas variables en cada elemento. */
+  --font-barlow: var(--font-sofia-sans);
+  --font-barlow-condensed: var(--font-sofia-condensed);
+  --font-playfair: var(--font-sofia-condensed); /* `font-mm-display`: títulos de Mid y Final Master */
+
+  /* Esquinas rectas. */
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+
+  --background: #f4f6f2;
+  --foreground: #13241a;
+  --surface: #eef2ec;
+  --card: #eef2ec;
+  --card-foreground: #13241a;
+  --popover: #eef2ec;
+  --popover-foreground: #13241a;
+  --muted-foreground: #4f5f55; /* gris */
+  --border: #c3cdc2;
+  --border-strong: #738378; /* controles: 3:1 sobre superficie */
+  --draw-line: #738378;
+  /* .bracket-* y .court-stripe (globals.css) leen esta, que en :root ya quedó resuelta. */
+  --color-draw-line: var(--draw-line);
+  --ring: #af5122;
+
+  --win: var(--foreground); /* campeón: sin verde fuera de la paleta */
+
+  --clay: #d4622a; /* polvo: planos y líneas, nunca texto */
+  --accent: #af5122; /* polvo oscuro: planos con texto blanco */
+  --accent-foreground: #ffffff;
+  --accent-dark: #1c3a2a; /* links y llamadas: tablero sobre claro, cal sobre noche */
+  --court-net: #af5122; /* opción elegida (categoría, modalidad) */
+  --brand: #2c5a41; /* club */
+  --brand-foreground: #ffffff;
+  --board: #1c3a2a; /* tablero */
+  --board-foreground: #f4f6f2;
+
+  /* Calendario de la temporada: torneo jugado. */
+  --clay-soft: var(--surface);
+  --clay-soft-border: var(--border-strong);
+
+  /* Mid Master y Final Master (`mm-*`): los mismos colores que el resto del Circuito. */
+  --color-mm-bg: var(--background);
+  --color-mm-surface: var(--surface);
+  --color-mm-surface-2: var(--surface);
+  --color-mm-border: var(--border);
+  --color-mm-border-strong: var(--border-strong);
+  --color-mm-gold: var(--accent-dark);
+  --color-mm-gold-light: var(--accent-dark);
+  --color-mm-gold-muted: var(--border-strong);
+  --color-mm-gold-wash: var(--surface);
+  --color-mm-text: var(--foreground);
+  --color-mm-text-muted: var(--muted-foreground);
+  --color-mm-text-faint: var(--muted-foreground);
+  --color-mm-green-deep: #d3dbd2; /* fila ganadora */
+  --color-mm-win: var(--foreground);
+  --color-mm-loss: var(--muted-foreground);
+  --color-mm-plaque: #d3dbd2;
+
+  /* Propios de la cabecera. */
+  --cdp-tinta: #1c3a2a;
+  --cdp-logo: #d3dbd2;
+  --cdp-barra: #1c3a2a;
+  --cdp-menu: #1c3a2a;
+  --cdp-margen: 56px;
+}
+
+/* Modo oscuro, y también los bloques siempre oscuros (.dark) dentro del
+   Circuito: la barra del club y el menú del celular. */
+.dark .circuito[data-identity="circuito"],
+.circuito[data-identity="circuito"] .dark {
+  --background: #0e1a13; /* noche */
+  --foreground: #eef1ec; /* cal */
+  --surface: #13241a;
+  --card: #13241a;
+  --card-foreground: #eef1ec;
+  --popover: #13241a;
+  --popover-foreground: #eef1ec;
+  --muted-foreground: #a7b4aa;
+  --border: rgb(238 241 236 / 0.18);
+  --border-strong: #5f7668;
+  --draw-line: #5f7668;
+  --color-draw-line: var(--draw-line);
+  --ring: #d4e04a; /* pelota */
+  --win: var(--foreground);
+
+  --clay: #d4622a;
+  --accent: #af5122;
+  --accent-foreground: #ffffff;
+  --accent-dark: #eef1ec;
+  --court-net: #af5122;
+  --brand: #2c5a41;
+  --brand-foreground: #ffffff;
+  --board: #13241a;
+  --board-foreground: #eef1ec;
+}
+
+/* Solo según el modo elegido, no dentro de un bloque siempre oscuro. */
+.dark .circuito[data-identity="circuito"] {
+  --cdp-tinta: #eef1ec;
+  --cdp-logo: #eef1ec;
+  --cdp-barra: #09120d;
+  --cdp-menu: #0e1a13;
+  --color-mm-green-deep: #1c3a2a;
+}
+
+@media (max-width: 760px) {
+  .circuito[data-identity="circuito"] {
+    --cdp-margen: 18px;
+  }
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
+/* `rounded` (sin medida) no usa un token de radio. */
+.circuito[data-identity="circuito"] .rounded {
+  border-radius: 0;
+}
+
+/* Foco visible para lo que no define el suyo (:where no suma especificidad y
+   la capa base cede ante las utilidades). */
+@layer base {
+  :where(.circuito[data-identity="circuito"]) :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+  :where(.circuito[data-identity="circuito"]) #contenido:focus {
+    outline: none;
+  }
+}
+
+/* Sobre la franja de polvo el foco es cal: en claro, --ring es ese mismo polvo. */
+.circuito[data-identity="circuito"] .court-stripe-header {
+  --ring: var(--board-foreground);
+}
+
+/* Franja de polvo sin la línea vertical, que pasaba por detrás del nombre del
+   torneo; en la tarjeta, las horizontales van en el margen, fuera del texto. */
+.circuito[data-identity="circuito"] .court-stripe,
+.circuito[data-identity="circuito"] .court-stripe-header {
+  --linea: 14px;
+  background-image: linear-gradient(
+    transparent var(--linea),
+    var(--court-line) var(--linea) calc(var(--linea) + 2px),
+    transparent calc(var(--linea) + 2px) calc(100% - var(--linea) - 2px),
+    var(--court-line) calc(100% - var(--linea) - 2px) calc(100% - var(--linea)),
+    transparent calc(100% - var(--linea))
+  );
+}
+.circuito[data-identity="circuito"] .court-stripe {
+  --linea: 5px;
+}
+
+/* Títulos de Mid Master y Final Master en la voz de la identidad. */
+.circuito[data-identity="circuito"] .font-mm-display {
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.circuito[data-identity="circuito"] .font-mm-display .font-sans {
+  text-transform: none;
+}
+/* "Por definir" en la final: acento en itálica. */
+.circuito[data-identity="circuito"] .font-mm-display.italic {
+  font-family: var(--font-bodoni), Georgia, serif;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* Sin íconos de adorno. ChampionCard se comparte con el panel: se oculta solo acá. */
+.circuito[data-identity="circuito"] .lucide-trophy {
+  display: none;
+}
+
+/* Pie compartido con el resto del sitio: links de 44 px al tacto solo en el Circuito. */
+@media (max-width: 1040px) {
+  .circuito[data-identity="circuito"] footer nav {
+    row-gap: 0;
+  }
+  .circuito[data-identity="circuito"] footer nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Acento en itálica: "vs", "Por definir", una palabra de ronda. Nunca párrafos. */
+.circuito[data-identity="circuito"] .cdp-acento {
+  font-family: var(--font-bodoni), Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* ── Cabecera ─────────────────────────────────────────────────────────────── */
+.circuito[data-identity="circuito"] {
+  .cdp-cabecera {
+    position: relative;
+  }
+
+  .cdp-saltar {
+    position: absolute;
+    z-index: 20;
+    top: 0;
+    left: 0;
+    padding: 15px 44px 12px var(--cdp-margen);
+    background: var(--clay);
+    color: #0e1a13;
+    font: 900 1.625rem/1 var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  }
+  .cdp-saltar:not(:focus) {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cdp-saltar:focus-visible {
+    outline-color: #0e1a13;
+    outline-offset: -5px;
+  }
+
+  /* Barra del club: oscura en los dos modos. */
+  .cdp-club {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    min-height: 52px;
+    padding-inline: var(--cdp-margen);
+    background: var(--cdp-barra);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .cdp-marca {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .cdp-marca img {
+    width: 34px;
+    height: 34px;
+  }
+  .cdp-secciones {
+    display: flex;
+    gap: 26px;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .cdp-secciones a {
+    color: var(--muted-foreground);
+  }
+  .cdp-secciones a:hover,
+  .cdp-secciones a[aria-current],
+  .cdp-secciones .cdp-whatsapp {
+    color: var(--foreground);
+  }
+  .cdp-secciones a[aria-current] {
+    box-shadow: 0 2px 0 var(--clay);
+  }
+  .cdp-secciones .cdp-whatsapp {
+    font-weight: 700;
+  }
+  .cdp-modo {
+    min-height: 44px;
+    padding-left: 26px;
+    border-left: 1px solid var(--border);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .cdp-modo:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .cdp-abrir,
+  .cdp-cerrar {
+    min-width: 44px;
+    min-height: 44px;
+    font-weight: 700;
+    text-align: right;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .cdp-abrir {
+    display: none;
+  }
+
+  /* Banda del Circuito. */
+  .cdp-banda {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 24px;
+    padding-right: var(--cdp-margen);
+    border-bottom: 1px solid var(--border);
+    color: var(--cdp-tinta);
+  }
+  .cdp-circuito {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .cdp-logo {
+    flex: none;
+    padding: 4px 34px 4px var(--cdp-margen);
+    background: var(--cdp-logo);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+  }
+  .cdp-logo img {
+    width: 60px;
+    height: 60px;
+  }
+  .cdp-nombre {
+    font: 800 1.875rem/1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .cdp-links {
+    display: flex;
+    align-items: center;
+    gap: 38px;
+  }
+  .cdp-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font: 700 1.4375rem/1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .cdp-links span {
+    padding-block: 6px;
+  }
+  .cdp-links a:hover span,
+  .cdp-links a[aria-current] span {
+    box-shadow: 0 3px 0 var(--clay);
+  }
+
+  /* ── Menú a pantalla completa ── */
+  .cdp-menu {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--cdp-menu);
+    color: var(--foreground);
+  }
+  .cdp-menu[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .cdp-menu-barra {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding-inline: var(--cdp-margen);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+  .cdp-menu nav {
+    display: flex;
+    flex: 1;
+  }
+  .cdp-menu ul {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .cdp-menu li {
+    display: flex;
+    flex: 1;
+    max-height: 112px;
+  }
+  .cdp-menu li + li {
+    border-top: 1px solid var(--border);
+  }
+  .cdp-menu li a {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-height: 54px;
+    padding: 6px var(--cdp-margen) 0;
+    font: 900 min(10.7vw, 72px) / 0.9 var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .cdp-menu li a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--clay);
+    text-decoration-thickness: 4px;
+    text-underline-offset: 6px;
+  }
+  .cdp-menu li a[aria-current] {
+    background: var(--clay);
+    color: #0e1a13;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+  }
+  .cdp-menu li a[aria-current]:hover {
+    text-decoration-color: currentColor;
+  }
+  .cdp-menu li a:focus-visible {
+    outline-offset: -5px;
+  }
+  .cdp-menu li a[aria-current]:focus-visible {
+    outline-color: #0e1a13;
+  }
+
+  @media (max-width: 1300px) {
+    .cdp-secciones {
+      gap: 18px;
+    }
+  }
+  /* El mismo corte está en circuito-header.tsx (WIDE_BAR). */
+  @media (max-width: 1040px) {
+    .cdp-secciones {
+      display: none;
+    }
+    .cdp-modo {
+      margin-left: auto;
+      padding-left: 0;
+      border-left: 0;
+    }
+    .cdp-abrir {
+      display: block;
+    }
+  }
+  /* El nombre pasa a dos renglones antes de chocar con el menú. */
+  @media (max-width: 940px) {
+    .cdp-circuito {
+      gap: 12px;
+    }
+    .cdp-nombre {
+      font-size: 1.625rem;
+      white-space: normal;
+    }
+    .cdp-links {
+      gap: 18px;
+    }
+  }
+  @media (max-width: 760px) {
+    .cdp-club {
+      gap: 16px;
+      min-height: 56px;
+    }
+    .cdp-marca img {
+      width: 30px;
+      height: 30px;
+    }
+    .cdp-banda {
+      flex-direction: column;
+      gap: 0;
+      padding-right: 0;
+      border-bottom: 0;
+    }
+    .cdp-circuito {
+      gap: 12px;
+    }
+    .cdp-logo {
+      padding: 3px 22px 3px var(--cdp-margen);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+    }
+    .cdp-logo img {
+      width: 46px;
+      height: 46px;
+    }
+    .cdp-nombre {
+      font-size: 1.5625rem;
+    }
+    .cdp-links {
+      justify-content: space-between;
+      gap: 0;
+      padding-inline: var(--cdp-margen);
+      border-block: 1px solid var(--border);
+    }
+    .cdp-links a {
+      font-size: 1.1875rem;
+      letter-spacing: 0.03em;
+    }
+  }
+  @media (max-width: 350px) {
+    .cdp-club {
+      gap: 12px;
+    }
+    .cdp-marca {
+      gap: 7px;
+    }
+    .cdp-links a {
+      font-size: 1.0625rem;
+    }
+  }
+}
+
+/* Texto del conmutador según el modo real de la página (la clase la pone
+   next-themes antes de pintar): sin salto al hidratar. */
+.circuito[data-identity="circuito"] .cdp-a-claro {
+  display: none;
+}
+.dark .circuito[data-identity="circuito"] .cdp-a-claro {
+  display: inline;
+}
+.dark .circuito[data-identity="circuito"] .cdp-a-oscuro {
+  display: none;
+}
+
+/* Con el menú abierto la página de atrás no se desplaza. */
+:root:has(.circuito[data-identity="circuito"] .cdp-menu[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .circuito[data-identity="circuito"] .cdp-menu[open] {
+    animation: cdp-menu 240ms var(--ease-out);
+  }
+}
+@keyframes cdp-menu {
+  from {
+    clip-path: polygon(0 0, 100% 0, 100% 0, 0 12%);
+  }
+  to {
+    clip-path: polygon(0 0, 100% 0, 100% 112%, 0 124%);
+  }
+}

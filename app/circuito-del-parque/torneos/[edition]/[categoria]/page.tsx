@@ -191,7 +191,7 @@ export default async function CircuitoTorneoCategoriaPage({
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         href={`/circuito-del-parque/torneos/${editionSlug}`}
-        className="mb-3 inline-block text-sm font-semibold text-muted-foreground hover:text-foreground"
+        className="mb-1 inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-muted-foreground hover:text-foreground"
       >
         {edition.name}
       </Link>

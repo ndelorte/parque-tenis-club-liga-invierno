@@ -73,14 +73,19 @@ export function RoundsView({ tree, championLabel }: Props) {
         </div>
       )}
 
-      <div role="group" aria-label="Ronda" className="flex">
+      {/* Con seis rondas o más los nombres no entran en una fila a 320 px. */}
+      <div
+        role="group"
+        aria-label="Ronda"
+        className={`flex ${tree.rounds.length > 5 ? "max-[374px]:grid max-[374px]:grid-cols-3" : ""}`}
+      >
         {tree.rounds.map((r, i) => (
           <button
             key={r.roundNumber}
             type="button"
             aria-pressed={i === selected}
             onClick={() => setSelected(i)}
-            className="press min-h-12 flex-1 whitespace-nowrap text-[15px] font-semibold text-muted-foreground shadow-[inset_0_-2px_0_var(--color-border)] focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-pressed:text-foreground aria-pressed:shadow-[inset_0_-4px_0_var(--color-clay)]"
+            className="press min-h-12 min-w-11 flex-1 whitespace-nowrap text-[15px] font-semibold text-muted-foreground shadow-[inset_0_-2px_0_var(--color-border)] focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-pressed:text-foreground aria-pressed:shadow-[inset_0_-4px_0_var(--color-clay)]"
           >
             {shortRoundLabel(r.label)}
           </button>

@@ -13,9 +13,9 @@ interface Props {
 
 // Calendario de la temporada del Circuito (landing) — product/refactor-visual/maquetas/fase-2/Landing.dc.html.
 // Grand Slam: polvo fuerte con líneas de cancha (misma tarjeta esté jugado, en
-// juego o próximo). Jugado (no GS): polvo suave. Próximo (no GS): borde
+// juego o próximo). Jugado (no GS): superficie con borde. Próximo (no GS): borde
 // punteado, transparente. Mes en juego (ya tiene resultados cargados: usa la
-// tarjeta de jugado, polvo suave, no la punteada de próximo): doble anillo + punto amarillo. Mes
+// tarjeta de jugado, no la punteada de próximo): doble anillo + punto amarillo. Mes
 // sin torneo cargado: tarjeta punteada, "A confirmar" — nunca se inventa un
 // nombre de torneo.
 export function SeasonCalendar({ months }: Props) {
@@ -66,7 +66,7 @@ function MonthCard({ month }: { month: SeasonCalendarMonth }) {
     tone = "border-[1.5px] border-clay-soft-border bg-clay-soft"
     textTone = "text-foreground"
   } else {
-    tone = "border-[1.5px] border-dashed border-border"
+    tone = "border-[1.5px] border-dashed border-border-strong"
     textTone = "text-muted-foreground"
   }
 
@@ -76,7 +76,7 @@ function MonthCard({ month }: { month: SeasonCalendarMonth }) {
       className={`${base} ${tone} ${textTone} ${ring} hover:outline-2 hover:outline-offset-2 hover:outline-draw-line focus-visible:outline-ring`}
     >
       <TopRow monthName={month.monthName} n={n} />
-      <span className="mt-auto font-heading text-2xl font-extrabold leading-[0.95] sm:text-3xl">{edition.name}</span>
+      <span className="mt-auto font-heading text-2xl font-extrabold uppercase leading-[0.95] sm:text-3xl">{edition.name}</span>
       <span className="flex items-center gap-1.5 text-[13px] font-semibold">
         {isLive && <LiveDot />}
         {STATUS_LABEL[edition.status]}
@@ -89,7 +89,7 @@ function TopRow({ monthName, n }: { monthName: string; n: string }) {
   return (
     <span className="flex items-baseline justify-between text-sm font-semibold">
       <span>{monthName}</span>
-      <span className="tabular-nums opacity-75">{n}</span>
+      <span className="tabular-nums">{n}</span>
     </span>
   )
 }

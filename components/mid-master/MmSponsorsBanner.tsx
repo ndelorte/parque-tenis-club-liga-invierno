@@ -39,15 +39,6 @@ export function MmSponsorsBanner() {
           aria-label="Sponsors del torneo. La animación se pausa al enfocar."
           className="group relative overflow-hidden border border-mm-border bg-mm-bg py-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-mm-gold-light"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-mm-bg to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-mm-bg to-transparent"
-          />
-
           <div className="sponsors-marquee-track flex w-max items-center gap-4 px-4 sm:gap-5">
             {loop.map((sponsor, index) => (
               <div

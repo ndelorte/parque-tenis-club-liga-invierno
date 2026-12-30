@@ -2,9 +2,13 @@
 
 > Documento canónico del rediseño del Circuito (decisiones D38–D41 de `investigacion-circuito-2027.md`, 2026-12-29).
 > Reemplaza la dirección A2 "Cancha iluminada" (D33) y la tipografía Archivo + Chivo Mono (D34): los bocetos de
-> `refactor-visual/maquetas/2027/` quedan solo como historia. **Todavía no está implementado.**
+> `refactor-visual/maquetas/2027/` quedan solo como historia. **Implementado hasta ahora:** la base
+> (tokens, tipografías, modo claro y oscuro, cabecera, menú del Circuito y menú en celular). Las pantallas, todavía no.
 >
-> Alcanza solo al Circuito (`[data-identity="circuito"]`). Liga, Interparque, Actividades, home y paneles no cambian.
+> Los tokens están en `components/circuito/circuito.css`, acotados a `.circuito[data-identity="circuito"]`, el
+> contenedor de `components/circuito/circuito-shell.tsx`. El atributo solo no alcanza: la home también lo usa.
+>
+> Alcanza solo al Circuito. Liga, Interparque, Actividades, home y paneles no cambian.
 > Las reglas deportivas están en `reglas-circuito-del-parque.md`, "Temporada 2027". El boceto aprobado vive fuera del
 > repo y es referencia de diseño, no código a copiar: sus medidas ajustadas a mano se recalculan.
 

@@ -1,4 +1,5 @@
 import type { MmMatch, MmParticipant } from "@/lib/mid-master/types"
+import { matchOutcomeText } from "@/lib/mid-master/matchOutcomeText"
 import { parseSetScores } from "./parseSetScores"
 
 interface Props {
@@ -32,10 +33,12 @@ export function MatchCard({ match, participants }: Props) {
     `${formatDate(match.scheduledDate)}${match.scheduledTime ? `, ${match.scheduledTime} h` : ""}`
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-b border-mm-border-strong py-2.5">
+    <li className="relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-b border-mm-border-strong py-2.5">
       {when && <span className="col-span-2 text-[13px] text-mm-text-muted">{when}</span>}
 
-      <span className={`text-[15px] ${winnerA ? "font-bold text-mm-gold-light" : "text-mm-text"}`}>
+      {isCompleted && <span className="sr-only">{matchOutcomeText(match, nameA, nameB)}</span>}
+
+      <span aria-hidden={isCompleted || undefined} className={`text-[15px] ${winnerA ? "font-bold text-mm-gold-light" : "text-mm-text"}`}>
         {nameA}
       </span>
       {isWalkover ? (
@@ -45,12 +48,12 @@ export function MatchCard({ match, participants }: Props) {
       ) : (
         // Sin resultado, la columna derecha de la fila A quedaba vacía y la
         // grilla corría al jugador B a esa celda. El "vs" ocupa las dos filas.
-        <span className="row-span-2 self-center text-right text-xs uppercase tracking-wider text-mm-text-muted">
+        <span className="row-span-2 self-center cdp-acento text-right text-lg text-mm-text-muted">
           vs
         </span>
       )}
 
-      <span className={`text-[15px] ${winnerB ? "font-bold text-mm-gold-light" : "text-mm-text"}`}>
+      <span aria-hidden={isCompleted || undefined} className={`text-[15px] ${winnerB ? "font-bold text-mm-gold-light" : "text-mm-text"}`}>
         {nameB}
       </span>
       {isWalkover ? (
@@ -67,9 +70,8 @@ export function MatchCard({ match, participants }: Props) {
 function WalkoverCell({ isWinner }: { isWinner: boolean }) {
   if (!isWinner) return <span />
   return (
-    <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums text-mm-text">
-      <span aria-hidden="true">W.O.</span>
-      <span className="sr-only">Ganó por walkover</span>
+    <span aria-hidden="true" className="whitespace-nowrap text-right text-sm font-semibold tabular-nums text-mm-text">
+      W.O.
     </span>
   )
 }
@@ -85,7 +87,7 @@ function ScoreCells({
 }) {
   if (sets.length > 0) {
     return (
-      <span className="flex justify-end gap-2.5 font-heading text-[18px] font-semibold tabular-nums text-mm-text-muted">
+      <span aria-hidden="true" className="flex justify-end gap-2.5 font-heading text-[18px] font-semibold tabular-nums text-mm-text-muted">
         {sets.map((set, i) => {
           const value = side === "a" ? set.a : set.b
           const isSetWinner = side === "a" ? set.a > set.b : set.b > set.a
@@ -99,7 +101,7 @@ function ScoreCells({
     )
   }
   if (rawScore) {
-    return <span className="text-right text-sm tabular-nums text-mm-text-muted">{rawScore}</span>
+    return <span aria-hidden="true" className="text-right text-sm tabular-nums text-mm-text-muted">{rawScore}</span>
   }
   return null
 }

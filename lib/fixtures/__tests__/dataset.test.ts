@@ -6,6 +6,8 @@ const supabaseJs = vi.hoisted(() => ({
   }),
 }))
 vi.mock("@supabase/supabase-js", () => supabaseJs)
+// next/font solo existe compilado por Next; el layout del Circuito carga sus tipografías.
+vi.mock("@/lib/fonts/circuito", () => ({ circuitoFontVariables: "" }))
 
 import CircuitoLayout from "@/app/circuito-del-parque/layout"
 import CircuitoPage from "@/app/circuito-del-parque/page"

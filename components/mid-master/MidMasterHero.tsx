@@ -17,8 +17,8 @@ interface Props {
 /**
  * Hero de la edición de Especiales (hoy: Mid Master). Sigue
  * product/refactor-visual/maquetas/fase-4/Opcion1-EspecialesEdicion.dc.html:
- * Playfair solo en el nombre propio del evento, resto Barlow/Barlow
- * Condensed. El trazo dorado de CourtLines es el único movimiento de la
+ * con los colores y las tipografías del Circuito (circuito.css). El trazo
+ * de CourtLines es el único movimiento de la
  * pantalla.
  */
 export function MidMasterHero({ name, year, categoriesCount, participantsCount, playersCount, pairsCount, description }: Props) {
@@ -40,7 +40,7 @@ export function MidMasterHero({ name, year, categoriesCount, participantsCount, 
           </nav>
 
           <p className="flex items-center gap-3 text-[15px] font-semibold text-mm-text-muted">
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-mm-plaque">
+            <span className="grid size-12 shrink-0 place-items-center bg-mm-plaque">
               <Image src="/images/logopngcdp.png" alt="" width={40} height={40} className="size-10 object-contain" />
             </span>
             Torneo especial del Circuito del Parque

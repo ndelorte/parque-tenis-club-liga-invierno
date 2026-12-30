@@ -59,7 +59,7 @@ function Side({
           )}
         </>
       ) : (
-        <span className="italic">Por definir</span>
+        <span className="cdp-acento text-[17px] leading-none">Por definir</span>
       )}
     </div>
   )

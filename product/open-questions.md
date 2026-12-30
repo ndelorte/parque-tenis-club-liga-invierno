@@ -154,6 +154,14 @@ de Interparque ganado por W.O. cuenta como ganado (relacionada: OQ-56).
 
 ---
 
+### OQ-71: Circuito 2027 — ¿a dónde lleva "Mid Master" en el menú si nunca se publicó una edición?
+
+El menú aprobado tiene cuatro entradas fijas (Torneos, Ranking, Final Master, Mid Master). "Mid Master" lleva a la edición
+en juego o, si no hay, a la última terminada. Sin ninguna edición publicada no hay página a la cual ir. **Mientras tanto**:
+en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
+
+---
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin
