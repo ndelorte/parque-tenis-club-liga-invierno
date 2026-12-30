@@ -167,6 +167,17 @@ function championId(prepared: Prepared, final: FeaturedMatchRow | null, year: nu
   return legacyChampionId(prepared.category, year)
 }
 
+// Ronda, final jugada y campeón de una categoría, para que su página diga lo
+// mismo que la landing.
+export function categoryOutcome(
+  category: LandingCategoryInput,
+  year: number,
+): { round: CategoryRound; final: FeaturedMatchRow | null; championId: string | null } {
+  const prepared = prepare(category, year)
+  const final = playedFinal(prepared, year)
+  return { round: prepared.round, final, championId: championId(prepared, final, year) }
+}
+
 function toChampion(prepared: Prepared, year: number): LandingChampion | null {
   const { category } = prepared
   const final = playedFinal(prepared, year)
