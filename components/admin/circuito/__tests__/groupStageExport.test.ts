@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import { buildZonePage } from "@/lib/circuito/zoneView"
 import { buildGroupStageExport as buildExport, isGroupFormat, type GroupStageMatchInput } from "../groupStageExport"
@@ -198,6 +198,17 @@ describe("buildGroupStageExport — empates", () => {
     const data = buildGroupStageExport("round_robin_with_final", [...tied(FOUR, null), final], participants(4), 2027, [choice])
     expect(positions(data.groups[0])).toEqual([["p3", 1, true], ["p1", 2, true], ["p2", 3, false], ["p4", 4, false]])
     expect(data.groups[0].undefinedTie).toBe(false)
+  })
+
+  it("2027: con un marcador que no se puede contar, no numera a quienes dependen de él ni da clasificados", () => {
+    const ms = tied(FOUR, null).map((m) => (m.participant_a_id === "p1" && m.participant_b_id === "p2" ? { ...m, score: "6-5 6-4" } : m))
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    const groupOf = (year: number) => buildGroupStageExport("round_robin_with_final", [...ms, final], participants(4), year).groups[0]
+    const [in2027, in2026] = [groupOf(2027), groupOf(2026)]
+    log.mockRestore()
+    expect(in2027).toMatchObject({ undefinedScore: true, undefinedTie: false })
+    expect(in2027.rows.map((r) => [r.position, r.highlighted])).toEqual([[null, false], [null, false], [null, false], [4, false]])
+    expect(in2026).toMatchObject({ undefinedScore: false, undefinedTie: false })
   })
 
   it("2027, 5 inscriptos: sin campeón hasta que lo define el organizador", () => {

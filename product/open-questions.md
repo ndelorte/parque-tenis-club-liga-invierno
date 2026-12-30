@@ -104,8 +104,8 @@ El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo n
 
 **Resuelto** (Nico, 2026-12-30), hecho en `calculateRankingPoints.ts`:
 
-1. **No presentarse al primer partido de una zona**: se queda sin puntos solo quien perdió por W.O. todos los de su zona.
-   Quien jugó alguno suma.
+1. **No presentarse al primer partido de una zona**: suma quien jugó al menos uno. Quien no jugó ninguno no suma, aunque
+   haya ganado alguno por W.O.
 2. **Eliminado en la zona**: suma cuando empiezan las semifinales, o la final con 4 inscriptos. Con 5 suman todos al
    terminar.
 3. **No jugar ningún partido** (ganar el primero por W.O. y perder el siguiente también por W.O.): no suma nada, tampoco al
@@ -113,9 +113,6 @@ El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo n
 
 **Falta definir**:
 
-- **En una zona, ganar un partido por W.O. y perder los demás también por W.O.**, sin haber jugado: por el punto 3 no
-  sumaría; por el punto 1, que deja sin puntos "solo" a quien perdió todos, sí. **Mientras tanto** suma (punto 1, que es la
-  regla de las zonas).
 - **Confirmar a quien ocupaba un lugar "A confirmar"** no rehace el sorteo (regla anterior, OQ-43), así que tampoco pregunta
   por un empate: recién se pregunta si después se rehace el cuadro.
 
@@ -245,7 +242,7 @@ en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
   corte.
 - **Si la pareja elegida tiene que cumplir algún requisito**: no está dicho. **Mientras tanto** no se controla nada.
 - **Menos de 6 clasificados en una categoría jugada**: las zonas necesitan 6 como mínimo, así que esa categoría se crea pero
-  no se puede sortear. ¿Se juega igual, con otro formato? **Mientras tanto** queda sin inscriptos y no se publica.
+  no se puede sortear. Lo decide Nico en cada caso (2026-12-30). **Mientras tanto** queda sin inscriptos y no se publica.
 - **Qué es una categoría "jugada" en la clasificación provisoria**: la página lista las que ya dieron puntos; el panel, las
   que tienen algún resultado. Pueden diferir mientras se juega la primera zona de una categoría.
 - **Quien se saca de la Carrera por un ascenso**: ¿se ve de alguna forma en la página? **Mientras tanto** no figura en esa

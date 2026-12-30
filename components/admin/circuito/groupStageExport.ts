@@ -8,7 +8,7 @@ import { buildBracketTree, type BracketTree, type BracketTreeMatchInput, type Br
 import { calculateZoneStandings, type ZoneMatchResult } from "@/lib/circuito/calculateZoneStandings"
 import { usesRules2027 } from "@/lib/circuito/season"
 import type { DrawFormatKind } from "@/lib/circuito/types"
-import { buildZoneTable, decidedPlaces, entryOrder, type ZoneRules, type ZoneTable } from "@/lib/circuito/zoneTable"
+import { buildZoneTable, decidedPlaces, entryOrder, pendingScore, type ZoneRules, type ZoneTable } from "@/lib/circuito/zoneTable"
 
 export interface GroupStageMatchInput extends BracketTreeMatchInput {
   zone: "A" | "B" | null
@@ -37,6 +37,7 @@ export interface GroupTable {
   total: number
   qualifies: number // cuántos clasifican (se resaltan cuando ya hay partidos jugados)
   undefinedTie: boolean // empate que falta definir (desde 2027)
+  undefinedScore: boolean // no se sabe quiénes pasan hasta corregir un marcador (desde 2027)
 }
 
 export interface GroupStageExport {
@@ -92,6 +93,7 @@ function buildGroup(
     name,
     table,
     undefinedTie: !!table?.organizerTie && !table.organizerTie.pickedIds,
+    undefinedScore: !!table && pendingScore(table) !== null,
     rows: table ? rowsOf(table) : calculateZoneStandings(entrants, results).map(({ id }, i) => row(id, i + 1, leads(i))),
     matches: matches
       .filter((m) => m.participant_a_id && m.participant_b_id)

@@ -89,9 +89,9 @@ export function calculateRankingPoints(input: CalculateRankingPointsInput): Map<
 // Regla de 2027. En vivo suma quien ya jugó un partido, por la ronda a la que
 // llegó; en las zonas, recién desde semifinales o final, y durante la zona nadie:
 // quien queda afuera suma cuando esa ronda ya tiene a todos sus participantes (S4).
-// Al terminar valen los puntos finales, menos para quien no se presentó a su
-// primer partido y, en eliminación, para quien no jugó ninguno (S3). Es W.O. solo el
-// marcado, nunca un 6-0 6-0.
+// Al terminar valen los puntos finales, menos para quien no jugó ningún partido y, en
+// eliminación, para quien no se presentó al primero (S3). Es W.O. solo el marcado, nunca
+// un 6-0 6-0.
 function pointsUnder2027(
   { format, participants, isGrandSlam }: CalculateRankingPointsInput,
   { inPlay, withoutPlayer }: Rules2027,
@@ -99,14 +99,14 @@ function pointsUnder2027(
   instances: Map<string, CircuitoInstance>,
 ): Map<string, number> {
   const valueOf = (instance: CircuitoInstance | undefined) => (instance ? pointsForInstance(instance, isGrandSlam) : 0)
-  const noShows = firstMatchNoShows(format, participants, mainMatches, withoutPlayer)
+  // En una zona los partidos no tienen orden: solo cuenta haber jugado alguno (OQ-86).
+  const noShows = format === "single_elimination" ? firstMatchNoShows(participants, mainMatches, withoutPlayer) : new Set<string>()
   const played = new Set(
     mainMatches.filter((m) => loserOf(m) !== null && !m.isWalkover).flatMap((m) => [m.participantAId, m.participantBId]),
   )
+  const adds = (id: string) => played.has(id) && !noShows.has(id)
 
   if (!inPlay) {
-    // En las zonas alcanza con no haber perdido todos por W.O. (OQ-86).
-    const adds = (id: string) => !noShows.has(id) && (format !== "single_elimination" || played.has(id))
     return new Map(participants.map((p) => [p.id, adds(p.id) ? valueOf(instances.get(p.id)) : 0]))
   }
 
@@ -116,9 +116,8 @@ function pointsUnder2027(
   const reached = resolveGuaranteedInstances(format, counted)
   return new Map(
     participants.map((p) => {
-      if (outOfZone.has(p.id)) return [p.id, noShows.has(p.id) ? 0 : valueOf("round_of_32_plus")]
-      const adds = played.has(p.id) && reached.has(p.id)
-      return [p.id, adds ? Math.max(valueOf(reached.get(p.id)), valueOf(instances.get(p.id))) : 0]
+      if (outOfZone.has(p.id)) return [p.id, adds(p.id) ? valueOf("round_of_32_plus") : 0]
+      return [p.id, played.has(p.id) && reached.has(p.id) ? Math.max(valueOf(reached.get(p.id)), valueOf(instances.get(p.id))) : 0]
     }),
   )
 }
@@ -131,10 +130,8 @@ function eliminatedInZone(participants: CircuitoParticipant[], mainMatches: Circ
   return new Set(participants.map((p) => p.id).filter((id) => !next.includes(id)))
 }
 
-// Quiénes no se presentaron a su primer partido. En una zona los partidos no tienen
-// orden: solo es seguro que faltó al primero quien perdió todos por W.O. (OQ-86).
+// Quiénes no se presentaron a su primer partido de un cuadro de eliminación.
 function firstMatchNoShows(
-  format: DrawFormatKind,
   participants: CircuitoParticipant[],
   mainMatches: CircuitoBracketMatchResult[],
   withoutPlayer: ReadonlySet<string>,
@@ -142,12 +139,11 @@ function firstMatchNoShows(
   const lostByWalkover = (m: CircuitoBracketMatchResult, id: string) => !!m.isWalkover && loserOf(m) === id
   const noShows = new Set<string>()
   for (const { id } of participants) {
-    const own = mainMatches
+    const [first] = mainMatches
       .filter((m) => m.participantAId && m.participantBId && (m.participantAId === id || m.participantBId === id))
       .filter((m) => !withoutPlayer.has(m.participantAId === id ? m.participantBId! : m.participantAId!))
       .sort((a, b) => a.round - b.round)
-    const first = format === "single_elimination" ? own.slice(0, 1) : own
-    if (first.length > 0 && first.every((m) => lostByWalkover(m, id))) noShows.add(id)
+    if (first && lostByWalkover(first, id)) noShows.add(id)
   }
   return noShows
 }

@@ -607,7 +607,7 @@ export async function renderGroupStageJpeg({ data, title, subtitle, championLabe
   const champH = 116
   const legendFor = (g: GroupTable) => [
     `${g.played} de ${g.total} partidos jugados`,
-    ...(g.undefinedTie ? ["Empate, a definir"] : knockout ? [`Clasifican los ${g.qualifies} primeros`] : []),
+    ...(g.undefinedTie ? ["Empate, a definir"] : knockout && !g.undefinedScore ? [`Clasifican los ${g.qualifies} primeros`] : []),
     "PG: partidos ganados",
   ]
 

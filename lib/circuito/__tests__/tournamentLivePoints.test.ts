@@ -297,6 +297,13 @@ describe("zonas (S4): se suma en vivo desde semifinales o final", () => {
     expect(t.final()).toEqual({ j1: 1000, j2: 650, j3: 50 })
   })
 
+  it("quien ganó uno de su zona por W.O. y perdió los demás también por W.O. no jugó: no suma, en vivo ni al terminar", () => {
+    const t = new Tournament(4)
+    t.win("p1", 1, true, "p4").win("p2", 1, true, "p4").win("p4", 1, true, "p3").playThrough(1)
+    expect(t.points()).toEqual({ j1: 650, j2: 650, j3: 50 })
+    expect(t.playThrough().final()).toEqual({ j1: 1000, j2: 650, j3: 50 })
+  })
+
   it("quien llegó a la final sin haber jugado ninguno no suma hasta jugar", () => {
     const t = new Tournament(4)
     t.win("p1", 1, true, "p2").win("p1", 1, true, "p3").win("p1", 1, true, "p4").playThrough(1)

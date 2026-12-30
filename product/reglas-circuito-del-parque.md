@@ -301,8 +301,8 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
   hasta jugar un partido; al terminar recibe los puntos de la ronda a la que llegó. Quien ya jugó y después pierde por
   W.O. conserva los de la ronda a la que llegó. Es W.O. solo el marcado como tal, nunca un 6-0 6-0.
 - **No jugar ningún partido** (por ejemplo, ganar el primero por W.O. y perder el siguiente también por W.O.): no suma nada,
-  tampoco al terminar. En una zona, donde no se guarda qué partido fue el primero, se queda sin puntos solo quien perdió por
-  W.O. todos los suyos: si jugó alguno, suma (Nico, 2026-12-30).
+  tampoco al terminar. En una zona, donde no se guarda qué partido fue el primero, suma quien jugó al menos uno; ganar
+  alguno por W.O. sin haber jugado no alcanza (Nico, 2026-12-30).
 - **Zonas**: con 4, 6 o 7 inscriptos se suma en vivo desde las semifinales o la final: quien llega ya tiene los puntos de
   esa ronda, y quien queda eliminado en la zona suma los suyos en ese mismo momento (Nico, 2026-12-30). Durante la zona no
   suma nadie. Con 5, que es solo la zona, los puntos entran al terminar.
@@ -311,7 +311,7 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
 - **+50**: los puntos de "Caballeros +50" de 2026 cuentan en **+50 Primera** hasta caer. +50 Segunda y las categorías
   nuevas arrancan de cero.
 - **Ascensos**: los puntos de la categoría vieja siguen en el Ranking de esa categoría hasta caer.
-- **Sin definir**: OQ-63 (cuándo empieza y termina cada categoría) y OQ-86 (W.O. y zonas). El tope de americanos es OQ-69.
+- **Sin definir**: OQ-63 (cuándo empieza y termina cada categoría) y OQ-86 (confirmar un "A confirmar"). El tope de americanos es OQ-69.
 
 ### Preclasificados desde 2027
 
