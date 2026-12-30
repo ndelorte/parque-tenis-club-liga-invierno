@@ -17,6 +17,7 @@ import type { SeedChoice, SeedTie } from "@/lib/circuito/drawSeeding"
 import type { PanelCategory, PanelEntry, PanelRegistration, RegistrationsPanelModel } from "@/lib/circuito/registration/panel"
 import type { RegistrationStatus } from "@/lib/circuito/registration/types"
 import { AR_TIME_ZONE } from "@/lib/dates/argentina"
+import { withCreatedPlayers } from "@/lib/players/searchPlayers"
 import type { NamedPlayer } from "@/lib/players/similarNames"
 import { cn } from "@/lib/utils"
 import { PlayerPick } from "./PlayerPick"
@@ -77,7 +78,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
   // envío); la de cada compañero, para su categoría (clave: id de la inscripción).
   const [picked, setPicked] = useState<Record<string, NamedPlayer | null>>({})
   const [created, setCreated] = useState<NamedPlayer[]>([])
-  const players = [...initialPlayers, ...created]
+  const players = withCreatedPlayers(initialPlayers, created)
   const categoryById = new Map(categories.map((c) => [c.id, c]))
 
   function pick(key: string, player: NamedPlayer | null) {
@@ -320,7 +321,7 @@ function EntryRow({
             Inscripto como <span className="font-semibold">{entry.participantName}</span>
           </p>
         )}
-        {entry.participantMissing && <Mark>Confirmada, pero ya no está entre los inscriptos de la categoría.</Mark>}
+        {entry.participantMissing && <Mark>Confirmada, pero no figura vinculada a ningún inscripto: fijate si está en la lista de la categoría.</Mark>}
         {entry.duplicates.length > 0 && (
           <Mark>
             {entry.partnerName ? "Posible pareja repetida" : "Posible persona repetida"}: también se anotó{" "}
@@ -334,9 +335,10 @@ function EntryRow({
           <input
             type="checkbox"
             checked={entry.paid}
-            disabled={busy}
+            // Sin `disabled`: al deshabilitarla mientras guarda se perdería el foco. run() ignora el doble toque.
+            aria-disabled={busy}
             onChange={(e) => onPaid(e.target.checked)}
-            className="size-5 accent-[var(--color-brand,currentColor)]"
+            className="size-5 accent-[var(--color-brand,currentColor)] aria-disabled:opacity-50"
           />
           Pagó<span className="sr-only">: {entry.names}</span>
         </label>

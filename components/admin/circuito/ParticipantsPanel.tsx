@@ -21,6 +21,7 @@ import { Notice } from "@/components/admin/states"
 import type { SeedChoice, SeedTie } from "@/lib/circuito/drawSeeding"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { MIGRATION_032_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { withCreatedPlayers } from "@/lib/players/searchPlayers"
 import { isToConfirmParticipant } from "@/lib/circuito/toConfirm"
 
 interface Participant {
@@ -75,7 +76,7 @@ export function ParticipantsPanel({
 }: Props) {
   // Los jugadores creados desde acá se suman a la lista sin recargar.
   const [createdPlayers, setCreatedPlayers] = useState<Player[]>([])
-  const players = [...initialPlayers, ...createdPlayers]
+  const players = withCreatedPlayers(initialPlayers, createdPlayers)
   const [playerId, setPlayerId] = useState("")
   const [player2Id, setPlayer2Id] = useState("")
   const [loading, setLoading] = useState(false)

@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
 import { Button } from "@/components/ui/button"
 import type { PlayerSuggestions } from "@/lib/circuito/registration/suggestPlayers"
@@ -28,9 +29,26 @@ export function PlayerPick({
   onCreate: (name: string, force?: boolean) => ReturnType<typeof createCircuitoPlayerAction>
   disabled: boolean
 }) {
+  // Lo que se tocó para elegir o cambiar la ficha desaparece: el foco pasa a
+  // «Cambiar» o, al volver a elegir, al grupo.
+  const groupRef = useRef<HTMLDivElement>(null)
+  const changeRef = useRef<HTMLButtonElement>(null)
+  const shownId = useRef(value?.id)
+  useEffect(() => {
+    if (shownId.current === value?.id) return
+    shownId.current = value?.id
+    if (document.activeElement === document.body) (changeRef.current ?? groupRef.current)?.focus()
+  }, [value?.id])
+
   const offered = suggestions.players.filter((p) => p.id !== excludeId)
   return (
-    <div role="group" aria-label={`Ficha de ${writtenName}`} className="grid min-w-0 gap-2">
+    <div
+      ref={groupRef}
+      tabIndex={-1}
+      role="group"
+      aria-label={`Ficha de ${writtenName}`}
+      className="grid min-w-0 gap-2 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent"
+    >
       <p className="text-sm">
         <span className="text-muted-foreground">Se anotó como </span>
         <span className="font-bold [overflow-wrap:anywhere]">{writtenName}</span>
@@ -40,7 +58,14 @@ export function PlayerPick({
           <p className="min-w-0 flex-1 basis-40">
             Ficha: <span className="font-bold">{value.displayName}</span>
           </p>
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange(null)} className="min-h-11 px-4 font-bold">
+          <Button
+            ref={changeRef}
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => onChange(null)}
+            className="min-h-11 px-4 font-bold"
+          >
             Cambiar<span className="sr-only"> la ficha de {writtenName}</span>
           </Button>
         </div>
@@ -81,7 +106,8 @@ export function PlayerPick({
               label={`Buscar otra ficha o crear una nueva para ${writtenName}`}
               initialQuery={writtenName}
               excludeIds={excludeId ? [excludeId] : []}
-              inputClassName="h-11 border-border-strong text-base"
+              inputClassName="h-11 border-border-strong pr-11 text-base"
+              clearClassName="right-0 top-0 flex size-11 translate-y-0 items-center justify-center p-0"
             />
           </div>
         </>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { setRaceExclusionAction } from "@/app/actions/circuito-registrations"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
@@ -19,6 +19,18 @@ export function RaceControl({ race, raceSlug, year, editionSlug, categorySlug }:
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
+  // Al sacar o devolver a alguien, su botón cambia de lista y el foco se perdería: va
+  // al botón nuevo o, si quedó fuera de los que clasifican, al título.
+  const sectionRef = useRef<HTMLElement>(null)
+  const moved = useRef<string | null>(null)
+  useEffect(() => {
+    const id = moved.current
+    moved.current = null
+    if (!id || document.activeElement !== document.body) return
+    const target = sectionRef.current?.querySelector<HTMLElement>(`[data-player="${id}"]`) ?? sectionRef.current?.querySelector("h2")
+    target?.focus()
+  }, [race])
+
   async function change(player: RaceControlRow, excluded: boolean) {
     if (busy) return
     if (
@@ -28,11 +40,15 @@ export function RaceControl({ race, raceSlug, year, editionSlug, categorySlug }:
       return
     setBusy(true)
     setError("")
+    moved.current = player.playerId
     const result = await setRaceExclusionAction({ playerId: player.playerId, raceSlug, year, excluded, editionSlug, categorySlug }).catch(
       () => ({ ok: false as const, error: "No se pudo guardar el cambio. Probá de nuevo." }),
     )
     setBusy(false)
-    if (!result.ok) setError(result.error)
+    if (!result.ok) {
+      moved.current = null
+      setError(result.error)
+    }
   }
 
   const row = (player: RaceControlRow, excluded: boolean, position?: string) => (
@@ -45,9 +61,10 @@ export function RaceControl({ race, raceSlug, year, editionSlug, categorySlug }:
       <Button
         type="button"
         variant="outline"
-        disabled={busy}
+        data-player={player.playerId}
+        aria-disabled={busy}
         onClick={() => void change(player, !excluded)}
-        className="min-h-11 border-border-strong px-4 font-bold"
+        className="min-h-11 border-border-strong px-4 font-bold aria-disabled:opacity-50"
       >
         {excluded ? "Devolver a la Carrera" : "Sacar"}
         <span className="sr-only">: {player.name}</span>
@@ -56,8 +73,8 @@ export function RaceControl({ race, raceSlug, year, editionSlug, categorySlug }:
   )
 
   return (
-    <section aria-labelledby="carrera" className="mt-10 rounded-lg border border-border bg-card p-4">
-      <h2 id="carrera" className="font-heading text-xl font-bold uppercase">
+    <section ref={sectionRef} aria-labelledby="carrera" className="mt-10 rounded-lg border border-border bg-card p-4">
+      <h2 id="carrera" tabIndex={-1} className="font-heading text-xl font-bold uppercase">
         Carrera {year}: clasifican al Master
       </h2>
       <p className="mb-2 mt-1 max-w-[70ch] text-sm text-muted-foreground">

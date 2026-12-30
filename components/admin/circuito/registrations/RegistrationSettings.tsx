@@ -29,7 +29,9 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
   const [error, setError] = useState<{ about: "open" | "date"; text: string } | null>(null)
   const [saved, setSaved] = useState(false)
 
+  // Los botones usan `aria-disabled` y no `disabled`: si no, al guardar pierden el foco.
   async function run(about: "open" | "date", action: () => ReturnType<typeof setRegistrationOpenAction>) {
+    if (busy) return
     setBusy(about)
     setError(null)
     setSaved(false)
@@ -41,6 +43,8 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
 
   const isOpen = open === true
   const accepting = isOpen && !finished
+  const canToggle = isOpen || !finished
+  const dateChanged = date !== (closesOn ?? "")
   return (
     <Card>
       <CardHeader className="p-4 sm:p-5">
@@ -69,9 +73,10 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
             <Button
               type="button"
               variant={isOpen ? "outline" : "default"}
-              disabled={busy !== null || open === undefined || (finished && !isOpen)}
-              onClick={() => void run("open", () => setRegistrationOpenAction(editionId, editionSlug, !isOpen))}
-              className="min-h-11 px-5 font-bold"
+              disabled={open === undefined}
+              aria-disabled={busy !== null || !canToggle}
+              onClick={() => canToggle && void run("open", () => setRegistrationOpenAction(editionId, editionSlug, !isOpen))}
+              className="min-h-11 px-5 font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             >
               {busy === "open" && <Loader2 className="animate-spin" size={16} aria-hidden />}
               {isOpen ? "Cerrar la inscripción" : "Abrir la inscripción"}
@@ -94,7 +99,7 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
           className="grid content-start gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            void run("date", () => setRegistrationClosesOnAction(editionId, editionSlug, date || null))
+            if (dateChanged) void run("date", () => setRegistrationClosesOnAction(editionId, editionSlug, date || null))
           }}
         >
           <Label htmlFor="circuito-registration-closes">Fecha de cierre (opcional)</Label>
@@ -114,8 +119,9 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
             <Button
               type="submit"
               variant="outline"
-              disabled={busy !== null || closesOn === undefined || date === (closesOn ?? "")}
-              className="min-h-11 border-border-strong px-5 font-bold"
+              disabled={closesOn === undefined}
+              aria-disabled={busy !== null || !dateChanged}
+              className="min-h-11 border-border-strong px-5 font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             >
               {busy === "date" && <Loader2 className="animate-spin" size={16} aria-hidden />}
               Guardar fecha

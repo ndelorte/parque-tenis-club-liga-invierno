@@ -94,7 +94,7 @@ export interface CircuitoRegistration {
     partnerName: string | null
     status: RegistrationStatus
     paid: boolean
-    // El inscripto que quedó al confirmar. null: sin confirmar, o se lo quitó
+    // El inscripto que quedó al confirmar. null: sin confirmar, sin vínculo guardado, o se lo quitó
     // después de la categoría. undefined: falta la migración 031 y no se sabe.
     participantId?: string | null
   }[]
@@ -278,6 +278,7 @@ export async function confirmCircuitoRegistrationEntry(input: {
   // Sin la migración 031 no hay dónde guardar el vínculo; la inscripción vale igual.
   if (linkError && !isMissingColumnError(linkError)) {
     logWriteError("No se guardó el vínculo de una inscripción del Circuito", linkError)
+    notice = [notice, "Quedó confirmada, pero no se pudo guardar con qué inscripto: va a figurar sin vínculo."].filter(Boolean).join(" ")
   }
   return notice ? { ok: true, notice } : { ok: true }
 }

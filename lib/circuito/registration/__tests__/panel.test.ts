@@ -76,7 +76,7 @@ describe("panel de inscripciones", () => {
     expect(model.registrations[0].entries[0]).toMatchObject({ participantName: "Salas Ana", promoted: ["Salas Ana"] })
   })
 
-  it("confirmada sin inscripto: avisa si se lo quitó; sin la migración 031 no lo sabe y no avisa", () => {
+  it("confirmada sin vínculo con un inscripto: avisa; sin la migración 031 no lo sabe y no avisa", () => {
     const missing = (participantId: string | null | undefined, status: "confirmed" | "pending" = "confirmed") =>
       build([registration("r1", "Ana", { status, participantId })]).registrations[0].entries[0].participantMissing
     expect(missing(null)).toBe(true)

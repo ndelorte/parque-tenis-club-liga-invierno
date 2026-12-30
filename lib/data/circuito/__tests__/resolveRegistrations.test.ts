@@ -154,6 +154,13 @@ describe("confirmar", () => {
     expect(logged).not.toHaveBeenCalled()
   })
 
+  it("si falla guardar el vínculo queda confirmada y lo avisa", async () => {
+    db.failWrite = "participant_id"
+    expect(await confirm()).toEqual({ ok: true, notice: expect.stringContaining("va a figurar sin vínculo") })
+    expect(entry().status).toBe("confirmed")
+    expect(participants()).toHaveLength(1)
+  })
+
   it("una rechazada o inexistente no se confirma", async () => {
     entry().status = "rejected"
     expect(await confirm()).toMatchObject({ ok: false })

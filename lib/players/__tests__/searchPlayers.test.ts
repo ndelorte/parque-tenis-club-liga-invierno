@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { searchPlayers } from "../searchPlayers"
+import { searchPlayers, withCreatedPlayers } from "../searchPlayers"
 
 const players = [
   { id: "1", displayName: "Nicolás Delorte" },
@@ -41,4 +41,11 @@ describe("searchPlayers", () => {
   it("respeta el límite de sugerencias", () => {
     expect(names("a", 2)).toHaveLength(2)
   })
+})
+
+it("withCreatedPlayers: la ficha recién creada aparece una sola vez al recargar los datos", () => {
+  const nueva = { id: "n", displayName: "Nueva Ana" }
+  const vieja = { id: "v", displayName: "Vieja Bea" }
+  expect(withCreatedPlayers([vieja], [nueva])).toEqual([vieja, nueva])
+  expect(withCreatedPlayers([vieja, nueva], [nueva])).toEqual([vieja, nueva])
 })
