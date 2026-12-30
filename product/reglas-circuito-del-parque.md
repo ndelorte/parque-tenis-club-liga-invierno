@@ -235,8 +235,10 @@ cuadro y los puntos todavía aplican las reglas de arriba.** Ya están escritas,
 | Ronda de una categoría, resaltado y lista compacta | `categoryRound.ts` |
 | Partidos destacados | `featuredMatches.ts` |
 | Los 8 de cada Master desde la Carrera | `masterQualifiers.ts` |
+| Puntos de un torneo, también en vivo (Ranking y Carrera) | `tournamentLivePoints.ts` |
+| Ranking de 12 meses, y Carrera con puntos en vivo | `ranking12Months.ts` |
 
-Lo que esta sección no nombra no cambia. Lo no decidido está en `open-questions.md` (OQ-60 a OQ-75).
+Lo que esta sección no nombra no cambia. Lo no decidido está en `open-questions.md` (desde OQ-60).
 
 ### Categorías 2027 (18), en orden fijo por nivel (D42)
 
@@ -275,7 +277,26 @@ Grand Slam = puntos dobles.
 - **Ranking**: puntos de los últimos 12 meses, con defensa de puntos. Define los preclasificados.
 - **Carrera**: puntos desde enero; arranca de cero cada año. Los **8 primeros de la Carrera** de cada categoría
   clasifican al Mid Master y al Final Master.
-- La regla exacta de la defensa de puntos falta definir (OQ-63).
+
+Regla del Ranking y de los puntos en vivo (respuestas de Nico a OQ-63, 2026-12-30). El cálculo está escrito; **el ranking
+público, los puntos que se guardan y el sorteo todavía no lo usan**:
+
+- **Ventana**: los últimos 12 meses. "El mismo torneo" es el del **mismo mes**.
+- **Defensa de puntos**: los puntos del año anterior salen cuando **empieza** el torneo del mismo mes, con el cuadro
+  sorteado (estilo ATP en vivo).
+- **Torneo o categoría que no se juega** al año siguiente: los puntos caen igual al cumplirse los 12 meses.
+- **Puntos en vivo, en el Ranking y en la Carrera**: un jugador suma recién cuando jugó su primer partido. Si lo perdió,
+  suma los puntos de primera ronda; si lo ganó, los de segunda; y así al ganar cada partido. Motivo: que un inscripto que
+  no se presenta no reciba puntos que después haya que quitarle. Los torneos de 2026 conservan la regla con la que se
+  jugaron.
+- **Desempate**: el vigente (menos torneos jugados, después más torneos ganados), contado dentro de los 12 meses. Si sigue
+  el empate, **comparten puesto**.
+- **+50**: los puntos de "Caballeros +50" de 2026 cuentan en **+50 Primera** hasta caer. +50 Segunda y las categorías
+  nuevas arrancan de cero.
+- **Ascensos**: los puntos de la categoría vieja siguen en el Ranking de esa categoría hasta caer.
+- **Sin puntos en los 12 meses**: los preclasificados los elige el organizador.
+- **Sin definir** (OQ-63): pase libre y W.O. en el primer partido, puntos en vivo en zonas y otros detalles. El tope de
+  americanos es OQ-69.
 
 ### Zonas y resultados (D44)
 

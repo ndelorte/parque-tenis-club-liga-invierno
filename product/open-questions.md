@@ -109,12 +109,36 @@ una de las dos zonas a semifinales. La página dice "Los dos primeros pasan a la
 
 ---
 
-### OQ-63: Circuito 2027 — ¿cuál es la regla exacta del Ranking de 12 meses?
+### OQ-63: Circuito 2027 — detalles del Ranking de 12 meses y de los puntos en vivo que no están definidos
 
-D43 define "últimos 12 meses con defensa de puntos". Falta: cuándo caen los puntos (al empezar o terminar el mismo torneo
-del año siguiente, o por fecha), qué cuenta como el mismo torneo, cómo pasan los puntos de 2026 a las categorías que se
-dividieron (+50 pasa a Primera y Segunda) y si se mantiene el desempate vigente (OQ-38). No implementar el cálculo sin
-respuesta.
+**Resuelto** (Nico, 2026-12-30; detalle en `reglas-circuito-del-parque.md`, "Ranking y Carrera (D43)"): la ventana, qué es
+"el mismo torneo", el torneo o la categoría que no se juega, los puntos en vivo, +50, las categorías nuevas, los ascensos,
+el desempate y la categoría sin puntos. También cuándo caen los puntos: primero eligió "al terminar el torneo" y después
+confirmó que salen cuando **empieza** (cuadro sorteado). Ese momento está en una sola función (`replacesLastYear`).
+
+**Falta definir**. "Mientras tanto" es lo que hace el cálculo (`tournamentLivePoints.ts` y `ranking12Months.ts`, en
+`lib/circuito/`), que todavía no usan ni las pantallas ni el sorteo:
+
+1. **Pase libre y "primer partido jugado"**: ¿pasar sin jugar cuenta como haber jugado? Y quien pasó libre y pierde su primer
+   partido, que ya es de segunda ronda, ¿suma los puntos de primera o los de segunda? **Mientras tanto**: no suma en vivo
+   hasta jugar un partido; desde ahí, los de la ronda a la que llegó, que son los que la tabla vigente le da al terminar.
+2. **W.O. en el primer partido**: ¿suma en vivo quien lo gana? ¿Y quien no se presentó suma algo al terminar el torneo?
+   **Mientras tanto**: en vivo no suma ninguno de los dos (el ganador, hasta que juegue un partido). Al terminar valen los
+   puntos finales de siempre, que **sí le dan los de esa ronda a quien no se presentó**, aunque el motivo de la regla es que
+   no los reciba. Es W.O. solo el que está marcado: no se deduce de un 6-0 6-0.
+3. **Puntos en vivo en categorías por zonas** (4 a 7 inscriptos). **Mientras tanto**: nadie suma en vivo, tampoco en
+   semifinales y final; los puntos entran juntos al terminar la categoría. Los del año anterior ya salieron con el sorteo.
+4. **¿"Empieza" y "termina" son del torneo o de cada categoría?** Cada categoría se sortea aparte. **Mientras tanto**: de cada
+   categoría. Si una no se juega, sus puntos no salen con el torneo sino a los 12 meses.
+5. **¿Cuándo se cumplen los 12 meses si no hay torneo?** La base guarda solo mes y año. **Mientras tanto**: al terminar ese
+   mes (los de marzo de 2026 salen el 1 de abril de 2027), porque hasta entonces el torneo todavía se puede sortear.
+6. **Puesto compartido al preclasificar**: el sorteo necesita un orden y toma solo a los 8 primeros. Falta quién va antes.
+   **Mientras tanto**: el cálculo informa el puesto compartido y el orden alfabético entre ellos no es un criterio. Hay que
+   resolverlo antes de que el sorteo use este Ranking (en el corte de los Master es OQ-75).
+
+El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo no los incluye.
+
+**Mientras tanto**, el ranking público y los cabezas de serie siguen con el ranking anual.
 
 ---
 
