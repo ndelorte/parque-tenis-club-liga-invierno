@@ -48,7 +48,7 @@ export default async function CircuitoEditionPage({
 
       <RegistrationsSection edition={edition} categories={categories} />
 
-      <h2 id="categorias" className="scroll-mt-24 font-heading text-2xl font-extrabold uppercase">
+      <h2 id="categorias" className="scroll-mt-36 md:scroll-mt-24 font-heading text-2xl font-extrabold uppercase">
         Categorías
       </h2>
 
