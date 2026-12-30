@@ -14,7 +14,8 @@ const sql = readdirSync(DIR)
   .map((f) => readFileSync(path.join(DIR, f), "utf8").replace(/--[^\n]*/g, ""))
   .join("\n")
 
-describe.each(["circuito_registrations", "circuito_registration_categories"])("%s", (table) => {
+// public_form_submissions guarda la huella del origen de cada envío (X3).
+describe.each(["circuito_registrations", "circuito_registration_categories", "public_form_submissions"])("%s", (table) => {
   it("tiene RLS activada, ninguna policy y ningún permiso para la clave pública", () => {
     expect(sql).toMatch(new RegExp(`create table if not exists public\\.${table} \\(`))
     expect(sql).toMatch(new RegExp(`alter table public\\.${table}\\s+enable row level security`))

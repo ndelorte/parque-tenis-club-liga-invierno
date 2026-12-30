@@ -16,6 +16,8 @@ const ACTIONS_DIR = join(process.cwd(), "app/actions")
 const PUBLIC_ACTIONS: Record<string, string[]> = {
   // Inscripción pública a la Liga: formulario sin login.
   "liga-registration-public.ts": ["submitLigaRegistration"],
+  // Inscripción pública a los torneos del Circuito: ídem, con límite por origen.
+  "circuito-registration-public.ts": ["submitCircuitoRegistration"],
 }
 // requireAdminActor() es la misma guardia, pero devuelve el email del admin
 // (null si no es admin) para el historial de cambios.
