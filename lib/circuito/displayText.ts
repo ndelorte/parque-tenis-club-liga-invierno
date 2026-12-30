@@ -27,6 +27,13 @@ export function titleLines(name: string): [string] | [string, string] {
   return last ? [words.join(" "), last] : [words[0]]
 }
 
+// "Semifinales" → ["Semi", "finales"]; "Cuartos de final" → ["Cuartos", "de final"].
+export function roundLines(label: string): [string] | [string, string] {
+  if (label === "Semifinales") return ["Semi", "finales"]
+  const suffix = " de final"
+  return label.endsWith(suffix) ? [label.slice(0, -suffix.length), suffix.trim()] : [label]
+}
+
 // Sangría del segundo renglón en la primera pantalla de escritorio, en em.
 export const TITLE_INDENT = 1.02
 

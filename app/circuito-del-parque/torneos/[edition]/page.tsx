@@ -17,14 +17,10 @@ import {
   openRegistration,
   rankingAccessText,
   seasonSummary,
-  type LandingCategoryInput,
 } from "@/lib/circuito/tournamentLanding"
-import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
 import { getCircuitoEditionBySlug, getCircuitoEditions } from "@/lib/data/circuito/editions"
-import { getCircuitoMatches } from "@/lib/data/circuito/matches"
-import { getCircuitoParticipants, getParticipantShownNames } from "@/lib/data/circuito/participants"
+import { getLandingCategories } from "@/lib/data/circuito/landing"
 import { getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
-import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getMmEditions } from "@/lib/data/mid-master"
 import { getArgentinaYear } from "@/lib/dates/argentina"
@@ -56,22 +52,6 @@ export async function generateMetadata({
     : { title: "Circuito del Parque" }
 }
 
-async function loadCategory(category: CircuitoCategoryRow): Promise<LandingCategoryInput> {
-  const [participants, matches] = await Promise.all([
-    getCircuitoParticipants(category.id),
-    getCircuitoMatches(category.id),
-  ])
-  return {
-    name: category.name,
-    slug: category.slug,
-    type: category.type,
-    drawSize: category.draw_size,
-    participants,
-    matches,
-    shownNames: await getParticipantShownNames(participants, category.type),
-  }
-}
-
 export default async function CircuitoTorneoPage({
   params,
 }: {
@@ -85,9 +65,7 @@ export default async function CircuitoTorneoPage({
   // El ranking de un año que todavía no empezó no existe: va el del actual.
   const rankingYear = Math.min(edition.year, currentYear)
   const [categories, allEditions, rankedCategories, midMasters, finalMaster] = await Promise.all([
-    getCircuitoCategoriesForEdition(edition.id).then((rows) =>
-      Promise.all(rows.filter((c) => c.draw_size).map(loadCategory)),
-    ),
+    getLandingCategories(edition.id),
     getCircuitoEditions(),
     getCircuitoCategoriesWithRanking(rankingYear),
     getMmEditions(),

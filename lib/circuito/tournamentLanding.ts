@@ -253,13 +253,29 @@ function landingStatus(edition: LandingEditionInput, prepared: readonly Prepared
   return edition.status
 }
 
+// Solo las que se juegan este mes: con un formato válido (4 inscriptos o más).
+const isPlayedThisMonth = (c: Pick<LandingCategoryInput, "drawSize">) => formatOf(c.drawSize) !== null
+
+/**
+ * El mismo estado que muestra la landing, sin leer los inscriptos. Solo desde
+ * 2027: antes, si una categoría terminó puede depender de ellos.
+ */
+export function landingEditionStatus(
+  edition: LandingEditionInput,
+  categories: readonly Pick<LandingCategoryInput, "drawSize" | "matches">[],
+): EditionStatus {
+  const prepared = categories
+    .filter(isPlayedThisMonth)
+    .map((c) => prepare({ ...c, name: "", slug: "", type: "single", participants: [], shownNames: {} }, edition.year))
+  return landingStatus(edition, prepared)
+}
+
 export function buildTournamentLanding(
   edition: LandingEditionInput,
   categories: readonly LandingCategoryInput[],
 ): TournamentLanding {
   const { year } = edition
-  // Solo las que se juegan este mes: con un formato válido (4 inscriptos o más).
-  const listed = orderRankedCategories(categories.filter((c) => formatOf(c.drawSize) !== null), year)
+  const listed = orderRankedCategories(categories.filter(isPlayedThisMonth), year)
   const prepared = listed.map((c) => prepare(c, year))
   const status = landingStatus(edition, prepared)
   const highlighted = new Set(mostAdvancedCategories(prepared))
@@ -327,6 +343,7 @@ export interface SeasonEntry {
   name: string | null // null: mes sin torneo cargado ni calendario que lo diga
   slug: string | null
   status: EditionStatus | null // null: sin edición cargada
+  isNext?: boolean // sin torneo en juego, el próximo: se resalta en su lugar
 }
 
 // Los 12 torneos del año. El nombre sale de la edición cargada; si falta, del
