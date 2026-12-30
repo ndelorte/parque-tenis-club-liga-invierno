@@ -1,0 +1,184 @@
+/*
+ * Reglamento del Circuito ("Noche de finales", product/circuito-2027-diseno.md).
+ * No tiene boceto propio: usa la escena de torneo.css y las líneas, franjas y
+ * tipografías del resto del Circuito.
+ */
+
+.circuito[data-identity="circuito"] .cdp-torneo.cdp-g {
+  padding-bottom: 72px;
+
+  /* ── Índice ── */
+  .cdp-g-indice {
+    padding: 26px var(--cdp-margen) 18px;
+    border-block: 1px solid var(--border);
+    background: var(--cdp-zocalo);
+    color: var(--foreground);
+  }
+  .cdp-g-indice p {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  .cdp-g-indice ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 30px;
+    margin-top: 8px;
+  }
+  .cdp-g-indice a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font: 700 1.4375rem/1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-color: var(--clay);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  .cdp-g-indice a:hover {
+    text-decoration-thickness: 4px;
+  }
+
+  /* ── Secciones ── */
+  .cdp-g-seccion {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    column-gap: 40px;
+    padding: 56px var(--cdp-margen) 60px;
+  }
+  .cdp-g-seccion + .cdp-g-seccion {
+    border-top: 1px solid var(--border);
+  }
+  .cdp-g-seccion h2 {
+    font-size: min(68px, 5vw);
+    line-height: 0.84;
+    color: var(--cdp-tinta);
+  }
+
+  /* ── Reglas ── */
+  .cdp-g-reglas > div {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: baseline;
+    padding-block: 14px 12px;
+  }
+  .cdp-g-reglas > div + div {
+    border-top: 1px solid var(--border);
+  }
+  .cdp-g-reglas > div:first-child {
+    padding-top: 0;
+  }
+  .cdp-g-tabla + .cdp-g-reglas {
+    margin-top: 34px;
+  }
+  .cdp-g-reglas dt {
+    font: 800 1.625rem/1 var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+    color: var(--cdp-tinta);
+  }
+  .cdp-g-reglas dd {
+    max-width: 62ch;
+  }
+
+  /* ── Tablas ── */
+  .cdp-g-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .cdp-g-tabla thead th {
+    padding-bottom: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--muted-foreground);
+  }
+  .cdp-g-tabla :is(th, td) {
+    vertical-align: baseline;
+  }
+  .cdp-g-tabla :is(th, td):first-child {
+    width: 234px;
+    padding-right: 24px;
+  }
+  .cdp-g-tabla tbody tr {
+    border-top: 1px solid var(--border);
+  }
+  .cdp-g-tabla tbody :is(th, td) {
+    padding-block: 11px 9px;
+  }
+  .cdp-g-tabla tbody th {
+    font: 800 1.625rem/1 var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+    color: var(--cdp-tinta);
+  }
+  .cdp-g-tabla[data-numeros] :is(th, td):not(:first-child) {
+    text-align: right;
+  }
+  .cdp-g-tabla[data-numeros] td {
+    font: 900 2.25rem/0.9 var(--font-sofia-condensed), sans-serif;
+    color: var(--cdp-tinta);
+  }
+  /* El campeón, el dato grande de la tabla. */
+  .cdp-g-tabla[data-numeros] tbody tr:first-child > * {
+    padding-block: 12px 6px;
+  }
+  .cdp-g-tabla[data-numeros] tbody tr:first-child td {
+    font-size: 5.5rem;
+    line-height: 0.8;
+  }
+
+  @media (max-width: 1040px) {
+    .cdp-g-reglas > div {
+      grid-template-columns: 170px minmax(0, 1fr);
+    }
+    .cdp-g-tabla :is(th, td):first-child {
+      width: 194px;
+    }
+  }
+  @media (max-width: 900px) {
+    .cdp-g-seccion {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 26px;
+      padding-block: 44px 40px;
+    }
+    .cdp-g-seccion h2 {
+      font-size: min(64px, 12.4vw);
+    }
+  }
+  @media (max-width: 760px) {
+    padding-bottom: 40px;
+
+    .cdp-g-indice {
+      padding-block: 20px 14px;
+    }
+    .cdp-g-indice p {
+      font-size: 1.0625rem;
+    }
+    .cdp-g-indice ul {
+      column-gap: 22px;
+    }
+    .cdp-g-indice a {
+      font-size: 1.3125rem;
+    }
+    .cdp-g-reglas > div {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 4px;
+    }
+    .cdp-g-tabla :is(th, td):first-child {
+      width: 38%;
+      padding-right: 14px;
+    }
+    .cdp-g-tabla tbody th,
+    .cdp-g-reglas dt {
+      font-size: 1.4375rem;
+    }
+    .cdp-g-tabla[data-numeros] td {
+      font-size: 1.875rem;
+    }
+    .cdp-g-tabla[data-numeros] tbody tr:first-child td {
+      font-size: min(3.5rem, 14vw);
+    }
+  }
+}

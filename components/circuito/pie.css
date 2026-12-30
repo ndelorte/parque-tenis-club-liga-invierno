@@ -1,0 +1,24 @@
+/* Pie del Circuito (circuito-pie.tsx): solo el enlace al reglamento. */
+.circuito[data-identity="circuito"] .cdp-pie {
+  display: flex;
+  padding: 10px var(--cdp-margen);
+  border-top: 1px solid var(--border);
+  color: var(--cdp-tinta);
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font: 700 1.3125rem/1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-color: var(--clay);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  a:hover,
+  a[aria-current] {
+    text-decoration-thickness: 4px;
+  }
+}

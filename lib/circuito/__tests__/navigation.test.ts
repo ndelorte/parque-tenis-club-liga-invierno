@@ -34,6 +34,7 @@ describe("circuitoNavLinks", () => {
     expect(currents("/circuito-del-parque/torneos/us-open-2026")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/torneos/us-open-2026/primera")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/ranking")).toEqual({ Ranking: "page" })
+    expect(currents("/circuito-del-parque/reglamento")).toEqual({}) // va en el pie, no en el menú
     expect(currents("/circuito-del-parque/final-master")).toEqual({ "Final Master": "true" })
     expect(currents("/circuito-del-parque/final-master", { finalMasterSlug: null })).toEqual({ "Final Master": "page" })
   })

@@ -1,4 +1,5 @@
 import { CircuitoHeader } from "@/components/circuito/circuito-header"
+import { CircuitoPie } from "@/components/circuito/circuito-pie"
 import { SiteFooter } from "@/components/site-footer"
 import { circuitoFontVariables } from "@/lib/fonts/circuito"
 import "./circuito.css"
@@ -27,6 +28,7 @@ export function CircuitoShell({
       <div id="contenido" tabIndex={-1}>
         {children}
       </div>
+      <CircuitoPie />
       <SiteFooter />
     </div>
   )

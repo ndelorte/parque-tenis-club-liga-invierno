@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url("/circuito-del-parque"), changeFrequency: "daily", priority: 0.9 },
     { url: url("/circuito-del-parque/torneos"), changeFrequency: "daily", priority: 0.8 },
     { url: url("/circuito-del-parque/ranking"), changeFrequency: "daily", priority: 0.8 },
+    { url: url("/circuito-del-parque/reglamento"), changeFrequency: "monthly", priority: 0.5 },
     ...circuito.map((e) => ({ url: url(`/circuito-del-parque/torneos/${e.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
     ...especiales
       .filter((e) => e.status !== "upcoming")

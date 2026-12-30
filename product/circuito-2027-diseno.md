@@ -136,7 +136,9 @@ Va después del rediseño, con la carga en el panel (D47).
   dobles, por jugador ("Cada clasificado elige su pareja"). Un empate en el corte dice "A definir". Cada categoría usa la
   página por zonas del Circuito, con día y hora en el lugar de los casilleros.
 - **Mid Master**: misma estructura que el Final Master. No tiene boceto propio ni foto (OQ-83).
-- **Reglamento**: sección corta con lo más relevante de `reglas-circuito-del-parque.md`. El texto lo aprueba el dueño.
+- **Reglamento**: sección corta con lo más relevante de `reglas-circuito-del-parque.md`. El texto lo aprueba el dueño y está en
+  `lib/circuito/reglamento.ts`. No tiene boceto propio. Va fuera del menú: se enlaza desde un pie propio del Circuito,
+  arriba del pie del sitio (Nico, 2026-12-30).
 - **Menú del Circuito**: Torneos, Ranking, Final Master, Mid Master.
 
 ## Ver las pantallas en local
