@@ -10,8 +10,10 @@ import {
   setRegistrationPaidAction,
 } from "@/app/actions/circuito-registrations"
 import { REDRAW_WARNING } from "@/components/admin/circuito/ParticipantsPanel"
+import { SeedTiePicker } from "@/components/admin/circuito/SeedPicker"
 import { EmptyState, InlineError, Notice } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
+import type { SeedChoice, SeedTie } from "@/lib/circuito/drawSeeding"
 import type { PanelCategory, PanelEntry, PanelRegistration, RegistrationsPanelModel } from "@/lib/circuito/registration/panel"
 import type { RegistrationStatus } from "@/lib/circuito/registration/types"
 import { AR_TIME_ZONE } from "@/lib/dates/argentina"
@@ -45,6 +47,14 @@ interface Feedback {
   ok: boolean
   title: string
   lines: string[]
+  quiet?: boolean // no se lleva el foco: hay un empate para resolver
+}
+
+// Categoría que no se pudo confirmar porque hay que elegir quién va antes en el sorteo.
+interface TiedEntry {
+  registration: PanelRegistration
+  entry: PanelEntry
+  ties: SeedTie[]
 }
 
 interface Props {
@@ -61,6 +71,8 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const feedbackRef = useRef<HTMLDivElement>(null)
+  const [tied, setTied] = useState<TiedEntry[]>([])
+  const filtersRef = useRef<HTMLDivElement>(null)
   // Fichas elegidas: la de quien se anotó vale para todo el envío (clave: id del
   // envío); la de cada compañero, para su categoría (clave: id de la inscripción).
   const [picked, setPicked] = useState<Record<string, NamedPlayer | null>>({})
@@ -68,7 +80,11 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
   const players = [...initialPlayers, ...created]
   const categoryById = new Map(categories.map((c) => [c.id, c]))
 
-  const pick = (key: string, player: NamedPlayer | null) => setPicked((prev) => ({ ...prev, [key]: player }))
+  function pick(key: string, player: NamedPlayer | null) {
+    setPicked((prev) => ({ ...prev, [key]: player }))
+    // El empate era con la ficha anterior.
+    setTied((prev) => prev.filter((t) => t.registration.id !== key && t.entry.id !== key))
+  }
 
   async function createPlayer(name: string, force = false) {
     const result = await createCircuitoPlayerAction(name, force)
@@ -79,7 +95,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
   function show(next: Feedback) {
     setFeedback(next)
     // La fila resuelta desaparece de la lista: el foco pasa al aviso.
-    requestAnimationFrame(() => feedbackRef.current?.focus())
+    if (!next.quiet) requestAnimationFrame(() => feedbackRef.current?.focus())
   }
 
   async function run(action: () => Promise<Feedback | null>) {
@@ -91,11 +107,12 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
     if (next) show(next)
   }
 
-  function confirmEntries(registration: PanelRegistration, entries: PanelEntry[]) {
+  // Con `seedChoices` es el reintento de una categoría empatada: ya se avisó del sorteo nuevo.
+  function confirmEntries(registration: PanelRegistration, entries: PanelEntry[], seedChoices?: SeedChoice[]) {
     const player = picked[registration.id]
     if (!player) return
     const drawn = entries.map((e) => categoryById.get(e.categoryId)!).filter((c) => c.hasBracket)
-    if (drawn.length > 0 && !confirm(`${drawn.map((c) => c.name).join(", ")}. ${REDRAW_WARNING}\n\n¿Confirmar y rehacer el cuadro?`)) return
+    if (!seedChoices && drawn.length > 0 && !confirm(`${drawn.map((c) => c.name).join(", ")}. ${REDRAW_WARNING}\n\n¿Confirmar y rehacer el cuadro?`)) return
     void run(async () => {
       const response = await confirmRegistrationEntriesAction({
         editionSlug,
@@ -104,13 +121,20 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
           categorySlug: categoryById.get(e.categoryId)!.slug,
           playerId: player.id,
           player2Id: picked[e.id]?.id ?? null,
+          seedChoices,
         })),
       })
       if (!response.ok) return { ok: false, title: response.error, lines: [] }
       const nameOf = (entryId: string) => categoryById.get(entries.find((e) => e.id === entryId)!.categoryId)!.name
       const failed = response.results.filter((r) => !r.ok)
+      const newTies = response.results.flatMap((r) =>
+        !r.ok && r.ties ? [{ registration, entry: entries.find((e) => e.id === r.entryId)!, ties: r.ties }] : [],
+      )
+      setTied((prev) => [...prev.filter((t) => !entries.some((e) => e.id === t.entry.id)), ...newTies])
+      if (newTies.length === response.results.length) return null
       return {
         ok: failed.length === 0,
+        quiet: newTies.length > 0,
         title:
           failed.length === 0
             ? `${registration.playerName}: ${entries.length === 1 ? "inscripción confirmada" : `${entries.length} inscripciones confirmadas`}`
@@ -118,6 +142,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
               ? `${registration.playerName}: no se pudo confirmar`
               : `${registration.playerName}: se confirmaron ${entries.length - failed.length} de ${entries.length}`,
         lines: response.results.flatMap((r) => {
+          if (!r.ok && r.ties) return [`${nameOf(r.entryId)}: falta elegir a los preclasificados.`]
           if (!r.ok) return [`${nameOf(r.entryId)}: ${r.error}`]
           return r.notice ? [`${nameOf(r.entryId)}: ${r.notice}`] : []
         }),
@@ -156,7 +181,21 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
 
   return (
     <div className="grid gap-4">
-      <div role="group" aria-label="Qué inscripciones ver" className="grid grid-cols-3 gap-2 sm:flex">
+      {tied.map(({ registration, entry, ties }) => (
+        <SeedTiePicker
+          key={`${entry.id}-${JSON.stringify(ties)}`}
+          title={`${entry.names} en ${categoryById.get(entry.categoryId)!.name}: hay un empate en el Ranking que cambia a los preclasificados`}
+          ties={ties}
+          submitLabel="Confirmar con este orden"
+          busy={busy}
+          onSubmit={(choices) => confirmEntries(registration, [entry], choices)}
+          onCancel={() => {
+            setTied((prev) => prev.filter((t) => t.entry.id !== entry.id))
+            filtersRef.current?.focus()
+          }}
+        />
+      ))}
+      <div ref={filtersRef} tabIndex={-1} role="group" aria-label="Qué inscripciones ver" className="grid grid-cols-3 gap-2 sm:flex">
         {STATUSES.map(({ key, tab }) => (
           <button
             key={key}

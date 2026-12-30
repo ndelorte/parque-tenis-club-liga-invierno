@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { usesRules2027 } from "@/lib/circuito/season"
+import { seedChoicesSchema } from "@/lib/circuito/seedChoiceSchema"
 import { setRegistrationClosesOn, setRegistrationOpen } from "@/lib/data/circuito/editions"
 import { setRaceExclusion } from "@/lib/data/circuito/raceExclusions"
 import {
@@ -62,7 +63,15 @@ export async function setRegistrationClosesOnAction(
 const confirmSchema = z.object({
   editionSlug: slug,
   entries: z
-    .array(z.object({ entryId: uuid, categorySlug: slug, playerId: uuid, player2Id: uuid.nullable() }))
+    .array(
+      z.object({
+        entryId: uuid,
+        categorySlug: slug,
+        playerId: uuid,
+        player2Id: uuid.nullable(),
+        seedChoices: seedChoicesSchema.optional(), // al reintentar después de un empate
+      }),
+    )
     .min(1)
     .max(100),
 })
@@ -72,7 +81,8 @@ export type EntryResult = RegistrationWriteResult & { entryId: string }
 
 /**
  * Confirma una categoría o todas las de un envío (I7). Van de a una y cada una con
- * su resultado: si una falla, las demás se confirman igual.
+ * su resultado: si una falla, las demás se confirman igual. La que encuentra un empate
+ * en el Ranking sigue pendiente y devuelve `ties` para que el panel pregunte (S2).
  */
 export async function confirmRegistrationEntriesAction(
   input: ConfirmEntriesInput,
@@ -83,9 +93,9 @@ export async function confirmRegistrationEntriesAction(
   const { editionSlug, entries } = parsed.data
 
   const results: EntryResult[] = []
-  for (const { entryId, categorySlug, playerId, player2Id } of entries) {
+  for (const { entryId, categorySlug, playerId, player2Id, seedChoices } of entries) {
     const result = await guarded("Confirmar una inscripción", () =>
-      confirmCircuitoRegistrationEntry({ entryId, playerId, player2Id }),
+      confirmCircuitoRegistrationEntry({ entryId, playerId, player2Id, seedChoices }),
     )
     results.push({ ...result, entryId })
     // También si falló: puede haber cambiado el cuadro.

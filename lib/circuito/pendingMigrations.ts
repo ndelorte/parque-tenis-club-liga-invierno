@@ -6,3 +6,7 @@
 export const MIGRATION_028_MESSAGE = "Falta correr la migración 028 en Supabase para abrir y cerrar la inscripción."
 export const MIGRATION_031_DATE_MESSAGE = "Falta correr la migración 031 en Supabase para guardar la fecha de cierre."
 export const MIGRATION_031_RACE_MESSAGE = "Falta correr la migración 031 en Supabase para sacar a alguien de la Carrera."
+
+// La 032 guarda el Ranking con el que se sorteó cada categoría. Sin ella se sortea igual.
+export const MIGRATION_032_MESSAGE =
+  "Falta correr la migración 032 en Supabase para recordar el Ranking de cada sorteo. Hasta entonces, al rehacer un cuadro se usa el Ranking de ese momento."

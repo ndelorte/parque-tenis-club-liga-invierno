@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { SeedTieError } from "@/lib/circuito/drawSeeding"
 
 // Confirmar, rechazar y marcar el pago de una inscripción, sobre tablas en memoria.
 
@@ -113,6 +114,19 @@ describe("confirmar", () => {
     add.mockRejectedValue(new Error("Ya hay resultados cargados: no se puede modificar."))
     expect(await confirm()).toEqual({ ok: false, error: "Ya hay resultados cargados: no se puede modificar." })
     expect(entry()).toMatchObject({ status: "pending", participant_id: null })
+  })
+
+  it("con un empate en el Ranking sigue pendiente y devuelve entre quiénes elegir; con la elección se inscribe", async () => {
+    const ties = [{ position: 2, firstSeed: 2, slots: 2, entrants: [{ id: "ana", name: "Ana" }, { id: "bea", name: "Bea" }] }]
+    add.mockRejectedValueOnce(new SeedTieError(ties))
+    expect(await confirm()).toEqual({ ok: false, error: expect.stringContaining("empate"), ties })
+    expect(entry()).toMatchObject({ status: "pending", participant_id: null })
+    expect(participants()).toEqual([])
+
+    const seedChoices = [{ picked: ["bea", "ana"], among: ["ana", "bea"] }]
+    expect(await confirm({ seedChoices })).toEqual({ ok: true })
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ playerId: "ana", seedChoices }))
+    expect(entry().status).toBe("confirmed")
   })
 
   it("si se inscribió y falló el sorteo nuevo, queda confirmada y lo avisa", async () => {

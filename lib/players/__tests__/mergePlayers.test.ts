@@ -17,7 +17,7 @@ let data: Record<string, Row[]>
 let writes: string[]
 let missing024: boolean
 
-// Supabase en memoria mínimo: select / update / delete / upsert con eq, in y or.
+// Supabase en memoria mínimo: select / update / delete / upsert con eq, in y or (sin páginas ni orden).
 function table(name: string) {
   const filters: Array<(r: Row) => boolean> = []
   let columns: string[] = []
@@ -46,6 +46,8 @@ function table(name: string) {
 
   const q = {
     select: () => q,
+    order: () => q,
+    range: () => q,
     update: (v: Row) => ((op = "update"), (values = v), (columns = [...columns, ...Object.keys(v)]), q),
     upsert: (v: Row) => ((op = "upsert"), (values = v), q),
     delete: () => ((op = "delete"), q),
@@ -173,5 +175,20 @@ describe("mergePlayers: fuera de una Carrera del Circuito", () => {
     data.circuito_race_exclusions = [exclusion("x1", DROP), exclusion("x2", KEEP), exclusion("x3", DROP, "tercera")]
     await merge()
     expect(left().sort()).toEqual([[KEEP, "segunda"], [KEEP, "tercera"]])
+  })
+})
+
+describe("mergePlayers: sorteos del Circuito", () => {
+  it("el puesto y las elecciones con las que se sorteó pasan a la ficha que queda", async () => {
+    data.circuito_draw_rankings = [
+      { category_id: "c1", positions: { [KEEP]: 9, [DROP]: 2, [OLD]: 2 }, choices: [{ picked: [DROP], among: [DROP, OLD] }] },
+      { category_id: "c2", positions: { [OLD]: 1 }, choices: [] },
+    ]
+    await merge()
+    expect(data.circuito_draw_rankings).toEqual([
+      { category_id: "c1", positions: { [KEEP]: 2, [OLD]: 2 }, choices: [{ picked: [KEEP], among: [KEEP, OLD] }] },
+      { category_id: "c2", positions: { [OLD]: 1 }, choices: [] },
+    ])
+    expect(writes.filter((w) => w === "update circuito_draw_rankings")).toHaveLength(1)
   })
 })
