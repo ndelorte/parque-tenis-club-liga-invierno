@@ -13,11 +13,13 @@ type ActionResult = { ok: true } | { ok: false; error: string }
 
 const UNAUTHORIZED: ActionResult = { ok: false, error: "No autorizado." }
 
-// La entrada del Circuito (que con un solo torneo en juego redirige a él) y la
-// página de torneos.
-function revalidateCircuitoEntry() {
+// La entrada del Circuito (que con un solo torneo en juego redirige a él), la
+// página de torneos y las de todas las categorías: cada una muestra el estado
+// del torneo y el selector con las demás, no solo sus propios datos.
+function revalidateTournamentPages() {
   revalidatePath("/circuito-del-parque")
   revalidatePath("/circuito-del-parque/torneos")
+  revalidatePath("/circuito-del-parque/torneos/[edition]/[categoria]", "page")
 }
 
 function errorMessage(e: unknown, fallback: string): string {
@@ -43,7 +45,7 @@ export async function createCircuitoEditionAction(
   revalidatePath("/panel-circuito/mensual")
   // Página pública de la edición nueva (si alguien la visitó antes, quedó cacheado el 404).
   revalidatePath(`/circuito-del-parque/torneos/${slug.trim()}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -68,7 +70,7 @@ export async function addCircuitoParticipantAction(
   // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -78,7 +80,7 @@ function revalidateCategory(editionSlug: string, categorySlug: string, withRanki
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   if (withRanking) revalidatePath("/circuito-del-parque/ranking")
 }
@@ -156,7 +158,7 @@ export async function removeCircuitoParticipantAction(
   // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -177,7 +179,7 @@ export async function generateCircuitoBracketAction(
   // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -206,7 +208,7 @@ export async function submitCircuitoMatchResultAction(
   // recalculan al guardar el resultado).
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   revalidatePath("/circuito-del-parque/ranking")
   return error ? { ok: false, error } : { ok: true }
@@ -251,7 +253,7 @@ export async function swapCircuitoParticipantsAction(
   // Página pública de la categoría (inscriptos, cuadro) y de la edición (categorías con cuadro y su estado).
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -272,7 +274,7 @@ export async function addCircuitoCategoryAction(
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -295,7 +297,7 @@ export async function renameCircuitoParticipantAction(
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   revalidatePath("/circuito-del-parque/ranking")
   // El nombre de la ficha es el mismo que se ve en los equipos de la Liga.
@@ -318,7 +320,7 @@ export async function rebuildCircuitoRepechajeAction(
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -337,7 +339,7 @@ export async function refreshCircuitoRepechajeAction(
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
 }
@@ -361,7 +363,7 @@ export async function mergeParticipantPlayerAction(
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateCircuitoEntry()
+  revalidateTournamentPages()
   revalidatePath("/")
   revalidatePath("/circuito-del-parque/ranking")
   // La unificación mueve la ficha también en equipos y canchas de la Liga.

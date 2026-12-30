@@ -225,6 +225,20 @@ function repechajeRound(rounds: DrawRound[]): number {
   return finished || open === undefined ? rounds.length - 1 : open
 }
 
+// En la mitad de abajo del repechaje, quien pasa sin rival queda guardado en el
+// lugar B. Se lo muestra como cualquier pase libre (jugador en A, B vacío) una
+// vez que ya figura en la segunda ronda; antes, todavía espera rival.
+function withByesOnSideA(rows: readonly CategoryMatchRow[]): CategoryMatchRow[] {
+  const advanced = new Set(
+    rows.filter((m) => m.round_number === 2).flatMap((m) => [m.participant_a_id, m.participant_b_id]),
+  )
+  return rows.map((m) =>
+    m.round_number === 1 && !m.participant_a_id && m.participant_b_id && advanced.has(m.participant_b_id)
+      ? { ...m, participant_a_id: m.participant_b_id, participant_b_id: null }
+      : m,
+  )
+}
+
 export interface DrawInput {
   drawSize: number
   participants: readonly DrawParticipantInput[]
@@ -306,7 +320,9 @@ export function buildDrawPage(
     main,
     // Lo juegan los que pierden su primer partido: a lo sumo, la mitad.
     repechaje:
-      repechaje.length > 0 ? buildBody(input, repechaje, { expectedSize: expectedSize / 2, mainRound: null }) : null,
+      repechaje.length > 0
+        ? buildBody(input, withByesOnSideA(repechaje), { expectedSize: expectedSize / 2, mainRound: null })
+        : null,
   }
 }
 

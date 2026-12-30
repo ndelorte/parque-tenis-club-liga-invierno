@@ -3,6 +3,8 @@ import type { CategoryMatchRow } from "../categoryRound"
 import { buildDrawPage, categoryOptions, type DrawBody, type DrawMatch, type DrawParticipantInput } from "../drawView"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
 import { generateBracket } from "../generateBracket"
+import type { BracketSlotMatch } from "../syncBracketSlots"
+import { emptyRepechaje, participants as inscriptos, play, sync, toRows } from "./bracketTestUtils"
 
 type Row = CategoryMatchRow
 type Tree = Extract<DrawBody, { kind: "tree" }>
@@ -252,6 +254,57 @@ describe("repechaje", () => {
     const body = tree(repechaje!)
     expect(matchesOf(body, 0)[0].state).toBe("bye")
     expect(body).toMatchObject({ current: 1, champion: "Jugador 8" })
+  })
+
+  // 11 inscriptos: con los preclasificados 2 y 3 eliminados en su debut, 6 pierden
+  // su primer partido y juegan un repechaje de 8 con dos pases libres. Uno de los
+  // dos queda guardado en el lugar B.
+  describe("de 8 lugares con 6 jugadores, armado por el motor", () => {
+    const ps = inscriptos(11)
+    const seedOf = (id: string) => ps.find((p) => p.id === id)!.seed!
+    // Juega los partidos con los dos jugadores definidos: gana el mejor
+    // preclasificado, salvo que esté en `upset`.
+    const playRound = (matches: BracketSlotMatch[], bracket: "main" | "repechaje", round: number, upset: string[] = []) => {
+      let played = matches
+      for (const { id, participantAId: a, participantBId: b } of matches.filter((m) => m.bracket === bracket && m.round === round)) {
+        if (a && b) played = play(played, id, upset.includes(a) || (!upset.includes(b) && seedOf(b) < seedOf(a)) ? b : a)
+      }
+      return sync("single_elimination", ps, played)
+    }
+    const drawnMain = toRows(generateBracket(ps, CIRCUITO_FORMAT_SPEC), "main")
+    const main = playRound(playRound(drawnMain, "main", 1), "main", 2, ["p2", "p3"])
+    const closed = sync("single_elimination", ps, [...main, ...emptyRepechaje(main)])
+    const repechajeOf = (matches: BracketSlotMatch[]) =>
+      page(
+        matches.map((m) =>
+          row(m.id, m.round, m.position, m.participantAId, m.participantBId, { bracket: m.bracket, winner_id: m.winnerId, score: m.score }),
+        ),
+        { size: 11 },
+      ).repechaje!
+
+    it("los dos que pasan sin rival dicen «pase libre», también el del lugar B", () => {
+      const first = closed.filter((m) => m.bracket === "repechaje" && m.round === 1)
+      expect(first).toHaveLength(4)
+      expect(first.filter((m) => !m.participantAId && m.participantBId)).toHaveLength(1)
+
+      const matches = matchesOf(repechajeOf(closed), 0)
+      expect(matches.map((m) => m.state)).toEqual(["bye", "ready", "ready", "bye"])
+      expect([matches[0].story, matches[3].story]).toEqual([
+        "Jugador 2, preclasificado 2, pase libre.",
+        "Jugador 3, preclasificado 3, pase libre.",
+      ])
+    })
+
+    it("con la primera ronda jugada, los partidos siguientes quedan armados", () => {
+      const body = repechajeOf(playRound(closed, "repechaje", 1))
+      expect(matchesOf(body, 0).map((m) => m.state)).toEqual(["bye", "done", "done", "bye"])
+      expect(matchesOf(body, 1).map((m) => [m.state, m.fed])).toEqual([["ready", true], ["ready", true]])
+    })
+  })
+
+  it("quien está solo en el lugar B y todavía no pasó de ronda sigue esperando rival", () => {
+    const { repechaje } = page([...drawn(8), rep("x", 1, 0, null, "p8"), rep("y", 1, 1, "p6", "p7"), rep("z", 2, 0, null, null)])
+    expect(matchesOf(repechaje!, 0)[0]).toMatchObject({ state: "waiting", sides: [{ known: false }, { name: "Jugador 8" }] })
   })
 })
 
