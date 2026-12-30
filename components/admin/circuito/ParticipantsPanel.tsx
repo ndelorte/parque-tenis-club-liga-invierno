@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
+import { PromotionNotice } from "@/components/admin/circuito/registrations/PromotionNotice"
 import { isToConfirmParticipant } from "@/lib/circuito/toConfirm"
 
 interface Participant {
@@ -38,7 +39,12 @@ interface Props {
   participants: Participant[]
   players: Player[]
   hasBracket: boolean
+  // Fichas con 2 títulos o más del año en la categoría (aviso de ascenso, I11).
+  promotionIds?: string[]
 }
+
+export const REDRAW_WARNING =
+  "El cuadro ya está generado: se vuelve a sortear (se pierden los cambios de lugar manuales). Solo es posible si no hay resultados cargados."
 
 export function ParticipantsPanel({
   categoryId,
@@ -48,6 +54,7 @@ export function ParticipantsPanel({
   participants,
   players: initialPlayers,
   hasBracket,
+  promotionIds = [],
 }: Props) {
   // Los jugadores creados desde acá se suman a la lista sin recargar.
   const [createdPlayers, setCreatedPlayers] = useState<Player[]>([])
@@ -64,8 +71,6 @@ export function ParticipantsPanel({
 
   const isDobles = categoryType === "dobles"
   const canAdd = playerId && (!isDobles || (player2Id && player2Id !== playerId))
-
-  const REDRAW_WARNING = "El cuadro ya está generado: se vuelve a sortear (se pierden los cambios de lugar manuales). Solo es posible si no hay resultados cargados."
 
   async function handleAdd() {
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar y rehacer el cuadro?`)) return
@@ -304,6 +309,13 @@ export function ParticipantsPanel({
                       </span>
                     ) : (
                       p.display_name
+                    )}
+                    {[p.player_id, p.player_2_id].some((id) => id && promotionIds.includes(id)) && (
+                      <PromotionNotice
+                        names={[p.player_id, p.player_2_id]
+                          .filter((id) => id && promotionIds.includes(id))
+                          .map((id) => players.find((pl) => pl.id === id)?.displayName ?? p.display_name)}
+                      />
                     )}
                   </span>
                   <span className="flex items-center gap-1">

@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react"
 import { getCircuitoEditionBySlug } from "@/lib/data/circuito/editions"
 import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
 import { AddCategoryForm } from "@/components/admin/circuito/AddCategoryForm"
+import { RegistrationsSection } from "@/components/admin/circuito/registrations/RegistrationsSection"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 
 export const metadata: Metadata = { title: "Edición | Panel Circuito del Parque" }
@@ -33,8 +34,22 @@ export default async function CircuitoEditionPage({
       <AdminPageHeader
         crumbs={[{ label: "Circuito mensual", href: "/panel-circuito/mensual" }, { label: edition.name }]}
         title={edition.name}
-        lede="Elegí una categoría para inscribir participantes y cargar resultados."
+        lede="Resolvé las inscripciones de la web o elegí una categoría para inscribir a mano y cargar resultados."
       />
+      <p className="-mt-2 mb-4">
+        <a
+          href="#categorias"
+          className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
+        >
+          Ir a las categorías
+        </a>
+      </p>
+
+      <RegistrationsSection edition={edition} categories={categories} />
+
+      <h2 id="categorias" className="scroll-mt-24 font-heading text-2xl font-extrabold uppercase">
+        Categorías
+      </h2>
 
       <CategoryGroup title="Single" categories={singles} editionSlug={editionSlug} />
       <CategoryGroup title="Dobles" categories={dobles} editionSlug={editionSlug} />
@@ -56,7 +71,7 @@ function CategoryGroup({
   if (categories.length === 0) return null
   return (
     <section className="mb-8">
-      <h2 className="mb-2 mt-[22px] font-heading text-xl font-bold uppercase">{title}</h2>
+      <h3 className="mb-2 mt-[22px] font-heading text-xl font-bold uppercase">{title}</h3>
       <ul role="list" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
         {categories.map((cat) => (
           <li key={cat.id}>

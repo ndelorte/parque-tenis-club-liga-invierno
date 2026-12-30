@@ -10,12 +10,36 @@ import { HISTORICAL_REPECHAJE_NOTE, OUTDATED_REPECHAJE_NOTE, repechajeSyncState 
 import { toBracketSlotMatch } from "@/lib/data/circuito/bracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
+import { buildRaceControl } from "@/lib/circuito/raceExclusions"
+import { buildRace, rankingCategorySlug } from "@/lib/circuito/ranking12Months"
+import { playersToPromote } from "@/lib/circuito/registration/promotion"
+import { usesRules2027 } from "@/lib/circuito/season"
+import { getMonthlyTitles } from "@/lib/data/circuito/monthlyTitles"
+import { getRaceExclusions } from "@/lib/data/circuito/raceExclusions"
+import { getCategoryTournaments } from "@/lib/data/circuito/ranking12Months"
+import type { CircuitoEditionRow } from "@/lib/data/circuito/types"
+import { RaceControl } from "@/components/admin/circuito/RaceControl"
 import { ParticipantsPanel } from "@/components/admin/circuito/ParticipantsPanel"
 import { MatchesList } from "@/components/admin/circuito/MatchesList"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
+import { Notice } from "@/components/admin/states"
 
 export const metadata: Metadata = { title: "Categoría | Panel Circuito del Parque" }
 export const dynamic = "force-dynamic"
+
+async function loadSeason(edition: CircuitoEditionRow, categorySlug: string) {
+  const raceSlug = rankingCategorySlug(categorySlug, edition.year)
+  const [titles, tournaments, excluded] = await Promise.all([
+    getMonthlyTitles(edition, [categorySlug]),
+    getCategoryTournaments(raceSlug, edition),
+    getRaceExclusions(raceSlug, edition.year),
+  ])
+  return {
+    raceSlug,
+    promotionIds: playersToPromote(titles, categorySlug, [...(titles.get(categorySlug)?.keys() ?? [])]),
+    race: buildRaceControl(buildRace(tournaments, edition.year), excluded),
+  }
+}
 
 export default async function CircuitoCategoryPage({
   params,
@@ -34,6 +58,10 @@ export default async function CircuitoCategoryPage({
   const matches = hasBracket ? await getCircuitoMatches(category.id) : []
   const ranking = hasBracket ? await getCircuitRanking(edition.id, category.id) : []
   const players = await getPlayersForSelect()
+
+  // Aviso de ascenso y Carrera de la categoría (D46, desde 2027). Si no se pueden
+  // leer se avisa, y el resto del panel sigue andando.
+  const season = usesRules2027(edition.year) ? await loadSeason(edition, category.slug).catch(() => null) : undefined
 
   const participantNames = await getParticipantShownNames(participants, category.type)
   const participantSeeds = Object.fromEntries(participants.map((p) => [p.id, p.seed]))
@@ -85,6 +113,7 @@ export default async function CircuitoCategoryPage({
           participants={participants}
           players={players}
           hasBracket={hasBracket}
+          promotionIds={season?.promotionIds}
         />
       </div>
 
@@ -138,6 +167,21 @@ export default async function CircuitoCategoryPage({
             />
           </section>
         </>
+      )}
+
+      {season && (
+        <RaceControl
+          race={season.race}
+          raceSlug={season.raceSlug}
+          year={edition.year}
+          editionSlug={editionSlug}
+          categorySlug={categorySlug}
+        />
+      )}
+      {season === null && (
+        <Notice variant="error" title="No se pudo leer la Carrera ni los avisos de ascenso" className="mt-10">
+          Actualizá la página para volver a intentar.
+        </Notice>
       )}
     </AdminShell>
   )

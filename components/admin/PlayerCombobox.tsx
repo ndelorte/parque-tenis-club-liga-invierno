@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react"
 import { X } from "lucide-react"
 import { searchPlayers } from "@/lib/players/searchPlayers"
+import { cn } from "@/lib/utils"
 
 export interface ComboboxPlayer {
   id: string
@@ -11,7 +12,9 @@ export interface ComboboxPlayer {
 
 interface Props {
   players: ComboboxPlayer[]
-  onChange: (playerId: string) => void // "" = sin selección
+  // "" = sin selección. La ficha va aparte porque una recién creada todavía no
+  // está en `players`.
+  onChange: (playerId: string, player?: ComboboxPlayer) => void
   placeholder: string
   excludeIds?: string[] // ya inscriptos o elegidos en el otro campo
   // Si se pasa, ofrece "Crear «texto»" cuando el jugador no existe. Debe
@@ -26,14 +29,26 @@ interface Props {
     | { ok: true; player: ComboboxPlayer }
     | { ok: false; error: string; similar?: Array<ComboboxPlayer & { match: "same" | "similar" }> }
   >
+  initialQuery?: string // texto con el que arranca, sin elegir a nadie
+  label?: string // nombre accesible; sin él queda el placeholder
+  inputClassName?: string
 }
 
 // Autocompletar de jugadores: se escribe parte del nombre o apellido y
 // sugiere los que coinciden (lib/players/searchPlayers.ts). Para vaciarlo
 // desde afuera (ej. después de agregar), el padre le cambia la `key`.
-export function PlayerCombobox({ players, onChange, placeholder, excludeIds = [], onCreate }: Props) {
+export function PlayerCombobox({
+  players,
+  onChange,
+  placeholder,
+  excludeIds = [],
+  onCreate,
+  initialQuery = "",
+  label,
+  inputClassName,
+}: Props) {
   const listId = useId()
-  const [query, setQuery] = useState("")
+  const [query, setQuery] = useState(initialQuery)
   const [selected, setSelected] = useState<ComboboxPlayer | null>(null)
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(0)
@@ -53,7 +68,7 @@ export function PlayerCombobox({ players, onChange, placeholder, excludeIds = []
     setSelected(player)
     setQuery(player.displayName)
     setOpen(false)
-    onChange(player.id)
+    onChange(player.id, player)
   }
 
   async function create(force = false) {
@@ -104,6 +119,7 @@ export function PlayerCombobox({ players, onChange, placeholder, excludeIds = []
         aria-expanded={showList}
         aria-controls={listId}
         aria-autocomplete="list"
+        aria-label={label}
         value={query}
         placeholder={placeholder}
         onChange={(e) => {
@@ -121,7 +137,10 @@ export function PlayerCombobox({ players, onChange, placeholder, excludeIds = []
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
-        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 pr-8 text-sm shadow-sm"
+        className={cn(
+          "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 pr-8 text-sm shadow-sm",
+          inputClassName,
+        )}
       />
       {query && (
         <button
