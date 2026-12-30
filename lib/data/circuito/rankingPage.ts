@@ -52,6 +52,11 @@ export function getRankingCategories(year: number, currentYear: number): Promise
   return cachedCategories(year === currentYear ? year - 1 : year, year)
 }
 
+/** Las jugadas en un año: las que ya dieron puntos en él. Son las del Final Master (OQ-74). */
+export function getPlayedCategories(year: number): Promise<RankedCategory[]> {
+  return cachedCategories(year, year)
+}
+
 /** Cuántas son, para el acceso al ranking de otras páginas: sin el dato, el acceso va sin texto. */
 export async function getRankingCategoryCount(year: number, currentYear: number): Promise<number> {
   try {

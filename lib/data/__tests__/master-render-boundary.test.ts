@@ -55,7 +55,7 @@ describe("render de los Master", () => {
     expect(db.tables).toEqual(before)
     load("en-juego")
     const second = structuredClone(db.tables)
-    expect(await provisoria("caballeros-segunda-single")).toContain("Puestos de hoy en la Carrera 2027.")
+    expect(await provisoria("caballeros-segunda-single")).toContain("Puestos de hoy en la Carrera 2027, que suma")
     expect(db.tables).toEqual(second)
   })
 
@@ -85,6 +85,33 @@ describe("render de los Master", () => {
   it("publicado, la ruta corta lleva a la edición", async () => {
     load("master-en-juego")
     await expect(provisoria()).rejects.toMatchObject({ digest: expect.stringContaining("final-master-2027") })
+  })
+
+  it("provisoria de dobles: la regla de las parejas, sin avisos de algo sin definir", async () => {
+    load("en-juego")
+    const html = await provisoria("caballeros-primera-dobles")
+    expect(html).toContain("Doble Caballeros Primera")
+    expect(html).toContain("Cada clasificado elige su pareja.")
+    expect(html).not.toMatch(/falta definir/i)
+    expect(await provisoria("caballeros-primera-single")).not.toContain("elige su pareja")
+  })
+
+  it("ofrece solo las categorías jugadas en el año, no las que sumaron el anterior", async () => {
+    const enero = new Date("2027-01-15T15:00:00Z")
+    vi.setSystemTime(enero)
+    db.tables = buildFixtureTables("en-juego", enero) as FixtureTables
+    const played = new Set(
+      db.tables.circuito_ranking_points
+        .filter((p) => db.tables.circuito_editions.find((e) => e.id === p.edition_id)?.year === 2027)
+        .map((p) => db.tables.circuito_categories.find((c) => c.id === p.category_id)?.slug),
+    )
+    // Un pedido por una categoría sin jugar en 2027 muestra la primera jugada.
+    const html = await provisoria("damas-primera-dobles")
+    const offered = [...html.matchAll(/value="[^"]*categoria=([^"]+)"/g)].map((m) => m[1])
+    expect(new Set(offered)).toEqual(played)
+    expect(played.has("damas-primera-dobles")).toBe(false)
+    expect(offered).toHaveLength(played.size)
+    expect(html).not.toContain("Nadie sumó puntos")
   })
 
   it("sin datos: la página existe y lo dice", async () => {

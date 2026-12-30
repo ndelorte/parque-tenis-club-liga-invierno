@@ -132,8 +132,9 @@ Va después del rediseño, con la carga en el panel (D47).
   puntos por torneo, con los Grand Slam indicados.
 - **Final Master**: foto grupal a pantalla completa con el título encima, campeones en carrusel de texto, los 8
   clasificados por categoría y los cuadros. Publicado, los clasificados son los inscriptos guardados; antes,
-  `/final-master` muestra la "Clasificación provisoria" con la Carrera de hoy. Cada categoría usa la página por zonas
-  del Circuito, con día y hora en el lugar de los casilleros.
+  `/final-master` muestra la "Clasificación provisoria" con la Carrera de hoy en las categorías jugadas en el año; en
+  dobles, por jugador ("Cada clasificado elige su pareja"). Un empate en el corte dice "A definir". Cada categoría usa la
+  página por zonas del Circuito, con día y hora en el lugar de los casilleros.
 - **Mid Master**: misma estructura que el Final Master. No tiene boceto propio ni foto (OQ-83).
 - **Reglamento**: sección corta con lo más relevante de `reglas-circuito-del-parque.md`. El texto lo aprueba el dueño.
 - **Menú del Circuito**: Torneos, Ranking, Final Master, Mid Master.

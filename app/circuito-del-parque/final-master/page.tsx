@@ -14,7 +14,7 @@ import { buildRace } from "@/lib/circuito/ranking12Months"
 import { rankingHref } from "@/lib/circuito/rankingYear"
 import { selectRankingCategory } from "@/lib/circuito/rankingView"
 import { STATUS_TEXT, categoryFullName } from "@/lib/circuito/tournamentLanding"
-import { getRankingCategories, getRankingTournaments } from "@/lib/data/circuito/rankingPage"
+import { getPlayedCategories, getRankingTournaments } from "@/lib/data/circuito/rankingPage"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getArgentinaYear } from "@/lib/dates/argentina"
 import { getFinalMasterYear } from "@/lib/final-master/year"
@@ -43,7 +43,7 @@ export default async function CircuitoFinalMasterPage({
   }
   const currentYear = getArgentinaYear()
   const year = finalMaster?.year ?? getFinalMasterYear()
-  const categories = provisionalCategories(await getRankingCategories(year, currentYear), year)
+  const categories = provisionalCategories(await getPlayedCategories(year), year)
   const category = selectRankingCategory(categories, categoria)
   const group =
     category &&

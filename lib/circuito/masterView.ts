@@ -102,18 +102,20 @@ function savedQualifiers(category: MmCategory): QualifierGroup {
 }
 
 /**
- * Categorías de la clasificación provisoria. Hasta 2026, las 10 del Final Master;
- * las de 2027 no están definidas (OQ-74): van todas las de la Carrera.
+ * Categorías de la clasificación provisoria, a partir de las jugadas en el año:
+ * desde 2027 van todas (OQ-74); en 2026, solo las 10 de ese Final Master.
  */
-export function provisionalCategories(categories: readonly RankedCategory[], year: number): RankedCategory[] {
-  if (usesRules2027(year)) return [...categories]
+export function provisionalCategories(played: readonly RankedCategory[], year: number): RankedCategory[] {
+  if (usesRules2027(year)) return [...played]
   const slugs = new Set(FINAL_MASTER_CATEGORIES.map((c) => rankingCategorySlug(c.rankingSlug, year)))
-  return categories.filter((c) => slugs.has(c.slug))
+  return played.filter((c) => slugs.has(c.slug))
 }
 
 /**
- * Los 8 primeros de la Carrera de hoy. Con un empate en el corte (OQ-75), van
- * también todos los empatados, sin dar por clasificado a ninguno.
+ * Los 8 primeros de la Carrera de hoy, por jugador también en dobles (OQ-64). Con
+ * un empate en el corte van todos los empatados, sin dar por clasificado a
+ * ninguno: lo define el organizador (OQ-75). El corte por fecha no se calcula: la
+ * base no guarda cuándo empieza el Master (OQ-84).
  */
 export function provisionalQualifiers(category: RankedCategory, race: AnnualRanking, year: number): QualifierGroup {
   const { rows, cut } = buildRaceTable(race)
@@ -129,14 +131,11 @@ export function provisionalQualifiers(category: RankedCategory, race: AnnualRank
       }),
     ),
     notes: [
-      rows.length > 0 ? `Puestos de hoy en la Carrera ${year}.` : `Nadie sumó puntos todavía en ${year}.`,
-      ...(tied ? [`Empate en el puesto ${tied}: a definir quiénes clasifican.`] : []),
-      ...(category.type === "dobles"
-        ? ["En dobles la Carrera es por jugador: falta definir cómo clasifican las parejas."]
-        : []),
-      ...(usesRules2027(year)
-        ? [`Falta definir las categorías del Final Master ${year} y hasta qué fecha suma la Carrera.`]
-        : []),
+      ...(tied ? [`Empate en el puesto ${tied}: lo define el organizador.`] : []),
+      ...(category.type === "dobles" ? ["Cada clasificado elige su pareja."] : []),
+      rows.length > 0
+        ? `Puestos de hoy en la Carrera ${year}, que suma hasta el último torneo antes del Master. La lista definitiva la publica el organizador.`
+        : `Nadie sumó puntos todavía en ${year}.`,
     ],
   }
 }

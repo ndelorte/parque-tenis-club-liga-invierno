@@ -179,27 +179,36 @@ describe("clasificación provisoria", () => {
   const single = { slug: "caballeros-primera-single", name: "Caballeros Primera", type: "single" } as RankedCategory
   const pairs = { slug: "caballeros-primera-dobles", name: "Caballeros Primera", type: "dobles" } as RankedCategory
 
+  const today = (year: number) =>
+    `Puestos de hoy en la Carrera ${year}, que suma hasta el último torneo antes del Master. La lista definitiva la publica el organizador.`
+
   it("los 8 primeros de la Carrera", () => {
     const { rows, notes } = provisionalQualifiers(single, race([100, 90, 80, 70, 60, 50, 40, 30, 20]), 2026)
     expect(rows.map((r) => r.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(rows.every((r) => r.mark === null)).toBe(true)
-    expect(notes).toEqual(["Puestos de hoy en la Carrera 2026."])
+    expect(notes).toEqual([today(2026)])
   })
 
-  it("empate en el corte (OQ-75): van todos los empatados, a definir", () => {
+  it("empate en el corte (OQ-75): van todos los empatados y lo define el organizador", () => {
     const { rows, notes } = provisionalQualifiers(single, race([100, 90, 80, 70, 60, 50, 40, 30, 30, 10]), 2026)
     expect(rows).toHaveLength(9)
     expect(rows.filter((r) => r.mark === "A definir").map((r) => r.position)).toEqual([8, 8])
-    expect(notes).toContain("Empate en el puesto 8: a definir quiénes clasifican.")
+    expect(notes).toEqual(["Empate en el puesto 8: lo define el organizador.", today(2026)])
   })
 
-  it("avisa lo que no está decidido: parejas (OQ-64) y categorías de 2027 (OQ-74)", () => {
-    expect(provisionalQualifiers(pairs, race([10]), 2026).notes.join()).toContain("cómo clasifican las parejas")
-    expect(provisionalQualifiers(single, race([10]), 2027).notes.join()).toContain("Falta definir las categorías")
-    expect(provisionalQualifiers(single, race([]), 2027).notes[0]).toBe("Nadie sumó puntos todavía en 2027.")
+  it("dobles (OQ-64): 8 jugadores, no parejas, y cada uno elige la suya", () => {
+    const { rows, notes } = provisionalQualifiers(pairs, race([100, 90, 80, 70, 60, 50, 40, 30, 20]), 2027)
+    expect(rows).toHaveLength(8)
+    expect(rows.every((r) => r.parts.length === 1)).toBe(true)
+    expect(notes).toEqual(["Cada clasificado elige su pareja.", today(2027)])
   })
 
-  it("categorías: las del Final Master en 2026, todas desde 2027", () => {
+  it("en 2027 ya no queda ningún aviso de algo sin definir", () => {
+    expect(provisionalQualifiers(single, race([10]), 2027).notes).toEqual([today(2027)])
+    expect(provisionalQualifiers(single, race([]), 2027).notes).toEqual(["Nadie sumó puntos todavía en 2027."])
+  })
+
+  it("categorías (OQ-74): las 10 del Final Master en 2026, todas las jugadas desde 2027", () => {
     const list = [single, { slug: "inventada-single", name: "Inventada", type: "single" } as RankedCategory]
     expect(provisionalCategories(list, 2026).map((c) => c.slug)).not.toContain("inventada-single")
     expect(provisionalCategories(list, 2027)).toHaveLength(2)
