@@ -40,6 +40,7 @@ const torneo = rules(read("torneo.css"))
 const cuadro = rules(read("cuadro.css"))
 const zonas = rules(read("zonas.css"))
 const ranking = rules(read("ranking.css"))
+const master = rules(read("master.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
   const found = source.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
@@ -70,7 +71,8 @@ describe("circuito.css", () => {
     expect(cuadro.length).toBeGreaterThan(0)
     expect(zonas.length).toBeGreaterThan(0)
     expect(ranking.length).toBeGreaterThan(0)
-    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    expect(master.length).toBeGreaterThan(0)
+    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 
@@ -118,12 +120,6 @@ describe("circuito.css", () => {
     const clay = globals.match(/--court-clay:\s*(#[0-9a-f]{6})/)![1]
     expect(tokens(`${SCOPE} .court-stripe-header`)["--ring"]).toBe("var(--board-foreground)")
     for (const t of [light, dark]) expect(contrast(t["--board-foreground"], clay)).toBeGreaterThanOrEqual(3)
-  })
-
-  it("fila ganadora de Mid y Final Master: texto 4,5:1 en los dos modos", () => {
-    for (const t of [light, dark])
-      for (const fg of ["--foreground", "--muted-foreground", "--accent-dark"])
-        expect(contrast(t[fg], t["--color-mm-green-deep"])).toBeGreaterThanOrEqual(4.5)
   })
 
   it("la barra del club y el menú, siempre oscuros, se leen en los dos modos", () => {
@@ -181,5 +177,14 @@ describe("circuito.css", () => {
       expect(contrast("#ffffff", t["--accent"])).toBeGreaterThanOrEqual(4.5)
       expect(contrast(t["--clay"], t["--background"])).toBeGreaterThanOrEqual(3)
     }
+  })
+
+  it("Master: el título sobre la foto y sobre el tablero, 4,5:1", () => {
+    // Peor caso bajo el título: blanco puro en la foto, con el velo al 62 %.
+    const veil = "#" + [14, 26, 19].map((v) => Math.round(v * 0.62 + 255 * 0.38).toString(16).padStart(2, "0")).join("")
+    expect(contrast(darkBlock["--foreground"], veil)).toBeGreaterThanOrEqual(3)
+    for (const bg of ["#1c3a2a", "#0e1a13"]) expect(contrast(darkBlock["--foreground"], bg)).toBeGreaterThanOrEqual(4.5)
+    // Clasificados: el campeón va en blanco sobre verde club.
+    for (const t of [light, dark]) expect(contrast("#ffffff", t["--brand"])).toBeGreaterThanOrEqual(4.5)
   })
 })

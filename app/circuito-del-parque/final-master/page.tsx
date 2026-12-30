@@ -1,27 +1,39 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
+import { CuadroSelector } from "@/components/circuito/cuadro-selector"
+import { MasterCierre } from "@/components/circuito/master-cierre"
+import { MasterClasificados } from "@/components/circuito/master-clasificados"
+import { MasterHero } from "@/components/circuito/master-hero"
+import { TorneoCuadros } from "@/components/circuito/torneo-cuadros"
+import "@/components/circuito/torneo.css"
+import "@/components/circuito/cuadro.css"
+import "@/components/circuito/master.css"
+import { provisionalCategories, provisionalQualifiers } from "@/lib/circuito/masterView"
+import { buildRace } from "@/lib/circuito/ranking12Months"
+import { rankingHref } from "@/lib/circuito/rankingYear"
+import { selectRankingCategory } from "@/lib/circuito/rankingView"
+import { STATUS_TEXT, categoryFullName } from "@/lib/circuito/tournamentLanding"
+import { getRankingCategories, getRankingTournaments } from "@/lib/data/circuito/rankingPage"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
+import { getArgentinaYear } from "@/lib/dates/argentina"
 import { getFinalMasterYear } from "@/lib/final-master/year"
-import { getAnnualCircuitRanking, getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
-import { RankingTable } from "@/components/circuito/RankingTable"
-import { CategoryFilterPills } from "@/components/circuito/CategoryFilterPills"
-import { CourtLines } from "@/components/mid-master/CourtLines"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 export const metadata: Metadata = pageMetadata({
   title: "Final Master | Circuito del Parque",
-  description: "El cierre del año del Circuito del Parque: juegan los 8 mejores del ranking anual de cada categoría.",
+  description: "El cierre del año del Circuito del Parque: juegan los 8 primeros de la Carrera de cada categoría.",
 })
-// La clasificación sale del ranking, que se recalcula al cargar cada resultado: sin cache.
+// Si el torneo ya se publicó se mira en cada visita; la Carrera sale de las
+// lecturas en cache de la página del ranking (lib/data/circuito/rankingPage.ts).
 export const dynamic = "force-dynamic"
 
-// Clasifican los 8 mejores del ranking anual por categoría — reglas-circuito-del-parque.md.
-const QUALIFIERS = 8
+const PATH = "/circuito-del-parque/final-master"
 
 export default async function CircuitoFinalMasterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ categoria?: string }>
+  searchParams: Promise<{ categoria?: string | string[] }>
 }) {
   const { categoria } = await searchParams
   // Publicado el torneo, esta ruta lleva a él; si no, queda la clasificación provisoria.
@@ -29,86 +41,43 @@ export default async function CircuitoFinalMasterPage({
   if (finalMaster && finalMaster.status !== "upcoming") {
     redirect(`/circuito-del-parque/especiales/${finalMaster.slug}`)
   }
+  const currentYear = getArgentinaYear()
   const year = finalMaster?.year ?? getFinalMasterYear()
-  // Todas las categorías que se jugaron en el año (las fijas y las que se
-  // agregaron a mano a algún torneo): las que tienen jugadores con puntos. Si
-  // la pedida no tiene, se muestra la primera que sí.
-  const categories = await getCircuitoCategoriesWithRanking(year)
-  const selected = categories.some((c) => c.slug === categoria) ? categoria! : categories[0]?.slug
-  const entries = selected ? (await getAnnualCircuitRanking(year, selected)).entries.slice(0, QUALIFIERS) : []
+  const categories = provisionalCategories(await getRankingCategories(year, currentYear), year)
+  const category = selectRankingCategory(categories, categoria)
+  const group =
+    category &&
+    provisionalQualifiers(category, buildRace(await getRankingTournaments(category.slug, year, currentYear), year), year)
 
   return (
-    <main className="min-h-dvh bg-mm-bg text-mm-text">
-      <section className="relative isolate overflow-hidden border-b border-mm-gold-muted px-4 pb-10 pt-12 sm:px-6 sm:pt-16">
-        <div className="mx-auto max-w-3xl">
-          <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-mm-text-muted">
-            Circuito del Parque
-          </p>
-          <h1 className="mt-2 font-mm-display text-5xl font-bold text-mm-text sm:text-6xl">
-            Final Master <span className="text-mm-gold-light">{year}</span>
-          </h1>
-          <p className="mt-3 max-w-lg text-pretty text-base leading-relaxed text-mm-text-muted">
-            El cierre del año del Circuito del Parque. Juegan los {QUALIFIERS} mejores del ranking anual de
-            cada categoría; mientras tanto, así va la clasificación provisoria.
-          </p>
-
-          <dl className="mt-7 grid grid-cols-2 gap-x-7 gap-y-4 sm:grid-cols-3 sm:gap-y-1">
-            <div>
-              <dt className="text-[13px] text-mm-text-muted">Fecha</dt>
-              <dd className="font-heading text-xl font-bold leading-tight text-mm-gold-light sm:text-2xl">
-                Próximamente
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[13px] text-mm-text-muted">Clasifican</dt>
-              <dd className="font-heading text-xl font-bold leading-tight tabular-nums text-mm-gold-light sm:text-2xl">
-                {QUALIFIERS} por categoría
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[13px] text-mm-text-muted">Categorías</dt>
-              <dd className="font-heading text-xl font-bold leading-tight tabular-nums text-mm-gold-light sm:text-2xl">
-                {categories.length}
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-3 text-xs text-mm-text-muted">La fecha la confirma el club.</p>
-
-          {/* Único momento audaz de la pantalla: la cancha se dibuja una vez al montar. */}
-          <CourtLines className="mt-9 opacity-80" />
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6" aria-labelledby="clasificacion-provisoria">
-        <h2
-          id="clasificacion-provisoria"
-          className="font-heading text-3xl font-bold uppercase leading-none text-mm-text sm:text-4xl"
-        >
-          Clasificación provisoria
-        </h2>
-
-        {selected ? (
-          <>
-            <CategoryFilterPills
-              basePath="/circuito-del-parque/final-master"
-              selectedSlug={selected}
-              categories={categories}
-              variant="especiales"
-              className="mt-6"
+    <main className="cdp-torneo cdp-cuadro cdp-master">
+      <MasterHero name="Final Master" facts={[`${STATUS_TEXT.upcoming}, ${year}`]} withPhoto />
+      {group ? (
+        <MasterClasificados
+          title="Clasificación provisoria"
+          group={group}
+          selector={
+            <CuadroSelector
+              options={categories.map((c) => ({ href: `${PATH}?categoria=${c.slug}`, name: categoryFullName(c) }))}
+              current={`${PATH}?categoria=${group.slug}`}
             />
-
-            <div className="mt-6">
-              <RankingTable entries={entries} variant="especiales" />
-            </div>
-
-            <p className="mt-3 text-xs text-mm-text-muted">
-              Línea de corte: puesto {QUALIFIERS}. A igual puntaje, queda arriba quien jugó menos torneos.
-            </p>
-          </>
-        ) : (
-          <p className="mt-6 text-sm text-mm-text-muted">Todavía no hay puntos cargados en el ranking {year}.</p>
-        )}
-      </section>
+          }
+        >
+          <Link
+            href={rankingHref("/circuito-del-parque/ranking", year, currentYear, { tab: "carrera", categoria: group.slug })}
+            className="cdp-enlace"
+          >
+            Ver la Carrera completa
+          </Link>
+        </MasterClasificados>
+      ) : (
+        <section className="cdp-m-clasificados" aria-labelledby="t-clasificados">
+          <h2 id="t-clasificados">Clasificación provisoria</h2>
+          <p className="cdp-m-notas">Nadie sumó puntos todavía en {year}.</p>
+        </section>
+      )}
+      <TorneoCuadros rows={[]} compact={false} base={PATH} />
+      <MasterCierre year={year} currentYear={currentYear} />
     </main>
   )
 }

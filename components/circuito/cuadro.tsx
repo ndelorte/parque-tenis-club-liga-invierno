@@ -13,12 +13,13 @@ interface EncabezadoProps {
   page: Pick<DrawPage, "title" | "round" | "detail"> & { main: { kind: string } }
   tournament: string
   base: string
+  categoriesBase?: string // si las categorías no cuelgan directo de `base`
   categories: { slug: string; name: string }[]
   currentSlug: string
 }
 
 /** Categoría, ronda actual, torneo y selector de categoría. También en la página de zonas. */
-export function CuadroEncabezado({ page, tournament, base, categories, currentSlug }: EncabezadoProps) {
+export function CuadroEncabezado({ page, tournament, base, categoriesBase = base, categories, currentSlug }: EncabezadoProps) {
   const [first, second] = page.title
   const style = { "--ancho-1": displayWidthEm(first), "--ancho-2": displayWidthEm(second ?? first) } as CSSProperties
   return (
@@ -63,8 +64,8 @@ export function CuadroEncabezado({ page, tournament, base, categories, currentSl
           </p>
         </div>
         <CuadroSelector
-          options={categories.map(({ slug, name }) => ({ href: `${base}/${slug}`, name }))}
-          current={`${base}/${currentSlug}`}
+          options={categories.map(({ slug, name }) => ({ href: `${categoriesBase}/${slug}`, name }))}
+          current={`${categoriesBase}/${currentSlug}`}
         />
       </div>
     </>
@@ -75,7 +76,7 @@ export function CuadroEncabezado({ page, tournament, base, categories, currentSl
 
 function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
   const side = match.sides[index]
-  const { state, cells, ending, rawScore } = match
+  const { state, cells, ending, rawScore, schedule } = match
   return (
     <div className="cdp-q-lado" data-resultado={side.result ?? undefined} data-falta={!side.known || undefined}>
       <span className="cdp-q-nombre">
@@ -90,8 +91,9 @@ function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
         </span>
       </span>
       {state === "bye" && <i>Pase libre</i>}
-      {/* Partido por jugarse: los casilleros vacíos. */}
-      {state === "ready" && [0, 1, 2].map((i) => <b key={i} />)}
+      {schedule && <span className="cdp-q-cuando">{schedule.lines[index]}</span>}
+      {/* Partido por jugarse, sin día cargado: los casilleros vacíos. */}
+      {state === "ready" && !schedule && [0, 1, 2].map((i) => <b key={i} />)}
       {cells.map(({ games, wonBy }, i) => (
         <b key={i} data-ganado={wonBy === index || undefined} data-ancho={Math.max(...games.map(Number)) > 9 || undefined}>
           {games[index]}

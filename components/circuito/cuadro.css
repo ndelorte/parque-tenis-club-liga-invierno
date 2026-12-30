@@ -171,6 +171,15 @@
     font-size: var(--fin);
     color: var(--cdp-tinta);
   }
+  /* Día y hora, en el lugar de los casilleros: no cambia el alto. */
+  .cdp-q-cuando {
+    flex: none;
+    align-self: center;
+    padding: 3px 12px 0 6px;
+    font: 700 max(16px, calc(var(--letra) * 0.72)) / 1 var(--font-sofia-condensed), sans-serif;
+    white-space: nowrap;
+    color: var(--cdp-tinta);
+  }
   .cdp-q-lado .cdp-q-crudo {
     width: auto;
     max-width: 50%;
