@@ -7,6 +7,7 @@ import { bracketRoundLabel, buildBracketTree } from "@/lib/circuito/bracketTree"
 import { categoryStatus } from "@/lib/circuito/categoryStatus"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { nextPowerOfTwo, selectDrawRule } from "@/lib/circuito/generateBracket"
+import type { ZoneRules, ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import type { Contexto, HistorialJugador, Instancia, Logro, Modalidad, TipoInstancia } from "../types"
 import {
   PRIMER_ANIO,
@@ -55,6 +56,8 @@ export interface CircuitoMatchInput {
   winner_id: string | null
   status: string
   is_walkover: boolean
+  is_retirement?: boolean
+  third_set_is_super_tiebreak?: boolean | null
 }
 
 export interface CircuitoRows {
@@ -63,6 +66,8 @@ export interface CircuitoRows {
   participants: CircuitoParticipantInput[]
   matches: CircuitoMatchInput[]
   players: { id: string; display_name: string }[]
+  // Empates de zona que definió el organizador, por categoría (desde 2027).
+  tieChoices?: (categoryId: string) => ZoneTieChoice[]
 }
 
 export interface CircuitoRondas {
@@ -139,9 +144,10 @@ function conZona(
   drawSize: number,
   matches: CircuitoMatchInput[],
   participants: CircuitoParticipantInput[],
+  rules?: ZoneRules,
 ): Eliminacion {
   const porId = Object.fromEntries(participants.map((p) => [p.id, { name: p.id, seed: p.seed }]))
-  const estado = categoryStatus(drawSize, matches, porId)
+  const estado = categoryStatus(drawSize, matches, porId, rules)
   let campeonId = estado.kind === "finished" ? estado.champion : null
   const instancias = new Map<string, Instancia>()
   const todas = (i: Instancia, lista = matches) => lista.forEach((m) => instancias.set(m.id, i))
@@ -227,6 +233,7 @@ export function circuitoRondas(
   drawSize: number | null,
   matches: CircuitoMatchInput[],
   participants: CircuitoParticipantInput[],
+  rules?: ZoneRules,
 ): CircuitoRondas {
   const ordenados = [...matches].sort((a, b) => a.round_number - b.round_number || a.position - b.position)
   const main = ordenados.filter((m) => m.bracket === "main")
@@ -242,7 +249,7 @@ export function circuitoRondas(
     principal =
       rule.format === "single_elimination"
         ? eliminacion(main, false, Math.log2(nextPowerOfTwo(drawSize!)))
-        : conZona(rule.format, drawSize!, main, participants)
+        : conZona(rule.format, drawSize!, main, participants, rules)
   }
   const repechaje = rep.length > 0 ? eliminacion(rep, true, null) : null
 
@@ -269,7 +276,10 @@ export function adaptCircuito(rows: CircuitoRows, playerId: string): HistorialJu
     if (propios.size === 0) continue
 
     const matches = rows.matches.filter((m) => m.category_id === category.id)
-    const rondas = circuitoRondas(category.draw_size, matches, participants)
+    const rondas = circuitoRondas(category.draw_size, matches, participants, {
+      year: edition.year,
+      tieChoices: rows.tieChoices?.(category.id) ?? [],
+    })
     const modalidad: Modalidad = category.type === "dobles" ? "dobles" : "single"
     const porId = new Map(participants.map((p) => [p.id, p]))
     const jugadores = (id: string) => {

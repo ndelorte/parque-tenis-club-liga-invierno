@@ -133,6 +133,28 @@ describe("circuito: single", () => {
   })
 })
 
+describe("circuito: 5 inscriptos con empate de tres en el primer puesto", () => {
+  const ids = ["pa", "pb", "pc", "pd", "pe"]
+  // pa, pb y pc se ganan en ronda y le ganan a pd y pe.
+  const zona = ids.flatMap((a, i) =>
+    ids.slice(i + 1).map((b) => m(`${a}-${b}`, 1, a, b, a === "pa" && b === "pc" ? "pc" : a, { score: a === "pa" && b === "pc" ? "4-6 4-6" : "6-4 6-4" })),
+  )
+  const rows = (year: number, over: Partial<CircuitoRows> = {}) => {
+    const base = circuito(zona, over, 5)
+    return { ...base, editions: [{ ...base.editions[0], year }], participants: base.participants.filter((p) => ids.includes(p.id)) }
+  }
+  const titulos = (r: CircuitoRows) => ["ana", "bea", "cora"].filter((id) => adaptCircuito(r, id).logros.some((l) => l.tipo === "campeon"))
+
+  it("2027: sin campeón hasta que lo define el organizador", () => {
+    expect(titulos(rows(2027))).toEqual([])
+    expect(titulos(rows(2027, { tieChoices: () => [{ tiedIds: ["pa", "pb", "pc"], pickedIds: ["pc", "pa"] }] }))).toEqual(["cora"])
+  })
+
+  it("2026: el campeón de siempre", () => {
+    expect(titulos(rows(2026))).toHaveLength(1)
+  })
+})
+
 describe("circuito: dobles y repechaje", () => {
   const rows = () =>
     circuito(
