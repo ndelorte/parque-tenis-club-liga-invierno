@@ -60,6 +60,8 @@ interface PendingTie {
   onDone?: () => void
 }
 
+const ADD_WITH_ORDER = "Agregar con este orden"
+
 export const REDRAW_WARNING =
   "El cuadro ya está generado: se vuelve a sortear (se pierden los cambios de lugar manuales). Solo es posible si no hay resultados cargados."
 
@@ -92,26 +94,37 @@ export function ParticipantsPanel({
 
   const [pendingTie, setPendingTie] = useState<PendingTie | null>(null)
   const headingRef = useRef<HTMLParagraphElement>(null)
+  const picksToAdd = useRef(0) // cuántas veces cambió a quién se agrega
 
   // Todo lo que sortea o rehace el cuadro pasa por acá: si hay un empate en el
   // Ranking no se cambió nada, y se pregunta quién va antes.
   async function draw(submitLabel: string, run: PendingTie["run"], onDone?: () => void, choices: SeedChoice[] = []) {
     setLoading(true)
     setError("")
+    const picksBefore = picksToAdd.current
     const result = await run(choices).catch((): DrawResult => ({ ok: false, error: "No se pudo guardar el cambio. Probá de nuevo." }))
     setLoading(false)
     const ties = result.ok ? undefined : result.ties
-    setPendingTie(ties ? { ties, submitLabel, run, onDone } : null)
+    // Si mientras tanto cambió a quién se agrega, el empate ya no es el de esa persona.
+    const outdated = submitLabel === ADD_WITH_ORDER && picksToAdd.current !== picksBefore
+    setPendingTie(ties && !outdated ? { ties, submitLabel, run, onDone } : null)
     if (result.ok) onDone?.()
     else if (!ties) setError(result.error)
     // El cuadro de la elección se va con el foco adentro.
     if (choices.length > 0 && pendingTie && !ties) headingRef.current?.focus()
   }
 
+  // El empate de un alta era con lo elegido antes: no se agrega a otra persona que la del campo.
+  function pickToAdd(set: (id: string) => void, id: string) {
+    set(id)
+    picksToAdd.current += 1
+    setPendingTie((prev) => (prev?.submitLabel === ADD_WITH_ORDER ? null : prev))
+  }
+
   function handleAdd() {
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar y rehacer el cuadro?`)) return
     void draw(
-      "Agregar con este orden",
+      ADD_WITH_ORDER,
       (choices) =>
         addCircuitoParticipantAction(categoryId, playerId, isDobles ? player2Id : null, editionSlug, categorySlug, choices),
       () => {
@@ -124,7 +137,7 @@ export function ParticipantsPanel({
 
   function handleAddToConfirm() {
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar un lugar «A confirmar» y rehacer el cuadro?`)) return
-    void draw("Agregar con este orden", (choices) => addCircuitoToConfirmAction(categoryId, editionSlug, categorySlug, choices))
+    void draw(ADD_WITH_ORDER, (choices) => addCircuitoToConfirmAction(categoryId, editionSlug, categorySlug, choices))
   }
 
   // Confirmar quién ocupa un lugar "A confirmar" (también con el cuadro armado).
@@ -389,7 +402,7 @@ export function ParticipantsPanel({
               key={`p1-${resetKey}`}
               players={players}
               onCreate={handleCreatePlayer}
-              onChange={setPlayerId}
+              onChange={(id) => pickToAdd(setPlayerId, id)}
               placeholder={isDobles ? "Jugador/a 1 — escribí nombre o apellido" : "Escribí nombre o apellido"}
               excludeIds={[...inscribedIds, player2Id].filter(Boolean)}
             />
@@ -398,7 +411,7 @@ export function ParticipantsPanel({
                 key={`p2-${resetKey}`}
                 players={players}
                 onCreate={handleCreatePlayer}
-                onChange={setPlayer2Id}
+                onChange={(id) => pickToAdd(setPlayer2Id, id)}
                 placeholder="Jugador/a 2 — escribí nombre o apellido"
                 excludeIds={[...inscribedIds, playerId].filter(Boolean)}
               />
