@@ -3,8 +3,9 @@
 > Documento canónico del rediseño del Circuito (decisiones D38–D41 de `investigacion-circuito-2027.md`, 2026-12-29).
 > Reemplaza la dirección A2 "Cancha iluminada" (D33) y la tipografía Archivo + Chivo Mono (D34): los bocetos de
 > `refactor-visual/maquetas/2027/` quedan solo como historia. **Implementado hasta ahora:** la base
-> (tokens, tipografías, modo claro y oscuro, cabecera, menú del Circuito y menú en celular) y la landing de un torneo
-> (`components/circuito/torneo.css`, modelo en `lib/circuito/tournamentLanding.ts`). Las demás pantallas, todavía no.
+> (tokens, tipografías, modo claro y oscuro, cabecera, menú del Circuito y menú en celular), la landing de un torneo
+> (`components/circuito/torneo.css`, modelo en `lib/circuito/tournamentLanding.ts`) y la entrada con la página de torneos
+> (modelo en `lib/circuito/seasonTournaments.ts`). Las demás pantallas, todavía no.
 > La foto de la primera pantalla (`public/images/circuito/cancha.jpg`) es provisoria: de día, de 633 px y retocada para
 > sacar a una persona del fondo. Falta la foto definitiva, de noche y con la cancha vacía.
 >
@@ -85,7 +86,9 @@ oscuro).
 - **Resaltado** en la lista de cuadros: todas las categorías que estén en la ronda más avanzada (16avos incluida).
 - **Lista compacta** en dos columnas (una en celular) con 7 o más categorías.
 - **Portada**: con un solo torneo activo se entra directo a su landing; con más de uno, la entrada es la página de
-  torneos con los activos arriba. Ninguno es "principal".
+  torneos con los activos arriba. Ninguno es "principal". Cuentan los mensuales y los Master. `/circuito-del-parque`
+  redirige según el caso y la página de torneos vive en `/circuito-del-parque/torneos`, adonde van el menú "Torneos" y
+  los accesos "Todos los torneos".
 - **Sin torneo en juego**: primera pantalla con el próximo torneo (fecha, e inscripción si está abierta) y debajo
   "Últimos campeones", los del último torneo terminado, común o Master.
 - **Inscripción abierta con torneo en juego**: franja color polvo bajo el título, antes de los destacados.
