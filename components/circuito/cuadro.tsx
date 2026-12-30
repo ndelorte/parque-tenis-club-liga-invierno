@@ -1,0 +1,196 @@
+import type { CSSProperties } from "react"
+import Link from "next/link"
+import { displayWidthEm, roundLines } from "@/lib/circuito/displayText"
+import type { DrawBody, DrawMatch, DrawPage, DrawRound } from "@/lib/circuito/drawView"
+import { CuadroRondas } from "./cuadro-rondas"
+import { CuadroSelector } from "./cuadro-selector"
+import { Flecha } from "./flecha"
+import { Escena } from "./torneo-hero"
+
+// ── Encabezado ───────────────────────────────────────────────────────────────
+
+interface EncabezadoProps {
+  page: DrawPage
+  tournament: string
+  base: string
+  categories: { slug: string; name: string }[]
+  currentSlug: string
+}
+
+/** Categoría, ronda actual, torneo y selector de categoría. */
+export function CuadroEncabezado({ page, tournament, base, categories, currentSlug }: EncabezadoProps) {
+  const [first, second] = page.title
+  const style = { "--ancho-1": displayWidthEm(first), "--ancho-2": displayWidthEm(second ?? first) } as CSSProperties
+  return (
+    <>
+      <Escena
+        className="cdp-q-escena"
+        style={style}
+        title={
+          <>
+            <span>{first}</span>
+            {second && (
+              <>
+                {" "}
+                <span className="cdp-q-nivel">{second}</span>
+              </>
+            )}
+          </>
+        }
+      />
+      <div className="cdp-q-franja dark">
+        {page.round && (
+          // En celular no se ve: la ronda en juego ya la marca la pestaña.
+          <p className="cdp-q-bandera" data-con-pestanas={page.main.kind === "tree" || undefined}>
+            <span className="sr-only">Ronda actual: {page.round}</span>
+            <span aria-hidden="true">
+              {roundLines(page.round).map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </span>
+          </p>
+        )}
+        <div className="cdp-q-torneo" style={{ "--ancho": displayWidthEm(tournament) } as CSSProperties}>
+          <Link href={base}>
+            <Flecha left />
+            <span>
+              <span className="sr-only">Volver a </span>
+              {tournament}
+            </span>
+          </Link>
+          <p>
+            <span>{page.detail[0]}</span> <span>{page.detail[1]}</span>
+          </p>
+        </div>
+        <CuadroSelector options={categories} current={currentSlug} base={base} />
+      </div>
+    </>
+  )
+}
+
+// ── Un partido ───────────────────────────────────────────────────────────────
+
+function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
+  const side = match.sides[index]
+  const { state, cells, ending, rawScore } = match
+  return (
+    <div className="cdp-q-lado" data-resultado={side.result ?? undefined} data-falta={!side.known || undefined}>
+      <span className="cdp-q-nombre">
+        <span style={{ "--palabra": side.longestWordEm } as CSSProperties}>
+          {side.name}
+          {side.seed && (
+            <>
+              {" "}
+              <span className="cdp-pre">({side.seed})</span>
+            </>
+          )}
+        </span>
+      </span>
+      {state === "bye" && <i>Pase libre</i>}
+      {/* Partido por jugarse: los casilleros vacíos. */}
+      {state === "ready" && [0, 1, 2].map((i) => <b key={i} />)}
+      {cells.map(({ games, wonBy }, i) => (
+        <b key={i} data-ganado={wonBy === index || undefined} data-ancho={Math.max(...games.map(Number)) > 9 || undefined}>
+          {games[index]}
+        </b>
+      ))}
+      {rawScore && side.result === "won" && <b className="cdp-q-crudo">{rawScore}</b>}
+      {ending && <b className="cdp-q-fin">{ending.side === index && ending.label}</b>}
+    </div>
+  )
+}
+
+function Partido({ match }: { match: DrawMatch }) {
+  return (
+    <div className="cdp-q-partido" data-estado={match.state} data-armado={match.fed || undefined}>
+      {match.label && (
+        <p className="cdp-q-cual" aria-hidden="true">
+          {match.label}
+        </p>
+      )}
+      <div className="cdp-q-caja" aria-hidden="true">
+        <Lado match={match} index={0} />
+        {match.state !== "bye" && <Lado match={match} index={1} />}
+      </div>
+      <p className="sr-only">{match.story}</p>
+    </div>
+  )
+}
+
+// ── Un cuadro ────────────────────────────────────────────────────────────────
+
+function Ronda({ round, championLabel, champion }: { round: DrawRound; championLabel: string; champion: string | null }) {
+  return (
+    <ol>
+      {round.pairs.map(({ matches, next }) => (
+        <li key={matches[0].id} className={next ? "cdp-q-par" : "cdp-q-final"}>
+          {matches.map((m) => (
+            <Partido key={m.id} match={m} />
+          ))}
+          {next ? (
+            <p className="sr-only">Los ganadores se enfrentan en {next}.</p>
+          ) : (
+            <p className="cdp-q-campeon">
+              <span>{championLabel}</span> {champion ? <strong>{champion}</strong> : <i>Por definir</i>}
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+interface CuadroProps {
+  body: DrawBody
+  label: string
+  championLabel: string
+  headingLevel?: 2 | 3
+}
+
+/** Un cuadro de hasta 32: árbol en escritorio, una ronda por pantalla en celular. */
+export function Cuadro({ body, label, championLabel, headingLevel = 2 }: CuadroProps) {
+  const Heading = `h${headingLevel}` as "h2" | "h3"
+  if (body.kind === "tree") {
+    return (
+      <CuadroRondas
+        label={label}
+        headingLevel={headingLevel}
+        current={body.current}
+        size={body.size}
+        rounds={body.rounds.map((round) => ({
+          title: round.title,
+          tab: round.tab,
+          content: <Ronda round={round} championLabel={championLabel} champion={body.champion} />,
+        }))}
+      />
+    )
+  }
+  if (body.kind === "list") {
+    return (
+      <div className="cdp-q-listas">
+        {body.sections.map(({ title, matches }) => (
+          <section key={title}>
+            <Heading>{title}</Heading>
+            <ol>
+              {matches.map((m) => (
+                <li key={m.id}>
+                  <Partido match={m} />
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className="cdp-q-sin-datos">
+      <Heading>{body.kind === "not_drawn" ? "Sin sortear" : `Cuadro de ${body.size}`}</Heading>
+      <p>
+        {body.kind === "not_drawn"
+          ? "El cuadro se publica cuando se haga el sorteo."
+          : "Este cuadro todavía no se puede ver en la página."}
+      </p>
+    </div>
+  )
+}

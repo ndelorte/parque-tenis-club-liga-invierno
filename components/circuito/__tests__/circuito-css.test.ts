@@ -37,6 +37,7 @@ function rules(source: string): Rule[] {
 
 const all = rules(css)
 const torneo = rules(read("torneo.css"))
+const cuadro = rules(read("cuadro.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
   const found = source.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
@@ -64,7 +65,8 @@ describe("circuito.css", () => {
   it("toda regla está acotada al contenedor del Circuito", () => {
     expect(all.length).toBeGreaterThan(5)
     expect(torneo.length).toBeGreaterThan(1)
-    const loose = [...all, ...torneo].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    expect(cuadro.length).toBeGreaterThan(0)
+    const loose = [...all, ...torneo, ...cuadro].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 
@@ -148,5 +150,16 @@ describe("circuito.css", () => {
     expect(contrast(own["--cdp-noche"], light["--clay"])).toBeGreaterThanOrEqual(4.5)
     for (const t of [light, dark])
       for (const bg of ["--accent", "--brand"]) expect(contrast("#ffffff", t[bg])).toBeGreaterThanOrEqual(4.5)
+  })
+  it("cuadro: textos 4,5:1 y borde del partido por jugarse 3:1 en los dos modos", () => {
+    const own = tokens(SCOPE, torneo)
+    for (const t of [light, dark]) {
+      // Ganador: blanco y cal atenuada sobre verde club. Etiqueta "Campeón": blanco sobre tablero.
+      for (const fg of ["#ffffff", own["--cdp-suave"]]) expect(contrast(fg, t["--brand"])).toBeGreaterThanOrEqual(4.5)
+      for (const fg of ["--cdp-tinta", "--muted-foreground"])
+        expect(contrast(t[fg], t["--surface"])).toBeGreaterThanOrEqual(4.5)
+      for (const bg of ["--surface", "--background"]) expect(contrast(t["--clay"], t[bg])).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast("#ffffff", "#1c3a2a")).toBeGreaterThanOrEqual(4.5)
   })
 })

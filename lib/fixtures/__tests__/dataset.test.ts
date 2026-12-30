@@ -7,6 +7,11 @@ const supabaseJs = vi.hoisted(() => ({
   }),
 }))
 vi.mock("@supabase/supabase-js", () => supabaseJs)
+// El selector de categoría navega con el router, que acá no está montado.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn() }),
+}))
 // next/font solo existe compilado por Next; el layout del Circuito carga sus tipografías.
 vi.mock("@/lib/fonts/circuito", () => ({ circuitoFontVariables: "" }))
 
@@ -196,6 +201,25 @@ describe("escenarios, leídos con lib/data", () => {
     const drawn = (await categoriesOf(edition.id)).filter((c) => c.matches.length > 0)
     expect(drawn.some((c) => (c.category.draw_size ?? 0) > 32)).toBe(true)
     for (const { matches } of drawn) expect(matches.every((m) => m.round_number === 1 || !m.winner_id)).toBe(true)
+  })
+
+  it("la página del cuadro muestra W.O., retiro, cuadro de más de 32 y categoría sin sortear", async () => {
+    const html = async (categoria: string) => {
+      const params = Promise.resolve({ edition: "circuito-2027-06", categoria })
+      return renderToStaticMarkup(await CategoriaPage({ params }))
+    }
+    use("en-juego")
+    const segunda = await html("caballeros-segunda-single")
+    expect(segunda).toContain("W.O.")
+    expect(segunda).toContain("Ret.")
+    expect(segunda).toContain("Repechaje")
+    expect(segunda.match(/<h1/g)).toHaveLength(1)
+
+    use("inicio")
+    const grande = await html("caballeros-tercera-single")
+    expect(grande).toContain("Cuadro de 64")
+    expect(grande).toContain("Este cuadro todavía no se puede ver en la página.")
+    expect(await html("caballeros-segunda-dobles")).toContain("Sin sortear")
   })
 
   it.each(["2027-06-10", "2026-12-29"])("inscripcion-abierta (%s): pocas categorías y abierta la del mes siguiente", async (date) => {
