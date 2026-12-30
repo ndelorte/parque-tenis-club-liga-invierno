@@ -1,0 +1,8 @@
+// La migración 031 agrega la fecha de cierre de la inscripción, el vínculo entre una
+// inscripción confirmada y el inscripto, y los jugadores fuera de una Carrera. Se
+// corre a mano: sin ella las lecturas siguen andando y lo que la necesita avisa.
+// Lo mismo la 028 con el interruptor de la inscripción.
+
+export const MIGRATION_028_MESSAGE = "Falta correr la migración 028 en Supabase para abrir y cerrar la inscripción."
+export const MIGRATION_031_DATE_MESSAGE = "Falta correr la migración 031 en Supabase para guardar la fecha de cierre."
+export const MIGRATION_031_RACE_MESSAGE = "Falta correr la migración 031 en Supabase para sacar a alguien de la Carrera."

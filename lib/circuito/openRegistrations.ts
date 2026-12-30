@@ -4,7 +4,7 @@
 
 import type { EditionStatus } from "./editionStatus"
 import { isGrandSlamMonth } from "./pointsTable"
-import { acceptsRegistration } from "./registrationOpen"
+import { acceptsRegistration, registrationClosesText } from "./registrationOpen"
 import { MONTH_NAMES } from "./seasonCalendar"
 
 export const REGISTRATION_PATH = "/circuito-del-parque/inscripcion"
@@ -17,6 +17,13 @@ interface RegistrationEdition {
   year: number
   status: EditionStatus
   registration_open?: boolean | null
+  registration_closes_on?: string | null
+}
+
+// La fecha de cierre va después del dato: "Torneo mensual. Cierra el viernes 29 de enero."
+function withClosingDate(detail: string, edition: RegistrationEdition): string {
+  const closes = registrationClosesText(edition)
+  return closes ? `${detail}. ${closes}.` : detail
 }
 
 /** Las que tienen la inscripción abierta, de la más cercana a la más lejana. */
@@ -49,7 +56,8 @@ export function registrationStrip(
   const href = registrationHref(allOpen)
   if (!next || !href) return null
   const month = `${MONTH_NAMES[next.month - 1]} ${next.year}`
-  return { name: next.name, detail: isGrandSlamMonth(next.month) ? `${month}, Grand Slam` : month, href }
+  const detail = isGrandSlamMonth(next.month) ? `${month}, Grand Slam` : month
+  return { name: next.name, detail: withClosingDate(detail, next), href }
 }
 
 // ── Página con todas las abiertas ────────────────────────────────────────────
@@ -67,7 +75,7 @@ export function openRegistrationRows(open: readonly RegistrationEdition[]): Open
     id: e.id,
     when: MONTH_NAMES[e.month - 1],
     name: e.name,
-    detail: "Torneo mensual",
+    detail: withClosingDate("Torneo mensual", e),
     href: registrationFormHref(e.slug),
   }))
 }

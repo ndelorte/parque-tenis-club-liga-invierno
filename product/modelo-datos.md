@@ -670,6 +670,7 @@ role desde las server actions.
 | year | int | |
 | status | text | `upcoming`, `active`, `finished` |
 | registration_open | boolean | Default `false`. Inscripción abierta: la web lo anuncia (migración 028, a mano; sin ella se toma como cerrada) |
+| registration_closes_on | date nullable | Fecha de cierre, solo informativa: no cierra nada (migración 031, a mano; sin ella no se muestra) |
 | created_at | timestamptz | |
 
 ### circuito_categories
@@ -753,7 +754,8 @@ solo acá: nunca en `circuito_participants` ni en `players`, que son de lectura 
 devuelve vacío y el alta contesta que no se pudo enviar.
 
 La lógica pura está en `lib/circuito/registration/`: validación (`schema.ts`), parejas anotadas dos veces
-(`duplicatePairs.ts`), mínimo de confirmados, solo para el panel (`minimum.ts`), y aviso de ascenso (`promotion.ts`).
+(`duplicatePairs.ts`), persona repetida en single (`duplicateSingles.ts`), fichas sugeridas (`suggestPlayers.ts`), mínimo
+de inscriptos, solo para el panel (`minimum.ts`), aviso de ascenso (`promotion.ts`) y lo que muestra el panel (`panel.ts`).
 
 **circuito_registrations**
 
@@ -775,7 +777,22 @@ La lógica pura está en `lib/circuito/registration/`: validación (`schema.ts`)
 | partner_name | text nullable | Compañero, obligatorio en `dobles` (lo valida el servidor); `null` en `single`. Máx. 80 |
 | status | text | `pending` (default), `confirmed`, `rejected` |
 | paid | boolean | Default `false`. "Pagó", en el club. No es público ni condiciona nada |
+| participant_id | uuid FK → circuito_participants (set null) | El inscripto que quedó al confirmar (migración 031). `null` en una confirmada: se lo quitó de la categoría |
 | created_at / updated_at | timestamptz | |
+
+### Fuera de la Carrera (migración 031, a mano)
+
+**circuito_race_exclusions**: jugadores que el organizador sacó de la Carrera de una categoría en un año, por un ascenso.
+Lectura pública (la usa la página de la Carrera) y escritura solo con la service role. No toca los puntos; borrar la fila lo
+devuelve. Sin la migración, nadie está afuera (`lib/data/circuito/raceExclusions.ts`).
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| player_id | uuid FK → players (cascade) | |
+| category_slug | text | La categoría en el Ranking (`rankingCategorySlug`). Única por año y jugador |
+| year | int | |
+| created_at | timestamptz | |
 
 ### Límite de envíos de formularios públicos (migración 030, a mano)
 

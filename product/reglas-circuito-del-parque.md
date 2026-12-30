@@ -319,15 +319,21 @@ sorteo todavía no lo usan**:
 - Un envío permite todas las categorías que el jugador quiera, **sin tope**, también dos de la misma modalidad (por
   ejemplo, Single Segunda y Single Tercera). Cada categoría de dobles lleva su compañero (Nico, 2026-12-30; reemplaza
   "hasta una por modalidad").
+- La misma persona repetida en una categoría de **single** se marca en el panel y no se rechaza (Nico, 2026-12-30).
 - En dobles alcanza con que se anote uno; si se anotan los dos, el panel avisa el duplicado. En americanos de dobles o
   mixto la inscripción es siempre en pareja.
-- Al confirmar, el panel sugiere la ficha de jugador más parecida y el admin vincula o crea una nueva.
+- Al confirmar, el panel sugiere la ficha de jugador más parecida y el admin vincula o crea una nueva. Nada se vincula
+  solo. Confirmar inscribe igual que la carga a mano, que sigue disponible: si la categoría ya está sorteada se rehace el
+  sorteo, y con resultados cargados no se puede.
+- Se confirma, se rechaza y se marca "pagó" **por categoría**, con un botón para confirmar todo el envío (Nico, 2026-12-30).
+- La inscripción se abre y se cierra a mano. La **fecha de cierre** es opcional y solo informa: no cierra nada (Nico,
+  2026-12-30).
 - La lista de inscriptos **no se publica**, tampoco en americanos: solo la ve el panel (Nico, 2026-12-30; reemplaza la
   lista pública de confirmados).
 - Con más de una inscripción abierta, el jugador elige en una página con todas. Después de enviar se le avisa que el club
   la tiene que confirmar, con el link al WhatsApp del Circuito.
-- El pago es en el club. El admin puede marcar "pagó".
-- Con menos de 4 confirmados la categoría no se juega; el panel lo avisa al cerrar la inscripción y no cierra ni borra
+- El pago es en el club.
+- Con menos de 4 inscriptos (cuentan todos, también los cargados a mano) la categoría no se juega; el panel lo avisa al cerrar la inscripción y no cierra ni borra
   nada solo. El mínimo es **solo para el panel**: ninguna página, formulario ni mensaje público lo menciona (Nico,
   2026-12-30).
 - Lo que falta definir está en OQ-85.
@@ -354,7 +360,8 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - Se hacen **a mano**.
 - Los puntos son por categoría: al ascender cuentan los que sume en la nueva, que arranca de cero. No se trasladan.
 - Si con los puntos de la categoría vieja queda entre los 8 de un Master, **decide el admin en cada caso**: el panel
-  permite dejarlo o sacarlo de esa Carrera.
+  permite dejarlo o sacarlo de esa Carrera, y volver a incluirlo. Al sacarlo clasifica el siguiente; sus puntos no se
+  borran ni se trasladan, y sigue en el Ranking de 12 meses.
 - El panel avisa, en la lista de inscriptos, cuando alguien con **2 títulos en el año en esa categoría** se vuelve a
   inscribir en la misma. No bloquea. Cuentan solo títulos de torneos mensuales de ese año y esa categoría; no cuentan
   americanos, repechaje, Mid Master ni Final Master.

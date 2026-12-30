@@ -1,0 +1,429 @@
+"use client"
+
+import Link from "next/link"
+import { useRef, useState } from "react"
+import { ChevronDown, Loader2 } from "lucide-react"
+import { createCircuitoPlayerAction } from "@/app/actions/circuito"
+import {
+  confirmRegistrationEntriesAction,
+  rejectRegistrationEntryAction,
+  setRegistrationPaidAction,
+} from "@/app/actions/circuito-registrations"
+import { REDRAW_WARNING } from "@/components/admin/circuito/ParticipantsPanel"
+import { EmptyState, InlineError, Notice } from "@/components/admin/states"
+import { Button } from "@/components/ui/button"
+import type { PanelCategory, PanelEntry, PanelRegistration, RegistrationsPanelModel } from "@/lib/circuito/registration/panel"
+import type { RegistrationStatus } from "@/lib/circuito/registration/types"
+import { AR_TIME_ZONE } from "@/lib/dates/argentina"
+import type { NamedPlayer } from "@/lib/players/similarNames"
+import { cn } from "@/lib/utils"
+import { PlayerPick } from "./PlayerPick"
+import { Mark, PromotionNotice } from "./PromotionNotice"
+
+const STATUSES: { key: RegistrationStatus; tab: string; one: string; badge: string }[] = [
+  { key: "pending", tab: "Pendientes", one: "Pendiente", badge: "bg-pending-soft text-foreground" },
+  { key: "confirmed", tab: "Confirmadas", one: "Confirmada", badge: "bg-win-soft text-foreground" },
+  { key: "rejected", tab: "Rechazadas", one: "Rechazada", badge: "bg-loss-soft text-foreground" },
+]
+const EMPTY: Record<RegistrationStatus, string> = {
+  pending: "No hay inscripciones pendientes",
+  confirmed: "No hay inscripciones confirmadas",
+  rejected: "No hay inscripciones rechazadas",
+}
+const FAILED = "No se pudo guardar el cambio. Probá de nuevo."
+
+const sentAt = new Intl.DateTimeFormat("es-AR", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23", // con "a. m." el servidor y el navegador no escriben el mismo espacio
+  timeZone: AR_TIME_ZONE,
+})
+
+interface Feedback {
+  ok: boolean
+  title: string
+  lines: string[]
+}
+
+interface Props {
+  editionSlug: string
+  model: RegistrationsPanelModel
+  players: NamedPlayer[]
+}
+
+/** Inscripciones de un torneo, por estado y por categoría. */
+export function RegistrationsList({ editionSlug, model, players: initialPlayers }: Props) {
+  const { categories, registrations, counts } = model
+  const [status, setStatus] = useState<RegistrationStatus>("pending")
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const feedbackRef = useRef<HTMLDivElement>(null)
+  // Fichas elegidas: la de quien se anotó vale para todo el envío (clave: id del
+  // envío); la de cada compañero, para su categoría (clave: id de la inscripción).
+  const [picked, setPicked] = useState<Record<string, NamedPlayer | null>>({})
+  const [created, setCreated] = useState<NamedPlayer[]>([])
+  const players = [...initialPlayers, ...created]
+  const categoryById = new Map(categories.map((c) => [c.id, c]))
+
+  const pick = (key: string, player: NamedPlayer | null) => setPicked((prev) => ({ ...prev, [key]: player }))
+
+  async function createPlayer(name: string, force = false) {
+    const result = await createCircuitoPlayerAction(name, force)
+    if (result.ok) setCreated((prev) => [...prev, result.player])
+    return result
+  }
+
+  function show(next: Feedback) {
+    setFeedback(next)
+    // La fila resuelta desaparece de la lista: el foco pasa al aviso.
+    requestAnimationFrame(() => feedbackRef.current?.focus())
+  }
+
+  async function run(action: () => Promise<Feedback | null>) {
+    if (busy) return
+    setBusy(true)
+    setFeedback(null)
+    const next = await action().catch((): Feedback => ({ ok: false, title: FAILED, lines: [] }))
+    setBusy(false)
+    if (next) show(next)
+  }
+
+  function confirmEntries(registration: PanelRegistration, entries: PanelEntry[]) {
+    const player = picked[registration.id]
+    if (!player) return
+    const drawn = entries.map((e) => categoryById.get(e.categoryId)!).filter((c) => c.hasBracket)
+    if (drawn.length > 0 && !confirm(`${drawn.map((c) => c.name).join(", ")}. ${REDRAW_WARNING}\n\n¿Confirmar y rehacer el cuadro?`)) return
+    void run(async () => {
+      const response = await confirmRegistrationEntriesAction({
+        editionSlug,
+        entries: entries.map((e) => ({
+          entryId: e.id,
+          categorySlug: categoryById.get(e.categoryId)!.slug,
+          playerId: player.id,
+          player2Id: picked[e.id]?.id ?? null,
+        })),
+      })
+      if (!response.ok) return { ok: false, title: response.error, lines: [] }
+      const nameOf = (entryId: string) => categoryById.get(entries.find((e) => e.id === entryId)!.categoryId)!.name
+      const failed = response.results.filter((r) => !r.ok)
+      return {
+        ok: failed.length === 0,
+        title:
+          failed.length === 0
+            ? `${registration.playerName}: ${entries.length === 1 ? "inscripción confirmada" : `${entries.length} inscripciones confirmadas`}`
+            : failed.length === entries.length
+              ? `${registration.playerName}: no se pudo confirmar`
+              : `${registration.playerName}: se confirmaron ${entries.length - failed.length} de ${entries.length}`,
+        lines: response.results.flatMap((r) => {
+          if (!r.ok) return [`${nameOf(r.entryId)}: ${r.error}`]
+          return r.notice ? [`${nameOf(r.entryId)}: ${r.notice}`] : []
+        }),
+      }
+    })
+  }
+
+  function rejectEntry(entry: PanelEntry) {
+    const name = categoryById.get(entry.categoryId)!.name
+    if (!confirm(`¿Rechazar la inscripción de ${entry.names} en ${name}? No se puede deshacer desde el panel.`)) return
+    void run(async () => {
+      const result = await rejectRegistrationEntryAction(entry.id, editionSlug)
+      return result.ok
+        ? { ok: true, title: `${entry.names}: inscripción rechazada`, lines: [name] }
+        : { ok: false, title: result.error, lines: [] }
+    })
+  }
+
+  function setPaid(entry: PanelEntry, paid: boolean) {
+    void run(async () => {
+      const result = await setRegistrationPaidAction(entry.id, editionSlug, paid)
+      return result.ok ? null : { ok: false, title: result.error, lines: [] }
+    })
+  }
+
+  const groups = categories
+    .map((category) => ({
+      category,
+      rows: registrations.flatMap((registration) =>
+        registration.entries
+          .filter((entry) => entry.categoryId === category.id && entry.status === status)
+          .map((entry) => ({ registration, entry })),
+      ),
+    }))
+    .filter((group) => group.rows.length > 0)
+
+  return (
+    <div className="grid gap-4">
+      <div role="group" aria-label="Qué inscripciones ver" className="grid grid-cols-3 gap-2 sm:flex">
+        {STATUSES.map(({ key, tab }) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={status === key}
+            onClick={() => {
+              setStatus(key)
+              setOpenId(null)
+            }}
+            className="press min-h-11 rounded-md border-[1.5px] border-border-strong bg-card px-2 py-1 text-[15px] font-bold leading-tight focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-brand-foreground sm:px-4"
+          >
+            {tab} <span className="tabular-nums">({counts[key]})</span>
+          </button>
+        ))}
+      </div>
+
+      {groups.length === 0 ? (
+        <EmptyState title={registrations.length === 0 ? "Todavía no hay inscripciones" : EMPTY[status]}>
+          {registrations.length === 0 && "Cuando alguien se inscriba desde la web, aparece acá."}
+        </EmptyState>
+      ) : (
+        groups.map(({ category, rows }) => (
+          <section key={category.id} aria-labelledby={`insc-${category.id}`} className="grid gap-2">
+            <div className="flex flex-wrap items-end justify-between gap-x-4">
+              <h3 id={`insc-${category.id}`} className="font-heading text-xl font-extrabold uppercase leading-tight">
+                {category.name}
+              </h3>
+              <Link
+                href={`/panel-circuito/mensual/${editionSlug}/${category.slug}`}
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4"
+              >
+                {category.participants} {category.participants === 1 ? "inscripto" : "inscriptos"}
+                <span className="sr-only"> en {category.name}: ver la categoría</span>
+              </Link>
+            </div>
+            <ul role="list" className="grid gap-2">
+              {rows.map(({ registration, entry }) => (
+                <li key={entry.id} className="rounded-lg border border-border bg-card">
+                  <EntryRow
+                    entry={entry}
+                    registration={registration}
+                    busy={busy}
+                    expanded={openId === entry.id}
+                    onToggle={() => setOpenId(openId === entry.id ? null : entry.id)}
+                    onPaid={(paid) => setPaid(entry, paid)}
+                  />
+                  {entry.status === "pending" && openId === entry.id && (
+                    <div id={`revisar-${entry.id}`} className="border-t border-border p-3.5 sm:p-4">
+                      <Review
+                        registration={registration}
+                        first={entry}
+                        categoryById={categoryById}
+                        players={players}
+                        picked={picked}
+                        onPick={pick}
+                        onCreate={createPlayer}
+                        onConfirm={(entries) => confirmEntries(registration, entries)}
+                        onReject={rejectEntry}
+                        busy={busy}
+                      />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+
+      <div
+        ref={feedbackRef}
+        tabIndex={-1}
+        className="sticky bottom-3 z-20 rounded-lg shadow-md empty:hidden focus-visible:outline-3 focus-visible:outline-accent"
+      >
+        {feedback && (
+          <Notice variant={feedback.ok ? "ok" : "error"} title={feedback.title}>
+            {feedback.lines.length > 0 && (
+              <ul>
+                {feedback.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            )}
+          </Notice>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function EntryRow({
+  entry,
+  registration,
+  busy,
+  expanded,
+  onToggle,
+  onPaid,
+}: {
+  entry: PanelEntry
+  registration: PanelRegistration
+  busy: boolean
+  expanded: boolean
+  onToggle: () => void
+  onPaid: (paid: boolean) => void
+}) {
+  const badge = STATUSES.find((s) => s.key === entry.status)!
+  return (
+    <div className="grid gap-2 p-3.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:p-4">
+      <div className="grid min-w-0 gap-1">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="min-w-0 font-bold [overflow-wrap:anywhere]">{entry.names}</span>
+          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", badge.badge)}>{badge.one}</span>
+        </p>
+        <p className="text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">{registration.contactPhone}</span>
+          {" · "}
+          {sentAt.format(new Date(registration.createdAt))}
+          {registration.entries.length > 1 && ` · ${registration.entries.length} categorías en el envío`}
+        </p>
+        {entry.participantName && (
+          <p className="text-sm">
+            Inscripto como <span className="font-semibold">{entry.participantName}</span>
+          </p>
+        )}
+        {entry.participantMissing && <Mark>Confirmada, pero ya no está entre los inscriptos de la categoría.</Mark>}
+        {entry.duplicates.length > 0 && (
+          <Mark>
+            {entry.partnerName ? "Posible pareja repetida" : "Posible persona repetida"}: también se anotó{" "}
+            {entry.duplicates.map((names) => `«${names}»`).join(", ")}.
+          </Mark>
+        )}
+        <PromotionNotice names={entry.promoted} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 font-semibold">
+          <input
+            type="checkbox"
+            checked={entry.paid}
+            disabled={busy}
+            onChange={(e) => onPaid(e.target.checked)}
+            className="size-5 accent-[var(--color-brand,currentColor)]"
+          />
+          Pagó<span className="sr-only">: {entry.names}</span>
+        </label>
+        {entry.status === "pending" && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-expanded={expanded}
+            aria-controls={expanded ? `revisar-${entry.id}` : undefined}
+            onClick={onToggle}
+            className="min-h-11 border-border-strong px-4 font-bold"
+          >
+            Revisar<span className="sr-only"> la inscripción de {entry.names}</span>
+            <ChevronDown className={cn("size-4 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} aria-hidden />
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Un envío pendiente: con qué ficha se vincula cada persona y qué se hace con cada
+// categoría. La que se abrió va primero; las demás del envío, debajo.
+function Review({
+  registration,
+  first,
+  categoryById,
+  players,
+  picked,
+  onPick,
+  onCreate,
+  onConfirm,
+  onReject,
+  busy,
+}: {
+  registration: PanelRegistration
+  first: PanelEntry
+  categoryById: Map<string, PanelCategory>
+  players: NamedPlayer[]
+  picked: Record<string, NamedPlayer | null>
+  onPick: (key: string, player: NamedPlayer | null) => void
+  onCreate: Parameters<typeof PlayerPick>[0]["onCreate"]
+  onConfirm: (entries: PanelEntry[]) => void
+  onReject: (entry: PanelEntry) => void
+  busy: boolean
+}) {
+  const player = picked[registration.id] ?? null
+  const pending = [first, ...registration.entries.filter((e) => e.status === "pending" && e.id !== first.id)]
+  const partnerOf = (entry: PanelEntry) => picked[entry.id] ?? null
+  const ready = (entry: PanelEntry) => {
+    const partner = partnerOf(entry)
+    return !!player && (!categoryById.get(entry.categoryId)!.isDoubles || (!!partner && partner.id !== player.id))
+  }
+
+  return (
+    <div className="grid gap-5">
+      <PlayerPick
+        writtenName={registration.playerName}
+        suggestions={registration.suggestions}
+        players={players}
+        value={player}
+        onChange={(p) => onPick(registration.id, p)}
+        onCreate={onCreate}
+        disabled={busy}
+      />
+      <ul role="list" className="grid gap-3">
+        {pending.map((entry) => {
+          const category = categoryById.get(entry.categoryId)!
+          const partner = partnerOf(entry)
+          // Con la ficha elegida, el aviso es sobre ella; si no, sobre las sugeridas.
+          const people = [
+            ...(player ? [player] : registration.suggestions.players),
+            ...(partner ? [partner] : entry.partnerSuggestions.players),
+          ].filter((p) => category.promotionIds.includes(p.id))
+          return (
+            <li key={entry.id} className="grid gap-3 rounded-md border border-border bg-surface p-3.5">
+              <p className="font-bold">{category.name}</p>
+              {category.isDoubles && (
+                <PlayerPick
+                  writtenName={entry.partnerName ?? "compañero sin nombre"}
+                  suggestions={entry.partnerSuggestions}
+                  players={players}
+                  excludeId={player?.id}
+                  value={partner}
+                  onChange={(p) => onPick(entry.id, p)}
+                  onCreate={onCreate}
+                  disabled={busy}
+                />
+              )}
+              {partner && partner.id === player?.id && <InlineError>Elegiste la misma ficha para los dos.</InlineError>}
+              <PromotionNotice names={[...new Set(people.map((p) => p.displayName))]} />
+              {category.hasBracket && <Mark>{REDRAW_WARNING}</Mark>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" disabled={busy || !ready(entry)} onClick={() => onConfirm([entry])} className="min-h-11 px-5 font-bold">
+                  Confirmar<span className="sr-only"> {category.name}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => onReject(entry)}
+                  className="min-h-11 border-border-strong px-5 font-bold"
+                >
+                  Rechazar<span className="sr-only"> {category.name}</span>
+                </Button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="grid gap-2">
+        {pending.length > 1 && (
+          <Button
+            type="button"
+            disabled={busy || !pending.every(ready)}
+            onClick={() => onConfirm(pending)}
+            className="min-h-11 justify-self-start px-5 font-bold"
+          >
+            {busy && <Loader2 className="animate-spin" size={16} aria-hidden />}
+            Confirmar todo el envío ({pending.length} categorías)
+          </Button>
+        )}
+        {!pending.every(ready) && (
+          <p className="text-sm text-muted-foreground">Para confirmar, elegí la ficha de cada persona.</p>
+        )}
+      </div>
+    </div>
+  )
+}

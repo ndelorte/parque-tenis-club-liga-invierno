@@ -31,7 +31,7 @@ vi.mock("next/navigation", async (original) => ({
 
 import RankingPage from "@/app/circuito-del-parque/ranking/page"
 import type { RankingParams } from "@/lib/circuito/rankingView"
-import { getRankingCategoryCount } from "../circuito/rankingPage"
+import { getRace, getRankingCategoryCount } from "../circuito/rankingPage"
 
 const NOW = new Date("2027-06-10T15:00:00Z")
 const render = async (params: RankingParams) =>
@@ -54,6 +54,19 @@ describe("render del Ranking y la Carrera", () => {
     expect(count("circuito_matches")).toBe(1)
     expect(count("circuito_participants")).toBe(1)
     expect(count("circuito_categories")).toBe(1)
+  })
+
+  it("quien está fuera de la Carrera no figura en ella y sigue en el Ranking de 12 meses", async () => {
+    const categoria = "caballeros-segunda-single"
+    const race = () => getRace(categoria, 2027, 2027)
+    const [first, second] = (await race()).entries
+    db.tables.circuito_race_exclusions = [{ player_id: first.playerId, category_slug: categoria, year: 2027 }]
+    expect((await race()).entries[0]).toEqual(second)
+    expect(await render({ tabla: "carrera", categoria })).not.toContain(first.playerName)
+    expect(await render({ categoria })).toContain(first.playerName)
+    // Es de esa categoría y ese año.
+    db.tables.circuito_race_exclusions = [{ player_id: first.playerId, category_slug: categoria, year: 2028 }]
+    expect((await race()).entries[0]).toEqual(first)
   })
 
   it("si falla una lectura, la página falla: no muestra un ranking incompleto", async () => {

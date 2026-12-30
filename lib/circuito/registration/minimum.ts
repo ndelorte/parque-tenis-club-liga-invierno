@@ -1,4 +1,4 @@
-// Mínimo de confirmados para que una categoría se juegue ese mes
+// Mínimo de inscriptos para que una categoría se juegue ese mes
 // (reglas-circuito-del-parque.md, D45). SOLO PARA EL PANEL: por decisión del dueño
 // (2026-12-30) no se le comunica a la gente en ninguna página, formulario ni
 // mensaje público (lo cuida __tests__/privacy-boundary.test.ts).
@@ -9,7 +9,8 @@ import type { RegistrationStatus } from "./types"
 export const MIN_CONFIRMED = 4
 
 /**
- * Categorías con menos confirmados que el mínimo, con cuántos tiene cada una.
+ * Categorías con menos inscriptos que el mínimo, con cuántos tiene cada una. El
+ * panel pasa todos los inscriptos, también los cargados a mano, como "confirmed".
  * Vacío mientras la inscripción está abierta. Solo avisa: no cierra ni borra nada.
  *
  * Cada entrada es un inscripto: un jugador en single, una pareja en dobles, igual

@@ -663,6 +663,7 @@ export type Database = {
           year: number
           status: "upcoming" | "active" | "finished"
           registration_open?: boolean // migración 028: falta si no se corrió
+          registration_closes_on?: string | null // migración 031: ídem
           created_at: string
         }
         Insert: {
@@ -673,6 +674,7 @@ export type Database = {
           year: number
           status?: "upcoming" | "active" | "finished"
           registration_open?: boolean
+          registration_closes_on?: string | null
           created_at?: string
         }
         Update: {
@@ -683,6 +685,7 @@ export type Database = {
           year?: number
           status?: "upcoming" | "active" | "finished"
           registration_open?: boolean
+          registration_closes_on?: string | null
         }
       }
       circuito_categories: {
@@ -866,6 +869,7 @@ export type Database = {
           partner_name: string | null
           status: "pending" | "confirmed" | "rejected"
           paid: boolean
+          participant_id?: string | null // migración 031: falta si no se corrió
           created_at: string
           updated_at: string
         }
@@ -876,6 +880,7 @@ export type Database = {
           partner_name?: string | null
           status?: "pending" | "confirmed" | "rejected"
           paid?: boolean
+          participant_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -884,7 +889,30 @@ export type Database = {
           partner_name?: string | null
           status?: "pending" | "confirmed" | "rejected"
           paid?: boolean
+          participant_id?: string | null
           updated_at?: string
+        }
+      }
+      // Migración 031. Lectura pública, sin datos personales.
+      circuito_race_exclusions: {
+        Row: {
+          id: string
+          player_id: string
+          category_slug: string
+          year: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          player_id: string
+          category_slug: string
+          year: number
+          created_at?: string
+        }
+        Update: {
+          player_id?: string
+          category_slug?: string
+          year?: number
         }
       }
       // Migración 030.

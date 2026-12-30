@@ -7,30 +7,12 @@ import { addCategoryToEdition } from "@/lib/data/circuito/categories"
 import { createCircuitoEdition } from "@/lib/data/circuito/editions"
 import { addCircuitoParticipant, addCircuitoToConfirmParticipant, confirmCircuitoParticipant, createPlayerByName, removeCircuitoParticipant, renameCircuitoParticipant, mergeParticipantIntoExistingPlayer } from "@/lib/data/circuito/participants"
 import { generateAndPersistCircuitoBracket } from "@/lib/data/circuito/bracket"
+import { revalidateCategory, revalidateTournamentPages } from "@/lib/data/circuito/revalidate"
 import { giveWinOverToConfirm, rebuildCircuitoRepechaje, refreshRepechajeStructure, submitCircuitoMatchResult, swapCircuitoParticipants } from "@/lib/data/circuito/matches"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
 const UNAUTHORIZED: ActionResult = { ok: false, error: "No autorizado." }
-
-// La entrada del Circuito (que con un solo torneo en juego redirige a él), la
-// página de torneos y las de todas las categorías: cada una muestra el estado
-// del torneo y el selector con las demás, no solo sus propios datos. Y el
-// Ranking y la Carrera, que cambian con cada resultado y también con el sorteo
-// (salen los puntos del año anterior); sus lecturas están en cache
-// (lib/data/circuito/rankingPage.ts).
-function revalidateTournamentPages() {
-  revalidatePath("/circuito-del-parque")
-  revalidatePath("/circuito-del-parque/torneos")
-  revalidatePath("/circuito-del-parque/torneos/[edition]/[categoria]", "page")
-  revalidatePath("/circuito-del-parque/ranking")
-  // Las inscripciones abiertas y el formulario de cada torneo.
-  revalidatePath("/circuito-del-parque/inscripcion")
-  revalidatePath("/circuito-del-parque/inscripcion/[edition]", "page")
-  // La clasificación provisoria del Final Master lee la Carrera y las
-  // categorías jugadas en el año con su propia entrada de cache.
-  revalidatePath("/circuito-del-parque/final-master")
-}
 
 function errorMessage(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback
@@ -83,15 +65,6 @@ export async function addCircuitoParticipantAction(
   revalidateTournamentPages()
   revalidatePath("/")
   return { ok: true }
-}
-
-// Páginas que muestran los inscriptos, el cuadro o los puntos de una categoría.
-function revalidateCategory(editionSlug: string, categorySlug: string) {
-  revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
-  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
-  revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
-  revalidateTournamentPages()
-  revalidatePath("/")
 }
 
 // Reserva un lugar "A confirmar" (todavía no se sabe quién juega).

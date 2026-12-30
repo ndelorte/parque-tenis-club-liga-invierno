@@ -4,6 +4,8 @@ import { deriveEditionStatus, statusForMonth } from "@/lib/circuito/editionStatu
 import type { CategoryStatusMatch } from "@/lib/circuito/categoryStatus"
 import { usesRules2027 } from "@/lib/circuito/season"
 import { landingEditionStatus } from "@/lib/circuito/tournamentLanding"
+import { MIGRATION_028_MESSAGE, MIGRATION_031_DATE_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import type { CircuitoEditionRow, CircuitoMatchRow } from "./types"
 import { createFixedCategoriesForEdition } from "./categories"
 
@@ -119,6 +121,36 @@ export async function getEditionForRegistration(slug: string): Promise<CircuitoE
   const { data, error } = await createPublicClient().from("circuito_editions").select("*").eq("slug", slug).maybeSingle()
   if (error) throw new Error(`No se pudo leer la edición (${error.code || "sin código"}).`)
   return data && (await withLandingStatus(await withDerivedStatus([data])))[0]
+}
+
+type SettingResult = { ok: true } | { ok: false; error: string }
+
+async function updateRegistrationSetting(
+  editionId: string,
+  values: { registration_open: boolean } | { registration_closes_on: string | null },
+  missingMigration: string,
+): Promise<SettingResult> {
+  const { data, error } = await createAdminClient()
+    .from("circuito_editions")
+    .update(values)
+    .eq("id", editionId)
+    .select("id")
+  if (isMissingColumnError(error)) return { ok: false, error: missingMigration }
+  if (error) {
+    console.error("No se guardó la inscripción de una edición del Circuito:", error.code || "sin código")
+    return { ok: false, error: "No se pudo guardar el cambio. Probá de nuevo." }
+  }
+  return (data ?? []).length > 0 ? { ok: true } : { ok: false, error: "No se encontró la edición." }
+}
+
+/** Abre o cierra la inscripción de una edición (migración 028). Se hace siempre a mano. */
+export function setRegistrationOpen(editionId: string, open: boolean): Promise<SettingResult> {
+  return updateRegistrationSetting(editionId, { registration_open: open }, MIGRATION_028_MESSAGE)
+}
+
+/** Fecha de cierre "AAAA-MM-DD", o null para no mostrar ninguna. Solo informa (migración 031). */
+export function setRegistrationClosesOn(editionId: string, date: string | null): Promise<SettingResult> {
+  return updateRegistrationSetting(editionId, { registration_closes_on: date }, MIGRATION_031_DATE_MESSAGE)
 }
 
 export async function createCircuitoEdition(input: {
