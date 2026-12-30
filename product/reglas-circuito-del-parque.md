@@ -197,7 +197,7 @@ comprimen así:
 
 ### Final Master — decisiones del organizador (2026-11-18)
 
-- **Categorías (10)**: Single Caballeros Primera, Intermedia, Segunda, Tercera y +50; Single Damas
+- **Categorías (10, solo 2026)**: Single Caballeros Primera, Intermedia, Segunda, Tercera y +50; Single Damas
   Segunda; Doble Caballeros Primera y Segunda; Doble Damas Segunda; Doble Mixto Intermedia.
 - **Carga**: hasta **8** jugadores (o parejas) por categoría, cargados a mano en el panel. Se puede
   publicar con categorías de **6 o 7** (con 7, zonas de 4 y 3; con 6, dos de 3). Una categoría sin
@@ -279,7 +279,8 @@ Grand Slam = puntos dobles.
   clasifican al Mid Master y al Final Master.
 
 Regla del Ranking y de los puntos en vivo (respuestas de Nico a OQ-63, 2026-12-30). Lo muestra la página
-"Ranking y Carrera"; **los puntos que se guardan, el sorteo y la página del Final Master todavía no lo usan**:
+"Ranking y Carrera", y la clasificación provisoria del Final Master usa la Carrera; **los puntos que se guardan y el
+sorteo todavía no lo usan**:
 
 - **Ventana**: los últimos 12 meses. "El mismo torneo" es el del **mismo mes**.
 - **Defensa de puntos**: los puntos del año anterior salen cuando **empieza** el torneo del mismo mes, con el cuadro
@@ -322,6 +323,23 @@ Regla del Ranking y de los puntos en vivo (respuestas de Nico a OQ-63, 2026-12-3
 - La lista de inscriptos es **pública**, solo con los confirmados y por categoría. Nunca muestra teléfono ni DNI.
 - El pago es en el club. El admin puede marcar "pagó".
 - Con menos de 4 confirmados la categoría no se juega; el panel lo avisa al cerrar la inscripción.
+
+### Clasificación a los Master (Nico, 2026-12-30)
+
+Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
+
+- **Quiénes**: los 8 primeros de la Carrera de cada categoría.
+- **Categorías**: todas las que se hayan jugado en el año.
+- **Dobles**: clasifican los 8 primeros **jugadores** y cada uno elige su pareja. El organizador carga las parejas en el
+  panel.
+- **Corte**: la Carrera suma hasta el último torneo terminado antes de cada Master.
+- **Reemplazos**: si un clasificado no puede jugar, el organizador convoca al siguiente de la Carrera (el 9.º).
+- **Empate total en el corte de los 8** (mismos puntos, torneos jugados y torneos ganados): lo define el organizador.
+  Mientras tanto la página muestra "A definir".
+- **En la web**: hasta que se publica el Final Master, `/final-master` muestra la "Clasificación provisoria" con la Carrera
+  de hoy; el Mid Master no tiene esa página. Una edición publicada muestra los inscriptos que cargó el organizador.
+- **Sin definir** (OQ-84): dos jugadores de una misma pareja entre los 8, y cómo saber cuál es el último torneo antes del
+  Master. El panel todavía crea las 10 categorías de 2026.
 
 ### Ascensos (D46)
 

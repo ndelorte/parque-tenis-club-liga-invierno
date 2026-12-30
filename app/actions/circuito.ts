@@ -24,6 +24,9 @@ function revalidateTournamentPages() {
   revalidatePath("/circuito-del-parque/torneos")
   revalidatePath("/circuito-del-parque/torneos/[edition]/[categoria]", "page")
   revalidatePath("/circuito-del-parque/ranking")
+  // La clasificación provisoria del Final Master lee la Carrera y las
+  // categorías jugadas en el año con su propia entrada de cache.
+  revalidatePath("/circuito-del-parque/final-master")
 }
 
 function errorMessage(e: unknown, fallback: string): string {

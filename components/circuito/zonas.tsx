@@ -154,23 +154,25 @@ export function Zonas({ body, championLabel }: { body: ZonePage["main"]; champio
         </section>
       )}
       <Cierre body={body} championLabel={championLabel} />
-      <section className="cdp-z-partidos">
-        <h2>Partidos</h2>
-        <div className={groups.length > 1 ? "cdp-z-cols" : undefined}>
-          {groups.map(({ title, matches }) => (
-            <section key={title ?? "todos"} data-sin-titulo={!title || undefined}>
-              {title && <h3>{title}</h3>}
-              <ol>
-                {matches.map((m) => (
-                  <li key={m.id}>
-                    <Partido match={m} />
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
-        </div>
-      </section>
+      {groups.length > 0 && (
+        <section className="cdp-z-partidos">
+          <h2>Partidos</h2>
+          <div className={groups.length > 1 ? "cdp-z-cols" : undefined}>
+            {groups.map(({ title, matches }) => (
+              <section key={title ?? "todos"} data-sin-titulo={!title || undefined}>
+                {title && <h3>{title}</h3>}
+                <ol>
+                  {matches.map((m) => (
+                    <li key={m.id}>
+                      <Partido match={m} />
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

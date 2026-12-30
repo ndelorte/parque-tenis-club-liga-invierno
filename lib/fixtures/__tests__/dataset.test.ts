@@ -34,7 +34,7 @@ import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
 import { getCircuitoEditions } from "@/lib/data/circuito/editions"
 import { getCircuitoMatches } from "@/lib/data/circuito/matches"
 import { getCircuitoParticipants } from "@/lib/data/circuito/participants"
-import { getAnnualCircuitRanking, getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
+import { getAnnualCircuitRanking } from "@/lib/data/circuito/ranking"
 import type { CircuitoMatchRow } from "@/lib/data/circuito/types"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getEnJuego } from "@/lib/data/home"
@@ -292,14 +292,14 @@ describe("escenarios, leídos con lib/data", () => {
   it("vacio: sin torneos, ranking ni Master", async () => {
     use("vacio")
     expect(await getCircuitoEditions()).toEqual([])
-    expect(await getCircuitoCategoriesWithRanking(2027)).toEqual([])
+    expect((await getAnnualCircuitRanking(2027, "caballeros-segunda-single")).entries).toEqual([])
     expect(await getCurrentFinalMasterEdition()).toBeNull()
   })
 
   it("ranking: puntos del año en curso y del anterior, con más de 8 jugadores", async () => {
     use("en-juego", "2027-01-15")
     // En enero solo suma el torneo en juego; el año anterior está completo.
-    expect((await getCircuitoCategoriesWithRanking(2027)).length).toBeGreaterThan(0)
+    expect((await getAnnualCircuitRanking(2027, "caballeros-segunda-single")).entries.length).toBeGreaterThan(0)
     const previous = await getAnnualCircuitRanking(2026, "caballeros-segunda-single")
     expect(previous.entries.length).toBeGreaterThan(8)
     expect(previous.tournaments.length).toBeGreaterThan(6)

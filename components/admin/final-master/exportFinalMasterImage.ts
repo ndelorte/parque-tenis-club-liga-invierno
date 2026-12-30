@@ -102,7 +102,7 @@ function sectionTitle(ctx: CanvasRenderingContext2D, label: string, x: number, w
   ctx.fillRect(x, baseY + 9, 64, 2)
 }
 
-// Líneas de cancha decoradas (mismo trazo que components/mid-master/CourtLines.tsx).
+// Líneas de cancha decoradas.
 function drawCourtLines(ctx: CanvasRenderingContext2D, x: number, y: number, w: number) {
   const h = (w * 260) / 600
   ctx.save()

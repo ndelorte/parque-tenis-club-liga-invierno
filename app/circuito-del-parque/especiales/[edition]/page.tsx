@@ -1,21 +1,28 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { MidMasterHero } from "@/components/mid-master/MidMasterHero"
-import { CategoryGrid } from "@/components/mid-master/CategoryGrid"
-import { MmSponsorsBanner } from "@/components/mid-master/MmSponsorsBanner"
+import { MasterCierre } from "@/components/circuito/master-cierre"
+import { MasterClasificadosEdicion } from "@/components/circuito/master-clasificados-edicion"
+import { MasterHero } from "@/components/circuito/master-hero"
+import { MasterSponsors } from "@/components/circuito/master-sponsors"
+import { TorneoCampeones } from "@/components/circuito/torneo-destacados"
+import { TorneoCuadros } from "@/components/circuito/torneo-cuadros"
+import "@/components/circuito/torneo.css"
+import "@/components/circuito/cuadro.css"
+import "@/components/circuito/master.css"
+import { buildMasterLanding } from "@/lib/circuito/masterView"
+import { getMmEditionBySlug, getMmCategoriesForPublic } from "@/lib/data/mid-master"
+import { getArgentinaYear } from "@/lib/dates/argentina"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
 import { pageMetadata } from "@/lib/seo/metadata"
-import { getMmEditionBySlug, getMmCategoriesForPublic } from "@/lib/data/mid-master"
 
+// Final Master y Mid Master publicados: la misma página. Solo lee; las acciones
+// del panel la revalidan y la hora es la red de seguridad.
 export const revalidate = 3600
 
 // Sin rutas en build: cada combinación se renderiza en su primera visita y se cachea (ISR).
 export async function generateStaticParams() {
   return []
 }
-
-const FINAL_MASTER_DESCRIPTION =
-  "El cierre del año del Circuito del Parque. Los mejores del ranking anual de cada categoría (hasta 8) en dos zonas de todos contra todos; los dos primeros de cada zona a semifinales y la final a tres sets completos."
 
 interface Props {
   params: Promise<{ edition: string }>
@@ -28,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!ed || ed.status === "upcoming") return {}
   const title = `${ed.name} ${ed.year} | Parque Tenis Club`
   const description = isFinalMasterSlug(ed.slug)
-    ? FINAL_MASTER_DESCRIPTION
+    ? "El cierre del año del Circuito del Parque. Los mejores del ranking anual de cada categoría (hasta 8) en dos zonas de todos contra todos; los dos primeros de cada zona a semifinales y la final a tres sets completos."
     : "Torneo especial del Circuito del Parque. Los mejores clasificados de cada categoría compiten en zonas, semifinales y final."
   return pageMetadata({ title, description })
 }
@@ -39,32 +46,17 @@ export default async function EdicionEspecialPage({ params }: Props) {
   // Cualquier edición especial en `upcoming` (borrador) es invisible: 404.
   if (!ed || ed.status === "upcoming") notFound()
 
-  const categories = await getMmCategoriesForPublic(ed.id)
-  const participantsCount = categories.reduce(
-    (sum, cat) => sum + cat.zones[0].participants.length + cat.zones[1].participants.length,
-    0,
-  )
-  // Final Master: jugadores (categorías single) y parejas (dobles) por separado.
-  const countOf = (type: "singles" | "doubles") =>
-    categories
-      .filter((cat) => cat.type === type)
-      .reduce((sum, cat) => sum + cat.zones[0].participants.length + cat.zones[1].participants.length, 0)
-  const isFinalMaster = isFinalMasterSlug(ed.slug)
+  const landing = buildMasterLanding(ed, await getMmCategoriesForPublic(ed.id))
+  const base = `/circuito-del-parque/especiales/${ed.slug}/categorias`
 
   return (
-    <>
-      <MidMasterHero
-        name={ed.name}
-        year={ed.year}
-        categoriesCount={categories.length}
-        participantsCount={participantsCount}
-        playersCount={isFinalMaster ? countOf("singles") : undefined}
-        pairsCount={isFinalMaster ? countOf("doubles") : undefined}
-        description={isFinalMaster ? FINAL_MASTER_DESCRIPTION : undefined}
-      />
-      <CategoryGrid editionSlug={ed.slug} categories={categories} />
-      {/* Los sponsors son los del Mid Master: el Final Master no los muestra. */}
-      {!isFinalMasterSlug(ed.slug) && <MmSponsorsBanner />}
-    </>
+    <main className="cdp-torneo cdp-cuadro cdp-master">
+      <MasterHero name={ed.name} facts={landing.facts} withPhoto={isFinalMasterSlug(ed.slug)} />
+      <TorneoCampeones champions={landing.champions} base={base} titleInFlag />
+      <MasterClasificadosEdicion groups={landing.qualifiers} />
+      <TorneoCuadros rows={landing.rows} compact={landing.compact} base={base} />
+      <MasterSponsors slug={ed.slug} />
+      <MasterCierre year={ed.year} currentYear={getArgentinaYear()} />
+    </main>
   )
 }

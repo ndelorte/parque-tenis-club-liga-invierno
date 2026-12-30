@@ -6,7 +6,7 @@ import { siteSocialBase } from "@/lib/seo/metadata"
 import { ThemeProvider } from "@/components/theme-provider"
 
 // Tipografía (plan-refactor-visual.md §3.3): Barlow para texto, Barlow
-// Condensed para títulos y marcadores. Playfair (solo Especiales) vive en lib/fonts/playfair.ts.
+// Condensed para títulos y marcadores. Playfair (solo la imagen del Final Master que exporta el panel) vive en lib/fonts/playfair.ts.
 const barlow = Barlow({
   variable: "--font-barlow",
   subsets: ["latin"],

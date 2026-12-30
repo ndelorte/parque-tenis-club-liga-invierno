@@ -1,0 +1,374 @@
+/*
+ * Final Master y Mid Master ("Noche de finales", product/circuito-2027-diseno.md).
+ * Se apoya en torneo.css (franja de campeones, cuadros, accesos) y en cuadro.css
+ * (selector de categoría). Mismo alcance: todo bajo el contenedor del Circuito.
+ */
+
+.circuito[data-identity="circuito"] .cdp-torneo.cdp-master {
+  /* ── Primera pantalla: la foto entera y el título apoyado en el polvo ── */
+  .cdp-m-hero {
+    --cabecera: 121px; /* la barra del club y el menú del Circuito */
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    height: calc(100svh - var(--cabecera));
+    min-height: 600px;
+    max-height: 1000px;
+    overflow: hidden;
+    background: var(--cdp-noche);
+    color: var(--foreground);
+  }
+  .cdp-m-foto {
+    position: absolute;
+    inset: 0;
+  }
+  .cdp-m-foto img {
+    object-fit: cover;
+    object-position: 50% 100%;
+  }
+  /* Se apaga el polvo de abajo, como si la luz de la cancha no llegara. */
+  .cdp-m-foto::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 58%, rgb(14 26 19 / 0.62) 78%, rgb(14 26 19 / 0.94) 100%);
+  }
+  .cdp-m-texto {
+    position: relative;
+    container-type: inline-size;
+    width: 100%;
+    padding: 0 var(--cdp-margen) 26px;
+  }
+  .cdp-m-hero h1 {
+    margin-left: -0.02em;
+    font: 900 min(290px, 16.3vw, 100cqi / var(--ancho)) / 0.76 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: -0.012em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .cdp-m-datos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 34px;
+    margin-top: 18px;
+    font: 700 25px/1.1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .cdp-m-datos .cdp-enlace {
+    margin-left: auto;
+    font-family: var(--font-sofia-sans), sans-serif;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  /* Sin foto propia: el título sobre el tablero, sin ocupar toda la pantalla. */
+  .cdp-m-hero[data-sin-foto] {
+    height: auto;
+    min-height: min(460px, 34vw);
+    background: #1c3a2a;
+  }
+  .cdp-m-hero[data-sin-foto] .cdp-m-texto {
+    padding-top: 64px;
+  }
+
+  /* ── Campeones: el título es la bandera ── */
+  .cdp-franja[data-titulo="bandera"] h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+  }
+  .cdp-franja[data-titulo="bandera"] .cdp-bandera {
+    font-size: 48px;
+  }
+
+  /* ── Clasificados ── */
+  .cdp-m-clasificados {
+    padding: 84px var(--cdp-margen) 96px;
+  }
+  .cdp-m-clasificados h2 {
+    color: var(--cdp-tinta);
+  }
+  .cdp-m-clasificados .cdp-cabeza h2 {
+    flex: 0 1 auto;
+  }
+  .cdp-m-clasificados .cdp-q-elegir {
+    flex: none;
+    width: 340px;
+    padding: 0;
+    border: 0;
+  }
+  .cdp-m-clasificados ol {
+    display: grid;
+    grid-template-rows: repeat(var(--filas), auto);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    column-gap: 16px;
+    margin-inline: calc(var(--cdp-margen) * -1);
+  }
+  .cdp-m-clasificados li {
+    --letra: 62px;
+    display: grid;
+    grid-template-columns: calc(var(--cdp-margen) + 74px) minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 96px;
+    padding: 7px var(--cdp-margen) 0 0;
+    border-top: 1px solid var(--border);
+    color: var(--cdp-tinta);
+    font: 900 var(--letra) / 0.86 var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+  }
+  .cdp-m-clasificados li[data-sin-puesto] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-left: var(--cdp-margen);
+  }
+  .cdp-m-clasificados li b {
+    padding-left: var(--cdp-margen);
+    font-weight: 900;
+    color: var(--muted-foreground);
+  }
+  /* El renglón más largo entra en su lugar; por debajo de 24 px, se parte. */
+  .cdp-m-nombre {
+    container-type: inline-size;
+  }
+  .cdp-m-nombre[data-dobles] {
+    --letra: 44px;
+  }
+  .cdp-m-nombre > span {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: max(24px, min(var(--letra), 98cqi / var(--ancho)));
+  }
+  .cdp-m-nombre > span > span {
+    display: block;
+  }
+  .cdp-m-clasificados li i {
+    padding: 0 0 7px 14px;
+    font: italic 500 25px/1 var(--font-bodoni), Georgia, serif;
+    text-transform: none;
+  }
+  .cdp-m-clasificados li[data-campeon] {
+    padding-right: 52px;
+    border-top-color: transparent;
+    background: var(--cdp-ganador);
+    color: #fff;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 28px) 100%, 0 100%);
+  }
+  .cdp-m-clasificados li[data-campeon] b {
+    color: #fff;
+  }
+  .cdp-m-notas {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    max-width: 75ch;
+    margin-top: 34px;
+    font-size: 1rem;
+    color: var(--muted-foreground);
+  }
+  .cdp-m-notas .cdp-enlace {
+    margin-top: 10px;
+  }
+
+  /* ── Los cuadros, sponsors y cierre ── */
+  .cdp-cuadros {
+    padding-bottom: 150px;
+    background: var(--surface);
+  }
+  .cdp-m-sponsors {
+    padding: 0 var(--cdp-margen) 150px;
+    background: var(--surface);
+  }
+
+  .cdp-m-sponsors h2 {
+    margin-bottom: 22px;
+    font-size: 40px;
+    line-height: 1;
+    color: var(--cdp-tinta);
+  }
+  .cdp-m-sponsors ul {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .cdp-m-sponsors li {
+    display: grid;
+    place-items: center;
+    height: 112px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    background: #fff;
+  }
+  .cdp-m-sponsors img {
+    width: 100%;
+    height: 100%;
+    max-height: 86px;
+    object-fit: contain;
+  }
+  .cdp-m-cierre {
+    position: relative;
+    margin-top: -56px;
+    padding: 120px var(--cdp-margen) 80px;
+    background: #1c3a2a;
+    color: var(--foreground);
+    clip-path: polygon(0 56px, 100% 0, 100% 100%, 0 100%);
+  }
+  .cdp-m-cierre > a {
+    display: block;
+  }
+  .cdp-m-cierre .cdp-grande {
+    font-size: min(190px, 11vw);
+  }
+  .cdp-m-cierre p {
+    margin-top: 34px;
+  }
+
+  @media (max-width: 1300px) {
+    .cdp-m-datos {
+      font-size: 21px;
+    }
+    .cdp-m-clasificados li {
+      --letra: 4.2vw;
+    }
+    .cdp-m-nombre[data-dobles] {
+      --letra: 3.2vw;
+    }
+  }
+  @media (max-width: 1040px) {
+    .cdp-franja[data-titulo="bandera"] .cdp-bandera {
+      font-size: 38px;
+    }
+    .cdp-m-datos .cdp-enlace {
+      margin-left: 0;
+    }
+    .cdp-m-clasificados .cdp-cabeza {
+      display: block;
+    }
+    .cdp-m-clasificados .cdp-q-elegir {
+      width: min(420px, 100%);
+      margin-top: 22px;
+    }
+    .cdp-m-clasificados ol {
+      display: block;
+    }
+    .cdp-m-clasificados li {
+      --letra: 44px;
+      min-height: 76px;
+    }
+    .cdp-m-nombre[data-dobles] {
+      --letra: 36px;
+    }
+    .cdp-m-sponsors ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* Celular: la foto ocupa lo alto hasta el polvo y el título, en dos renglones,
+     se apoya donde termina el grupo. */
+  @media (max-width: 760px) {
+    .cdp-m-hero {
+      --cabecera: 153px;
+      max-height: 760px;
+    }
+    .cdp-m-foto {
+      bottom: 26%;
+    }
+    .cdp-m-foto img {
+      object-position: 43% 50%;
+    }
+    .cdp-m-foto::after {
+      background: linear-gradient(180deg, transparent 60%, rgb(14 26 19 / 0.72) 84%, var(--cdp-noche) 100%);
+    }
+    .cdp-m-texto {
+      padding-bottom: 22px;
+    }
+    .cdp-m-hero h1 {
+      margin-left: -3px;
+      font-size: min(33.6vw, 100cqi / var(--ancho-celular));
+      line-height: 0.78;
+    }
+    .cdp-m-hero h1 span {
+      display: block;
+    }
+    .cdp-m-datos {
+      display: block;
+      margin-top: 14px;
+      font-size: 20px;
+      letter-spacing: 0.03em;
+    }
+    .cdp-m-hero[data-sin-foto] {
+      min-height: 0;
+    }
+    .cdp-m-hero[data-sin-foto] .cdp-m-texto {
+      padding-top: 44px;
+    }
+    .cdp-franja[data-titulo="bandera"] .cdp-bandera {
+      font-size: 34px;
+    }
+    .cdp-m-clasificados {
+      padding-block: 50px 56px;
+    }
+    .cdp-m-clasificados h2 {
+      font-size: min(58px, 16vw);
+    }
+    .cdp-m-clasificados li {
+      --letra: 34px;
+      grid-template-columns: calc(var(--cdp-margen) + 42px) minmax(0, 1fr) auto;
+      min-height: 60px;
+    }
+    .cdp-m-nombre[data-dobles] {
+      --letra: 28px;
+    }
+    .cdp-m-clasificados li i {
+      font-size: 20px;
+    }
+    /* En dobles la marca va debajo: al lado partiría los nombres. */
+    .cdp-m-clasificados li:has([data-dobles]) i {
+      grid-column: 2;
+      padding-left: 0;
+    }
+    .cdp-m-clasificados li[data-campeon] {
+      --letra: 41px;
+      min-height: 84px;
+      padding-right: 32px;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+    }
+    /* El campeón de singles va en renglones: solo se achica si no entra una palabra. */
+    .cdp-m-clasificados li[data-campeon] .cdp-m-nombre:not([data-dobles]) > span {
+      font-size: max(24px, min(var(--letra), 98cqi / var(--palabra)));
+    }
+    .cdp-cuadros {
+      padding-bottom: 84px;
+    }
+    .cdp-m-sponsors {
+      padding-bottom: 84px;
+    }
+    .cdp-m-sponsors ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cdp-m-cierre {
+      margin-top: -30px;
+      padding-block: 70px 46px;
+      clip-path: polygon(0 30px, 100% 0, 100% 100%, 0 100%);
+    }
+    .cdp-m-cierre .cdp-grande {
+      font-size: 22vw;
+      line-height: 0.84;
+    }
+  }
+
+  @media (max-width: 350px) {
+    .cdp-m-clasificados li[data-campeon] {
+      --letra: 34px;
+    }
+    /* Le deja lugar al nombre para no quedar más chico que los demás. */
+    .cdp-m-clasificados li[data-campeon]:not(:has([data-dobles])) i {
+      padding-left: 8px;
+      font-size: 18px;
+    }
+  }
+}

@@ -5,7 +5,6 @@ import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { isGrandSlamMonth } from "@/lib/circuito/pointsTable"
 import { isLivePointsEdition } from "@/lib/circuito/livePoints"
-import { orderRankedCategories, type RankedCategory } from "@/lib/circuito/fixedCategories"
 import { buildAnnualRanking, type AnnualRanking } from "@/lib/circuito/buildAnnualRanking"
 import { pointsByPlayer as computePointsByPlayer } from "@/lib/circuito/pointsByPlayer"
 import { fetchAllRows } from "@/lib/data/fetchAll"
@@ -279,29 +278,4 @@ export async function getAnnualCircuitRanking(
       points: r.points,
     })),
   )
-}
-
-// Categorías (fijas o agregadas a mano) con al menos un jugador con puntos en
-// el ranking del año — las demás no se muestran en /ranking ni en
-// /final-master. Trae las filas del año paginadas (PostgREST corta cada
-// respuesta en 1000 y a medida que avanza el año las filas lo superan).
-export async function getCircuitoCategoriesWithRanking(year: number): Promise<RankedCategory[]> {
-  const supabase = createPublicClient()
-  const { data, error } = await fetchAllRows((from, to) =>
-    supabase
-      .from("circuito_ranking_points")
-      .select("circuito_categories!inner(name, slug, type), circuito_editions!inner(year)")
-      .eq("circuito_editions.year", year)
-      .gt("points", 0)
-      .order("id")
-      .range(from, to),
-  )
-  if (error || !data) return []
-
-  const found = new Map<string, RankedCategory>()
-  for (const row of data as unknown as Array<{ circuito_categories: RankedCategory }>) {
-    const c = row.circuito_categories
-    found.set(c.slug, { name: c.name, slug: c.slug, type: c.type })
-  }
-  return orderRankedCategories([...found.values()], year)
 }

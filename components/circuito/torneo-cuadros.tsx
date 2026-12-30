@@ -7,7 +7,7 @@ import type { LandingRow } from "@/lib/circuito/tournamentLanding"
 interface Props {
   rows: LandingRow[]
   compact: boolean
-  summary: string
+  summary?: string
   base: string
 }
 
@@ -25,7 +25,7 @@ export function TorneoCuadros({ rows, compact, summary, base }: Props) {
     <section className="cdp-cuadros" id="cuadros" aria-labelledby="t-cuadros">
       <div className="cdp-cabeza">
         <h2 id="t-cuadros">Los cuadros</h2>
-        {rows.length > 0 && <p>{summary}</p>}
+        {summary && rows.length > 0 && <p>{summary}</p>}
       </div>
       {rows.length === 0 ? (
         <p className="cdp-sin-cuadros">Todavía no hay categorías con cuadro armado para este torneo.</p>

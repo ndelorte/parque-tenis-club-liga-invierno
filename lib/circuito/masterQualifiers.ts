@@ -2,8 +2,9 @@
 // la categoría (D43). La Carrera es la suma de puntos desde enero, o sea el
 // acumulado por año de buildAnnualRanking / getAnnualCircuitRanking.
 //
-// La Carrera es por jugador: cómo se arman las parejas en dobles, hasta qué
-// fecha suma y quién reemplaza a un clasificado está abierto (OQ-64).
+// La Carrera es por jugador: en dobles cada clasificado elige su pareja, suma
+// hasta el último torneo antes del Master y el reemplazo es el siguiente de la
+// Carrera (OQ-64, resuelta; lo que falta está en OQ-84).
 
 import type { AnnualRankingEntry } from "./buildAnnualRanking"
 

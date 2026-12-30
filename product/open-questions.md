@@ -134,20 +134,12 @@ confirmó que salen cuando **empieza** (cuadro sorteado). Ese momento está en u
    mes (los de marzo de 2026 salen el 1 de abril de 2027), porque hasta entonces el torneo todavía se puede sortear.
 6. **Puesto compartido al preclasificar**: el sorteo necesita un orden y toma solo a los 8 primeros. Falta quién va antes.
    **Mientras tanto**: el cálculo informa el puesto compartido y el orden alfabético entre ellos no es un criterio. Hay que
-   resolverlo antes de que el sorteo use este Ranking (en el corte de los Master es OQ-75).
+   resolverlo antes de que el sorteo use este Ranking (en el corte de los Master lo define el organizador, OQ-75).
 
 El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo no los incluye.
 
 **Mientras tanto**, la página del ranking muestra este cálculo tal cual, y los cabezas de serie y la página del Final Master
 siguen con el ranking anual de puntos guardados: con un torneo de 2027 en juego, pueden no coincidir con la Carrera.
-
----
-
-### OQ-64: Circuito 2027 — clasificación a los Master
-
-D43 dice que clasifican los 8 primeros de la Carrera de cada categoría. Falta: hasta qué fecha suma la Carrera para el Mid
-Master y para el Final Master, qué pasa si alguno no puede jugar (hoy el organizador puede convocar al 9.º) y cómo se
-aplica en dobles, donde la Carrera es por jugador y clasifican parejas.
 
 ---
 
@@ -220,19 +212,35 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
 
 ---
 
-### OQ-74: Final Master 2027 — ¿qué categorías tiene?
+### OQ-83: Final Master y Mid Master — fotos, sponsors y datos que el boceto no muestra
 
-La lista vigente (`lib/final-master/categories.ts`) son 10 y se decidió para 2026. Incluye "+50", que en 2027 se divide en
-Primera y Segunda: con esa lista, el Final Master 2027 buscaría sus clasificados en una categoría que ya no existe. D43
-dice "cada categoría", pero no si se juegan las 18. No cambiar la lista sin respuesta.
+- **Foto del Mid Master**: no hay. **Mientras tanto** su primera pantalla lleva el título sobre el verde del tablero; no
+  se usa la del Final Master.
+- **Foto del Final Master**: la única es la grupal de 2026. **Mientras tanto** se ve en todas las ediciones y en la
+  clasificación provisoria, y su descripción dice que es de 2026. Falta definir si cada año lleva la suya.
+- **Sponsors del Mid Master 2026**: no figuran en el boceto ni en los requisitos. **Mientras tanto** siguen al final, como
+  logos fijos. Los de otra edición no están cargados.
+- **Diferencia de games**: la tabla anterior la mostraba; la de zonas del Circuito no tiene esa columna. El desempate se
+  sigue calculando igual. ¿Hace falta mostrarla?
 
 ---
 
-### OQ-75: Circuito 2027 — ¿qué pasa si hay empate total en el corte de los 8 de un Master?
+### OQ-84: Clasificación a los Master — lo que las reglas de OQ-64, OQ-74 y OQ-75 no dicen
 
-Después de puntos, menos torneos jugados y más torneos ganados (OQ-38) no hay otro criterio. **Mientras tanto**:
-`lib/circuito/masterQualifiers.ts` informa quiénes empatan en el corte y no da por clasificado a ninguno de ellos. En la
-Carrera, la línea de los 8 va debajo de todos los empatados y avisa "Empate en el puesto N: a definir quiénes clasifican".
+- **Los dos jugadores de una pareja están entre los 8**: ¿quedan menos de 8 parejas, o se convoca al 9.º de la Carrera?
+  Tampoco está dicho si la pareja elegida tiene que cumplir algún requisito. **Mientras tanto** decide el organizador al
+  cargar las parejas en el panel.
+- **Cuál es "el último torneo terminado antes del Master"**: la base guarda solo mes y año de los torneos, y de los Master
+  solo el año. El Belgrado Open y el Final Master caen los dos en diciembre, y el Mid Master en el mes de Wimbledon: por
+  mes no se sabe cuál termina antes. **Mientras tanto** la clasificación provisoria muestra la Carrera de hoy, incluidos
+  los puntos en vivo, y no corta por fecha. Para la lista definitiva, el organizador mira la Carrera en el momento del
+  corte.
+- **El panel todavía crea las 10 categorías de 2026** (`lib/final-master/categories.ts`, usada por
+  `createFinalMasterEditionAction`). Para el Final Master 2027 faltarían las otras jugadas en el año, y "+50" ya no existe
+  con ese slug (es +50 Primera), así que no tomaría el orden de la Carrera. Hay que cambiarlo **antes de crear la edición
+  2027**. El panel tampoco crea ediciones del Mid Master.
+- **Orden de los inscriptos en el panel**: usa los puntos de todo el año, sin corte, y desempata con el orden de carga.
+  Falta definir si tiene que usar la Carrera al momento del corte.
 
 ---
 
@@ -493,6 +501,31 @@ general.
 **Contexto**: El PRD dice "el fixture ya existe hecho a mano y debe digitalizarse", y define un importador CSV.
 
 **Preguntar**: ¿El fixture está en Excel, papel, WhatsApp? ¿Hay que digitalizarlo primero o se puede exportar directamente a CSV?
+
+---
+
+## Resueltas — 2026-12-30 (clasificación a los Master)
+
+### ~~OQ-64~~: Circuito 2027 — clasificación a los Master
+
+**Respuesta** (Nico, 2026-12-30): en dobles clasifican los 8 primeros **jugadores** de la Carrera de la categoría y cada
+uno elige su pareja; el organizador carga las parejas en el panel. La Carrera suma hasta el último torneo terminado antes
+de cada Master. Si un clasificado no puede jugar, el organizador convoca al siguiente de la Carrera (el 9.º). Documentado
+en `reglas-circuito-del-parque.md`, "Clasificación a los Master". Lo que falta está en OQ-84.
+
+---
+
+### ~~OQ-74~~: Final Master 2027 — ¿qué categorías tiene?
+
+**Respuesta** (Nico, 2026-12-30): "Todas las que se hayan jugado en el año". Vale para los dos Master de 2027. La
+clasificación provisoria ya ofrece esas; el panel, todavía no (OQ-84).
+
+---
+
+### ~~OQ-75~~: Circuito 2027 — ¿qué pasa si hay empate total en el corte de los 8 de un Master?
+
+**Respuesta** (Nico, 2026-12-30): lo define el organizador. La página lista a todos los empatados con la marca "A definir"
+y no da por clasificado a ninguno (`lib/circuito/masterQualifiers.ts`).
 
 ---
 

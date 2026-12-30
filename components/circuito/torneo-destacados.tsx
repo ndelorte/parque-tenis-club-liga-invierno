@@ -102,22 +102,30 @@ export function TorneoDestacados({ matches, base }: { matches: LandingFeatured[]
 /**
  * Campeones de cada categoría, solo con texto. En la landing de un torneo
  * finalizado, "Campeones"; sin torneo en juego, "Últimos campeones" con el
- * nombre del torneo (`tournament`) en la bandera.
+ * nombre del torneo (`tournament`) en la bandera. Con `titleInFlag` (Mid y Final
+ * Master) la bandera dice "Campeones" y no hay otro título a la vista.
  */
 export function TorneoCampeones({
   champions,
   base,
   tournament,
+  titleInFlag = false,
 }: {
   champions: LandingChampion[]
   base: string
   tournament?: string
+  titleInFlag?: boolean
 }) {
   if (champions.length === 0) return null
   const title = tournament ? "Últimos campeones" : "Campeones"
-  const flag = tournament ? titleLines(tournament) : ["Las", "finales"]
+  const flag = titleInFlag ? [title] : tournament ? titleLines(tournament) : ["Las", "finales"]
   return (
-    <section className="cdp-franja dark" data-bandera={needsLongFlag(flag) ? "larga" : undefined} aria-labelledby="t-campeones">
+    <section
+      className="cdp-franja dark"
+      data-bandera={needsLongFlag(flag) ? "larga" : undefined}
+      data-titulo={titleInFlag ? "bandera" : undefined}
+      aria-labelledby="t-campeones"
+    >
       <h2 id="t-campeones">{title}</h2>
       <Carrusel
         label={title}
@@ -133,7 +141,7 @@ export function TorneoCampeones({
             id: champion.categorySlug,
             content: (
               <>
-                <p className="cdp-bandera">
+                <p className="cdp-bandera" aria-hidden={titleInFlag || undefined}>
                   {flag[0]}
                   {flag[1] && (
                     <>

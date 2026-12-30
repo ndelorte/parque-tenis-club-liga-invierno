@@ -8,7 +8,7 @@
 // jugador cargado.
 
 import { calculateZoneStandings } from "@/lib/mid-master/calculateZoneStandings"
-import { parseSetScores } from "@/components/mid-master/parseSetScores"
+import { parseSetScores } from "@/lib/mid-master/parseSetScores"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 import { PARTNER_TBD_LABEL } from "./partner"
 
