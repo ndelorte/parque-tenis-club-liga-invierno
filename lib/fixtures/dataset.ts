@@ -116,9 +116,12 @@ function planEditions(scenario: FixtureScenario, year: number, month: number): P
   const plans: PlannedEdition[] = []
   // El año anterior entero más el actual: alcanza para el año en curso y para
   // los últimos 12 meses.
-  const withRegistration = scenario === "inscripcion-abierta"
-  // Con la inscripción abierta, siempre hay un mes siguiente (en diciembre, enero).
-  const last = withRegistration ? Math.max(1, 12 - month) : 12 - month
+  const withRegistration = scenario === "inscripcion-abierta" || scenario === "varias-inscripciones"
+  // Hasta cuántos meses después del actual está abierta la inscripción.
+  const openUntil =
+    scenario === "varias-inscripciones" ? 2 : withRegistration || scenario === "proximos-con-inscripcion" ? 1 : 0
+  // Los que tienen la inscripción abierta siempre están cargados, aunque sean del año siguiente.
+  const last = Math.max(openUntil, 12 - month)
   for (let offset = -(month - 1) - 12; offset <= last; offset++) {
     const index = year * 12 + (month - 1) + offset
     const edition = { year: Math.floor(index / 12), month: (index % 12) + 1 }
@@ -130,10 +133,10 @@ function planEditions(scenario: FixtureScenario, year: number, month: number): P
     })
     const active = (plan: EditionPlan) => ({ ...edition, status: "active" as const, plan })
 
-    if (offset > 0) plans.push({ ...upcoming, registrationOpen: withRegistration && offset === 1 })
+    if (offset > 0) plans.push({ ...upcoming, registrationOpen: offset <= openUntil })
     else if (offset === 0) {
       if (scenario === "sin-torneo") plans.push(upcoming)
-      else if (scenario === "proximo-con-inscripcion") plans.push({ ...upcoming, registrationOpen: true })
+      else if (scenario === "proximo-con-inscripcion" || scenario === "proximos-con-inscripcion") plans.push({ ...upcoming, registrationOpen: true })
       else if (scenario === "master-en-juego") plans.push(finished())
       else plans.push(active(scenario === "inicio" ? JUST_STARTED : withRegistration ? FEW_IN_PLAY : IN_PLAY))
     } else if (offset === -1 && (scenario === "varios-en-juego" || scenario === "tres-en-juego")) plans.push(active(SECOND_IN_PLAY))

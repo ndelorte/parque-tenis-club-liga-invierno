@@ -259,6 +259,17 @@ describe("escenarios, leídos con lib/data", () => {
     expect(isCompactCategoryList(drawn.length)).toBe(false)
   })
 
+  it.each([
+    ["varias-inscripciones", "2027-01-15", 1, ["circuito-2027-02", "circuito-2027-03"]],
+    ["varias-inscripciones", "2026-12-29", 1, ["circuito-2027-01", "circuito-2027-02"]],
+    ["proximos-con-inscripcion", "2027-01-15", 0, ["circuito-2027-01", "circuito-2027-02"]],
+  ] as const)("%s (%s): más de una inscripción abierta", async (scenario, date, active, open) => {
+    use(scenario, date)
+    expect(await activeEditions()).toHaveLength(active)
+    const editions = await getCircuitoEditions()
+    expect(editions.filter((e) => e.registration_open).map((e) => e.slug).sort()).toEqual(open)
+  })
+
   it("varios-en-juego: dos torneos en juego", async () => {
     use("varios-en-juego", "2027-01-15")
     expect((await activeEditions()).map((e) => e.slug)).toEqual(["circuito-2027-01", "circuito-2026-12"])
