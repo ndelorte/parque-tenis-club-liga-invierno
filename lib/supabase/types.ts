@@ -662,6 +662,7 @@ export type Database = {
           month: number
           year: number
           status: "upcoming" | "active" | "finished"
+          registration_open?: boolean // migración 028: falta si no se corrió
           created_at: string
         }
         Insert: {
@@ -671,6 +672,7 @@ export type Database = {
           month: number
           year: number
           status?: "upcoming" | "active" | "finished"
+          registration_open?: boolean
           created_at?: string
         }
         Update: {
@@ -680,6 +682,7 @@ export type Database = {
           month?: number
           year?: number
           status?: "upcoming" | "active" | "finished"
+          registration_open?: boolean
         }
       }
       circuito_categories: {
@@ -760,6 +763,8 @@ export type Database = {
           score: string | null
           winner_id: string | null
           is_walkover: boolean
+          is_retirement?: boolean // migración 026: falta si no se corrió
+          third_set_is_super_tiebreak?: boolean | null // migración 027: ídem
           status: "pending" | "scheduled" | "played" | "walkover"
           scheduled_date: string | null
           scheduled_time: string | null
@@ -778,6 +783,8 @@ export type Database = {
           score?: string | null
           winner_id?: string | null
           is_walkover?: boolean
+          is_retirement?: boolean
+          third_set_is_super_tiebreak?: boolean | null
           status?: "pending" | "scheduled" | "played" | "walkover"
           scheduled_date?: string | null
           scheduled_time?: string | null
@@ -796,6 +803,8 @@ export type Database = {
           score?: string | null
           winner_id?: string | null
           is_walkover?: boolean
+          is_retirement?: boolean
+          third_set_is_super_tiebreak?: boolean | null
           status?: "pending" | "scheduled" | "played" | "walkover"
           scheduled_date?: string | null
           scheduled_time?: string | null
