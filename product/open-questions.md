@@ -216,7 +216,8 @@ con 4 o más inscriptos y sin partidos, "Sin sortear"; con menos, no aparece ni 
 
 El boceto tiene un botón "Inscribirme", pero la inscripción online todavía no existe y no hay un destino decidido
 (¿WhatsApp del club?, ¿página de inscripción?). **Mientras tanto** la franja informa el torneo y el mes, sin botón.
-Tampoco está dicho qué pasa si hay más de una inscripción abierta: se anuncia el torneo más próximo.
+Tampoco está dicho qué pasa si hay más de una inscripción abierta: se anuncia el torneo más próximo. Lo mismo vale sin
+torneo en juego: la primera pantalla dice "Inscripción abierta", sin botón.
 
 ---
 
@@ -225,6 +226,31 @@ Tampoco está dicho qué pasa si hay más de una inscripción abierta: se anunci
 El boceto dice "Los 8 mejores de cada una juegan el Final Master" al lado de "Ranking 2026". Desde 2027 el pase sale de
 la Carrera, que todavía no tiene página. **Mientras tanto** esa frase se muestra solo hasta 2026; en 2027 el acceso
 informa la cantidad de categorías.
+
+---
+
+### OQ-79: Circuito 2027 — ¿qué ronda muestra un torneo en la página de torneos?
+
+La regla define la ronda de una categoría, no la de un torneo entero. **Mientras tanto**: la más avanzada de sus
+categorías, como en el boceto aprobado (el Belgrado Open, con cuartos, semifinales y zonas, dice "Semifinales"); si
+ninguna llegó a eliminación, "Zonas". La final va en polvo y las demás en verde (`tournamentRound`).
+
+---
+
+### OQ-80: Circuito 2027 — sin torneo en juego, ¿cuáles son exactamente el último terminado y el próximo?
+
+La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes, y de los Master solo el año.
+**Mientras tanto** (`lib/circuito/seasonTournaments.ts`):
+
+- **Orden**: año y mes; dentro del mes, el del calendario 2027 (Mid Master antes de Wimbledon, Final Master después del
+  Belgrado Open). El último terminado sale de ese orden, no del día en que se cargó.
+- **Si el último terminado no tiene campeones cargados** (OQ-66), la sección no se muestra: no se ponen los de otro.
+- **Próximo**: el primero sin empezar desde el mes en curso. Si no está cargado, vale el calendario 2027, Masters
+  incluidos. Uno de un mes pasado que quedó sin resultados no cuenta como próximo.
+- **Una zona que quedó en "Empate, a definir"** (OQ-61) mantiene al torneo en juego, en su página y en la entrada, hasta
+  que se resuelva: mientras tanto cuenta como torneo activo.
+- **Un torneo cargado en su propio mes, sin ningún partido** (se guarda como "active" por la fecha) está por jugarse
+  hasta que se sortea y se carga el primer resultado: no cuenta como activo y puede ser el próximo.
 
 ---
 

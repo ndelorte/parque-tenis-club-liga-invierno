@@ -185,7 +185,8 @@ Next combina los metadatos de layout y página de forma superficial: el `openGra
 | `/ligas-invierno-verano/reglamento` | Reglamento resumido |
 | `/interparque` | Selector de ediciones de Interparque (estado, fechas, campeones) |
 | `/interparque/[edicion]` | Una edición (número: `/interparque/1`): fechas, reglas, tabla y partidos jugados |
-| `/circuito-del-parque` | Landing: torneos mensuales, acceso a ranking y Final Master |
+| `/circuito-del-parque` | Entrada: con un solo torneo en juego (mensual o Master) redirige a su página; con más de uno, a la de torneos; sin ninguno muestra el próximo y los últimos campeones |
+| `/circuito-del-parque/torneos` | Torneos del año con mes y estado, los que están en juego arriba |
 | `/circuito-del-parque/torneos/[edition]` | Landing de un torneo mensual: destacados o campeones, cuadros por categoría, ranking y temporada |
 | `/circuito-del-parque/torneos/[edition]/[categoria]` | Cuadro principal + repechaje de una categoría |
 | `/circuito-del-parque/ranking` | Ranking anual, filtrable por categoría |

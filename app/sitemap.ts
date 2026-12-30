@@ -24,6 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .filter((t) => t.status !== "upcoming" || t.registration_open)
       .map((t) => ({ url: url(`/ligas-invierno-verano/${t.slug}`), changeFrequency: "daily" as const, priority: 0.8 })),
     { url: url("/circuito-del-parque"), changeFrequency: "daily", priority: 0.9 },
+    { url: url("/circuito-del-parque/torneos"), changeFrequency: "daily", priority: 0.8 },
     { url: url("/circuito-del-parque/ranking"), changeFrequency: "daily", priority: 0.8 },
     ...circuito.map((e) => ({ url: url(`/circuito-del-parque/torneos/${e.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
     ...especiales

@@ -15,7 +15,7 @@ describe("circuitoNavLinks", () => {
     const links = circuitoNavLinks({ pathname: "/circuito-del-parque", ...slugs })
     expect(links.map((l) => l.label)).toEqual(["Torneos", "Ranking", "Final Master", "Mid Master"])
     expect(links.map((l) => l.href)).toEqual([
-      "/circuito-del-parque",
+      "/circuito-del-parque/torneos",
       "/circuito-del-parque/ranking",
       "/circuito-del-parque/especiales/final-master-2027",
       "/circuito-del-parque/especiales/mid-master-2027",
@@ -29,7 +29,8 @@ describe("circuitoNavLinks", () => {
   })
 
   it("marca una sola sección, y distingue la página de lo que contiene", () => {
-    expect(currents("/circuito-del-parque")).toEqual({ Torneos: "page" })
+    expect(currents("/circuito-del-parque")).toEqual({})
+    expect(currents("/circuito-del-parque/torneos")).toEqual({ Torneos: "page" })
     expect(currents("/circuito-del-parque/torneos/us-open-2026")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/torneos/us-open-2026/primera")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/ranking")).toEqual({ Ranking: "page" })

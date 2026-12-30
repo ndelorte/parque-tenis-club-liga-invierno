@@ -6,6 +6,7 @@ import { KnockoutBracket } from "@/components/mid-master/KnockoutBracket"
 import { MmSponsorsBanner } from "@/components/mid-master/MmSponsorsBanner"
 import { getMmEditionBySlug, getMmCategoryForPublic, getMmCategories } from "@/lib/data/mid-master"
 import type { MmCategory } from "@/lib/mid-master/types"
+import { TORNEOS_PATH } from "@/lib/circuito/navigation"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
 import { pageMetadata } from "@/lib/seo/metadata"
 
@@ -87,7 +88,7 @@ export default async function CategoryPage({ params }: Props) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <nav aria-label="Estás en" className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-mm-text-muted">
-        <Link href="/circuito-del-parque" className="inline-flex min-h-11 items-center hover:text-mm-gold-light">
+        <Link href={TORNEOS_PATH} className="inline-flex min-h-11 items-center hover:text-mm-gold-light">
           Circuito del Parque
         </Link>
         <span aria-hidden="true">/</span>

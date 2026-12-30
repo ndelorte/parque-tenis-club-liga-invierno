@@ -82,7 +82,7 @@ const FEW_IN_PLAY: EditionPlan = {
 }
 
 const SECOND_IN_PLAY: EditionPlan = {
-  "caballeros-primera-single": { size: 16, progress: at(4, 0) },
+  "caballeros-primera-single": { size: 16, progress: at(3, 1) },
   "damas-segunda-single": { size: 8, progress: at(2, 1) },
   "caballeros-segunda-dobles": { size: 8, progress: FINISHED },
 }
@@ -130,9 +130,10 @@ function planEditions(scenario: FixtureScenario, year: number, month: number): P
     if (offset > 0) plans.push({ ...upcoming, registrationOpen: withRegistration && offset === 1 })
     else if (offset === 0) {
       if (scenario === "sin-torneo") plans.push(upcoming)
+      else if (scenario === "proximo-con-inscripcion") plans.push({ ...upcoming, registrationOpen: true })
       else if (scenario === "master-en-juego") plans.push(finished())
       else plans.push(active(scenario === "inicio" ? JUST_STARTED : withRegistration ? FEW_IN_PLAY : IN_PLAY))
-    } else if (offset === -1 && scenario === "varios-en-juego") plans.push(active(SECOND_IN_PLAY))
+    } else if (offset === -1 && (scenario === "varios-en-juego" || scenario === "tres-en-juego")) plans.push(active(SECOND_IN_PLAY))
     else plans.push(finished())
   }
   return plans
@@ -329,7 +330,10 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     if (scenario === "master-en-juego") {
       addSpecial("mid", year, "active")
       addSpecial("final", year, "active")
-    } else if (month > MID_MASTER_MONTH) addSpecial("mid", year, "finished")
+    } else {
+      if (month > MID_MASTER_MONTH) addSpecial("mid", year, "finished")
+      if (scenario === "tres-en-juego") addSpecial("final", year, "active")
+    }
   }
 
   const tables = {

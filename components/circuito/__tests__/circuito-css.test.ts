@@ -140,6 +140,11 @@ describe("circuito.css", () => {
       expect(contrast(own["--cdp-suave"], bg)).toBeGreaterThanOrEqual(4.5)
       expect(contrast(darkBlock["--ring"], bg)).toBeGreaterThanOrEqual(3)
     }
+    for (const plane of [own, { ...own, ...tokens(`.dark ${SCOPE}`, torneo) }]) {
+      expect(contrast(plane["--cdp-plano-tinta"], plane["--cdp-plano"])).toBeGreaterThanOrEqual(4.5)
+      for (const mark of ["--cdp-plano-flecha", "--cdp-plano-foco"])
+        expect(contrast(plane[mark], plane["--cdp-plano"])).toBeGreaterThanOrEqual(3)
+    }
     expect(contrast(own["--cdp-noche"], light["--clay"])).toBeGreaterThanOrEqual(4.5)
     for (const t of [light, dark])
       for (const bg of ["--accent", "--brand"]) expect(contrast("#ffffff", t[bg])).toBeGreaterThanOrEqual(4.5)

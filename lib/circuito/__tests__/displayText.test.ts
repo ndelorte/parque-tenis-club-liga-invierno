@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { displayWidthEm, titleLayout, titleLines } from "../displayText"
+import { displayWidthEm, needsLongFlag, titleLayout, titleLines, roundLines } from "../displayText"
 
 describe("displayWidthEm", () => {
   it("suma el ancho de cada letra, sin distinguir mayúsculas ni tildes", () => {
@@ -40,5 +40,25 @@ describe("titleLayout", () => {
   it("una sola palabra o un nombre muy ancho: los datos van debajo", () => {
     expect(titleLayout("Wimbledon").dataBelow).toBe(true)
     expect(titleLayout("Masters de Monte Carlo").dataBelow).toBe(true)
+  })
+})
+
+describe("needsLongFlag", () => {
+  it.each([
+    [["Las", "finales"], false],
+    [["Final", "Master"], false],
+    [titleLines("Roland Garros"), false],
+    [titleLines("Belgrado Open"), true],
+    [titleLines("Wimbledon"), true],
+  ])("%j: %s", (lines, long) => {
+    expect(needsLongFlag(lines)).toBe(long)
+  })
+})
+
+describe("roundLines", () => {
+  it("parte la ronda en dos renglones", () => {
+    expect(roundLines("Semifinales")).toEqual(["Semi", "finales"])
+    expect(roundLines("16avos de final")).toEqual(["16avos", "de final"])
+    expect(roundLines("Final")).toEqual(["Final"])
   })
 })

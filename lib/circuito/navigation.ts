@@ -16,6 +16,9 @@ export interface CircuitoNavLink {
 }
 
 const BASE = "/circuito-del-parque"
+// Página de torneos. Tiene dirección propia porque BASE, con un solo torneo en
+// juego, entra directo a ese torneo.
+export const TORNEOS_PATH = `${BASE}/torneos`
 const ESPECIALES = `${BASE}/especiales/`
 
 function currentFor(pathname: string, href: string, inSection: boolean): NavCurrent {
@@ -62,7 +65,7 @@ export function circuitoNavLinks({
   const finalMasterHref = finalMasterSlug ? `${ESPECIALES}${finalMasterSlug}` : `${BASE}/final-master`
 
   const links: CircuitoNavLink[] = [
-    { label: "Torneos", href: BASE, current: currentFor(pathname, BASE, pathname.startsWith(`${BASE}/torneos/`)) },
+    { label: "Torneos", href: TORNEOS_PATH, current: currentFor(pathname, TORNEOS_PATH, pathname.startsWith(`${TORNEOS_PATH}/`)) },
     {
       label: "Ranking",
       href: `${BASE}/ranking`,
