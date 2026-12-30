@@ -303,5 +303,5 @@ export async function getCircuitoCategoriesWithRanking(year: number): Promise<Ra
     const c = row.circuito_categories
     found.set(c.slug, { name: c.name, slug: c.slug, type: c.type })
   }
-  return orderRankedCategories([...found.values()])
+  return orderRankedCategories([...found.values()], year)
 }

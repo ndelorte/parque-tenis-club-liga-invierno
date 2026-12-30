@@ -1,6 +1,6 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { CIRCUITO_FIXED_CATEGORIES, categorySlug } from "@/lib/circuito/fixedCategories"
+import { CIRCUITO_FIXED_CATEGORIES, categorySlug, fixedCategoriesForYear } from "@/lib/circuito/fixedCategories"
 import type { CircuitoCategoryRow } from "./types"
 
 // Re-exportado para no romper imports existentes — el dato en sí vive en
@@ -8,9 +8,10 @@ import type { CircuitoCategoryRow } from "./types"
 // pueden usar también componentes de cliente).
 export { CIRCUITO_FIXED_CATEGORIES }
 
-export async function createFixedCategoriesForEdition(editionId: string): Promise<void> {
+// Las fijas de la temporada de la edición: 13 en 2026, 18 desde 2027.
+export async function createFixedCategoriesForEdition(editionId: string, year: number): Promise<void> {
   const supabase = createAdminClient()
-  const rows = CIRCUITO_FIXED_CATEGORIES.map((c, i) => ({
+  const rows = fixedCategoriesForYear(year).map((c, i) => ({
     edition_id: editionId,
     name: c.name,
     slug: c.slug,
@@ -21,7 +22,7 @@ export async function createFixedCategoriesForEdition(editionId: string): Promis
   if (error) throw new Error(`Error al crear las categorías de la edición: ${error.message}`)
 }
 
-// Agrega una categoría que no está entre las 13 fijas (o que falta en esa
+// Agrega una categoría que no está entre las fijas (o que falta en esa
 // edición) a una edición ya creada. Va al final de la lista.
 export async function addCategoryToEdition(input: {
   editionId: string
