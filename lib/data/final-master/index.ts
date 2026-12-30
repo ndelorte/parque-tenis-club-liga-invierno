@@ -1,7 +1,17 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { getArgentinaYear, getFinalMasterYearOverride } from "@/lib/final-master/year"
 import { pickCurrentFinalMasterEdition, pickPanelFinalMasterEdition } from "@/lib/final-master/currentEdition"
+import type { AnnualRankingEntry } from "@/lib/circuito/buildAnnualRanking"
+import type { RankedCategory } from "@/lib/circuito/fixedCategories"
+import { raceWithout } from "@/lib/circuito/raceExclusions"
+import { buildRace } from "@/lib/circuito/ranking12Months"
+import { usesRules2027 } from "@/lib/circuito/season"
+import { getRaceExclusions } from "@/lib/data/circuito/raceExclusions"
 import { getAnnualCircuitRanking } from "@/lib/data/circuito/ranking"
+import { getCategoryTournaments } from "@/lib/data/circuito/ranking12Months"
+import { fetchAllRows } from "@/lib/data/fetchAll"
+import { MASTER_KINDS, type MasterKind } from "@/lib/final-master/kinds"
+import { playedCategories } from "@/lib/final-master/playedCategories"
 import { getMmCategories } from "@/lib/data/mid-master"
 import type { DbMmCategory, DbMmEdition, DbMmParticipant } from "@/lib/data/mid-master/types"
 import { FINAL_MASTER_SLUG_PREFIX, finalMasterSlug } from "@/lib/final-master/categories"
@@ -74,6 +84,68 @@ export async function getPanelFinalMasterEdition(): Promise<DbMmEdition | null> 
     return null
   }
   return pickPanelFinalMasterEdition((data ?? []) as DbMmEdition[], { override: null, arYear: getArgentinaYear() })
+}
+
+/** El Mid Master que arma el panel (desde 2027), con el mismo criterio. Un error se lanza. */
+export async function getPanelMidMasterEdition(): Promise<DbMmEdition | null> {
+  const { data, error } = await supabase()
+    .from("mid_master_editions")
+    .select("*")
+    .like("slug", `${MASTER_KINDS.mid.slugPrefix}%`)
+  if (error) throw new Error(`No se pudo leer el Mid Master (${error.code || "sin código"}).`)
+  return pickPanelFinalMasterEdition((data ?? []) as DbMmEdition[], { override: null, arYear: getArgentinaYear() }, "mid")
+}
+
+export function getPanelMasterEdition(kind: MasterKind): Promise<DbMmEdition | null> {
+  return kind === "final" ? getPanelFinalMasterEdition() : getPanelMidMasterEdition()
+}
+
+// ── Desde 2027: categorías jugadas y Carrera (S8) ─────────────────────────────
+
+// Los ids van en la dirección de la consulta: de a pocos, para no pasar el largo máximo.
+const CHUNK = 40
+
+/** Las categorías con al menos un resultado en un torneo mensual del año. Un error se lanza. */
+export async function getPlayedMasterCategories(year: number): Promise<RankedCategory[]> {
+  const readError = (what: string) => new Error(`No se pudieron leer ${what} de ${year}; probá de nuevo.`)
+  const categories = await fetchAllRows<RankedCategory & { id: string }>((from, to) =>
+    supabase()
+      .from("circuito_categories")
+      .select("id, name, slug, type, circuito_editions!inner(year)")
+      .eq("circuito_editions.year", year)
+      .order("id")
+      .range(from, to),
+  )
+  if (categories.error || !categories.data) throw readError("las categorías")
+  const ids = categories.data.map((c) => c.id)
+  const chunks = Array.from({ length: Math.ceil(ids.length / CHUNK) }, (_, i) => ids.slice(i * CHUNK, (i + 1) * CHUNK))
+  const played = await Promise.all(
+    chunks.map((chunk) =>
+      fetchAllRows<{ category_id: string }>((from, to) =>
+        supabase()
+          .from("circuito_matches")
+          .select("category_id")
+          .in("category_id", chunk)
+          .not("winner_id", "is", null)
+          .order("id")
+          .range(from, to),
+      ),
+    ),
+  )
+  if (played.some((p) => p.error || !p.data)) throw readError("los resultados")
+  return playedCategories(categories.data, new Set(played.flatMap((p) => p.data!.map((m) => m.category_id))), year)
+}
+
+/**
+ * La Carrera de una categoría como la muestra la web (/circuito-del-parque/ranking), sin
+ * los que sacó el organizador, leída en el momento. Un error se lanza.
+ */
+export async function getMasterRace(categorySlug: string, year: number): Promise<AnnualRankingEntry[]> {
+  const [tournaments, excluded] = await Promise.all([
+    getCategoryTournaments(categorySlug, { year, month: 1 }), // el mes no cambia qué torneos se leen
+    getRaceExclusions(categorySlug, year),
+  ])
+  return raceWithout(buildRace(tournaments, year), excluded).entries
 }
 
 export interface FinalMasterCategorySummary {
@@ -156,18 +228,21 @@ export interface FinalMasterEntry extends FinalMasterEntryRanking {
 
 // Calcula ranking y orden de los inscriptos a partir de sus filas. Separado de
 // la lectura para que la action de sorteo lo use con participantes leídos con
-// el cliente admin.
+// el cliente admin. Hasta 2026 ordena el ranking anual; desde 2027, la Carrera (S8),
+// que si no se puede leer siempre lanza.
 export async function rankFinalMasterEntries(
   participants: DbMmParticipant[],
   categorySlug: string,
   year: number,
   // true (sorteo): si falla la lectura del ranking lanza en vez de tratarlo
   // como "nadie tiene ranking".
-  options?: { throwOnError?: boolean },
+  options?: { throwOnError?: boolean; race?: readonly AnnualRankingEntry[] },
 ): Promise<FinalMasterEntry[]> {
-  const ranking = await getAnnualCircuitRanking(year, categorySlug, undefined, options)
+  const ranking = usesRules2027(year)
+    ? (options?.race ?? (await getMasterRace(categorySlug, year)))
+    : (await getAnnualCircuitRanking(year, categorySlug, undefined, options)).entries
   const byPlayer = new Map<string, { points: number; position: number }>()
-  ranking.entries.forEach((e, i) => byPlayer.set(e.playerId, { points: e.points, position: i + 1 }))
+  ranking.forEach((e, i) => byPlayer.set(e.playerId, { points: e.points, position: i + 1 }))
 
   const entries: FinalMasterEntry[] = participants.map((p) => {
     const found = [p.player_id, p.player_2_id]
@@ -189,7 +264,11 @@ export async function rankFinalMasterEntries(
   return orderByRanking(entries)
 }
 
-export async function getFinalMasterEntries(category: DbMmCategory, year: number): Promise<FinalMasterEntry[]> {
+export async function getFinalMasterEntries(
+  category: DbMmCategory,
+  year: number,
+  race?: readonly AnnualRankingEntry[],
+): Promise<FinalMasterEntry[]> {
   const { data, error } = await supabase()
     .from("mid_master_participants")
     .select("*")
@@ -199,5 +278,5 @@ export async function getFinalMasterEntries(category: DbMmCategory, year: number
     if (isMissingColumn(error)) throw new FinalMasterSchemaError()
     throw new Error(`No se pudieron leer los inscriptos: ${error.message}`)
   }
-  return rankFinalMasterEntries((data ?? []) as DbMmParticipant[], category.slug, year)
+  return rankFinalMasterEntries((data ?? []) as DbMmParticipant[], category.slug, year, { race })
 }

@@ -1,19 +1,30 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { redirect } from "next/navigation"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { parseMmScore, determineWinner } from "@/lib/mid-master/parseMmScore"
 import { isPlayedMatch } from "@/lib/final-master/draw"
-import { isFinalMasterSlug } from "@/lib/final-master/categories"
+import { MASTER_KINDS, panelMasterKind, type MasterKind } from "@/lib/final-master/kinds"
 import { MIGRATION_025_MESSAGE } from "@/lib/mid-master/migration025"
+import { masterZoneTies, pendingTie } from "@/lib/mid-master/masterZones"
+import type { KnockoutUpdate } from "@/lib/mid-master/semifinalSlots"
+import { tieChoiceSchema } from "@/lib/circuito/zoneTieSchema"
+import { checkTieChoice, withTieChoice } from "@/lib/circuito/zoneTies"
+import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { saveTieChoice } from "@/lib/data/circuito/zoneTies"
+import { bracketZones, loadMasterBracket, planKnockout, zoneBlocker, type MasterBracket } from "@/lib/data/mid-master/zoneChanges"
+import type { DbMmMatch } from "@/lib/data/mid-master/types"
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
+// lostResults: el cambio borraría resultados de semifinal o final; el panel pregunta antes.
+type ZoneActionResult = { ok: true } | { ok: false; error: string; lostResults?: string[] }
 
-const UNAUTHORIZED: ActionResult = { ok: false, error: "No autorizado." }
+const UNAUTHORIZED: { ok: false; error: string } = { ok: false, error: "No autorizado." }
 
 type KoRow = {
   id: string
@@ -39,8 +50,8 @@ function revalidateMm() {
 // corregir resultados y fechas, pero no cambiar participantes ni cuadros.
 // Devuelve el mensaje de error, o null si se puede (ediciones active o upcoming).
 // Si no se puede leer, falla cerrado.
-const FINISHED_EDITION_ERROR =
-  "El Final Master está finalizado: no se pueden cambiar participantes ni cuadros. Si hace falta, reabrilo primero."
+const finishedEditionMessage = (kind: MasterKind) =>
+  `El ${MASTER_KINDS[kind].name} está finalizado: no se pueden cambiar participantes ni cuadros. Si hace falta, reabrilo primero.`
 
 async function finishedEditionError(table: "mid_master_matches" | "mid_master_participants" | "mid_master_categories", id: string): Promise<string | null> {
   const readError = "No se pudo verificar el estado de la edición; probá de nuevo."
@@ -54,11 +65,12 @@ async function finishedEditionError(table: "mid_master_matches" | "mid_master_pa
   const { data: category, error: catError } = await db().from("mid_master_categories").select("edition_id").eq("id", categoryId).maybeSingle()
   if (catError) return readError
   if (!category) return null
-  const { data: edition, error: edError } = await db().from("mid_master_editions").select("status, slug").eq("id", category.edition_id).maybeSingle()
+  const { data: edition, error: edError } = await db().from("mid_master_editions").select("status, slug, year").eq("id", category.edition_id).maybeSingle()
   if (edError) return readError
-  // Solo el Final Master: es el único torneo que se puede reabrir desde el panel.
-  // Un Mid Master finalizado sigue pudiendo corregir participantes y cruces.
-  return edition?.status === "finished" && isFinalMasterSlug(edition.slug) ? FINISHED_EDITION_ERROR : null
+  // Solo los que se pueden reabrir desde el panel: el Final Master y, desde 2027, el Mid
+  // Master. El de 2026 finalizado sigue pudiendo corregir participantes y cruces.
+  const kind = edition && panelMasterKind(edition)
+  return kind && edition.status === "finished" ? finishedEditionMessage(kind) : null
 }
 
 // Guarda el resultado con la marca de WO. Sin la migración 025 un resultado
@@ -69,6 +81,89 @@ async function writeResult(matchId: string, values: Record<string, unknown>, isW
   if (!isMissingColumnError(error)) return error
   if (isWalkover) return { message: MIGRATION_025_MESSAGE, missingMigration: true }
   return (await write(values)).error
+}
+
+// Lo que manda el panel: los ids son textos y el resto tiene su validación propia.
+const idSchema = z.string().min(1).max(64)
+const resultSchema = z.object({
+  matchId: idSchema,
+  score: z.string().max(60),
+  isFinal: z.boolean(),
+  walkoverWinnerId: z.string().max(64).nullable(),
+})
+const INVALID_INPUT: { ok: false; error: string } = { ok: false, error: "Datos inválidos; recargá la página y probá de nuevo." }
+
+const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
+
+// ── Zonas desde 2027 (S5) ─────────────────────────────────────
+
+// Qué semifinales cambian si la zona queda como en `after`. Devuelve los cambios, o el
+// aviso si se perderían resultados y el organizador todavía no lo confirmó.
+function planZoneChange(
+  before: MasterBracket,
+  after: MasterBracket,
+  options: { fillEmpty: boolean; confirmedLoss: boolean },
+): { updates: KnockoutUpdate[]; blocked?: never } | { blocked: ZoneActionResult } {
+  const { updates, lostResults } = planKnockout(before, after, options)
+  if (lostResults.length > 0 && !options.confirmedLoss) {
+    return { blocked: { ok: false, error: "Con este cambio se borran resultados ya cargados.", lostResults } }
+  }
+  return { updates }
+}
+
+async function writeKnockout(updates: readonly KnockoutUpdate[]): Promise<boolean> {
+  for (const { id, participant_1_id, participant_2_id, clearResult } of updates) {
+    const slots = { participant_1_id, participant_2_id }
+    const error = clearResult
+      ? await writeResult(id, { ...slots, score: null, winner_participant_id: null, status: "pending" }, false)
+      : (await db().from("mid_master_matches").update(slots).eq("id", id)).error
+    if (error) return false
+  }
+  return true
+}
+
+const KNOCKOUT_WRITE_ERROR = "El cambio se guardó, pero no se pudieron actualizar las semifinales. Revisalas en el cuadro final."
+
+// Guarda un partido de zona de un Master de 2027 y corrige las semifinales ya asignadas.
+// null: no es de 2027 o no es de zona, sigue el camino de siempre.
+async function planZoneMatch(
+  match: DbMmMatch,
+  values: Pick<DbMmMatch, "winner_participant_id" | "score" | "is_walkover">,
+  confirmedLoss: boolean,
+): Promise<ReturnType<typeof planZoneChange> | null> {
+  if (match.group_id === null) return null
+  const before = await loadMasterBracket(match.category_id)
+  if (!before) return null
+  const after = { ...before, matches: before.matches.map((m) => (m.id === match.id ? { ...m, ...values, status: "played" } : m)) }
+  return planZoneChange(before, after, { fillEmpty: false, confirmedLoss })
+}
+
+/** Quién pasa en un empate de tres o más de una zona del Master (desde 2027). */
+export async function resolveMasterZoneTieAction(
+  categoryId: string,
+  choice: ZoneTieChoice,
+  confirmedLoss = false,
+): Promise<ZoneActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const parsed = tieChoiceSchema.safeParse({ categoryId, ...choice })
+  if (!parsed.success) return { ok: false, error: "La elección no es válida. Actualizá la página y probá de nuevo." }
+  const { categoryId: id, ...picked } = parsed.data
+  try {
+    const before = await loadMasterBracket(id)
+    if (!before) return { ok: false, error: "Los empates de zona se eligen en los Master desde 2027." }
+    const { A, B } = bracketZones(before)
+    const checked = checkTieChoice(masterZoneTies(A, B), picked)
+    if (checked.error !== undefined) return { ok: false, error: checked.error }
+    const after = { ...before, rules: { ...before.rules, tieChoices: withTieChoice(before.rules.tieChoices, picked) } }
+    const plan = planZoneChange(before, after, { fillEmpty: true, confirmedLoss: confirmedLoss === true })
+    if (plan.blocked) return plan.blocked
+    await saveTieChoice("master_category_id", id, checked.zone, picked)
+    const written = await writeKnockout(plan.updates)
+    revalidateMm()
+    return written ? { ok: true } : { ok: false, error: KNOCKOUT_WRITE_ERROR }
+  } catch (e) {
+    return { ok: false, error: message(e, "No se pudo guardar quién pasa. Probá de nuevo.") }
+  }
 }
 
 // ── Auth ──────────────────────────────────────────────────────
@@ -116,8 +211,10 @@ export async function updateMmMatchResult(
   isFinal: boolean,
   // Con valor (aunque sea ""), es un WO: el ganador lo fija el marcador.
   walkoverWinnerId: string | null = null,
-): Promise<ActionResult> {
+  confirmedLoss = false,
+): Promise<ZoneActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!resultSchema.safeParse({ matchId, score, isFinal, walkoverWinnerId }).success) return INVALID_INPUT
   const isWalkover = walkoverWinnerId !== null
   if (isWalkover && !walkoverWinnerId) return { ok: false, error: "Elegí quién ganó por WO." }
 
@@ -157,6 +254,15 @@ export async function updateMmMatchResult(
       return { ok: false, error: e instanceof Error ? e.message : "Error al determinar ganador." }
     }
   }
+
+  // Desde 2027, un resultado de zona corrige las semifinales ya asignadas.
+  let zonePlan: Awaited<ReturnType<typeof planZoneMatch>>
+  try {
+    zonePlan = await planZoneMatch(match, { score, winner_participant_id: winnerId, is_walkover: isWalkover }, confirmedLoss === true)
+  } catch (e) {
+    return { ok: false, error: message(e, "No se pudo leer la zona; probá de nuevo.") }
+  }
+  if (zonePlan?.blocked) return zonePlan.blocked
 
   // En semifinales, la final sigue al ganador. Se lee antes de escribir para
   // no dejar el cuadro a medias.
@@ -199,6 +305,11 @@ export async function updateMmMatchResult(
     return { ok: false, error: `Error al guardar el resultado: ${error.message}` }
   }
 
+  if (zonePlan?.updates && !(await writeKnockout(zonePlan.updates))) {
+    revalidateMm()
+    return { ok: false, error: KNOCKOUT_WRITE_ERROR }
+  }
+
   // Los finalistas se escriben solo si cambió el ganador de la semifinal o si a
   // la final le falta alguien: marcar WO o corregir el marcador con el mismo
   // ganador no pisa una final armada a mano. Una final jugada no se toca, y si
@@ -225,13 +336,25 @@ export async function updateMmMatchResult(
 
 // ── Match: clear result ───────────────────────────────────────
 
-export async function clearMmMatchResult(matchId: string): Promise<ActionResult> {
+export async function clearMmMatchResult(matchId: string, confirmedLoss = false): Promise<ZoneActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
-  const error = await writeResult(matchId, { score: null, winner_participant_id: null, status: "pending" }, false)
+  if (!idSchema.safeParse(matchId).success) return INVALID_INPUT
+  const { data: match, error: readError } = await db().from("mid_master_matches").select("*").eq("id", matchId).maybeSingle()
+  if (readError || !match) return { ok: false, error: "No se pudo leer el partido; probá de nuevo." }
+  const cleared = { score: null, winner_participant_id: null }
+  let zonePlan: Awaited<ReturnType<typeof planZoneMatch>>
+  try {
+    zonePlan = await planZoneMatch(match, { ...cleared, is_walkover: false }, confirmedLoss === true)
+  } catch (e) {
+    return { ok: false, error: message(e, "No se pudo leer la zona; probá de nuevo.") }
+  }
+  if (zonePlan?.blocked) return zonePlan.blocked
+  const error = await writeResult(matchId, { ...cleared, status: "pending" }, false)
 
   if (error) return { ok: false, error: "Error al borrar el resultado." }
+  const written = !zonePlan?.updates || (await writeKnockout(zonePlan.updates))
   revalidateMm()
-  return { ok: true }
+  return written ? { ok: true } : { ok: false, error: KNOCKOUT_WRITE_ERROR }
 }
 
 // ── Participant: add new ──────────────────────────────────────
@@ -327,6 +450,16 @@ export async function resolveKnockoutParticipants(
   categoryId: string,
 ): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!idSchema.safeParse(categoryId).success) return INVALID_INPUT
+
+  // Desde 2027 pasan los de buildMasterZone, con las zonas terminadas y sin empates por
+  // definir. Se ocupan los lugares vacíos: lo ya asignado no se toca.
+  try {
+    const bracket = await loadMasterBracket(categoryId)
+    if (bracket) return await assignSemifinalists(bracket)
+  } catch (e) {
+    return { ok: false, error: message(e, "Error al obtener datos.") }
+  }
   const supabase = db()
 
   // Fetch groups
@@ -423,6 +556,23 @@ export async function resolveKnockoutParticipants(
   return { ok: true }
 }
 
+async function assignSemifinalists(bracket: MasterBracket): Promise<ActionResult> {
+  const locked = await finishedEditionError("mid_master_categories", bracket.categoryId)
+  if (locked) return { ok: false, error: locked }
+  const zones = bracketZones(bracket)
+  for (const name of ["A", "B"] as const) {
+    const blocker = zoneBlocker(name, zones[name], bracket.matches.filter((m) => m.group_id === bracket.groups[name].id))
+    if (blocker) return { ok: false, error: blocker }
+  }
+  if (bracket.matches.filter((m) => m.phase === "semifinal").length < 2) {
+    return { ok: false, error: "No hay suficientes partidos de semifinal." }
+  }
+  const { updates } = planKnockout(bracket, bracket, { fillEmpty: true })
+  const written = await writeKnockout(updates)
+  revalidateMm()
+  return written ? { ok: true } : { ok: false, error: "No se pudieron asignar los semifinalistas; probá de nuevo." }
+}
+
 // ── Knockout: asignar participantes manualmente ───────────────
 
 export async function assignMmMatchParticipants(
@@ -434,11 +584,14 @@ export async function assignMmMatchParticipants(
   if (!participant1Id || !participant2Id) {
     return { ok: false, error: "Seleccioná los dos participantes." }
   }
+  if (![matchId, participant1Id, participant2Id].every((id) => idSchema.safeParse(id).success)) return INVALID_INPUT
   if (participant1Id === participant2Id) {
     return { ok: false, error: "Los participantes deben ser distintos." }
   }
   const locked = await finishedEditionError("mid_master_matches", matchId)
   if (locked) return { ok: false, error: locked }
+  const tieError = await undefinedTieError(matchId, [participant1Id, participant2Id])
+  if (tieError) return { ok: false, error: tieError }
   const { error } = await db()
     .from("mid_master_matches")
     .update({ participant_1_id: participant1Id, participant_2_id: participant2Id })
@@ -446,6 +599,23 @@ export async function assignMmMatchParticipants(
   if (error) return { ok: false, error: "Error al asignar participantes." }
   revalidateMm()
   return { ok: true }
+}
+
+// Desde 2027 nadie de un empate a definir juega una semifinal hasta que el organizador
+// elija quién pasa (S5).
+async function undefinedTieError(matchId: string, ids: string[]): Promise<string | null> {
+  const { data: match, error } = await db().from("mid_master_matches").select("category_id, phase").eq("id", matchId).maybeSingle()
+  if (error) return "No se pudo leer el partido; probá de nuevo."
+  if (match?.phase !== "semifinal") return null
+  try {
+    const bracket = await loadMasterBracket(match.category_id)
+    if (!bracket) return null
+    const zones = bracketZones(bracket)
+    const name = (["A", "B"] as const).find((zone) => pendingTie(zones[zone])?.some((id) => ids.includes(id)))
+    return name ? `Hay un empate en la Zona ${name}: elegí primero quién pasa.` : null
+  } catch (e) {
+    return message(e, "No se pudo leer la zona; probá de nuevo.")
+  }
 }
 
 // ── Trigger revalidation (standings computed on-the-fly) ──────

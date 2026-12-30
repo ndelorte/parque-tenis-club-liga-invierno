@@ -166,9 +166,9 @@ describe("sin la migración 025", () => {
   })
 
   it("las lecturas públicas y del panel no fallan", async () => {
-    const publica = await getMmCategoryForPublic("e", "libre")
+    const publica = await getMmCategoryForPublic({ id: "e", year: 2026 }, "libre")
     expect(publica?.zones[0].matches[0]).toMatchObject({ id: "m", isWalkover: false })
-    const panel = await getMmCategoryAdminData("e", "libre")
+    const panel = await getMmCategoryAdminData({ id: "e", year: 2026 }, "libre")
     expect(panel?.groupA.matches).toHaveLength(1)
   })
 })

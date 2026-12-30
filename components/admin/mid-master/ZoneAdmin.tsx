@@ -1,20 +1,21 @@
 import type { MmGroupWithData } from "@/lib/data/mid-master/types"
-import { calculateZoneStandings } from "@/lib/mid-master/calculateZoneStandings"
+import { pendingTie, type MasterZone } from "@/lib/mid-master/masterZones"
 import { ParticipantForm } from "./ParticipantForm"
 import { MatchForm } from "./MatchForm"
 import { AddParticipantButton } from "./AddParticipantButton"
 
 interface Props {
   data: MmGroupWithData
+  // Posiciones; null: no se pudieron calcular (la página lo avisa).
+  zone: MasterZone | null
   // El Final Master carga los jugadores antes de armar los cuadros: no se agregan desde la zona.
   allowAddParticipant?: boolean
 }
 
-export function ZoneAdmin({ data, allowAddParticipant = true }: Props) {
+export function ZoneAdmin({ data, zone, allowAddParticipant = true }: Props) {
   const { group, participants, matches } = data
 
-  // Compute standings on-the-fly
-  const standings = calculateZoneStandings(participants, matches)
+  const standings = zone?.standings ?? []
 
   const completedCount = matches.filter((m) => m.status === "played").length
 
@@ -76,7 +77,7 @@ export function ZoneAdmin({ data, allowAddParticipant = true }: Props) {
                 return (
                   <tr key={row.participantId} className="border-t border-border/50">
                     <td className="py-1.5">
-                      <span className={`font-bold ${row.position <= 2 ? "text-accent" : "text-muted-foreground"}`}>
+                      <span className={`font-bold ${row.position <= 2 && !(zone && pendingTie(zone)?.includes(row.participantId)) ? "text-accent" : "text-muted-foreground"}`}>
                         {row.position}
                       </span>
                       {row.advances && (
@@ -96,6 +97,7 @@ export function ZoneAdmin({ data, allowAddParticipant = true }: Props) {
               })}
             </tbody>
           </table>
+          {zone && pendingTie(zone) && <p className="mt-2 text-sm font-semibold text-foreground">Empate, a definir</p>}
         </div>
       )}
 

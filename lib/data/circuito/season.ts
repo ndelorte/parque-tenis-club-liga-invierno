@@ -48,7 +48,7 @@ export async function getCircuitoSeason(now: YearMonth): Promise<CircuitoSeason>
       tournament,
       rounds:
         landings.get(tournament.id)?.rows.map((r) => r.round) ??
-        (await getMmCategoriesForPublic(tournament.id)).map(masterCategoryRound),
+        (await getMmCategoriesForPublic(tournament)).map(masterCategoryRound),
     })),
   )
   return { tournaments, editions, masters, finalMaster, active }
@@ -60,7 +60,7 @@ export async function getTournamentChampions(
   editions: readonly CircuitoEditionRow[],
 ): Promise<{ champions: LandingChampion[]; base: string }> {
   if (tournament.kind !== "monthly") {
-    const categories = await getMmCategoriesForPublic(tournament.id)
+    const categories = await getMmCategoriesForPublic(tournament)
     return { champions: masterChampions(categories), base: `${tournament.href}/categorias` }
   }
   const edition = editions.find((e) => e.id === tournament.id)

@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-  createFinalMasterEditionAction,
+  createMasterEditionAction,
   finishFinalMasterAction,
   publishFinalMasterAction,
   reopenFinalMasterAction,
@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { InlineError } from "@/components/admin/states"
 import type { FinalMasterStatus } from "@/lib/final-master/finish"
+import { MASTER_KINDS, type MasterKind } from "@/lib/final-master/kinds"
 
 type Result = { ok: true } | { ok: false; error: string }
 
@@ -124,12 +125,12 @@ function ActionButton({
   )
 }
 
-export function CreateFinalMasterButton({ year }: { year: number }) {
+export function CreateMasterButton({ kind, year, label }: { kind: MasterKind; year: number; label?: string }) {
   return (
     <ActionButton
-      label={`Crear Final Master ${year}`}
+      label={label ?? `Crear ${MASTER_KINDS[kind].name} ${year}`}
       pendingLabel="Creando..."
-      run={() => createFinalMasterEditionAction(year)}
+      run={() => createMasterEditionAction(kind, year)}
     />
   )
 }

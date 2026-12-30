@@ -292,13 +292,21 @@ describe("escenarios, leídos con lib/data", () => {
     const editions = [await getMmActiveEdition(), await getCurrentFinalMasterEdition()]
     expect(editions.map((e) => e?.slug)).toEqual(["mid-master-2027", "final-master-2027"])
     for (const edition of editions) {
-      const categories = await getMmCategoriesForPublic(edition!.id)
+      const categories = await getMmCategoriesForPublic(edition!)
       expect(categories.some((c) => c.zones.every((z) => z.participants.length === 4))).toBe(true)
       expect(categories.some((c) => c.knockout.final.winnerId)).toBe(true)
       expect(categories.some((c) => !c.knockout.final.winnerId && c.knockout.final.participantAId)).toBe(true)
       expect(categories.some((c) => c.knockout.semifinal1.winnerId && !c.knockout.semifinal2.winnerId)).toBe(true)
       expect(categories.some((c) => c.zones[0].matches.some((m) => m.status !== "played"))).toBe(true)
       expect(categories.some((c) => c.zones[1].matches.some((m) => m.isWalkover))).toBe(true)
+      // Un empate de zona sin definir y otro que ya resolvió el organizador.
+      const [undefinedTie, ...others] = categories.filter((c) => c.zones[0].pendingTie)
+      expect(others).toEqual([])
+      expect([undefinedTie.knockout.semifinal1, undefinedTie.knockout.semifinal2].flatMap((m) => [m.participantAId, m.participantBId])).toEqual(
+        Array(4).fill(undefined),
+      )
+      const resolved = await readCategoryTieChoices("master_category_id", categories[categories.indexOf(undefinedTie) + 1].id)
+      expect(resolved).toHaveLength(1)
     }
   })
 

@@ -177,7 +177,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
   const matches: CircuitoMatchRow[] = []
   const rankingPoints: CircuitoRankingPointsRow[] = []
   const tieChoices: ZoneTieChoiceRow[] = []
-  const master: MasterTables = { editions: [], categories: [], groups: [], participants: [], matches: [] }
+  const master: MasterTables = { editions: [], categories: [], groups: [], participants: [], matches: [], tieChoices: [] }
 
   if (scenario !== "vacio") {
     const year = getArgentinaYear(now)
@@ -367,6 +367,18 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         random: seededRandom(slug),
         nextId,
       })
+      for (const { categoryId, tiedIds, pickedIds } of master.tieChoices.splice(0)) {
+        tieChoices.push({
+          id: nextId("circuito_zone_tie_choices"),
+          category_id: null,
+          master_category_id: categoryId,
+          zone: "A",
+          tied_ids: [...tiedIds],
+          picked_ids: [...pickedIds],
+          created_at: today,
+          updated_at: today,
+        })
+      }
     }
 
     addSpecial("mid", year - 1, "finished")

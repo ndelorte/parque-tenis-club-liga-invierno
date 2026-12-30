@@ -79,7 +79,7 @@ describe("finishFinalMasterAction", () => {
     state.admin = true
     expect(await finishFinalMasterAction("abc")).toMatchObject({ ok: false })
     setEdition("active", "mid-master-2026")
-    expect(await finishFinalMasterAction(EDITION_ID)).toMatchObject({ ok: false, error: "No se encontró el Final Master." })
+    expect(await finishFinalMasterAction(EDITION_ID)).toMatchObject({ ok: false, error: "No se encontró el torneo." })
     expect(statusNow()).toBe("active")
   })
 

@@ -56,6 +56,9 @@ export function writableClient(db: Db) {
         operator === "in"
           ? where((r) => !String(v).slice(1, -1).split(",").includes(String(r[k])))
           : where((r) => (r[k] ?? null) !== v),
+      like: (k: string, v: string) => where((r) => String(r[k]).startsWith(v.replace(/%$/, ""))),
+      or: () => q, // no filtra: solo para tablas sin filas
+      range: () => q,
       order: () => q,
       limit: () => q,
       single: () => ((single = true), q),

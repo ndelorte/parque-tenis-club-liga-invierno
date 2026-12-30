@@ -3,9 +3,13 @@ import Link from "next/link"
 import { ArrowRight, Trophy } from "lucide-react"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 import { EmptyState } from "@/components/admin/states"
+import { CreateMasterBox, MasterHome } from "@/components/admin/final-master/MasterHome"
+import { usesRules2027 } from "@/lib/circuito/season"
+import { getPanelMidMasterEdition } from "@/lib/data/final-master"
 import { getMmActiveEdition, getMmCategories } from "@/lib/data/mid-master"
 import type { DbMmCategory } from "@/lib/data/mid-master/types"
 import { getZoneSize, normalizeType } from "@/lib/data/mid-master/types"
+import { getArgentinaYear } from "@/lib/dates/argentina"
 
 export const metadata: Metadata = {
   title: "Panel Mid Master | Parque Tenis Club",
@@ -33,7 +37,13 @@ function CategoryCard({ cat }: { cat: DbMmCategory }) {
 }
 
 export default async function PanelMasterPage() {
+  // Desde 2027 el Mid Master se arma acá, igual que el Final Master (S8). El de 2026, que
+  // se cargó por fuera, conserva su pantalla mientras no exista el nuevo.
+  const newYear = getArgentinaYear()
+  const edition = await getPanelMidMasterEdition()
+  if (edition) return <MasterHome kind="mid" edition={edition} newYear={newYear} />
   const activeEdition = await getMmActiveEdition()
+  if (!activeEdition && usesRules2027(newYear)) return <MasterHome kind="mid" edition={null} newYear={newYear} />
   const categories = activeEdition ? await getMmCategories(activeEdition.id) : []
   const singles = categories.filter((c) => normalizeType(c.type) === "singles")
   const doubles = categories.filter((c) => normalizeType(c.type) === "doubles")
@@ -57,6 +67,8 @@ export default async function PanelMasterPage() {
         title="Gestión del Mid Master"
         lede="Elegí una categoría para cargar resultados, editar participantes y programar partidos."
       />
+
+      {usesRules2027(newYear) && <CreateMasterBox kind="mid" year={newYear} />}
 
       {!activeEdition ? (
         <EmptyState title="No hay ninguna edición activa" icon={Trophy}>

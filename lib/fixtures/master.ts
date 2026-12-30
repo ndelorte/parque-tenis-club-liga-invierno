@@ -5,7 +5,9 @@ import {
   FINAL_MASTER_MIN_ENTRIES,
   roundRobinPairs,
 } from "@/lib/final-master/draw"
-import { calculateZoneStandings } from "@/lib/mid-master/calculateZoneStandings"
+import { usesRules2027 } from "@/lib/circuito/season"
+import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { buildMasterZone } from "@/lib/mid-master/masterZones"
 import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES, type FixtureCategory } from "./categories"
 import type { IdFactory } from "./ids"
 import type { Random } from "./random"
@@ -17,12 +19,17 @@ export interface MasterTables {
   groups: DbMmGroup[]
   participants: DbMmParticipant[]
   matches: DbMmMatch[]
+  // Lo que eligió el organizador en los empates de la Zona A (desde 2027).
+  tieChoices: (ZoneTieChoice & { categoryId: string })[]
 }
 
 // Hasta dónde se jugó una categoría: zonas a medias, una semifinal jugada, la
 // final por jugarse o todo terminado.
 export type MasterStage = "zonas" | "semis" | "final" | "terminado"
 const LIVE_STAGES: MasterStage[] = ["final", "semis", "zonas", "terminado"]
+// Desde 2027, dos categorías en juego con un empate de tres en el primer puesto de la
+// Zona A: una sin definir y otra ya resuelta por el organizador.
+const LIVE_TIES: Record<number, "pendiente" | "resuelto"> = { 4: "pendiente", 5: "resuelto" }
 
 export interface MasterInput {
   slug: string
@@ -62,6 +69,7 @@ export function addMaster(tables: MasterTables, input: MasterInput): void {
   const categories = FIXTURE_CATEGORIES.filter((c) => c.entrants.length >= FINAL_MASTER_MIN_ENTRIES)
   categories.forEach((source, index) => {
     const stage = input.status === "finished" ? "terminado" : LIVE_STAGES[index % LIVE_STAGES.length]
+    const tie = input.status === "active" && usesRules2027(input.year) ? LIVE_TIES[index] : undefined
     const categoryId = nextId("mid_master_categories")
     const points = input.points.get(source.slug)
 
@@ -118,8 +126,9 @@ export function addMaster(tables: MasterTables, input: MasterInput): void {
       order: number,
       [p1, p2]: [string | null, string | null],
       result: "jugado" | "wo" | "pendiente",
+      tieWinner?: string, // ganador de un partido del empate, siempre 6-4 6-4
     ): DbMmMatch => {
-      const winnerIsFirst = !!p1 && !!p2 && random() < 0.7 === seedOf.get(p1)! < seedOf.get(p2)!
+      const winnerIsFirst = tieWinner ? tieWinner === p1 : !!p1 && !!p2 && random() < 0.7 === seedOf.get(p1)! < seedOf.get(p2)!
       const played = result !== "pendiente"
       const slot = upcoming
       if (!played) upcoming++
@@ -134,7 +143,7 @@ export function addMaster(tables: MasterTables, input: MasterInput): void {
         winner_participant_id: played ? (winnerIsFirst ? p1 : p2) : null,
         scheduled_date: played ? null : input.upcomingDays[slot % input.upcomingDays.length],
         scheduled_time: played ? null : `${18 + (slot % 4)}:00:00`,
-        score: !played ? null : result === "wo" ? walkoverScore(winnerIsFirst) : randomScore(random, winnerIsFirst, phase === "final"),
+        score: !played ? null : tieWinner ? (winnerIsFirst ? "6-4 6-4" : "4-6 4-6") : result === "wo" ? walkoverScore(winnerIsFirst) : randomScore(random, winnerIsFirst, phase === "final"),
         // Un WO del Master conserva "played" (migración 025).
         status: played ? "played" : "scheduled",
         is_walkover: result === "wo",
@@ -158,13 +167,25 @@ export function addMaster(tables: MasterTables, input: MasterInput): void {
       const inZone = participants.filter((p) => p.group_name === zone)
       const zoneMatches = roundRobinPairs(inZone.map((p) => p.id)).map((pair, i) => {
         const pending = stage === "zonas" && i >= 3
+        if (tie && zone === "A") {
+          // Los tres mejores se ganan en ronda y todos le ganan al cuarto.
+          const [top, low] = pair.map((id) => inZone.findIndex((p) => p.id === id)).toSorted((x, y) => x - y)
+          return match("group", groupId, i + 1, pair, "jugado", inZone[top === 0 && low === 2 ? low : top].id)
+        }
         return match("group", groupId, i + 1, pair, pending ? "pendiente" : zone === "B" && i === 1 ? "wo" : "jugado")
       })
-      return stage === "zonas" ? null : calculateZoneStandings(inZone, zoneMatches)
+      const tieChoices: ZoneTieChoice[] = []
+      if (tie === "resuelto" && zone === "A") {
+        const [first, second, third] = inZone.map((p) => p.id)
+        tieChoices.push({ tiedIds: [first, second, third], pickedIds: [first, second] })
+        tables.tieChoices.push({ categoryId, ...tieChoices[0] })
+      }
+      return buildMasterZone(inZone, zoneMatches, { year: input.year, tieChoices }).firstTwo
     })
 
-    const [a, b] = standings
-    const semisPlayed = stage === "zonas" ? 0 : stage === "semis" ? 1 : 2
+    // Con un empate a definir, el organizador todavía no asignó a nadie.
+    const [a, b] = stage === "zonas" || tie === "pendiente" ? [] : standings
+    const semisPlayed = stage === "zonas" || tie === "pendiente" ? 0 : stage === "semis" ? 1 : 2
     const semis = [
       [a?.[0], b?.[1]],
       [b?.[0], a?.[1]],
@@ -173,7 +194,7 @@ export function addMaster(tables: MasterTables, input: MasterInput): void {
         "semifinal",
         null,
         i + 1,
-        [first?.participantId ?? null, second?.participantId ?? null],
+        [first ?? null, second ?? null],
         i < semisPlayed ? "jugado" : "pendiente",
       ),
     )

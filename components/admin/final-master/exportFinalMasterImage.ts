@@ -129,7 +129,7 @@ function drawCourtLines(ctx: CanvasRenderingContext2D, x: number, y: number, w: 
   return h
 }
 
-async function setupCanvas(format: IgFormat, year: number, categoryName: string, displayFont: string) {
+async function setupCanvas(format: IgFormat, tournament: string, year: number, categoryName: string, displayFont: string) {
   const { width: W, height: H } = IG_FORMATS[format]
   const sans = fontFamily("--font-barlow", "system-ui, sans-serif")
   const heading = fontFamily("--font-barlow-condensed", sans)
@@ -166,7 +166,7 @@ async function setupCanvas(format: IgFormat, year: number, categoryName: string,
   ctx.lineWidth = 2
   ctx.strokeRect(14, 14, W - 28, H - 28)
 
-  // ---- Encabezado: logo + "Final Master {año}" + categoría
+  // ---- Encabezado: logo + "Final Master {año}" (o "Mid Master {año}") + categoría
   const pad = 40
   const plaque = format === "square" ? 72 : 84
   const headTop = 40
@@ -188,7 +188,7 @@ async function setupCanvas(format: IgFormat, year: number, categoryName: string,
   ctx.fillText("PARQUE TENIS CLUB · CIRCUITO DEL PARQUE", textX, headTop + 18)
   // Título en Playfair, achicado si no entra
   let ts = format === "square" ? 46 : 54
-  const title = `Final Master ${year}`
+  const title = `${tournament} ${year}`
   ctx.font = `700 ${ts}px ${display}`
   while (ts > 28 && ctx.measureText(title).width > textW + 160) {
     ts -= 2
@@ -214,7 +214,7 @@ async function setupCanvas(format: IgFormat, year: number, categoryName: string,
 }
 
 // ---------------------------------------------------------------------------
-// Zonas: tabla de posiciones (mismo orden y criterios que calculateZoneStandings).
+// Zonas: tabla de posiciones (las de buildMasterZone, igual que la página).
 
 const ZC = { pos: 46, pj: 58, pg: 58, pp: 58, sets: 84, dif: 72 }
 
@@ -287,7 +287,7 @@ function drawZone(
   ctx.font = `500 15px ${f.sans}`
   const parts = [
     `${z.playedCount} de ${z.totalCount} partidos jugados`,
-    "Los 2 primeros pasan a semifinales",
+    z.undefinedTie ? "Empate, a definir" : "Los 2 primeros pasan a semifinales",
     "PJ jugados · PG ganados · PP perdidos · DIF G diferencia de games",
   ]
   let shown = parts
@@ -388,6 +388,7 @@ function drawChampion(ctx: CanvasRenderingContext2D, champ: { label: string; nam
 
 interface Options {
   data: FinalMasterExport
+  tournament: string
   year: number
   categoryName: string
   format: IgFormat
@@ -395,8 +396,8 @@ interface Options {
   displayFont: string
 }
 
-export async function renderFinalMasterJpeg({ data, year, categoryName, format, displayFont }: Options): Promise<Blob> {
-  const { canvas, ctx, area, fonts } = await setupCanvas(format, year, categoryName, displayFont)
+export async function renderFinalMasterJpeg({ data, tournament, year, categoryName, format, displayFont }: Options): Promise<Blob> {
+  const { canvas, ctx, area, fonts } = await setupCanvas(format, tournament, year, categoryName, displayFont)
   const plan = planLayout(area.w, area.h, data.zones.map((z) => z.rows.length), !!data.champion)
 
   ctx.save()
