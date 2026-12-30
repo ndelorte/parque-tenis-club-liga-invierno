@@ -222,10 +222,21 @@ comprimen así:
 
 ---
 
-## Temporada 2027 (decidido, sin implementar)
+## Temporada 2027 (decidido, implementación en curso)
 
-Decisiones D42–D49 de `investigacion-circuito-2027.md` (2026-12-29). **El código todavía aplica las reglas de arriba.**
-Lo que esta sección no nombra no cambia. Lo no decidido está en `open-questions.md` (OQ-60 a OQ-69).
+Decisiones D42–D49 de `investigacion-circuito-2027.md` (2026-12-29). **Las pantallas, el avance del
+cuadro y los puntos todavía aplican las reglas de arriba.** Ya están escritas, listas para usar y con tests:
+
+| Regla | Archivo en `lib/circuito/` |
+|---|---|
+| Categorías por temporada y su orden (en uso: una edición de 2027 nace con las 18) | `fixedCategories.ts` |
+| Calendario 2027 | `calendar2027.ts` |
+| Posiciones de zona, W.O., retiro y súper tie-break | `zoneTable.ts`, `matchTally.ts` |
+| Ronda de una categoría, resaltado y lista compacta | `categoryRound.ts` |
+| Partidos destacados | `featuredMatches.ts` |
+| Los 8 de cada Master desde la Carrera | `masterQualifiers.ts` |
+
+Lo que esta sección no nombra no cambia. Lo no decidido está en `open-questions.md` (OQ-60 a OQ-75).
 
 ### Categorías 2027 (18), en orden fijo por nivel (D42)
 

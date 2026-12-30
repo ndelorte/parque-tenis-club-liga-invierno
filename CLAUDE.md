@@ -158,6 +158,10 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 
 `025_master_walkover.sql` (`mid_master_matches.is_walkover`) se corre a mano en el SQL Editor. Sin ella el sitio anda igual: guardar un WO avisa que falta. Un WO conserva `status = 'played'` (las posiciones no cambian).
 
+### Retiro, súper tie-break e inscripción abierta del Circuito (migraciones 026, 027 y 028)
+
+`026_circuito_retiro.sql` y `027_circuito_super_tiebreak.sql` (`circuito_matches.is_retirement` y `third_set_is_super_tiebreak`) y `028_circuito_inscripcion_abierta.sql` (`circuito_editions.registration_open`) se corren a mano en el SQL Editor. Sin ellas el sitio anda igual: no hay retiros, el tercer set de zona vale como súper tie-break y la inscripción figura cerrada. Todavía nada las escribe: la carga desde el panel tiene que limpiar las dos marcas del partido cuando se borra su resultado (`syncCircuitoBracketSlots`).
+
 ### Compartir links (WhatsApp, redes)
 
 Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes; Especiales (Mid Master y Final Master) también usa `pageMetadata`.
