@@ -5,6 +5,19 @@
 
 ---
 
+## Desde 2027
+
+Lo que sigue describe la edición 2026. Desde 2027 cambia lo siguiente (detalle en `reglas-circuito-del-parque.md`,
+"Clasificación a los Master" y "Zonas y resultados"); el resto es igual:
+
+- **Categorías**: todas las que se hayan jugado en el año. El panel crea la edición y arma las zonas igual que en el Final
+  Master (de 6 a 8 inscriptos, en serpentina, ordenados por la Carrera).
+- **Clasifican** los 8 primeros de la Carrera de cada categoría.
+- **Empate en una zona**, después de partidos, sets y games: entre dos define el partido entre ellos; entre tres o más, en el
+  primero o el segundo puesto, elige el organizador en el panel.
+
+---
+
 ## Categorías
 
 | Categoría | Tipo | Zonas | Jugadores/parejas por zona |
@@ -77,7 +90,7 @@ No hay puntos. Se usa directamente el número de partidos ganados.
 
 ## Criterios de desempate (dentro de una zona)
 
-Orden:
+Orden (2026; desde 2027, ver "Desde 2027"):
 
 ```
 1. Partidos ganados (won)

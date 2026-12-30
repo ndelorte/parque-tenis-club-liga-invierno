@@ -17,6 +17,7 @@ Datos de prueba: la edición `final-master-2099` y sus categorías/partidos/part
 - Los jugadores "Zz E2E NN" existen **activos** en la base compartida durante la corrida y se borran (o desactivan si quedaron referenciados) al final.
 - La edición de prueba 2099 se **publica unos segundos** durante la corrida, así que sus páginas (`/circuito-del-parque/especiales/final-master-2099`) son accesibles por URL directa en ese lapso. Sin `FINAL_MASTER_YEAR`, la landing, el redirect de `/circuito-del-parque/final-master` y el panel ignoran ediciones de años mayores al año actual, por lo que la de prueba nunca reemplaza a la real.
 - El spec aborta si el server no corre con `FINAL_MASTER_YEAR=2099`.
+- **Desde 2027 el panel crea el Final Master con las categorías que tienen resultados en ese año.** En 2099 no hay ninguna, así que el paso "crea la edición borrador" falla. Hay que adaptar el spec (por ejemplo, con un torneo mensual de prueba de 2099) antes de volver a usarlo.
 
 ## Configuración inicial
 

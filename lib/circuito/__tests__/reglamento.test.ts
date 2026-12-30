@@ -77,4 +77,6 @@ it("puntos por W.O., pase libre y zonas: lo que hace el cálculo de 2027", () =>
   expect(text("partidos", "W.O.")).toContain("Quien no se presenta a su primer partido no suma puntos.")
   expect(text("puntos", "Torneo en juego")).toMatch(/sin jugar y pierde su primer partido suma los de la ronda a la que llegó/)
   expect(text("puntos", "Torneo en juego")).toContain("con 5 inscriptos, al terminar")
+  expect(text("partidos", "W.O.")).toContain("Tampoco quien no jugó ningún partido.")
+  expect(text("masters", "En dobles")).toContain("hasta completar 8 parejas")
 })
