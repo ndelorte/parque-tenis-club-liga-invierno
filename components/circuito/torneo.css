@@ -834,6 +834,11 @@
     .cdp-t-escena:has(+ .cdp-inscripcion) {
       min-height: 40vw;
     }
+    /* Al compilar, los dos selectores de arriba se juntan en un :is() y toman la
+       especificidad del más alto: sin esto, el 40vw le gana a "abajo". */
+    .cdp-t-escena[data-datos="abajo"] {
+      min-height: 0;
+    }
     .cdp-t-datos {
       font-size: 20px;
     }
@@ -1058,9 +1063,15 @@
     .cdp-marcas b {
       width: 16px;
     }
+    /* Con 16 o 18 láminas cada marca mide pocos píxeles: el corte se achica con
+       ella para que no se la coma entera. El ancho cede en pantallas angostas:
+       en la lámina más alta, el enlace al cuadro queda en el mismo renglón. */
     .cdp-marcas[data-muchas] {
-      gap: 2px;
-      width: 60px;
+      gap: 1px;
+      width: clamp(56px, 100vw - 268px, 92px);
+    }
+    .cdp-marcas[data-muchas] b {
+      clip-path: polygon(min(2px, 20%) 0, 100% 0, calc(100% - min(2px, 20%)) 100%, 0 100%);
     }
 
     .cdp-cuadros {
@@ -1209,6 +1220,11 @@
       flex-direction: column;
       gap: 0;
       margin-top: 14px;
+    }
+  }
+  @media (max-width: 350px) {
+    .cdp-posicion {
+      gap: 5px;
     }
   }
 }
