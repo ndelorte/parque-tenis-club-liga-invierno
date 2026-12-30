@@ -137,7 +137,7 @@ export async function getMmMatchesByCategory(categoryId: string): Promise<AnyRow
 // ── Adapters: DB → public component types ────────────────────────────────────
 
 function adaptParticipant(p: AnyRow): MmParticipant {
-  return { id: p.id, displayName: getParticipantName(p) }
+  return { id: p.id, displayName: getParticipantName(p), seed: p.seed ?? undefined }
 }
 
 function adaptMatch(m: AnyRow): MmMatch {

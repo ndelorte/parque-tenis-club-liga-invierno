@@ -4,6 +4,8 @@ export type CategoryType = "singles" | "doubles"
 export interface MmParticipant {
   id: string
   displayName: string
+  // Puesto con el que entró al sorteo; ausente si la base no lo tiene.
+  seed?: number
 }
 
 export interface MmMatch {

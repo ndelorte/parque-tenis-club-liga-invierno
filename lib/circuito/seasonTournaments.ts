@@ -267,7 +267,7 @@ function rowStatus(t: CircuitTournament, now: YearMonth): string {
 
 // ── Mid Master y Final Master ────────────────────────────────────────────────
 
-const isPlayed = (m: { winnerId?: string; status: string }) =>
+export const isPlayed = (m: { winnerId?: string; status: string }) =>
   !!m.winnerId || m.status === "played" || m.status === "walkover"
 
 const elimination = (roundsToFinal: number, label: string): CategoryRound => ({ kind: "elimination", roundsToFinal, label })

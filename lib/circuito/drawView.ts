@@ -47,6 +47,8 @@ export interface DrawMatch {
   ending: { side: 0 | 1; label: "W.O." | "Ret." } | null
   // Marcador guardado que no se puede separar en sets: se muestra tal cual.
   rawScore: string | null
+  // Día y hora del partido sin jugar: un texto por renglón. Hoy solo los cargan los Master.
+  schedule?: { lines: [string, string]; spoken: string }
   fed: boolean // los dos partidos anteriores ya tienen quien pase
   story: string // el partido entero, para lector de pantalla
 }
@@ -140,7 +142,8 @@ export function matchStory(match: Omit<DrawMatch, "story">): string {
     const parts = [`${winner ? b : a} le ganó a ${winner ? a : b}`, match.rawScore ?? sets, ending]
     return `${parts.filter(Boolean).join(", ")}.`
   }
-  return match.label ? `${match.label}. ${tell()}` : tell()
+  const story = match.schedule ? `${tell()} ${match.schedule.spoken}.` : tell()
+  return match.label ? `${match.label}. ${story}` : story
 }
 
 export function toMatch(
