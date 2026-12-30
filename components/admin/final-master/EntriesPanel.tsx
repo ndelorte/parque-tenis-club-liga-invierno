@@ -132,9 +132,9 @@ export function EntriesPanel({ categoryId, isDouble, year, entries, players: ini
           <ol data-testid="entries-list" className="mb-4 divide-y divide-border rounded-md border border-border">
             {entries.map((e, i) => (
               <li key={e.id} className="px-3 py-2">
-                <div className="flex min-h-12 items-center gap-3">
+                <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="w-6 shrink-0 text-center font-bold tabular-nums text-muted-foreground">{i + 1}°</span>
-                  <span className="grid min-w-0 flex-1">
+                  <span className="grid min-w-0 flex-1 basis-48">
                     <span className="truncate font-semibold text-foreground">
                       {isDouble && !e.player2Id ? (
                         <>
