@@ -3,28 +3,32 @@ import Link from "next/link"
 import { Flecha } from "./flecha"
 import { LineaCentrada } from "./linea-centrada"
 import { displayWidthEm, titleLines } from "@/lib/circuito/displayText"
+import { TORNEOS_PATH } from "@/lib/circuito/navigation"
 import type { SeasonEntry } from "@/lib/circuito/tournamentLanding"
 
 interface Props {
   year: number
   season: SeasonEntry[]
   summary: string
-  viewedSlug: string
+  viewedSlug?: string
   about: string
   links: { label: string; href: string }[]
 }
 
-// Columnas que ocupa cada torneo: el que se juega va más ancho, y el último
+// Va resaltado el torneo en juego o, si no hay ninguno, el próximo.
+const isHighlighted = (entry: SeasonEntry) => entry.status === "active" || !!entry.isNext
+
+// Columnas que ocupa cada torneo: el resaltado va más ancho, y el último
 // necesita aire porque su nombre no puede pasar a la columna siguiente.
 function columns(entry: SeasonEntry, isLast: boolean): number {
-  if (entry.status === "active") return 1.9
+  if (isHighlighted(entry)) return 1.9
   return isLast ? 1.5 : 1
 }
 
 function Entry({ entry, isLast, isViewed }: { entry: SeasonEntry; isLast: boolean; isViewed: boolean }) {
   const lines = entry.name ? titleLines(entry.name) : []
-  const active = entry.status === "active"
-  const future = entry.status !== "active" && entry.status !== "finished"
+  const highlighted = isHighlighted(entry)
+  const future = !highlighted && entry.status !== "finished"
   const style = {
     "--columnas": columns(entry, isLast),
     "--ancho": Math.max(0.5, ...lines.map(displayWidthEm)),
@@ -43,20 +47,20 @@ function Entry({ entry, isLast, isViewed }: { entry: SeasonEntry; isLast: boolea
           )}
         </span>
       )}{" "}
-      {active ? (
-        <span className="cdp-l-estado">En juego</span>
+      {highlighted ? (
+        <span className="cdp-l-estado">{entry.isNext ? "Próximo" : "En juego"}</span>
       ) : (
         entry.isGrandSlam && <span className="cdp-l-estado">Grand Slam</span>
       )}{" "}
       <span className="cdp-l-mes">{entry.monthName}</span>
       {entry.status === "finished" && <span className="sr-only">, finalizado</span>}
-      {entry.status === "upcoming" && <span className="sr-only">, por jugarse</span>}
+      {entry.status === "upcoming" && !entry.isNext && <span className="sr-only">, por jugarse</span>}
     </>
   )
   return (
     <li
       style={style}
-      data-actual={active || undefined}
+      data-actual={highlighted || undefined}
       data-futuro={future || undefined}
       data-gs={entry.isGrandSlam || undefined}
       data-renglones={lines.length}
@@ -83,17 +87,17 @@ export function Temporada({ year, season, summary, viewedSlug, about, links }: P
           <ol className="cdp-linea" style={{ "--total": total } as CSSProperties}>
             {season.map((entry, i) => (
               <Entry
-                key={entry.month}
+                key={entry.monthName}
                 entry={entry}
                 isLast={i === season.length - 1}
-                isViewed={entry.slug === viewedSlug}
+                isViewed={!!viewedSlug && entry.slug === viewedSlug}
               />
             ))}
           </ol>
         </LineaCentrada>
       </div>
 
-      <Link href="/circuito-del-parque" className="cdp-t-acceso">
+      <Link href={TORNEOS_PATH} className="cdp-t-acceso">
         <span className="cdp-grande">
           Todos los{" "}
           <span>
@@ -113,7 +117,7 @@ export function Temporada({ year, season, summary, viewedSlug, about, links }: P
           <p>Los cuatro Grand Slam dan puntos dobles para el ranking.</p>
           <ul>
             <li className="cdp-solo-escritorio">
-              <Link href="/circuito-del-parque" className="cdp-enlace">
+              <Link href={TORNEOS_PATH} className="cdp-enlace">
                 Todos los torneos
               </Link>
             </li>

@@ -13,6 +13,7 @@ vi.mock("@/lib/fonts/circuito", () => ({ circuitoFontVariables: "" }))
 import CircuitoLayout from "@/app/circuito-del-parque/layout"
 import CircuitoPage from "@/app/circuito-del-parque/page"
 import CategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
+import TorneosPage from "@/app/circuito-del-parque/torneos/page"
 import TorneoPage from "@/app/circuito-del-parque/torneos/[edition]/page"
 import { categoryRound, isCompactCategoryList } from "@/lib/circuito/categoryRound"
 import { categoryStatus } from "@/lib/circuito/categoryStatus"
@@ -305,16 +306,57 @@ describe("coherencia de los datos", () => {
 })
 
 describe("páginas", () => {
-  it("la portada, el layout y todas las categorías del torneo en juego se renderizan con el modo activo", async () => {
+  it("el layout y todas las categorías del torneo en juego se renderizan con el modo activo", async () => {
     use("en-juego")
     expect(await CircuitoLayout({ children: null })).toBeTruthy()
-    expect(await CircuitoPage()).toBeTruthy()
     const [edition] = await activeEditions()
     for (const category of await getCircuitoCategoriesForEdition(edition.id)) {
       if (!category.draw_size) continue
       const params = Promise.resolve({ edition: edition.slug, categoria: category.slug })
       expect(await CategoriaPage({ params }), category.slug).toBeTruthy()
     }
+  })
+
+  // En enero, el otro torneo en juego es del año anterior.
+  it.each(["2027-06-10", "2027-01-15"])("la entrada va directo al único torneo en juego (%s)", async (date) => {
+    use("en-juego", date)
+    const url = `/circuito-del-parque/torneos/circuito-${date.slice(0, 7)};307`
+    await expect(CircuitoPage()).rejects.toMatchObject({ digest: expect.stringContaining(url) })
+  })
+
+  it.each([
+    ["varios-en-juego", 2],
+    ["tres-en-juego", 3],
+    ["master-en-juego", 2],
+  ] as const)("%s: la entrada es la página de torneos, con los %i arriba", async (scenario, count) => {
+    use(scenario)
+    await expect(CircuitoPage()).rejects.toMatchObject({
+      digest: expect.stringContaining(";/circuito-del-parque/torneos;307"),
+    })
+    const html = renderToStaticMarkup(await TorneosPage())
+    expect(html.match(/Ver torneo/g)).toHaveLength(count)
+    expect(html.indexOf("Ver torneo")).toBeLessThan(html.indexOf("El resto del año"))
+  })
+
+  it("sin torneo en juego: el próximo y los campeones del último, común o Master", async () => {
+    use("sin-torneo")
+    const june = renderToStaticMarkup(await CircuitoPage())
+    expect(june).toMatch(/<h1[^>]*><span>Halle<\/span>/)
+    expect(june).toContain("Próximo torneo")
+    expect(june).toContain("Últimos campeones")
+    expect(june).toContain("/circuito-del-parque/torneos/circuito-2027-05/")
+
+    // En enero, el último del año anterior es el Final Master.
+    use("proximo-con-inscripcion", "2027-01-15")
+    const january = renderToStaticMarkup(await CircuitoPage())
+    expect(january).toContain("Inscripción abierta")
+    expect(january).toContain("/circuito-del-parque/especiales/final-master-2026/categorias/")
+  })
+
+  it.each(["2026-12-29", "2027-06-10", "2028-01-05"])("vacio (%s): la entrada y la página de torneos no se rompen", async (date) => {
+    use("vacio", date)
+    expect(renderToStaticMarkup(await CircuitoPage())).not.toContain("Últimos campeones")
+    expect(renderToStaticMarkup(await TorneosPage())).toContain(`<span>${date.slice(0, 4)}</span>`)
   })
 
   it.each(Object.keys(FIXTURE_SCENARIOS) as FixtureScenario[])("%s: la landing de cada torneo se renderiza", async (scenario) => {

@@ -1,7 +1,7 @@
 import { Fragment, type CSSProperties } from "react"
 import Link from "next/link"
 import { Carrusel } from "./carrusel"
-import { displayWidthEm } from "@/lib/circuito/displayText"
+import { displayWidthEm, titleLines } from "@/lib/circuito/displayText"
 import { TOP_SEED_LABEL } from "@/lib/circuito/featuredMatches"
 import type { LandingChampion, LandingFeatured, LandingSide } from "@/lib/circuito/tournamentLanding"
 
@@ -99,14 +99,32 @@ export function TorneoDestacados({ matches, base }: { matches: LandingFeatured[]
   )
 }
 
-/** Torneo finalizado: campeones de cada categoría, solo con texto. */
-export function TorneoCampeones({ champions, base }: { champions: LandingChampion[]; base: string }) {
+// Hasta este ancho (en em) el nombre de un torneo entra en la bandera común.
+const FLAG_MAX_EM = 2.71
+
+/**
+ * Campeones de cada categoría, solo con texto. En la landing de un torneo
+ * finalizado, "Campeones"; sin torneo en juego, "Últimos campeones" con el
+ * nombre del torneo (`tournament`) en la bandera.
+ */
+export function TorneoCampeones({
+  champions,
+  base,
+  tournament,
+}: {
+  champions: LandingChampion[]
+  base: string
+  tournament?: string
+}) {
   if (champions.length === 0) return null
+  const title = tournament ? "Últimos campeones" : "Campeones"
+  const flag = tournament ? titleLines(tournament) : ["Las", "finales"]
+  const wide = flag.some((line) => displayWidthEm(line) > FLAG_MAX_EM)
   return (
-    <section className="cdp-franja dark" aria-labelledby="t-campeones">
-      <h2 id="t-campeones">Campeones</h2>
+    <section className="cdp-franja dark" data-bandera={wide ? "larga" : undefined} aria-labelledby="t-campeones">
+      <h2 id="t-campeones">{title}</h2>
       <Carrusel
-        label="Campeones"
+        label={title}
         itemName="Campeón"
         slides={champions.map((champion) => {
           const parts = champion.name.split("/").map((part) => part.trim())
@@ -120,8 +138,14 @@ export function TorneoCampeones({ champions, base }: { champions: LandingChampio
             content: (
               <>
                 <p className="cdp-bandera">
-                  Las <br />
-                  finales
+                  {flag[0]}
+                  {flag[1] && (
+                    <>
+                      {" "}
+                      <br />
+                      {flag[1]}
+                    </>
+                  )}
                 </p>
                 <div className="cdp-lamina-texto">
                   <p className="cdp-cruce" data-campeon style={style}>

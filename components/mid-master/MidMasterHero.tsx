@@ -1,5 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
+import { TORNEOS_PATH } from "@/lib/circuito/navigation"
 import { CourtLines } from "./CourtLines"
 
 interface Props {
@@ -28,7 +29,7 @@ export function MidMasterHero({ name, year, categoriesCount, participantsCount, 
         <div className="grid content-start gap-3.5">
           <nav aria-label="Estás en" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-mm-text-muted">
             <Link
-              href="/circuito-del-parque"
+              href={TORNEOS_PATH}
               className="inline-flex min-h-11 items-center hover:text-mm-gold-light"
             >
               Circuito del Parque

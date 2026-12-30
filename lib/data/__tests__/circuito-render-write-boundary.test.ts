@@ -60,7 +60,7 @@ vi.mock("@/lib/data/circuito/ranking", () => ({
   recalculateAndPersistCircuitRanking: recalculateRanking,
   getCircuitoCategoriesWithRanking: async () => [],
 }))
-vi.mock("@/lib/data/mid-master", () => ({ getMmEditions: async () => [] }))
+vi.mock("@/lib/data/mid-master", () => ({ getMmEditions: async () => [], getMmCategoriesForPublic: async () => [] }))
 vi.mock("@/lib/data/final-master", () => ({ getCurrentFinalMasterEdition: async () => null }))
 const revalidatePath = vi.hoisted(() => vi.fn())
 vi.mock("next/cache", () => ({ revalidatePath }))
@@ -68,6 +68,8 @@ vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: async () => true
 
 import { confirmCircuitoParticipantAction } from "@/app/actions/circuito"
 import CircuitoTorneoCategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
+import CircuitoPage from "@/app/circuito-del-parque/page"
+import CircuitoTorneosPage from "@/app/circuito-del-parque/torneos/page"
 import CircuitoTorneoPage from "@/app/circuito-del-parque/torneos/[edition]/page"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { generateBracket } from "@/lib/circuito/generateBracket"
@@ -139,6 +141,20 @@ describe("render de las páginas del Circuito", () => {
     expect(state.tables).toEqual(before)
   })
 
+  it("la entrada y la página de torneos tampoco, con y sin torneo en juego", async () => {
+    const before = structuredClone(state.tables)
+    // Con uno en juego, la entrada redirige.
+    await expect(CircuitoPage()).rejects.toMatchObject({ digest: expect.stringContaining("/circuito-del-parque/torneos/marzo") })
+    expect(await CircuitoTorneosPage()).toBeTruthy()
+    expect(state.tables).toEqual(before)
+
+    Object.assign(state.tables.circuito_matches[0], { winner_id: null, score: null })
+    expect(await CircuitoPage()).toBeTruthy()
+    expect(await CircuitoTorneosPage()).toBeTruthy()
+    expect(state.writes).toEqual([])
+    expect(state.adminClients).toBe(0)
+  })
+
   it("ninguna página ni layout del Circuito (público o panel) usa funciones que escriben el cuadro", () => {
     const WRITERS =
       /\b(createAdminClient|refreshRepechajeStructure|rebuildCircuitoRepechaje|ensureRepechajeStructure|syncCircuitoBracketSlots|syncSingleEliminationBracket|insertCircuitoBracket|generateAndPersistCircuitoBracket|regenerateCircuitoBracket|recalculateAndPersistCircuitRanking)\b/
@@ -164,6 +180,7 @@ describe("confirmar un «A confirmar» cuando falla el repechaje", () => {
     expect(result).toEqual({ ok: false, error: expect.stringContaining("quedó confirmado") })
     expect(pending.player_id).toBe("nuevo")
     expect(recalculateRanking).toHaveBeenCalledWith("c1")
-    expect(revalidatePath).toHaveBeenCalledWith("/circuito-del-parque/torneos/marzo/a")
+    for (const path of ["", "/torneos", "/torneos/marzo", "/torneos/marzo/a"])
+      expect(revalidatePath).toHaveBeenCalledWith(`/circuito-del-parque${path}`)
   })
 })
