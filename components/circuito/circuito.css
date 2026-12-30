@@ -34,6 +34,8 @@
   --color-draw-line: var(--draw-line);
   --ring: #af5122;
 
+  --win: var(--foreground); /* campeón: sin verde fuera de la paleta */
+
   --clay: #d4622a; /* polvo: planos y líneas, nunca texto */
   --accent: #af5122; /* polvo oscuro: planos con texto blanco */
   --accent-foreground: #ffffff;
@@ -91,6 +93,7 @@
   --draw-line: #5f7668;
   --color-draw-line: var(--draw-line);
   --ring: #d4e04a; /* pelota */
+  --win: var(--foreground);
 
   --clay: #d4622a;
   --accent: #af5122;
@@ -195,6 +198,7 @@
   font-family: var(--font-bodoni), Georgia, serif;
   font-style: italic;
   font-weight: 500;
+  text-transform: none;
 }
 
 /* ── Cabecera ─────────────────────────────────────────────────────────────── */

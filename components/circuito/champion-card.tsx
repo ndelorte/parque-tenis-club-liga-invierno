@@ -19,7 +19,7 @@ export function ChampionCard({ champion, finalScore, points, compact, label }: P
       <div className="flex flex-1 items-center">
         <div className="flex w-full flex-col gap-1.5 rounded-md border-2 border-dashed border-border p-5 text-muted-foreground">
           <Trophy aria-hidden="true" className="size-8" />
-          <span className="font-heading text-2xl font-extrabold">Por definir</span>
+          <span className="cdp-acento font-heading text-2xl font-extrabold">Por definir</span>
           <span className="text-sm">Se define en la final.</span>
         </div>
       </div>

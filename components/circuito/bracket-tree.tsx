@@ -27,7 +27,9 @@ function groupIntoPairs(matches: BracketTreeMatch[]): BracketTreeMatch[][] {
 // propio si no entra en el ancho disponible (nunca la página).
 export function BracketTreeView({ tree, championLabel, championPoints, idPrefix = "cuadro", scrollAreaLabel }: Props) {
   const firstRoundSize = tree.rounds[0]?.matches.length ?? 1
-  const height = Math.max(firstRoundSize, 1) * 92
+  // 92 px por partido de la primera ronda más el título (40 px y 10 de margen).
+  // Es un mínimo: con nombres en dos renglones el cuadro crece y no se corta.
+  const minHeight = Math.max(firstRoundSize, 1) * 92 + 50
 
   return (
     <div
@@ -35,7 +37,7 @@ export function BracketTreeView({ tree, championLabel, championPoints, idPrefix 
       aria-label={scrollAreaLabel ?? championLabel}
       className="overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <div className="flex items-stretch" style={{ height: `${height}px`, minWidth: "max-content" }}>
+      <div className="flex items-stretch" style={{ minHeight: `${minHeight}px`, minWidth: "max-content" }}>
         {tree.rounds.map((round, ri) => (
           <div
             key={round.roundNumber}

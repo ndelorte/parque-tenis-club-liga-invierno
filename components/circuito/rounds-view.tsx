@@ -73,7 +73,12 @@ export function RoundsView({ tree, championLabel }: Props) {
         </div>
       )}
 
-      <div role="group" aria-label="Ronda" className="flex">
+      {/* Con seis rondas o más los nombres no entran en una fila a 320 px. */}
+      <div
+        role="group"
+        aria-label="Ronda"
+        className={`flex ${tree.rounds.length > 5 ? "max-[374px]:grid max-[374px]:grid-cols-3" : ""}`}
+      >
         {tree.rounds.map((r, i) => (
           <button
             key={r.roundNumber}

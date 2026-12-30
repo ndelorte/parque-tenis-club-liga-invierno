@@ -10,7 +10,7 @@ import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { isGrandSlamMonth } from "@/lib/circuito/pointsTable"
 import { MONTH_NAMES } from "@/lib/circuito/seasonCalendar"
-import { CategoryColumn, DoubleRacquetIcon, SingleRacquetIcon, type CategoryListItem } from "@/components/circuito/category-list"
+import { CategoryColumn, type CategoryListItem } from "@/components/circuito/category-list"
 import { CategoryModeSwitch } from "@/components/circuito/category-mode-switch"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
 import { pageMetadata } from "@/lib/seo/metadata"
@@ -126,8 +126,8 @@ export default async function CircuitoTorneoPage({
         ) : (
           <>
             <div className="hidden gap-14 lg:grid lg:grid-cols-2">
-              <CategoryColumn title="Single" icon={<SingleRacquetIcon className="size-8" />} items={singleItems} editionSlug={editionSlug} />
-              <CategoryColumn title="Dobles" icon={<DoubleRacquetIcon className="size-8" />} items={doblesItems} editionSlug={editionSlug} />
+              <CategoryColumn title="Single" items={singleItems} editionSlug={editionSlug} />
+              <CategoryColumn title="Dobles" items={doblesItems} editionSlug={editionSlug} />
             </div>
             <div className="lg:hidden">
               <CategoryModeSwitch single={singleItems} dobles={doblesItems} editionSlug={editionSlug} />
