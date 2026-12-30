@@ -1,7 +1,8 @@
 // Modelo de la página "Ranking y Carrera": qué pestaña y año se ven, qué
 // categorías ofrece el selector y cómo se muestra cada fila. Presentación pura:
-// los puntos, el orden y los puestos salen de ranking12Months.ts, y el corte de
-// los 8, de masterQualifiers.ts.
+// los puntos y el orden salen de ranking12Months.ts, igual que los puestos del
+// Ranking; los de la Carrera se numeran acá con el mismo criterio (sameLevel).
+// El corte de los 8 sale de masterQualifiers.ts.
 
 import type { AnnualRanking, AnnualRankingEntry } from "./buildAnnualRanking"
 import { displayWidthEm } from "./displayText"
