@@ -147,7 +147,9 @@ siguen con el ranking anual de puntos guardados: con un torneo de 2027 en juego,
 
 D43 dice que clasifican los 8 primeros de la Carrera de cada categoría. Falta: hasta qué fecha suma la Carrera para el Mid
 Master y para el Final Master, qué pasa si alguno no puede jugar (hoy el organizador puede convocar al 9.º) y cómo se
-aplica en dobles, donde la Carrera es por jugador y clasifican parejas.
+aplica en dobles, donde la Carrera es por jugador y clasifican parejas. **Mientras tanto** `/final-master` muestra la
+Carrera de hoy como "Clasificación provisoria" y, en dobles, los jugadores con el aviso de que falta definir las parejas.
+Una edición publicada muestra sus inscriptos guardados, sin recalcularlos.
 
 ---
 
@@ -224,7 +226,8 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
 
 La lista vigente (`lib/final-master/categories.ts`) son 10 y se decidió para 2026. Incluye "+50", que en 2027 se divide en
 Primera y Segunda: con esa lista, el Final Master 2027 buscaría sus clasificados en una categoría que ya no existe. D43
-dice "cada categoría", pero no si se juegan las 18. No cambiar la lista sin respuesta.
+dice "cada categoría", pero no si se juegan las 18. No cambiar la lista sin respuesta. **Mientras tanto**, desde 2027 la
+clasificación provisoria deja elegir cualquier categoría de la Carrera y avisa que falta definir cuáles se juegan.
 
 ---
 
@@ -233,6 +236,20 @@ dice "cada categoría", pero no si se juegan las 18. No cambiar la lista sin res
 Después de puntos, menos torneos jugados y más torneos ganados (OQ-38) no hay otro criterio. **Mientras tanto**:
 `lib/circuito/masterQualifiers.ts` informa quiénes empatan en el corte y no da por clasificado a ninguno de ellos. En la
 Carrera, la línea de los 8 va debajo de todos los empatados y avisa "Empate en el puesto N: a definir quiénes clasifican".
+La clasificación provisoria del Final Master lista a todos los empatados con la marca "A definir".
+
+---
+
+### OQ-83: Final Master y Mid Master — fotos, sponsors y datos que el boceto no muestra
+
+- **Foto del Mid Master**: no hay. **Mientras tanto** su primera pantalla lleva el título sobre el verde del tablero; no
+  se usa la del Final Master.
+- **Foto del Final Master**: la única es la grupal de 2026. **Mientras tanto** se ve en todas las ediciones y en la
+  clasificación provisoria, y su descripción dice que es de 2026. Falta definir si cada año lleva la suya.
+- **Sponsors del Mid Master 2026**: no figuran en el boceto ni en los requisitos. **Mientras tanto** siguen al final, como
+  logos fijos. Los de otra edición no están cargados.
+- **Diferencia de games**: la tabla anterior la mostraba; la de zonas del Circuito no tiene esa columna. El desempate se
+  sigue calculando igual. ¿Hace falta mostrarla?
 
 ---
 

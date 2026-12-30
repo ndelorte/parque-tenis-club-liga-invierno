@@ -279,7 +279,8 @@ Grand Slam = puntos dobles.
   clasifican al Mid Master y al Final Master.
 
 Regla del Ranking y de los puntos en vivo (respuestas de Nico a OQ-63, 2026-12-30). Lo muestra la página
-"Ranking y Carrera"; **los puntos que se guardan, el sorteo y la página del Final Master todavía no lo usan**:
+"Ranking y Carrera", y la clasificación provisoria del Final Master usa la Carrera; **los puntos que se guardan y el
+sorteo todavía no lo usan**:
 
 - **Ventana**: los últimos 12 meses. "El mismo torneo" es el del **mismo mes**.
 - **Defensa de puntos**: los puntos del año anterior salen cuando **empieza** el torneo del mismo mes, con el cuadro
