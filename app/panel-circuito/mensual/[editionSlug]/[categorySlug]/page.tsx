@@ -10,23 +10,35 @@ import { HISTORICAL_REPECHAJE_NOTE, OUTDATED_REPECHAJE_NOTE, repechajeSyncState 
 import { toBracketSlotMatch } from "@/lib/data/circuito/bracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
+import { MIGRATION_033_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { categoryZones, zoneTies } from "@/lib/circuito/zoneTies"
 import { buildRaceControl } from "@/lib/circuito/raceExclusions"
 import { buildRace, rankingCategorySlug } from "@/lib/circuito/ranking12Months"
 import { playersToPromote } from "@/lib/circuito/registration/promotion"
 import { usesRules2027 } from "@/lib/circuito/season"
+import type { DrawFormatKind } from "@/lib/circuito/types"
 import { getDrawSeedingStatus } from "@/lib/data/circuito/drawSeeding"
 import { getMonthlyTitles } from "@/lib/data/circuito/monthlyTitles"
 import { getRaceExclusions } from "@/lib/data/circuito/raceExclusions"
 import { getCategoryTournaments } from "@/lib/data/circuito/ranking12Months"
 import type { CircuitoEditionRow } from "@/lib/data/circuito/types"
+import { isTieMigrationMissing, mayHaveTies, readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
 import { RaceControl } from "@/components/admin/circuito/RaceControl"
 import { ParticipantsPanel } from "@/components/admin/circuito/ParticipantsPanel"
 import { MatchesList } from "@/components/admin/circuito/MatchesList"
+import { MonthlyZoneTies } from "@/components/admin/circuito/ZoneTiePicker"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 import { Notice } from "@/components/admin/states"
 
 export const metadata: Metadata = { title: "Categoría | Panel Circuito del Parque" }
 export const dynamic = "force-dynamic"
+
+// Para qué es cada puesto de la zona.
+const ZONE_PRIZES: Partial<Record<DrawFormatKind, [string, string]>> = {
+  round_robin_with_final: ["pasa a la final", "pasa a la final"],
+  round_robin_pure: ["campeón", "subcampeón"],
+  groups_then_knockout: ["pasa a semifinales", "pasa a semifinales"],
+}
 
 async function loadSeason(edition: CircuitoEditionRow, categorySlug: string) {
   const raceSlug = rankingCategorySlug(categorySlug, edition.year)
@@ -75,6 +87,15 @@ export default async function CircuitoCategoryPage({
   const mainMatches = matches.filter((m) => m.bracket === "main")
   const repechajeMatches = matches.filter((m) => m.bracket === "repechaje")
   const format = category.draw_size ? (selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)?.format ?? null) : null
+  // Empates de zona que define el organizador (S5, desde 2027). Si no se pueden leer se
+  // avisa: no se muestra la zona como si no hubiera ninguno.
+  const tieChoices = mayHaveTies(edition.year, category.draw_size)
+    ? await readCategoryTieChoices("category_id", category.id).catch(() => null)
+    : []
+  const zoneRules = tieChoices && { year: edition.year, tieChoices }
+  const ties = zoneRules ? zoneTies(categoryZones(format, matches, zoneRules)) : []
+  const tieMigrationMissing = ties.some(({ tie }) => !tie.pickedIds) && (await isTieMigrationMissing())
+
   // Abrir la página no escribe: si el repechaje quedó desactualizado se avisa, y
   // se corrige con los botones del panel.
   const repechajeState = hasBracket
@@ -126,9 +147,26 @@ export default async function CircuitoCategoryPage({
 
       {hasBracket && (
         <>
+          {tieChoices === null && (
+            <Notice variant="error" title="No se pudieron leer los empates de zona" className="mb-6">
+              Actualizá la página antes de cargar un resultado o exportar la imagen.
+            </Notice>
+          )}
+          {ties.length > 0 && (
+            <MonthlyZoneTies
+              ties={ties}
+              names={participantNames}
+              prizes={ZONE_PRIZES[format!]!}
+              migrationMessage={tieMigrationMissing ? MIGRATION_033_MESSAGE : null}
+              categoryId={category.id}
+              editionSlug={editionSlug}
+              categorySlug={categorySlug}
+            />
+          )}
           <MatchesList
             categoryId={category.id}
             part="main"
+            zoneRules={zoneRules}
             matches={mainMatches}
             participantNames={participantNames}
             participantSeeds={participantSeeds}

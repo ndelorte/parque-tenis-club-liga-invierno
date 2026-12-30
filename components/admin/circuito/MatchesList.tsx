@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { buildBracketTree } from "@/lib/circuito/bracketTree"
 import type { DrawFormatKind } from "@/lib/circuito/types"
+import type { ZoneRules } from "@/lib/circuito/zoneTable"
 import { winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
 import { AdminBracketTree, type Reorder } from "./AdminBracketTree"
 import { ExportBracketButton } from "./ExportBracketButton"
 import { renderBracketJpeg, renderGroupStageJpeg } from "./exportBracketImage"
 import { buildGroupStageExport, isGroupFormat } from "./groupStageExport"
+import { LostResultsWarning } from "./LostResultsWarning"
 
 export interface CircuitoMatchView {
   id: string
@@ -25,6 +27,8 @@ export interface CircuitoMatchView {
   status: string
   winner_id: string | null
   is_walkover: boolean
+  is_retirement?: boolean
+  third_set_is_super_tiebreak?: boolean | null
 }
 
 interface Props {
@@ -47,6 +51,8 @@ interface Props {
   exportTitle?: string
   exportSubtitle?: string
   format: DrawFormatKind | null // null = cuadro importado: se asume eliminación directa
+  // Para la imagen de los grupos; null: no se pudieron leer los empates y no se exporta.
+  zoneRules?: ZoneRules | null
 }
 
 function roundLabel(
@@ -99,6 +105,7 @@ function ResultForm({
   const [isWalkover, setIsWalkover] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [lostResults, setLostResults] = useState<string[] | null>(null)
 
   async function handleGiveWin() {
     setLoading(true)
@@ -129,17 +136,30 @@ function ResultForm({
     )
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(confirmedLoss = false) {
     if (!score.trim()) {
       setError("Ingresá el score.")
       return
     }
     setLoading(true)
     setError("")
-    const result = await submitCircuitoMatchResultAction(match.id, score, isWalkover, editionSlug, categorySlug)
+    const result = await submitCircuitoMatchResultAction(match.id, score, isWalkover, editionSlug, categorySlug, confirmedLoss)
     setLoading(false)
+    setLostResults(null)
     if (result.ok) onDone()
+    else if (result.lostResults) setLostResults(result.lostResults)
     else setError(result.error)
+  }
+
+  if (lostResults) {
+    return (
+      <LostResultsWarning
+        results={lostResults}
+        busy={loading}
+        onConfirm={() => void handleSubmit(true)}
+        onCancel={() => setLostResults(null)}
+      />
+    )
   }
 
   return (
@@ -159,7 +179,7 @@ function ResultForm({
         />
         Walkover (6-0 6-0 si gana el de arriba, 0-6 0-6 si gana el de abajo)
       </label>
-      <Button onClick={handleSubmit} disabled={loading} size="sm" className="w-full">
+      <Button onClick={() => void handleSubmit()} disabled={loading} size="sm" className="w-full">
         {loading ? "Guardando..." : "Cargar resultado"}
       </Button>
       {error && <p className="text-xs text-loss">{error}</p>}
@@ -333,6 +353,7 @@ export function MatchesList({
   exportTitle,
   exportSubtitle,
   format,
+  zoneRules = null,
 }: Props) {
   const [reordering, setReordering] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -395,7 +416,7 @@ export function MatchesList({
 
   // Formatos con grupos: la imagen lleva las tablas y, si hay, la llave.
   const groupExport =
-    part === "main" && isGroupFormat(format) ? buildGroupStageExport(format, matches, treeNames) : null
+    part === "main" && zoneRules && isGroupFormat(format) ? buildGroupStageExport(format, matches, treeNames, zoneRules) : null
 
   const listMatches =
     part === "main" && format === "groups_then_knockout"

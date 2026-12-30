@@ -11,6 +11,7 @@ import { choiceForTie, setPick, type SeedChoice, type SeedTie } from "@/lib/circ
 /** Un desplegable por lugar, en orden. `growing`: aparecen de a uno, porque son optativos. */
 export function SeedSelects({
   firstSeed,
+  labelOf = (seed) => `Preclasificado ${seed}`,
   slots,
   entrants,
   picked,
@@ -19,6 +20,7 @@ export function SeedSelects({
   growing = false,
 }: {
   firstSeed: number
+  labelOf?: (place: number) => string
   slots: number
   entrants: SeedTie["entrants"]
   picked: string[]
@@ -33,7 +35,7 @@ export function SeedSelects({
       {Array.from({ length: shown }, (_, i) => (
         <div key={i} className="grid min-w-0 gap-1">
           <label htmlFor={`${id}-${i}`} className="text-sm font-semibold">
-            Preclasificado {firstSeed + i}
+            {labelOf(firstSeed + i)}
           </label>
           <select
             id={`${id}-${i}`}

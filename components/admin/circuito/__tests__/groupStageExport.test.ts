@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { buildGroupStageExport, isGroupFormat, type GroupStageMatchInput } from "../groupStageExport"
+import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { buildGroupStageExport as buildExport, isGroupFormat, type GroupStageMatchInput } from "../groupStageExport"
+
+type Args = Parameters<typeof buildExport>
+const buildGroupStageExport = (format: Args[0], matches: Args[1], people: Args[2], year = 2026, tieChoices: ZoneTieChoice[] = []) =>
+  buildExport(format, matches, people, { year, tieChoices })
 
 type Zone = "A" | "B" | null
 
@@ -166,5 +171,54 @@ describe("buildGroupStageExport — 6-7 inscriptos (groups_then_knockout)", () =
     expect(data.groups[0].rows).toHaveLength(4)
     expect(data.groups[0].total).toBe(6)
     expect(data.groups[1].total).toBe(3)
+  })
+})
+
+describe("buildGroupStageExport — empates", () => {
+  // p1, p2 y p3 se ganan en ronda por el mismo marcador y le ganan al resto.
+  const tied = (ids: string[], zone: Zone) =>
+    roundRobin(ids, zone).map((m) =>
+      m.participant_a_id === "p1" && m.participant_b_id === "p3" ? { ...m, winner_id: "p3", score: "2-6 2-6" } : m,
+    )
+  const final = match(2, 0, null, null)
+  const FOUR = ["p1", "p2", "p3", "p4"]
+  const choice = { tiedIds: ["p1", "p2", "p3"], pickedIds: ["p3", "p1"] }
+  const positions = (g: { rows: { id: string; position: number | null; highlighted: boolean }[] }) =>
+    g.rows.map((r) => [r.id, r.position, r.highlighted])
+
+  it("2027: comparten el puesto, nadie se resalta y la llave dice «Empate, a definir»", () => {
+    const data = buildGroupStageExport("round_robin_with_final", [...tied(FOUR, null), final], participants(4), 2027)
+    expect(positions(data.groups[0])).toEqual([["p1", 1, false], ["p2", 1, false], ["p3", 1, false], ["p4", 4, false]])
+    expect(data.groups[0].undefinedTie).toBe(true)
+    expect(data.placeholders[final.id]).toEqual(["Empate, a definir", "Empate, a definir"])
+  })
+
+  it("2027: con la elección del organizador, en ese orden", () => {
+    const data = buildGroupStageExport("round_robin_with_final", [...tied(FOUR, null), final], participants(4), 2027, [choice])
+    expect(positions(data.groups[0])).toEqual([["p3", 1, true], ["p1", 2, true], ["p2", 3, false], ["p4", 4, false]])
+    expect(data.groups[0].undefinedTie).toBe(false)
+  })
+
+  it("2027, 5 inscriptos: sin campeón hasta que lo define el organizador", () => {
+    const ms = tied([...FOUR, "p5"], null)
+    expect(buildGroupStageExport("round_robin_pure", ms, participants(5), 2027).champion).toBeNull()
+    expect(buildGroupStageExport("round_robin_pure", ms, participants(5), 2027, [choice]).champion).toEqual({ id: "p3", name: "Jugador 3" })
+  })
+
+  it("2027: un retiro con el súper tie-break cortado cuenta 7-6, como en la página", () => {
+    const ms = tied(FOUR, null).map((m) =>
+      m.participant_a_id === "p1" && m.participant_b_id === "p2"
+        ? { ...m, score: "6-2 2-6 5-3", is_retirement: true, third_set_is_super_tiebreak: true }
+        : m,
+    )
+    const data = buildGroupStageExport("round_robin_with_final", [...ms, final], participants(4), 2027)
+    expect(data.groups[0].rows.map((r) => r.id).slice(0, 2)).toEqual(["p2", "p3"])
+  })
+
+  it("2026 no cambia: define la preclasificación y se resaltan los dos primeros", () => {
+    const data = buildGroupStageExport("round_robin_with_final", [...tied(FOUR, null), final], participants(4))
+    expect(positions(data.groups[0])).toEqual([["p1", 1, true], ["p2", 2, true], ["p3", 3, false], ["p4", 4, false]])
+    expect(data.placeholders[final.id]).toEqual(["1º del grupo", "2º del grupo"])
+    expect(buildGroupStageExport("round_robin_pure", tied([...FOUR, "p5"], null), participants(5)).champion).toMatchObject({ id: "p1" })
   })
 })
