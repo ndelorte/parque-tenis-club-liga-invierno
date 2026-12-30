@@ -1,5 +1,9 @@
-// Año del ranking anual del Circuito: el actual (en hora argentina) o el que
-// pide `?anio=`. Presentación pura, sin reglas deportivas.
+// Dirección de la página "Ranking y Carrera" del Circuito: pestaña y año, el
+// actual (en hora argentina) o el que pide `?anio=`. Presentación pura, sin
+// reglas deportivas.
+
+// Ranking: últimos 12 meses. Carrera: un año, desde enero.
+export type RankingTab = "ranking" | "carrera"
 
 // Primer año con ranking en la web (la temporada 2026 es la primera cargada).
 // Hay que subirlo a mano solo si algún día se importan años anteriores.
@@ -34,18 +38,24 @@ export function rankingNeighborYears(
 }
 
 /**
- * Link al ranking de un año. El año actual va sin `anio` (URL canónica); se
- * conserva la categoría si se pasa.
+ * Link a la página. Sin parámetros, el Ranking de hoy. Un año anterior es
+ * siempre una Carrera, así que `anio` alcanza y los links viejos siguen valiendo.
  */
-export function rankingHref(basePath: string, year: number, currentYear: number, categoria?: string): string {
+export function rankingHref(
+  basePath: string,
+  year: number,
+  currentYear: number,
+  { categoria, tab = "ranking" }: { categoria?: string; tab?: RankingTab } = {},
+): string {
   const params = new URLSearchParams()
   if (year !== currentYear) params.set("anio", String(year))
+  else if (tab === "carrera") params.set("tabla", tab)
   if (categoria) params.set("categoria", categoria)
   const query = params.toString()
   return query ? `${basePath}?${query}` : basePath
 }
 
-/** ¿Se está viendo el ranking de un año que no es el actual? (`?anio=` válido y distinto). */
+/** ¿Se está viendo la Carrera de un año que no es el actual? (`?anio=` válido y distinto). */
 export function isViewingPastRankingYear(
   anioParam: string | string[] | null | undefined,
   currentYear: number,
@@ -54,10 +64,17 @@ export function isViewingPastRankingYear(
   return resolveRankingYear(anioParam ?? undefined, currentYear, firstYear) !== currentYear
 }
 
-/** Título y descripción del ranking de un año anterior (el actual usa los de la página). */
-export function pastRankingMeta(year: number): { title: string; description: string } {
+/** Título y descripción de cada pestaña. */
+export function rankingMeta(tab: RankingTab, year: number, currentYear: number): { title: string; description: string } {
+  if (tab === "ranking")
+    return {
+      title: "Ranking | Circuito del Parque",
+      description: "Ranking del Circuito del Parque por categoría: puntos de los últimos 12 meses.",
+    }
   return {
-    title: `Ranking ${year} | Circuito del Parque`,
-    description: `Ranking anual ${year} del Circuito del Parque por categoría: los 8 primeros clasificaron al Final Master.`,
+    title: `Carrera ${year} | Circuito del Parque`,
+    description: `Carrera ${year} del Circuito del Parque por categoría: puntos desde enero. Los 8 primeros ${
+      year < currentYear ? "clasificaron" : "clasifican"
+    } al Final Master.`,
   }
 }
