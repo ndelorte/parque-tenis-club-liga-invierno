@@ -500,11 +500,11 @@ Los números de línea son los del momento del relevamiento.
   (`lib/data/circuito/ranking.ts:68-77`), la entrada del cálculo no tiene esos campos
   (`lib/circuito/calculateRankingPoints.ts:6-15`) y la regla da al ganador por WO los mismos puntos
   (`product/reglas-circuito-del-parque.md:123-124`). No hay conflicto con puntos ya publicados.
-- **Cuadro público y del panel**: en lugar del marcador dice "W.O." (`lib/circuito/bracketTree.ts:135`,
-  `components/circuito/bracket-match-card.tsx:57`, `components/admin/circuito/AdminBracketTree.tsx:58`),
-  y el texto para lectores de pantalla dice "por walkover" (`components/circuito/bracket-match-card.tsx:24`).
-- **Vista por zonas**: mira `status`, no `is_walkover`
-  (`app/circuito-del-parque/torneos/[edition]/[categoria]/page.tsx:361`); por eso se cambian los dos.
+- **Cuadro público y del panel**: en lugar del marcador dice "W.O." (`lib/circuito/bracketTree.ts`,
+  `lib/circuito/drawView.ts`, `components/admin/circuito/AdminBracketTree.tsx`),
+  y el texto para lectores de pantalla dice "por walkover" (`matchStory` en `lib/circuito/drawView.ts`).
+- **Vista por zonas**: mira `is_walkover`, como el cuadro (`lib/circuito/zoneView.ts`). La anterior miraba `status`;
+  por eso el script cambia los dos.
 - **Imagen exportada y export de zonas**: también usan `is_walkover`
   (`components/admin/circuito/exportBracketImage.ts:297`, `:396`, `:561`;
   `components/admin/circuito/groupStageExport.ts:73`).

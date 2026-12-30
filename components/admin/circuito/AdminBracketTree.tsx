@@ -125,9 +125,9 @@ function AdminMatchCard({
   )
 }
 
-// Cuadro horizontal del panel: misma grilla y conectores que el que ve el
-// público (components/circuito/bracket-tree.tsx), con los partidos
-// clickeables para cargar el resultado.
+// Cuadro horizontal del panel (clases .bracket-* de app/globals.css), con los
+// partidos clickeables para cargar el resultado. El público es otro
+// (components/circuito/cuadro.tsx).
 export function AdminBracketTree({ tree, championLabel, idPrefix, onOpenMatch, reorder }: Props) {
   const firstRoundSize = tree.rounds[0]?.matches.length ?? 1
   const height = Math.max(firstRoundSize, 1) * 92

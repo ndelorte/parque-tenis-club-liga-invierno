@@ -74,10 +74,10 @@ import CircuitoTorneoPage from "@/app/circuito-del-parque/torneos/[edition]/page
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { generateBracket } from "@/lib/circuito/generateBracket"
 
-// 8 inscriptos con un resultado cargado y el repechaje sin armar: justo el caso
-// que antes hacía escribir a la página.
-function outdatedCategory() {
-  const participants: (Row & { id: string; seed: number })[] = Array.from({ length: 8 }, (_, i) => ({
+// Un resultado cargado y nada más al día. Con 8 inscriptos, el repechaje está sin
+// armar: justo el caso que antes hacía escribir a la página.
+function outdatedCategory(size = 8) {
+  const participants: (Row & { id: string; seed: number })[] = Array.from({ length: size }, (_, i) => ({
     id: `p${i + 1}`,
     category_id: "c1",
     seed: i + 1,
@@ -92,7 +92,7 @@ function outdatedCategory() {
       bracket: "main",
       round_number: r + 1,
       position,
-      zone: null,
+      zone: m.group,
       participant_a_id: m.participantA?.id ?? null,
       participant_b_id: m.participantB?.id ?? null,
       winner_id: null,
@@ -105,7 +105,7 @@ function outdatedCategory() {
   Object.assign(matches[0], { winner_id: matches[0].participant_a_id, score: "6-0 6-0", status: "played" })
   state.tables = {
     circuito_editions: [{ id: "e1", slug: "marzo", name: "Marzo", month: 3, year: 2026, status: "active" }],
-    circuito_categories: [{ id: "c1", edition_id: "e1", slug: "a", name: "A", type: "single", draw_size: 8 }],
+    circuito_categories: [{ id: "c1", edition_id: "e1", slug: "a", name: "A", type: "single", draw_size: size }],
     circuito_participants: participants,
     circuito_matches: matches,
     players: [{ id: "nuevo", display_name: "Jugador Nuevo" }],
@@ -122,6 +122,21 @@ beforeEach(() => {
 
 describe("render de las páginas del Circuito", () => {
   it("la página pública de categoría no escribe ni usa el service role, aunque el repechaje esté desactualizado", async () => {
+    const before = structuredClone(state.tables)
+    const element = await CircuitoTorneoCategoriaPage({
+      params: Promise.resolve({ edition: "marzo", categoria: "a" }),
+    })
+
+    expect(element).toBeTruthy()
+    expect(state.writes).toEqual([])
+    expect(state.adminClients).toBe(0)
+    expect(state.tables).toEqual(before)
+  })
+
+  it.each([4, 5, 6, 7])("la de una categoría por zonas (%i inscriptos) tampoco, aunque falte pasar a los clasificados", async (size) => {
+    outdatedCategory(size)
+    for (const m of state.tables.circuito_matches)
+      if (m.round_number === 1) Object.assign(m, { winner_id: m.participant_a_id, score: "6-0 6-0", status: "played" })
     const before = structuredClone(state.tables)
     const element = await CircuitoTorneoCategoriaPage({
       params: Promise.resolve({ edition: "marzo", categoria: "a" }),

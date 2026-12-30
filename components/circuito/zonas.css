@@ -1,0 +1,312 @@
+/*
+ * Categoría del Circuito que se juega por zonas ("Noche de finales",
+ * product/circuito-2027-diseno.md). Se apoya en torneo.css (títulos, colores) y
+ * en cuadro.css (encabezado, caja de partido y campeón).
+ */
+
+.circuito[data-identity="circuito"] .cdp-torneo.cdp-zonas {
+  .cdp-z-cuerpo {
+    --fila: 46px;
+    --letra: 33px;
+    --fin: 26px;
+    --casillero: 38px;
+    --campeon: 30px;
+    --entre: 48px; /* separación entre las dos columnas */
+    --nombre: 32px;
+    --primero: 34px;
+    --dato: 56px;
+    padding: 64px var(--cdp-margen) 84px;
+  }
+  .cdp-z-cuerpo h2 {
+    font-size: 92px;
+    color: var(--cdp-tinta);
+  }
+  .cdp-z-cuerpo h3,
+  .cdp-z-final h2 {
+    margin: 22px 0 20px;
+    padding: 3px 0 7px;
+    border-bottom: 2px solid var(--draw-line);
+    color: var(--cdp-tinta);
+    font: 900 38px/1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+  .cdp-z-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px var(--entre);
+  }
+
+  /* ── Posiciones ── */
+  .cdp-z-tabla {
+    width: 100%;
+    margin-top: 14px;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  .cdp-z-col-puesto {
+    width: 42px;
+  }
+  .cdp-z-col-dato {
+    width: var(--dato);
+  }
+  .cdp-z-tabla thead th {
+    padding-bottom: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    vertical-align: bottom;
+    color: var(--muted-foreground);
+  }
+  .cdp-z-tabla thead th:nth-child(2) {
+    text-align: left;
+  }
+  :is(.cdp-z-largo, .cdp-z-corto) > span {
+    display: block;
+    white-space: nowrap;
+  }
+  .cdp-z-corto {
+    display: none;
+  }
+  .cdp-z-tabla tbody :is(td, th) {
+    height: 60px;
+    padding: 4px 0 0;
+    border-bottom: 1px solid var(--border);
+    font: 700 var(--nombre) / 0.9 var(--font-sofia-condensed), sans-serif;
+    text-align: center;
+    color: var(--cdp-tinta);
+  }
+  .cdp-z-tabla tbody th {
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .cdp-z-tabla tbody .cdp-z-puesto {
+    padding-left: 14px;
+    text-align: left;
+    color: var(--muted-foreground);
+  }
+  /* La palabra más larga entra en la celda; por debajo de 14 px, se parte. */
+  .cdp-z-nombre {
+    container-type: inline-size;
+    padding-right: 6px;
+  }
+  .cdp-z-nombre > span {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: max(14px, min(var(--nombre), 98cqi / var(--palabra)));
+  }
+  .cdp-z-tabla [data-falta] .cdp-z-nombre > span {
+    font: italic 500 max(15px, calc(var(--nombre) * 0.74)) / 1 var(--font-bodoni), Georgia, serif;
+    text-transform: none;
+    color: var(--muted-foreground);
+  }
+  .cdp-z-tabla tbody tr:first-child > :is(td, th) {
+    border-top: 2px solid var(--draw-line);
+  }
+  .cdp-z-tabla tbody [data-primero] > :is(td, th) {
+    --nombre: var(--primero);
+    height: 84px;
+    font-weight: 900;
+  }
+  .cdp-z-tabla tbody [data-primero] > td {
+    font-size: calc(var(--primero) + 4px);
+  }
+  /* Primero de una zona terminada: plano verde, como el ganador de un partido. */
+  .cdp-z-tabla [data-primero="closed"] {
+    background: var(--cdp-ganador);
+  }
+  .cdp-z-tabla tbody [data-primero="closed"] > :is(td, th) {
+    border-color: transparent;
+    color: #fff;
+  }
+  .cdp-z-tabla [data-primero="closed"] .cdp-pre {
+    color: var(--cdp-suave);
+  }
+  .cdp-z-tabla tbody .cdp-z-corte > td {
+    height: auto;
+    padding: 0 0 8px;
+    border-top: 4px solid var(--clay);
+    border-bottom: 0;
+    text-align: left;
+  }
+  .cdp-z-corte p {
+    width: fit-content;
+    margin-top: -1px;
+    padding: 5px 34px 5px 14px;
+    background: var(--clay);
+    color: var(--cdp-noche);
+    font: 900 24px/1 var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%);
+  }
+
+  /* ── Semifinales y final ── */
+  .cdp-z-semis {
+    margin-top: 76px;
+  }
+  .cdp-z-semis .cdp-z-cols > div {
+    display: flex;
+    flex-direction: column;
+  }
+  .cdp-z-semis .cdp-q-partido {
+    margin-top: auto; /* las dos cajas terminan a la misma altura */
+  }
+  .cdp-z-final {
+    position: relative;
+    margin-top: 62px;
+  }
+  .cdp-z-final > div {
+    --fila: 56px;
+    --letra: 38px;
+    --fin: 30px;
+    width: min(560px, 100%);
+    margin-inline: auto;
+  }
+  .cdp-z-final h2 {
+    margin: 0 0 18px;
+  }
+  .cdp-z-final .cdp-q-campeon {
+    margin-top: 24px;
+  }
+  /* Cada rama baja del centro de su columna hasta el centro de la página. */
+  .cdp-z-rama {
+    position: absolute;
+    bottom: calc(100% + 22px);
+    left: calc((100% - var(--entre)) / 4);
+    right: 50%;
+    height: 40px;
+    border: 0 solid var(--draw-line);
+    border-width: 0 0 2px 2px;
+  }
+  .cdp-z-rama + .cdp-z-rama {
+    left: 50%;
+    right: calc((100% - var(--entre)) / 4);
+    border-width: 0 2px 2px 0;
+  }
+  .cdp-z-rama[data-lista] {
+    border-color: var(--clay);
+  }
+  .cdp-z-final:has(.cdp-z-rama)::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: calc(50% - 1px);
+    height: 22px;
+    border-left: 2px solid var(--draw-line);
+  }
+
+  /* ── Partidos ── */
+  .cdp-z-partidos {
+    margin-top: 76px;
+  }
+  .cdp-z-partidos ol {
+    display: grid;
+    gap: 20px var(--entre);
+  }
+  .cdp-z-partidos [data-sin-titulo] ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 26px;
+  }
+
+  @media (max-width: 1300px) {
+    .cdp-z-cuerpo {
+      --letra: 27px;
+      --fin: 21px;
+      --casillero: 32px;
+      --nombre: 27px;
+      --primero: 28px;
+    }
+  }
+  @media (max-width: 1040px) {
+    .cdp-z-cols {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 52px;
+    }
+    .cdp-z-semis .cdp-z-cols {
+      row-gap: 24px;
+    }
+    .cdp-z-rama,
+    .cdp-z-final:has(.cdp-z-rama)::after {
+      display: none;
+    }
+    .cdp-z-final {
+      margin-top: 64px;
+    }
+    .cdp-z-final > div {
+      width: auto;
+    }
+  }
+  @media (max-width: 760px) {
+    .cdp-z-cuerpo {
+      --fila: 48px;
+      --letra: 26px;
+      --casillero: 36px;
+      --nombre: 24px;
+      --primero: 25px;
+      --dato: 33px;
+      padding-block: 40px 56px;
+    }
+    .cdp-z-cuerpo h2 {
+      font-size: 60px;
+    }
+    .cdp-z-cuerpo h3 {
+      margin-block: 16px;
+      font-size: 30px;
+    }
+    .cdp-z-cols {
+      row-gap: 46px;
+    }
+    .cdp-z-tabla {
+      margin-top: 8px;
+    }
+    .cdp-z-largo {
+      display: none;
+    }
+    .cdp-z-corto {
+      display: inline;
+    }
+    .cdp-z-col-puesto {
+      width: 28px;
+    }
+    .cdp-z-tabla tbody :is(td, th) {
+      height: 56px;
+    }
+    .cdp-z-tabla tbody .cdp-z-puesto {
+      padding-left: 8px;
+    }
+    .cdp-z-tabla tbody [data-primero] > :is(td, th) {
+      height: 80px;
+    }
+    .cdp-z-corte p {
+      padding-left: 8px;
+      font-size: 21px;
+    }
+    .cdp-z-semis,
+    .cdp-z-partidos {
+      margin-top: 58px;
+    }
+    .cdp-z-final > div {
+      --fila: 52px;
+      --letra: 29px;
+      --fin: 23px;
+    }
+    .cdp-z-final h2 {
+      margin-block: 0 18px;
+      font-size: 34px;
+    }
+    .cdp-z-partidos [data-sin-titulo] ol {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 350px) {
+    .cdp-z-cuerpo {
+      --letra: 22px;
+      --fin: 18px;
+      --casillero: 30px;
+      --nombre: 22px;
+      --primero: 22px;
+      --dato: 32px;
+    }
+  }
+}

@@ -114,7 +114,7 @@ function setWinner([a, b]: [string, string], index: number, retired: boolean): 0
   return complete ? (games[0] > games[1] ? 0 : 1) : null
 }
 
-type Participants = ReadonlyMap<string, DrawParticipantInput & { shownName: string }>
+export type Participants = ReadonlyMap<string, DrawParticipantInput & { shownName: string }>
 
 function toSide(id: string | null, participants: Participants, result: DrawSide["result"]): DrawSide {
   const participant = id ? participants.get(id) : undefined
@@ -128,7 +128,7 @@ function toSide(id: string | null, participants: Participants, result: DrawSide[
   }
 }
 
-function matchStory(match: Omit<DrawMatch, "story">): string {
+export function matchStory(match: Omit<DrawMatch, "story">): string {
   const [a, b] = match.sides.map((s) => (s.seed ? `${s.name}, preclasificado ${s.seed}` : s.name))
   const tell = () => {
     if (match.state === "bye") return `${a}, pase libre.`
@@ -143,7 +143,7 @@ function matchStory(match: Omit<DrawMatch, "story">): string {
   return match.label ? `${match.label}. ${tell()}` : tell()
 }
 
-function toMatch(
+export function toMatch(
   id: string,
   row: PlayedMatchRow,
   participants: Participants,

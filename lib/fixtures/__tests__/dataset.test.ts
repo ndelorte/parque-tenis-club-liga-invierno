@@ -222,6 +222,29 @@ describe("escenarios, leídos con lib/data", () => {
     expect(await html("caballeros-segunda-dobles")).toContain("Sin sortear")
   })
 
+  it("la página de zonas: tablas, semifinales, final y partidos, en ese orden; empate y W.O.", async () => {
+    use("en-juego")
+    const html = async (categoria: string) => {
+      const params = Promise.resolve({ edition: "circuito-2027-06", categoria })
+      return renderToStaticMarkup(await CategoriaPage({ params }))
+    }
+    const headings = [...(await html("damas-intermedia-single")).matchAll(/<h[1-3][^>]*>(.*?)<\/h[1-3]>/g)].map((m) => m[1])
+    expect(headings.slice(1)).toEqual([
+      "Zona A", "Zona B", "Semifinales", "Semifinal 1", "Semifinal 2", "Final", "Partidos", "Zona A", "Zona B",
+    ].map((text) => (text.startsWith("Semifinal ") ? expect.stringContaining("Semifinal ") : text)))
+    const tied = await html("damas-primera-single")
+    expect(tied).toContain("Empate, a definir")
+    expect(tied).not.toContain("Los dos primeros pasan")
+    // Un renglón por inscripto, con la línea de corte debajo del segundo.
+    const table = (page: string) => [...page.matchAll(/<tr( class="cdp-z-corte")?/g)].slice(1).map((m) => !!m[1])
+    const four = await html("caballeros-mas50-primera-single")
+    expect(four).toContain("W.O.")
+    expect(four).toContain("Los dos primeros pasan a la final")
+    expect(table(four)).toEqual([false, false, true, false, false])
+    expect(await html("damas-segunda-single")).toContain("Los dos primeros pasan a semifinales")
+    expect(await html("caballeros-mas50-segunda-single")).not.toContain("cdp-z-corte")
+  })
+
   it.each(["2027-06-10", "2026-12-29"])("inscripcion-abierta (%s): pocas categorías y abierta la del mes siguiente", async (date) => {
     use("inscripcion-abierta", date)
     const editions = await getCircuitoEditions()
