@@ -15,11 +15,15 @@ const UNAUTHORIZED: ActionResult = { ok: false, error: "No autorizado." }
 
 // La entrada del Circuito (que con un solo torneo en juego redirige a él), la
 // página de torneos y las de todas las categorías: cada una muestra el estado
-// del torneo y el selector con las demás, no solo sus propios datos.
+// del torneo y el selector con las demás, no solo sus propios datos. Y el
+// Ranking y la Carrera, que cambian con cada resultado y también con el sorteo
+// (salen los puntos del año anterior); sus lecturas están en cache
+// (lib/data/circuito/rankingPage.ts).
 function revalidateTournamentPages() {
   revalidatePath("/circuito-del-parque")
   revalidatePath("/circuito-del-parque/torneos")
   revalidatePath("/circuito-del-parque/torneos/[edition]/[categoria]", "page")
+  revalidatePath("/circuito-del-parque/ranking")
 }
 
 function errorMessage(e: unknown, fallback: string): string {
@@ -76,13 +80,12 @@ export async function addCircuitoParticipantAction(
 }
 
 // Páginas que muestran los inscriptos, el cuadro o los puntos de una categoría.
-function revalidateCategory(editionSlug: string, categorySlug: string, withRanking = false) {
+function revalidateCategory(editionSlug: string, categorySlug: string) {
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}/${categorySlug}`)
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   revalidateTournamentPages()
   revalidatePath("/")
-  if (withRanking) revalidatePath("/circuito-del-parque/ranking")
 }
 
 // Reserva un lugar "A confirmar" (todavía no se sabe quién juega).
@@ -119,7 +122,7 @@ export async function confirmCircuitoParticipantAction(
   } catch (e) {
     error = errorMessage(e, "Error al confirmar el jugador.")
   }
-  revalidateCategory(editionSlug, categorySlug, true)
+  revalidateCategory(editionSlug, categorySlug)
   return error ? { ok: false, error } : { ok: true }
 }
 
@@ -138,7 +141,7 @@ export async function giveWinOverToConfirmAction(
   } catch (e) {
     error = errorMessage(e, "Error al dar el partido por ganado.")
   }
-  revalidateCategory(editionSlug, categorySlug, true)
+  revalidateCategory(editionSlug, categorySlug)
   return error ? { ok: false, error } : { ok: true }
 }
 
@@ -210,7 +213,6 @@ export async function submitCircuitoMatchResultAction(
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   revalidateTournamentPages()
   revalidatePath("/")
-  revalidatePath("/circuito-del-parque/ranking")
   return error ? { ok: false, error } : { ok: true }
 }
 
@@ -299,7 +301,6 @@ export async function renameCircuitoParticipantAction(
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   revalidateTournamentPages()
   revalidatePath("/")
-  revalidatePath("/circuito-del-parque/ranking")
   // El nombre de la ficha es el mismo que se ve en los equipos de la Liga.
   revalidatePath("/ligas-invierno-verano", "layout")
   return { ok: true }
@@ -365,7 +366,6 @@ export async function mergeParticipantPlayerAction(
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   revalidateTournamentPages()
   revalidatePath("/")
-  revalidatePath("/circuito-del-parque/ranking")
   // La unificación mueve la ficha también en equipos y canchas de la Liga.
   revalidatePath("/ligas-invierno-verano", "layout")
   return { ok: true }
