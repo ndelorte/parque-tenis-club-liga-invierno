@@ -11,7 +11,9 @@ export const FIXTURE_SCENARIOS = {
   inicio: "Un torneo recién empezado: ninguna categoría llegó a semifinales. Incluye un cuadro de más de 32.",
   "inscripcion-abierta": "Un torneo en juego con pocas categorías y la inscripción abierta al del mes siguiente.",
   "varios-en-juego": "Dos torneos en juego a la vez.",
+  "tres-en-juego": "Dos torneos y el Final Master en juego a la vez.",
   "sin-torneo": "Ningún torneo en juego: el del mes todavía no empezó.",
+  "proximo-con-inscripcion": "Ningún torneo en juego y la inscripción abierta al del mes.",
   "master-en-juego": "Mid Master y Final Master en juego, sin torneo mensual en juego.",
   vacio: "Base sin ningún dato: estados vacíos.",
 } as const
