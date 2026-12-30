@@ -937,6 +937,34 @@ export type Database = {
           updated_at?: string
         }
       }
+      // Migración 033. Va category_id o master_category_id, nunca las dos.
+      circuito_zone_tie_choices: {
+        Row: {
+          id: string
+          category_id: string | null
+          master_category_id: string | null
+          zone: "A" | "B" | "unica"
+          tied_ids: string[]
+          picked_ids: string[]
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          category_id?: string | null
+          master_category_id?: string | null
+          zone: "A" | "B" | "unica"
+          tied_ids: string[]
+          picked_ids: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          tied_ids?: string[]
+          picked_ids?: string[]
+          updated_at?: string
+        }
+      }
       // Migración 030.
       public_form_submissions: {
         Row: {
