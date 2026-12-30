@@ -111,10 +111,32 @@ una de las dos zonas a semifinales. La página dice "Los dos primeros pasan a la
 
 ### OQ-63: Circuito 2027 — ¿cuál es la regla exacta del Ranking de 12 meses?
 
-D43 define "últimos 12 meses con defensa de puntos". Falta: cuándo caen los puntos (al empezar o terminar el mismo torneo
-del año siguiente, o por fecha), qué cuenta como el mismo torneo, cómo pasan los puntos de 2026 a las categorías que se
-dividieron (+50 pasa a Primera y Segunda) y si se mantiene el desempate vigente (OQ-38). No implementar el cálculo sin
-respuesta.
+**Ya decidido, no espera respuesta**: el Ranking son los puntos de los últimos 12 meses con defensa de puntos y define los
+preclasificados (D43). Grand Slam puntúa con la tabla doble, los puntos son por jugador, en dobles la pareja toma la
+posición de su mejor jugador, y al ascender los puntos no se trasladan (D46).
+
+**Falta definir**:
+
+1. **Cuándo caen los puntos**: al empezar o al terminar el mismo torneo del año siguiente, o por fecha. La base guarda solo
+   mes y año de cada edición: si es por fecha exacta, falta ese dato.
+2. **Qué es "el mismo torneo"**: el del mismo mes o el del mismo nombre.
+3. **Torneo que no se juega**: qué pasa con los puntos a defender si al año siguiente no se hace el torneo, o si esa
+   categoría no se juega (menos de 4 inscriptos). ¿Caen igual al cumplirse los 12 meses?
+4. **Torneo en juego**: desde cuándo cuentan los puntos nuevos y si reemplazan a los del año anterior jugador por jugador
+   (al quedar eliminado) o todos juntos. Relacionado: los puntos en vivo de octubre y noviembre de 2026.
+5. **Categorías divididas**: cómo pasan los puntos de 2026 de +50 a +50 Primera y +50 Segunda.
+6. **Categorías nuevas** (Damas Intermedia, single y dobles; Doble Mixto Primera y Segunda): si arrancan de cero.
+7. **Ascensos**: si los puntos de la categoría vieja siguen en el Ranking de esa categoría hasta caer, o salen al ascender.
+8. **Desempate**: si se mantiene el vigente (OQ-38: menos torneos jugados, más ganados) y si se cuenta dentro de los 12
+   meses. Falta también qué hacer si el empate sigue (en el corte de los Master es OQ-75).
+9. **Categoría sin puntos en los 12 meses**: cómo se preclasifica. La regla actual ("Seeding": año en curso y, si no hay,
+   el anterior) es anterior a D43.
+
+El tope de americanos dentro de los 12 meses se pregunta en OQ-69.
+
+**No implementar el cálculo sin respuesta. Mientras tanto**: no hay función de Ranking de 12 meses; el ranking público y los
+cabezas de serie siguen con el ranking anual. Bloquea la pestaña Ranking y la preclasificación de 2027; la Carrera no
+depende de esto.
 
 ---
 
