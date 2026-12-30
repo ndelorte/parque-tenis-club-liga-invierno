@@ -267,6 +267,28 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 
 ---
 
+### OQ-82: Circuito 2027 — detalles de la página de zonas que no están decididos
+
+- **"El primero pasa a la final / semifinales"** es el texto aprobado, pero hoy pasan los dos primeros de cada zona
+  (OQ-62): el segundo queda debajo de la línea de corte y aparece igual en la semifinal o la final. **Mientras tanto** se
+  muestra el texto aprobado. Hay que decidir si cambia el texto o el formato.
+- **Semifinales**: el diseño las pide con más de dos zonas. Nunca hay más de dos y con 6 o 7 inscriptos se juegan.
+  **Mientras tanto** se muestran siempre que el formato las tiene. En un lugar todavía vacío, "Ganador de la Zona X" va
+  solo en el del primero; el del segundo dice "Por definir".
+- **Cinco inscriptos (sin final)**: el diseño no lo contempla. **Mientras tanto** no hay línea de corte y el campeón, que
+  es el primero de la tabla, va debajo de ella.
+- **Torneos de 2026**: las posiciones conservan el desempate con el que se jugaron (OQ-37), que siempre define un primero.
+  "Empate, a definir" aparece desde 2027.
+- **Empate que se resolvió por fuera** (ya hay una semifinal o la final jugada): los empatados siguen como 1.º, sin "a
+  definir". Falta dónde se carga la resolución (OQ-61).
+- **Primer puesto que depende de un súper tie-break cortado** (OQ-60) o de un marcador ilegible: esos inscriptos figuran
+  sin puesto ("–"), sin línea de corte, y la semifinal o la final dice "Por definir".
+- **Zona única** es el nombre de la tabla cuando hay una sola zona; el diseño solo nombra "Zona A" y "Zona B".
+- **Datos que la página anterior mostraba y el diseño aprobado no**: diferencia de games, puntos del campeón, "Grand Slam:
+  puntos dobles" y la nota del desempate. **Mientras tanto** no se muestran.
+
+---
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin
