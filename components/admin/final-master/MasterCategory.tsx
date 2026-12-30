@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { resolveMasterZoneTieAction } from "@/app/actions/mid-master"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
+import { ZoneScoreNotices } from "@/components/admin/circuito/ZoneScoreNotices"
 import { ZoneTiePicker } from "@/components/admin/circuito/ZoneTiePicker"
 import { KnockoutAdmin } from "@/components/admin/mid-master/KnockoutAdmin"
 import { ZoneAdmin } from "@/components/admin/mid-master/ZoneAdmin"
@@ -20,7 +21,7 @@ import { FINAL_MASTER_FINISHED_LOCK_MESSAGE, finalMasterStatusLabel } from "@/li
 import { MASTER_KINDS, type MasterKind } from "@/lib/final-master/kinds"
 import { stripPendingSuffix } from "@/lib/final-master/partner"
 import { playfair } from "@/lib/fonts/playfair"
-import { masterZoneTies } from "@/lib/mid-master/masterZones"
+import { masterScoreProblems, masterZoneTies } from "@/lib/mid-master/masterZones"
 import { EntriesPanel } from "./EntriesPanel"
 import { ExportFinalMasterButton } from "./ExportFinalMasterButton"
 import { CreateMasterButton, UndoDrawButton } from "./FinalMasterActions"
@@ -174,6 +175,13 @@ export async function MasterCategory({ kind, edition, slug }: { kind: MasterKind
             <Notice variant="error" title="No se pudieron leer los empates de zona" className="mb-6">
               Actualizá la página antes de cargar un resultado o exportar la imagen.
             </Notice>
+          )}
+          {zones && (
+            <ZoneScoreNotices
+              problems={masterScoreProblems(zones.A, zones.B)}
+              names={Object.fromEntries(allParticipants.map((p) => [p.id, p.name]))}
+              format="groups_then_knockout"
+            />
           )}
           {ties.length > 0 && (
             <ZoneTiePicker

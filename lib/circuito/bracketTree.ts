@@ -68,6 +68,14 @@ export interface BracketTreeRound {
   matches: BracketTreeMatch[]
 }
 
+export interface BracketTreeOptions {
+  // Cuadro armado por el panel (repechaje): se confía en round/position.
+  fromPanel?: boolean
+  // false: semifinales y final de un formato con zonas. No hay pases libres: un lugar
+  // vacío espera a quien sale de la zona.
+  hasByes?: boolean
+}
+
 export interface BracketTree {
   rounds: BracketTreeRound[]
   champion: { id: string; name: string } | null
@@ -111,7 +119,7 @@ function finalizeTree(
   roundNumbers: number[],
   totalRounds: number,
   participants: Record<string, BracketTreeParticipant>,
-  fromPanel = false,
+  { fromPanel = false, hasByes = true }: BracketTreeOptions = {},
 ): BracketTree {
   // Con fromPanel (repechaje armado por el panel), un lugar con un solo
   // participante es "pase libre" recién cuando ese participante ya avanzó a la
@@ -131,7 +139,7 @@ function finalizeTree(
         b: toSide(m.participant_b_id, participants),
         score: m.score,
         winnerId: m.winner_id,
-        isBye: r === 1 && !!m.participant_a_id && !m.participant_b_id && (!fromPanel || advanced.has(m.participant_a_id)),
+        isBye: hasByes && r === 1 && !!m.participant_a_id && !m.participant_b_id && (!fromPanel || advanced.has(m.participant_a_id)),
         isWalkover: m.is_walkover,
         status: m.status,
       })),
@@ -186,7 +194,7 @@ function isLinkedByPosition(byRound: Map<number, BracketTreeMatchInput[]>, round
 function buildBracketTreeByPosition(
   matches: BracketTreeMatchInput[],
   participants: Record<string, BracketTreeParticipant>,
-  fromPanel: boolean,
+  options: BracketTreeOptions,
 ): BracketTree | null {
   if (matches.length === 0) return null
 
@@ -221,9 +229,9 @@ function buildBracketTreeByPosition(
   // Los cuadros que arma el panel tienen `position` confiable: la verificación
   // de enlaces es para detectar imports de Challonge y no aplica (además, los
   // byes del repechaje que avanzan varias rondas no cumplen su regla).
-  if (!fromPanel && !isLinkedByPosition(byRound, roundNumbers)) return null
+  if (!options.fromPanel && !isLinkedByPosition(byRound, roundNumbers)) return null
 
-  return finalizeTree(byRound, roundNumbers, totalRounds, participants, fromPanel)
+  return finalizeTree(byRound, roundNumbers, totalRounds, participants, options)
 }
 
 // Reconstruye el árbol de atrás para adelante desde la final, siguiendo
@@ -317,11 +325,10 @@ export function reconstructBracketFromResults(
 export function buildBracketTree(
   matches: BracketTreeMatchInput[],
   participants: Record<string, BracketTreeParticipant>,
-  // fromPanel: cuadro armado por el panel (repechaje): se confía en round/position.
-  options: { fromPanel?: boolean } = {},
+  options: BracketTreeOptions = {},
 ): BracketTree | null {
   return (
-    buildBracketTreeByPosition(matches, participants, options.fromPanel ?? false) ??
+    buildBracketTreeByPosition(matches, participants, options) ??
     reconstructBracketFromResults(matches, participants)
   )
 }

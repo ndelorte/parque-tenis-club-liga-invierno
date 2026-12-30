@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { CIRCUITO_CATEGORIES_2027 } from "@/lib/circuito/fixedCategories"
+import { buildMasterCategoryPage } from "@/lib/circuito/masterView"
 import { writableClient, type Db, type Row } from "@/lib/data/circuito/__tests__/writableDb"
 
 const state = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, admin: true }))
@@ -89,6 +90,16 @@ describe("empate de zona en un Master de 2027 (S5)", () => {
     expect([sides("s1"), sides("s2")]).toEqual([[null, null], [null, null]])
     const page = await getMmCategoryForPublic({ id: EDITION, year: 2027 }, "damas-primera-single")
     expect(page!.zones[0].pendingTie).toHaveLength(3)
+  })
+
+  it("con un marcador que no se puede contar, la página no dice quién va primero", async () => {
+    load(2027, [match("a12", "A", "a1", "a2", "a1", "6-5 6-4")])
+    expect(await resolveKnockoutParticipants(CATEGORY)).toMatchObject({ ok: false, error: expect.stringContaining("Zona A") })
+    const category = await getMmCategoryForPublic({ id: EDITION, year: 2027 }, "damas-primera-single")
+    const { main, round } = buildMasterCategoryPage({ name: "Mid Master", year: 2027, status: "active" }, category!)
+    expect(round).toBe("Zonas")
+    expect(main).toMatchObject({ zones: [{ leader: null, cut: null }, { leader: "closed" }] })
+    expect(main.kind === "zones" && main.zones[0].rows.map((r) => r.position)).toEqual([null, null, null])
   })
 
   it("al elegir se guarda y se ocupan sus lugares; el botón completa el resto", async () => {

@@ -12,7 +12,7 @@ import { winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
 import { AdminBracketTree, type Reorder } from "./AdminBracketTree"
 import { ExportBracketButton } from "./ExportBracketButton"
 import { renderBracketJpeg, renderGroupStageJpeg } from "./exportBracketImage"
-import { buildGroupStageExport, isGroupFormat } from "./groupStageExport"
+import { buildGroupStageExport, isGroupFormat, UNDEFINED_TIE } from "./groupStageExport"
 import { LostResultsWarning } from "./LostResultsWarning"
 
 export interface CircuitoMatchView {
@@ -190,6 +190,8 @@ function ResultForm({
 function MatchRow({
   match,
   name,
+  emptySlots,
+  canBeBye,
   isFinal,
   editionSlug,
   categorySlug,
@@ -198,6 +200,8 @@ function MatchRow({
 }: {
   match: CircuitoMatchView
   name: (id: string | null) => string
+  emptySlots: [string, string] // qué dice un lugar vacío: [lado A, lado B]
+  canBeBye: boolean // un solo participante es un pase libre, y no un lugar que falta definir
   isFinal: boolean
   editionSlug: string
   categorySlug: string
@@ -206,12 +210,12 @@ function MatchRow({
 }) {
   const [open, setOpen] = useState(false)
 
-  const isBye = !!match.participant_a_id && !match.participant_b_id
+  const isBye = canBeBye && !!match.participant_a_id && !match.participant_b_id
   const isReady = !!match.participant_a_id && !!match.participant_b_id
   const isPlayed = match.status === "played" || match.status === "walkover"
 
-  function nameCell(participantId: string | null, className: string) {
-    const label = name(participantId)
+  function nameCell(participantId: string | null, className: string, emptyText = "") {
+    const label = participantId ? name(participantId) : emptyText
     if (!reorder || !participantId) return <span className={className}>{label}</span>
     const selected = reorder.selectedId === participantId
     return (
@@ -256,7 +260,8 @@ function MatchRow({
             <div className="flex items-center gap-2">
               {nameCell(
                 match.participant_a_id,
-                `break-words ${match.winner_id === match.participant_a_id ? "font-semibold text-foreground" : "text-muted-foreground"}`,
+                `break-words ${match.participant_a_id && match.winner_id === match.participant_a_id ? "font-semibold text-foreground" : "text-muted-foreground"}`,
+                emptySlots[0],
               )}
               {isPlayed ? (
                 <span className="shrink-0 font-mono text-xs font-semibold text-foreground">{match.score}</span>
@@ -265,7 +270,8 @@ function MatchRow({
               )}
               {nameCell(
                 match.participant_b_id,
-                `break-words text-right ${match.winner_id === match.participant_b_id ? "font-semibold text-foreground" : "text-muted-foreground"}`,
+                `break-words text-right ${match.participant_b_id && match.winner_id === match.participant_b_id ? "font-semibold text-foreground" : "text-muted-foreground"}`,
+                emptySlots[1],
               )}
             </div>
           )}
@@ -412,11 +418,18 @@ export function MatchesList({
       : format === "groups_then_knockout"
         ? matches.filter((m) => m.round_number >= 2).map((m) => ({ ...m, round_number: m.round_number - 1 }))
         : []
-  const tree = treeMatches.length > 0 ? buildBracketTree(treeMatches, treeNames, { fromPanel }) : null
+  const tree = treeMatches.length > 0 ? buildBracketTree(treeMatches, treeNames, { fromPanel, hasByes: format !== "groups_then_knockout" }) : null
 
   // Formatos con grupos: la imagen lleva las tablas y, si hay, la llave.
   const groupExport =
     part === "main" && zoneRules && isGroupFormat(format) ? buildGroupStageExport(format, matches, treeNames, zoneRules) : null
+
+  // Un lugar de semifinal o final que sale de un empate lo dice, como la imagen.
+  const emptySlots = (matchId: string): [string, string] => {
+    const [a, b] = groupExport?.placeholders[matchId] ?? []
+    const text = (placeholder?: string) => (placeholder === UNDEFINED_TIE ? UNDEFINED_TIE : "Por definir")
+    return [text(a), text(b)]
+  }
 
   const listMatches =
     part === "main" && format === "groups_then_knockout"
@@ -448,6 +461,8 @@ export function MatchesList({
                 key={m.id}
                 match={m}
                 name={name}
+                emptySlots={emptySlots(m.id)}
+                canBeBye={part === "repechaje" || (round === 1 && !isGroupFormat(format))}
                 isFinal={part === "main" && round === totalRounds}
                 editionSlug={editionSlug}
                 categorySlug={categorySlug}
@@ -594,6 +609,7 @@ export function MatchesList({
           championLabel={part === "repechaje" ? "Ganó el repechaje" : "Campeón"}
           idPrefix={part}
           onOpenMatch={setDialogMatchId}
+          emptySlots={emptySlots}
           reorder={reordering && format !== "groups_then_knockout" ? reorder : undefined}
         />
       )}

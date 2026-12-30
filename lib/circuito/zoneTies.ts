@@ -5,7 +5,7 @@ import type { PlayedMatchRow } from "./matchTally"
 import { usesRules2027 } from "./season"
 import { computeSlotUpdates, type BracketSlotMatch } from "./syncBracketSlots"
 import type { CircuitoParticipant, DrawFormatKind } from "./types"
-import { buildZoneTable, playsIn, type OrganizerTie, type ZoneRules, type ZoneTable, type ZoneTieChoice } from "./zoneTable"
+import { buildZoneTable, pendingScore, type OrganizerTie, type ZoneRules, type ZoneTable, type ZoneTieChoice } from "./zoneTable"
 
 export type TieZone = "A" | "B" | "unica"
 
@@ -46,8 +46,8 @@ export interface ZoneScoreProblem {
 
 export function zoneScoreProblems(zones: readonly CategoryZone[]): ZoneScoreProblem[] {
   return zones.flatMap(({ zone, table }) => {
-    const ids = [table.firstPlace, table.secondPlace].flatMap((p) => (p.kind === "score_pending" ? p.ids : []))
-    return ids.length > 0 ? [{ zone, matches: table.uncountedMatches.filter((m) => ids.some((id) => playsIn(m, id))) }] : []
+    const pending = pendingScore(table)
+    return pending ? [{ zone, matches: pending.matches }] : []
   })
 }
 

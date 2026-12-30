@@ -58,6 +58,12 @@ export interface ZoneTable {
   uncountedMatches: PlayedMatchRow[] // jugados, con un marcador que no se puede contar
 }
 
+/** El primero o el segundo depende de marcadores que no se pueden contar. */
+export interface PendingScore {
+  ids: string[] // entre quiénes está
+  matches: PlayedMatchRow[] // los que hay que corregir
+}
+
 const DECISIVE_PLACES = 2
 
 /** De la forma que usan el motor del cuadro y los puntos a la de una fila de la base. */
@@ -205,7 +211,16 @@ export function buildZoneTable(
   return { rows: ordered, firstPlace, secondPlace, organizerTie: askable ? organizerTie : null, uncountedMatches }
 }
 
-export const playsIn = (match: PlayedMatchRow, id: string) => match.participant_a_id === id || match.participant_b_id === id
+const playsIn = (match: PlayedMatchRow, id: string) => match.participant_a_id === id || match.participant_b_id === id
+
+export function pendingScore({
+  firstPlace,
+  secondPlace,
+  uncountedMatches,
+}: Pick<ZoneTable, "firstPlace" | "secondPlace" | "uncountedMatches">): PendingScore | null {
+  const ids = [...new Set([firstPlace, secondPlace].flatMap((p) => (p.kind === "score_pending" ? p.ids : [])))]
+  return ids.length > 0 ? { ids, matches: uncountedMatches.filter((m) => ids.some((id) => playsIn(m, id))) } : null
+}
 
 /** Los dos primeros, en orden, o null en el que todavía no está definido. */
 export function decidedPlaces({ firstPlace, secondPlace }: Pick<ZoneTable, "firstPlace" | "secondPlace">): [string | null, string | null] {

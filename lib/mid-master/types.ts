@@ -43,6 +43,9 @@ export interface MmZone {
   standings: MmStandingsRow[]
   // Desde 2027: empatados en el primero o el segundo que esperan al organizador (S5).
   pendingTie?: string[]
+  // Desde 2027: entre quiénes no se sabe el primero o el segundo, por un marcador que no
+  // se puede contar.
+  pendingScore?: string[]
 }
 
 export interface MmKnockoutMatch {

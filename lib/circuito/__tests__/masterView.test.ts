@@ -218,10 +218,15 @@ describe("clasificación provisoria", () => {
 describe("empate de zona a definir, desde 2027 (S5)", () => {
   const edition2027: MasterEdition = { name: "Final Master", year: 2027, status: "active" }
   const done = (id: string, a: string, b: string): MmMatch => ({ id, participantAId: a, participantBId: b, status: "played", winnerId: a, score: "6-4 6-4" })
-  const tied = (pendingTie: string[] | undefined, advancing: number, semi: Partial<MmKnockoutMatch> = {}) => {
+  const tied = (
+    pendingTie: string[] | undefined,
+    advancing: number,
+    semi: Partial<MmKnockoutMatch> = {},
+    pendingScore?: string[],
+  ) => {
     const zoneA = zone("Zona A", people(1, 4), [done("m1", "p1", "p2")])
     const zones: MmCategory["zones"] = [
-      { ...zoneA, pendingTie, standings: zoneA.standings.map((r, i) => ({ ...r, advances: i < advancing })) },
+      { ...zoneA, pendingTie, pendingScore, standings: zoneA.standings.map((r, i) => ({ ...r, advances: i < advancing })) },
       zone("Zona B", people(5, 4), [done("m2", "p5", "p6")]),
     ]
     const page = buildMasterCategoryPage(
@@ -261,6 +266,18 @@ describe("empate de zona a definir, desde 2027 (S5)", () => {
     const played = tied(["p1", "p2", "p3"], 0, { ...names, status: "played", winnerId: "p1", score: "6-2 6-2" })
     expect(played.semifinals[0].sides[0].name).toBe("Apellido1 Nombre")
     expect(played.zones[0].cut).toBeNull()
+  })
+
+  it("un marcador que no se puede contar: sin puestos, sin primero destacado y todavía en zonas", () => {
+    const first = tied(undefined, 0, {}, ["p1", "p2", "p3"])
+    expect(first.zones[0].rows.map((r) => r.position)).toEqual([null, null, null, 4])
+    expect(first.zones[0]).toMatchObject({ leader: null, cut: null })
+    expect(first.zones[1]).toMatchObject({ leader: "closed" })
+    expect(first.round).toBe("Zonas")
+
+    const second = tied(undefined, 1, {}, ["p2", "p3"])
+    expect(second.zones[0].rows.map((r) => r.position)).toEqual([1, null, null, 4])
+    expect(second.zones[0]).toMatchObject({ leader: "closed", cut: null })
   })
 
   it("sin empate queda como siempre", () => {

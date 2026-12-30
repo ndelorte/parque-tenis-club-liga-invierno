@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 import { calculateZoneStandings } from "../calculateZoneStandings"
-import { buildMasterZone, masterZoneTies, pendingTie } from "../masterZones"
+import { buildMasterZone, masterScoreProblems, masterZoneTies, pendingTie } from "../masterZones"
 
 const people = (...ids: string[]): DbMmParticipant[] => ids.map((id) => ({ id, category_id: "c", name: id, group_name: "A" }))
 let n = 0
@@ -85,6 +85,29 @@ describe("Master desde 2027: el mismo cálculo que los torneos mensuales", () =>
     const zone = buildMasterZone(people("a", "b", "c"), wo, rules(2027))
     expect(zone.standings[0]).toMatchObject({ participantId: "a", won: 2, setsDiff: 4, gamesDiff: 24 })
     expect(zone.firstTwo).toEqual(["a", "b"])
+  })
+})
+
+describe("un marcador que no se puede contar («6-5 6-4»)", () => {
+  // Los tres con un ganado y un perdido: deciden los sets y games.
+  const unreadable = [m("a", "b", "a", "6-5 6-4"), ...circular.slice(1)]
+  const clear = buildMasterZone(people("x", "y"), [m("x", "y", "x", "6-0 6-0")], rules(2027))
+
+  it("desde 2027 dice quiénes dependen de él y qué partido corregir, sin preguntar un empate", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    const zone = buildMasterZone(people("a", "b", "c"), unreadable, rules(2027))
+    log.mockRestore()
+    expect(zone.firstTwo).toEqual([null, null])
+    expect(zone.tie).toBeNull()
+    expect(zone.pendingScore?.ids.toSorted()).toEqual(["a", "b", "c"])
+    expect(masterScoreProblems(clear, zone)).toEqual([
+      { zone: "B", matches: [expect.objectContaining({ participant_a_id: "a", participant_b_id: "b", score: "6-5 6-4" })] },
+    ])
+  })
+
+  it("no avisa con los marcadores bien, ni hasta 2026", () => {
+    expect(masterScoreProblems(clear, buildMasterZone(people("a", "b", "c"), circular, rules(2027)))).toEqual([])
+    expect(buildMasterZone(people("a", "b", "c"), unreadable, rules(2026)).pendingScore).toBeNull()
   })
 })
 

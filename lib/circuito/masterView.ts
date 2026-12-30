@@ -270,12 +270,14 @@ function zoneView(zone: MmZone, participants: Participants, advanced: ReadonlySe
   const closed = zone.matches.length > 0 && zone.matches.every(isPlayed)
   const advancing = zone.standings.filter((row) => row.advances).length
   const tied = zone.pendingTie ?? []
+  const unclear = zone.pendingScore ?? []
   const cut = (): ZoneView["cut"] => {
+    if (unclear.length > 0) return null
     if (tied.length === 0) return advancing > 0 ? { after: advancing, label: "Los dos primeros pasan a semifinales" } : null
     if (tied.some((id) => advanced.has(id))) return null
     return { after: zone.standings.findLastIndex((row) => tied.includes(row.participantId)) + 1, label: "Empate, a definir" }
   }
-  const undefinedFirst = tied.includes(zone.standings[0]?.participantId)
+  const undefinedFirst = [...tied, ...unclear].includes(zone.standings[0]?.participantId)
   return {
     name: zone.name,
     leader: zone.standings.length > 0 && !undefinedFirst ? (closed ? "closed" : "open") : null,
@@ -284,7 +286,7 @@ function zoneView(zone: MmZone, participants: Participants, advanced: ReadonlySe
       const { shownName: name, seed } = participants.get(participantId)!
       return {
         id: participantId,
-        position,
+        position: unclear.includes(participantId) ? null : position,
         name,
         seed: shownSeed(seed),
         known: name !== PARTNER_TBD_LABEL,

@@ -50,6 +50,9 @@ export interface GroupStageExport {
   champion: { id: string; name: string } | null
 }
 
+/** Lo que dice un lugar de semifinal o final que sale de un empate sin definir. */
+export const UNDEFINED_TIE = "Empate, a definir"
+
 type GroupFormat = Exclude<DrawFormatKind, "single_elimination">
 
 export function isGroupFormat(format: DrawFormatKind | null): format is GroupFormat {
@@ -108,7 +111,7 @@ function buildGroup(
 // Quién ocupa un lugar de la llave que sigue vacío.
 function placeholder({ table }: { table: ZoneTable | null }, index: 0 | 1, text: string): string {
   const place = index === 0 ? table?.firstPlace : table?.secondPlace
-  return place?.kind === "tie" ? "Empate, a definir" : text
+  return place?.kind === "tie" ? UNDEFINED_TIE : text
 }
 
 export function buildGroupStageExport(

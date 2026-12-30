@@ -294,9 +294,10 @@ export function masterCategoryRound({ zones, knockout }: Pick<MmCategory, "zones
   const zoneMatches = zones.flatMap((z) => z.matches)
   const semifinals = [knockout.semifinal1, knockout.semifinal2]
   if (zoneMatches.length === 0 && !semifinals.some(isPlayed)) return { kind: "not_drawn", label: "Sin sortear" }
-  // Con un empate a definir (S5) todavía no se sabe quiénes juegan las semifinales.
-  const undefinedTie = zones.some((z) => z.pendingTie) && !semifinals.some(isPlayed)
-  if (undefinedTie || !zoneMatches.every(isPlayed)) return { kind: "zones", label: "Zonas" }
+  // Con un empate a definir (S5) o un marcador que no se puede contar todavía no se sabe
+  // quiénes juegan las semifinales.
+  const undefinedZone = zones.some((z) => z.pendingTie || z.pendingScore) && !semifinals.some(isPlayed)
+  if (undefinedZone || !zoneMatches.every(isPlayed)) return { kind: "zones", label: "Zonas" }
   return semifinals.every(isPlayed) ? elimination(0, "Final") : elimination(1, "Semifinales")
 }
 

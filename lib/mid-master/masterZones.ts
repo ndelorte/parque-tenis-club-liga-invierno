@@ -5,8 +5,8 @@
 
 import type { PlayedMatchRow } from "@/lib/circuito/matchTally"
 import { usesRules2027 } from "@/lib/circuito/season"
-import { buildZoneTable, decidedPlaces, type OrganizerTie, type ZoneRules } from "@/lib/circuito/zoneTable"
-import type { ZoneTieView } from "@/lib/circuito/zoneTies"
+import { buildZoneTable, decidedPlaces, pendingScore, type OrganizerTie, type PendingScore, type ZoneRules } from "@/lib/circuito/zoneTable"
+import type { ZoneScoreProblem, ZoneTieView } from "@/lib/circuito/zoneTies"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 import { calculateZoneStandings, type ZoneStandingRow } from "./calculateZoneStandings"
 
@@ -16,6 +16,7 @@ export interface MasterZone {
   // tabla aunque falten partidos (el panel los asigna a pedido).
   firstTwo: [string | null, string | null]
   tie: OrganizerTie | null // lo define el organizador, desde 2027
+  pendingScore: PendingScore | null // no se sabe quiénes pasan hasta corregir un marcador, desde 2027
 }
 
 function toPlayedMatchRow(m: DbMmMatch): PlayedMatchRow {
@@ -32,7 +33,12 @@ function toPlayedMatchRow(m: DbMmMatch): PlayedMatchRow {
 export function buildMasterZone(participants: DbMmParticipant[], matches: DbMmMatch[], rules: ZoneRules): MasterZone {
   if (!usesRules2027(rules.year)) {
     const standings = calculateZoneStandings(participants, matches)
-    return { standings, firstTwo: [standings[0]?.participantId ?? null, standings[1]?.participantId ?? null], tie: null }
+    return {
+      standings,
+      firstTwo: [standings[0]?.participantId ?? null, standings[1]?.participantId ?? null],
+      tie: null,
+      pendingScore: null,
+    }
   }
   const table = buildZoneTable(
     participants.map((p) => p.id),
@@ -44,6 +50,7 @@ export function buildMasterZone(participants: DbMmParticipant[], matches: DbMmMa
   return {
     firstTwo,
     tie: table.organizerTie,
+    pendingScore: pendingScore(table),
     standings: table.rows.map((r, i) => ({
       participantId: r.id,
       position: r.position,
@@ -69,5 +76,13 @@ export function masterZoneTies(zoneA: MasterZone, zoneB: MasterZone): ZoneTieVie
   return [
     ...(zoneA.tie ? [{ zone: "A" as const, tie: zoneA.tie }] : []),
     ...(zoneB.tie ? [{ zone: "B" as const, tie: zoneB.tie }] : []),
+  ]
+}
+
+/** Las zonas en las que hay que corregir un marcador para saber quiénes pasan, para el panel. */
+export function masterScoreProblems(zoneA: MasterZone, zoneB: MasterZone): ZoneScoreProblem[] {
+  return [
+    ...(zoneA.pendingScore ? [{ zone: "A" as const, matches: zoneA.pendingScore.matches }] : []),
+    ...(zoneB.pendingScore ? [{ zone: "B" as const, matches: zoneB.pendingScore.matches }] : []),
   ]
 }

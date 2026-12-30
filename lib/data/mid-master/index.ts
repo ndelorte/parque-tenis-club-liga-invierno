@@ -182,6 +182,7 @@ function adaptGroup(
     matches: groupMatches.map(adaptMatch),
     standings: zone.standings,
     pendingTie: pendingTie(zone) ?? undefined,
+    pendingScore: zone.pendingScore?.ids,
   }
 }
 

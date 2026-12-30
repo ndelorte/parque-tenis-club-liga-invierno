@@ -18,6 +18,8 @@ interface Props {
   idPrefix: string
   onOpenMatch: (matchId: string) => void
   reorder?: Reorder
+  // Qué dice un lugar vacío: [lado A, lado B].
+  emptySlots: (matchId: string) => [string, string]
 }
 
 function groupIntoPairs(matches: BracketTreeMatch[]): BracketTreeMatch[][] {
@@ -29,12 +31,14 @@ function groupIntoPairs(matches: BracketTreeMatch[]): BracketTreeMatch[][] {
 
 function SideRow({
   side,
+  emptyText,
   isWinner,
   score,
   isWalkover,
   reorder,
 }: {
   side: BracketTreeSide | null
+  emptyText: string
   isWinner: boolean
   score: string | null
   isWalkover: boolean
@@ -46,7 +50,7 @@ function SideRow({
   if (!side) {
     return (
       <div className={base}>
-        <span className="italic">Por definir</span>
+        <span className="italic">{emptyText}</span>
       </div>
     )
   }
@@ -87,10 +91,12 @@ function SideRow({
 
 function AdminMatchCard({
   match,
+  emptySlots,
   reorder,
   onOpen,
 }: {
   match: BracketTreeMatch
+  emptySlots: [string, string]
   reorder?: Reorder
   onOpen: (matchId: string) => void
 }) {
@@ -99,11 +105,11 @@ function AdminMatchCard({
 
   const body = (
     <>
-      <SideRow side={a} isWinner={!!winnerId && winnerId === a?.id} score={score} isWalkover={isWalkover} reorder={reorder} />
+      <SideRow side={a} emptyText={emptySlots[0]} isWinner={!!winnerId && winnerId === a?.id} score={score} isWalkover={isWalkover} reorder={reorder} />
       {isBye ? (
         <div className="flex h-[34px] items-center border-t border-border px-3 text-sm italic text-muted-foreground">Pase libre</div>
       ) : (
-        <SideRow side={b} isWinner={!!winnerId && winnerId === b?.id} score={score} isWalkover={isWalkover} reorder={reorder} />
+        <SideRow side={b} emptyText={emptySlots[1]} isWinner={!!winnerId && winnerId === b?.id} score={score} isWalkover={isWalkover} reorder={reorder} />
       )}
     </>
   )
@@ -128,7 +134,7 @@ function AdminMatchCard({
 // Cuadro horizontal del panel (clases .bracket-* de app/globals.css), con los
 // partidos clickeables para cargar el resultado. El público es otro
 // (components/circuito/cuadro.tsx).
-export function AdminBracketTree({ tree, championLabel, idPrefix, onOpenMatch, reorder }: Props) {
+export function AdminBracketTree({ tree, championLabel, idPrefix, onOpenMatch, reorder, emptySlots }: Props) {
   const firstRoundSize = tree.rounds[0]?.matches.length ?? 1
   const height = Math.max(firstRoundSize, 1) * 92
 
@@ -155,7 +161,7 @@ export function AdminBracketTree({ tree, championLabel, idPrefix, onOpenMatch, r
                 <li key={group[0].id} className={`bracket-group ${group.length === 2 ? "is-pair" : ""}`}>
                   {group.map((m) => (
                     <div key={m.id} className="bracket-match">
-                      <AdminMatchCard match={m} onOpen={onOpenMatch} reorder={ri === 0 ? reorder : undefined} />
+                      <AdminMatchCard match={m} emptySlots={emptySlots(m.id)} onOpen={onOpenMatch} reorder={ri === 0 ? reorder : undefined} />
                     </div>
                   ))}
                 </li>
