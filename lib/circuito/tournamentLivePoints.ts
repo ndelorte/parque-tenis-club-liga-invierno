@@ -2,12 +2,8 @@
 // (reglas-circuito-del-parque.md, "Ranking y Carrera"). Valen para el Ranking de
 // 12 meses y para la Carrera.
 //
-// En vivo, un jugador suma recién cuando jugó su primer partido: si lo perdió,
-// los puntos de esa ronda; si lo ganó, los de la siguiente, y así. Terminada la
-// categoría valen los puntos finales de siempre, los guardados.
-//
-// Sin definir (OQ-63), y por eso sin puntos en vivo: quien pasó por pase libre o
-// W.O. y todavía no jugó, quien no se presentó, y las categorías por zonas.
+// Desde 2027 los puntos guardados (lib/data/circuito/ranking.ts) y los calculados
+// salen de la misma función, pointsUnder2027Rules: en vivo y al terminar dan igual.
 //
 // No es livePoints.ts, la excepción de octubre y noviembre de 2026: esa también
 // da puntos por el pase libre, y sus torneos conservan lo que ya tienen guardado.
@@ -31,7 +27,7 @@ export interface CategoryPointsInput {
   year: number
   month: number
   drawSize: number | null
-  participants: readonly ParticipantPlayers[]
+  participants: readonly (ParticipantPlayers & { seed?: number | null })[] // seed: último desempate de una zona
   matches: readonly TournamentMatch[]
   savedPoints: ReadonlyMap<string, number> // jugador → circuito_ranking_points
 }
@@ -46,7 +42,7 @@ export function categoryPoints(input: CategoryPointsInput): CategoryPoints {
   // Los torneos de 2026 siguen con la regla con la que se jugaron, aunque les
   // haya quedado una final sin cargar.
   const live = progress === "in_play" && usesRules2027(input.year)
-  return { progress, points: live ? livePoints(input) : input.savedPoints }
+  return { progress, points: live ? pointsUnder2027Rules(input) : input.savedPoints }
 }
 
 function categoryProgress({ drawSize, matches, savedPoints }: CategoryPointsInput): CategoryProgress {
@@ -55,18 +51,19 @@ function categoryProgress({ drawSize, matches, savedPoints }: CategoryPointsInpu
   return categoryStatus(drawSize ?? 0, [...matches], {}).kind === "finished" ? "finished" : "in_play"
 }
 
-function livePoints({ month, drawSize, participants, matches }: CategoryPointsInput): Map<string, number> {
+/** Puntos por jugador con la regla de 2027 (calculateRankingPoints.ts), en juego o terminada. */
+export function pointsUnder2027Rules({
+  month,
+  drawSize,
+  participants,
+  matches,
+}: Pick<CategoryPointsInput, "month" | "drawSize" | "participants" | "matches">): Map<string, number> {
   const format = selectDrawRule(drawSize ?? 0, CIRCUITO_FORMAT_SPEC)?.format
-  if (format !== "single_elimination") return new Map()
+  if (!format) return new Map()
 
-  const played = new Set(
-    matches
-      .filter((m) => m.bracket === "main" && m.winner_id && m.participant_a_id && m.participant_b_id && !m.is_walkover)
-      .flatMap((m) => [m.participant_a_id, m.participant_b_id]),
-  )
   const reached = calculateRankingPoints({
     format,
-    participants: participants.map((p) => ({ id: p.id, seed: null })),
+    participants: participants.map((p) => ({ id: p.id, seed: p.seed ?? null })),
     matches: matches.map((m) => ({
       bracket: m.bracket,
       round: m.round_number,
@@ -76,12 +73,13 @@ function livePoints({ month, drawSize, participants, matches }: CategoryPointsIn
       participantBId: m.participant_b_id,
       winnerId: m.winner_id,
       score: m.score,
+      isWalkover: m.is_walkover,
     })),
     isGrandSlam: isGrandSlamMonth(month),
-    live: true,
+    rules2027: {
+      inPlay: categoryStatus(drawSize ?? 0, [...matches], {}).kind !== "finished",
+      withoutPlayer: new Set(participants.filter((p) => !p.player_id && !p.player_2_id).map((p) => p.id)),
+    },
   })
-  return pointsByPlayer(
-    participants.filter((p) => played.has(p.id)),
-    reached,
-  )
+  return pointsByPlayer(participants, reached)
 }
