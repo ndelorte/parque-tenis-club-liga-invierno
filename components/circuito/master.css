@@ -93,12 +93,14 @@
   .cdp-m-clasificados h2 {
     color: var(--cdp-tinta);
   }
+  /* El título cede primero; el selector solo cuando el título ya no puede. */
   .cdp-m-clasificados .cdp-cabeza h2 {
-    flex: 0 1 auto;
+    flex: 0 999 auto;
   }
   .cdp-m-clasificados .cdp-q-elegir {
-    flex: none;
-    width: 340px;
+    /* Se angosta si el título no le deja los 340 px (poco más de 1040 px de ancho). */
+    flex: 0 1 340px;
+    min-width: 0;
     padding: 0;
     border: 0;
   }
@@ -236,6 +238,17 @@
     }
     .cdp-m-nombre[data-dobles] {
       --letra: 3.2vw;
+    }
+  }
+  /* Entre 1041 y 1100 px el título y el selector no entran en un renglón sin
+     cortar el nombre de la categoría: el selector baja, como en tablet. */
+  @media (max-width: 1100px) {
+    .cdp-m-clasificados .cdp-cabeza {
+      display: block;
+    }
+    .cdp-m-clasificados .cdp-q-elegir {
+      width: min(420px, 100%);
+      margin-top: 22px;
     }
   }
   @media (max-width: 1040px) {
