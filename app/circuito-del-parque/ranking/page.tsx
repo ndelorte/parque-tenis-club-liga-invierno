@@ -3,7 +3,7 @@ import { PaginaRanking } from "@/components/circuito/pagina-ranking"
 import "@/components/circuito/torneo.css"
 import "@/components/circuito/cuadro.css"
 import "@/components/circuito/ranking.css"
-import { buildRace, buildTwelveMonthRanking } from "@/lib/circuito/ranking12Months"
+import { buildTwelveMonthRanking } from "@/lib/circuito/ranking12Months"
 import {
   buildRaceTable,
   buildRankingTable,
@@ -12,7 +12,7 @@ import {
   type RankingParams,
 } from "@/lib/circuito/rankingView"
 import { rankingMeta } from "@/lib/circuito/rankingYear"
-import { getRankingCategories, getRankingTournaments } from "@/lib/data/circuito/rankingPage"
+import { getRace, getRankingCategories, getRankingTournaments } from "@/lib/data/circuito/rankingPage"
 import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 import { pageMetadata } from "@/lib/seo/metadata"
 
@@ -36,11 +36,11 @@ export default async function CircuitoRankingPage({ searchParams }: Props) {
   const { tab, year } = resolveRankingTab(params, today.year)
   const categories = await getRankingCategories(year, today.year)
   const category = selectRankingCategory(categories, params.categoria)
-  const tournaments = category ? await getRankingTournaments(category.slug, year, today.year) : []
   const table =
-    tab === "ranking"
-      ? buildRankingTable(buildTwelveMonthRanking(tournaments, today))
-      : buildRaceTable(buildRace(tournaments, year))
+    category &&
+    (tab === "ranking"
+      ? buildRankingTable(buildTwelveMonthRanking(await getRankingTournaments(category.slug, year, today.year), today))
+      : buildRaceTable(await getRace(category.slug, year, today.year)))
 
   return (
     <main className="cdp-torneo cdp-cuadro cdp-k">

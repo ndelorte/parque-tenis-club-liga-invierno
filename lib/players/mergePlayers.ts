@@ -20,6 +20,7 @@ export interface MergeSummary {
   playerPrivate: number // fila de DNI movida (0 o 1)
   ligaRegistrationPlayers: number
   interparquePlayers: number
+  raceExclusions: number // Carreras del Circuito de las que estaba afuera
   // false: falta la migración 024 y la redirección de la ficha no quedó guardada.
   redirectRecorded: boolean
   redirectsRepointed: number // redirecciones previas hacia dropId
@@ -53,6 +54,26 @@ async function recordRedirect(db: Db, keepId: string, dropId: string): Promise<{
   return { recorded: true, repointed: repointed.data?.length ?? 0 }
 }
 
+// Fuera de la Carrera de una categoría (migración 031, se corre a mano): la decisión
+// del organizador sigue a la persona. unique (category_slug, year, player_id).
+async function moveRaceExclusions(db: Db, keepId: string, dropId: string): Promise<number> {
+  const found = await db.from("circuito_race_exclusions").select("id, category_slug, year").eq("player_id", dropId)
+  if (isMissingTableError(found.error)) return 0
+  if (found.error) throw new Error(`Leyendo las Carreras: ${found.error.message}`)
+  const rows = (found.data ?? []) as Array<{ id: string; category_slug: string; year: number }>
+  if (rows.length === 0) return 0
+  const keep = await must<Array<{ category_slug: string; year: number }>>(
+    db.from("circuito_race_exclusions").select("category_slug, year").eq("player_id", keepId),
+    "Leyendo las Carreras",
+  )
+  for (const row of rows) {
+    const table = db.from("circuito_race_exclusions")
+    const repeated = keep.some((k) => k.category_slug === row.category_slug && k.year === row.year)
+    await must((repeated ? table.delete() : table.update({ player_id: keepId })).eq("id", row.id).select("id"), "Moviendo las Carreras")
+  }
+  return rows.length
+}
+
 // Unifica dos fichas de la misma persona: todo lo que apuntaba a `dropId`
 // pasa a `keepId` (inscripciones y puntos del Circuito, equipos, canchas e
 // inscripciones online de la Liga, DNI, vínculo de Interparque), se registra la
@@ -66,7 +87,7 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
   assertUuids("mergePlayers", keepId, dropId) // se interpolan en filtros .or()
   const summary: MergeSummary = {
     keepId, dropId, circuitoParticipants: 0, rankingRows: 0, teamPlayers: 0, courtMatches: 0, finalMasterParticipants: 0,
-    playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0, redirectRecorded: false, redirectsRepointed: 0,
+    playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0, raceExclusions: 0, redirectRecorded: false, redirectsRepointed: 0,
   }
 
   // La ficha que queda tiene que ser la vigente: ni inactiva ni ya unida a otra
@@ -187,6 +208,8 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
     throw new Error(`Moviendo el vínculo de Interparque: ${interparque.error.message}`)
   }
   summary.interparquePlayers = interparque.data?.length ?? 0
+
+  summary.raceExclusions = await moveRaceExclusions(db, keepId, dropId)
 
   const parts = finalName ? finalName.trim().replace(/\s+/g, " ") : null
   if (parts) {

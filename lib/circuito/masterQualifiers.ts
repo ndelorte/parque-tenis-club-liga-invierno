@@ -4,7 +4,8 @@
 //
 // La Carrera es por jugador: en dobles cada clasificado elige su pareja, suma
 // hasta el último torneo antes del Master y el reemplazo es el siguiente de la
-// Carrera (OQ-64, resuelta; lo que falta está en OQ-84).
+// Carrera (OQ-64, resuelta; lo que falta está en OQ-84). A quien el organizador sacó
+// de la Carrera por un ascenso ya no llega acá: ver raceExclusions.ts (I12).
 
 import type { AnnualRankingEntry } from "./buildAnnualRanking"
 

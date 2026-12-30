@@ -10,11 +10,10 @@ import "@/components/circuito/torneo.css"
 import "@/components/circuito/cuadro.css"
 import "@/components/circuito/master.css"
 import { provisionalCategories, provisionalQualifiers } from "@/lib/circuito/masterView"
-import { buildRace } from "@/lib/circuito/ranking12Months"
 import { rankingHref } from "@/lib/circuito/rankingYear"
 import { selectRankingCategory } from "@/lib/circuito/rankingView"
 import { STATUS_TEXT, categoryFullName } from "@/lib/circuito/tournamentLanding"
-import { getPlayedCategories, getRankingTournaments } from "@/lib/data/circuito/rankingPage"
+import { getPlayedCategories, getRace } from "@/lib/data/circuito/rankingPage"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getArgentinaYear } from "@/lib/dates/argentina"
 import { getFinalMasterYear } from "@/lib/final-master/year"
@@ -45,9 +44,7 @@ export default async function CircuitoFinalMasterPage({
   const year = finalMaster?.year ?? getFinalMasterYear()
   const categories = provisionalCategories(await getPlayedCategories(year), year)
   const category = selectRankingCategory(categories, categoria)
-  const group =
-    category &&
-    provisionalQualifiers(category, buildRace(await getRankingTournaments(category.slug, year, currentYear), year), year)
+  const group = category && provisionalQualifiers(category, await getRace(category.slug, year, currentYear), year)
 
   return (
     <main className="cdp-torneo cdp-cuadro cdp-master">

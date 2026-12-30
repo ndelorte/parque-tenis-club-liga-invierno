@@ -158,3 +158,20 @@ describe("mergePlayers: vínculos y redirección", () => {
     expect(data.players[1].active).toBe(false)
   })
 })
+
+describe("mergePlayers: fuera de una Carrera del Circuito", () => {
+  const exclusion = (id: string, player_id: string, category_slug = "segunda") => ({ id, player_id, category_slug, year: 2027 })
+  const left = () => data.circuito_race_exclusions.map((r) => [r.player_id, r.category_slug])
+
+  it("la exclusión pasa a la ficha que queda", async () => {
+    data.circuito_race_exclusions = [exclusion("x1", DROP), exclusion("x2", OLD)]
+    expect((await merge()).raceExclusions).toBe(1)
+    expect(left()).toEqual([[KEEP, "segunda"], [OLD, "segunda"]])
+  })
+
+  it("si las dos estaban afuera de la misma, queda una sola", async () => {
+    data.circuito_race_exclusions = [exclusion("x1", DROP), exclusion("x2", KEEP), exclusion("x3", DROP, "tercera")]
+    await merge()
+    expect(left().sort()).toEqual([[KEEP, "segunda"], [KEEP, "tercera"]])
+  })
+})
