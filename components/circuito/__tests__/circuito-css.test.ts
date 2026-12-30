@@ -179,7 +179,7 @@ describe("circuito.css", () => {
     }
   })
 
-  it("Master: el título sobre la foto y sobre el tablero, 4,5:1", () => {
+  it("Master: el título sobre la foto, 3:1; sobre el tablero, 4,5:1", () => {
     // Peor caso bajo el título: blanco puro en la foto, con el velo al 62 %.
     const veil = "#" + [14, 26, 19].map((v) => Math.round(v * 0.62 + 255 * 0.38).toString(16).padStart(2, "0")).join("")
     expect(contrast(darkBlock["--foreground"], veil)).toBeGreaterThanOrEqual(3)
