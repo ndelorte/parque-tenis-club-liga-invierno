@@ -10,14 +10,14 @@ import { Escena } from "./torneo-hero"
 // ── Encabezado ───────────────────────────────────────────────────────────────
 
 interface EncabezadoProps {
-  page: DrawPage
+  page: Pick<DrawPage, "title" | "round" | "detail"> & { main: { kind: string } }
   tournament: string
   base: string
   categories: { slug: string; name: string }[]
   currentSlug: string
 }
 
-/** Categoría, ronda actual, torneo y selector de categoría. */
+/** Categoría, ronda actual, torneo y selector de categoría. También en la página de zonas. */
 export function CuadroEncabezado({ page, tournament, base, categories, currentSlug }: EncabezadoProps) {
   const [first, second] = page.title
   const style = { "--ancho-1": displayWidthEm(first), "--ancho-2": displayWidthEm(second ?? first) } as CSSProperties
@@ -100,7 +100,7 @@ function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
   )
 }
 
-function Partido({ match }: { match: DrawMatch }) {
+export function Partido({ match }: { match: DrawMatch }) {
   return (
     <div className="cdp-q-partido" data-estado={match.state} data-armado={match.fed || undefined}>
       {match.label && (

@@ -38,6 +38,7 @@ function rules(source: string): Rule[] {
 const all = rules(css)
 const torneo = rules(read("torneo.css"))
 const cuadro = rules(read("cuadro.css"))
+const zonas = rules(read("zonas.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
   const found = source.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
@@ -66,7 +67,8 @@ describe("circuito.css", () => {
     expect(all.length).toBeGreaterThan(5)
     expect(torneo.length).toBeGreaterThan(1)
     expect(cuadro.length).toBeGreaterThan(0)
-    const loose = [...all, ...torneo, ...cuadro].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    expect(zonas.length).toBeGreaterThan(0)
+    const loose = [...all, ...torneo, ...cuadro, ...zonas].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 

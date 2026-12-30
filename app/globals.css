@@ -396,7 +396,7 @@ h3 {
 /* Cuadro horizontal del Circuito (árbol de eliminación, escritorio) —
    conectores con pseudo-elementos, sin SVG ni cálculo en JS: funciona en
    server components y con cualquier cantidad de rondas. Ver
-   components/circuito/bracket-tree.tsx. */
+   components/admin/circuito/AdminBracketTree.tsx. */
 .bracket-round-body {
   flex: 1;
   display: flex;
