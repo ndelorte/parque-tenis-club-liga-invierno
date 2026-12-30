@@ -26,7 +26,7 @@ export function CategoryRow({ item, editionSlug }: { item: CategoryListItem; edi
           <span className="font-heading text-xl font-extrabold uppercase leading-none text-foreground group-hover:underline group-hover:underline-offset-[5px] sm:text-2xl">
             {item.name}
           </span>
-          <span className={`shrink-0 text-right font-semibold ${STATUS_TONE_CLASS[item.statusTone]}`}>
+          <span className={`max-md:max-w-[60%] shrink-0 text-right font-semibold ${STATUS_TONE_CLASS[item.statusTone]}`}>
             {item.statusText}
           </span>
         </span>
