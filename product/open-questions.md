@@ -212,6 +212,28 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
 
 ---
 
+### OQ-85: Circuito 2027 — inscripción online: lo que D45 y D46 no dicen
+
+- **Confirmar y marcar "pagó"**: ¿es por envío o por categoría? **Mientras tanto** se guardan por categoría, que permite
+  las dos cosas: confirmar todo junto o rechazar solo una.
+- **"Al cerrar la inscripción"**: la base guarda solo si está abierta o no, sin fecha de cierre (el boceto muestra una). No
+  se distingue una inscripción cerrada de una que nunca se abrió. **Mientras tanto** el aviso del mínimo sale siempre que
+  no esté abierta.
+- **Los inscriptos cargados a mano**: ¿cuentan para el mínimo de 4? **Mientras tanto** el cálculo
+  (`lib/circuito/registration/minimum.ts`) cuenta las entradas confirmadas que recibe; lo define el panel. En dobles cada
+  pareja cuenta como un inscripto, igual que en el cuadro.
+- **La misma persona se anota dos veces en la misma categoría de single**: **mientras tanto** no se rechaza ni se marca. En
+  dobles, la misma pareja repetida sí se marca.
+- **Pareja duplicada**: se compara por nombre escrito, así que un apodo no se reconoce y dos personas de nombres parecidos
+  se marcan de más. Si solo coincide uno de los dos (se anotó con dos parejas distintas) no se marca.
+- **Formato del número de contacto**: **mientras tanto**, 8 dígitos como mínimo (lo que valida el boceto) y solo números,
+  espacios, `+`, paréntesis y guiones (lo mismo que la Liga).
+- **Americanos**: todavía no tienen tabla. La inscripción se vincula hoy solo a una edición mensual; la migración que los
+  cree tiene que sumar ese vínculo.
+- **Cuánto tiempo se guarda el número de contacto** después del torneo: no está definido. **Mientras tanto** no se borra.
+
+---
+
 ### OQ-83: Final Master y Mid Master — fotos, sponsors y datos que el boceto no muestra
 
 - **Foto del Mid Master**: no hay. **Mientras tanto** su primera pantalla lleva el título sobre el verde del tablero; no
@@ -258,6 +280,9 @@ El boceto tiene un botón "Inscribirme", pero la inscripción online todavía no
 (¿WhatsApp del club?, ¿página de inscripción?). **Mientras tanto** la franja informa el torneo y el mes, sin botón.
 Tampoco está dicho qué pasa si hay más de una inscripción abierta: se anuncia el torneo más próximo. Lo mismo vale sin
 torneo en juego: la primera pantalla dice "Inscripción abierta", sin botón.
+
+**Respondida** (Nico, 2026-12-30), sin implementar todavía: el botón lleva al formulario de inscripción si hay una sola
+abierta; si hay más de una, a una página con todas (torneos y americanos) para elegir.
 
 ---
 

@@ -744,6 +744,39 @@ El import histórico 2026 (Sprint C7, `scripts/import-circuito-ranking-sheet.ts`
 Unicidad: `(player_id, category_id, edition_id)` — un jugador tiene un único puntaje por
 categoría y edición.
 
+### Inscripción online (migración 029, a mano)
+
+Un envío del formulario es una fila de `circuito_registrations` y una de `circuito_registration_categories` por cada
+categoría elegida. Las dos tienen RLS activada **sin policies** y sin permisos para anon/authenticated: solo la service
+role las lee y escribe (`lib/data/circuito/registrations.ts`), también en el alta pública. El número de contacto vive
+solo acá: nunca en `circuito_participants` ni en `players`, que son de lectura pública. Sin la migración, la lectura
+devuelve vacío y el alta contesta que no se pudo enviar.
+
+La lógica pura está en `lib/circuito/registration/`: validación (`schema.ts`), parejas anotadas dos veces
+(`duplicatePairs.ts`), mínimo de confirmados, solo para el panel (`minimum.ts`), y aviso de ascenso (`promotion.ts`).
+
+**circuito_registrations**
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| edition_id | uuid FK → circuito_editions (cascade) | Los americanos todavía no tienen tabla (OQ-85) |
+| player_name | text | Nombre y apellido como los escribió. Máx. 80 |
+| contact_phone | text | **Privado.** 8 a 30 caracteres |
+| created_at | timestamptz | |
+
+**circuito_registration_categories**
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| registration_id | uuid FK → circuito_registrations (cascade) | |
+| category_id | uuid FK → circuito_categories (cascade) | Única por envío. Que sea de la misma edición lo valida el servidor |
+| partner_name | text nullable | Compañero, obligatorio en `dobles` (lo valida el servidor); `null` en `single`. Máx. 80 |
+| status | text | `pending` (default), `confirmed`, `rejected` |
+| paid | boolean | Default `false`. "Pagó", en el club. No es público ni condiciona nada |
+| created_at / updated_at | timestamptz | |
+
 ### Final Master (migraciones 018, 019 y 020)
 
 El Final Master reutiliza las tablas del Mid Master (`mid_master_editions`, `_categories`,

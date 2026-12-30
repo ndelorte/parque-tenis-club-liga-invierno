@@ -316,13 +316,18 @@ sorteo todavía no lo usan**:
 - Un solo sistema para torneos mensuales y americanos. La inscripción queda **pendiente** hasta que un admin la confirma.
 - Campos: nombre y apellido, número de contacto, categorías y nombre del compañero en dobles. Sin disponibilidad
   horaria.
-- Un envío permite varias categorías (hasta una por modalidad), con el compañero de cada doble.
+- Un envío permite todas las categorías que el jugador quiera, **sin tope**, también dos de la misma modalidad (por
+  ejemplo, Single Segunda y Single Tercera). Cada categoría de dobles lleva su compañero (Nico, 2026-12-30; reemplaza
+  "hasta una por modalidad").
 - En dobles alcanza con que se anote uno; si se anotan los dos, el panel avisa el duplicado. En americanos de dobles o
   mixto la inscripción es siempre en pareja.
 - Al confirmar, el panel sugiere la ficha de jugador más parecida y el admin vincula o crea una nueva.
 - La lista de inscriptos es **pública**, solo con los confirmados y por categoría. Nunca muestra teléfono ni DNI.
 - El pago es en el club. El admin puede marcar "pagó".
-- Con menos de 4 confirmados la categoría no se juega; el panel lo avisa al cerrar la inscripción.
+- Con menos de 4 confirmados la categoría no se juega; el panel lo avisa al cerrar la inscripción y no cierra ni borra
+  nada solo. El mínimo es **solo para el panel**: ninguna página, formulario ni mensaje público lo menciona (Nico,
+  2026-12-30).
+- Lo que falta definir está en OQ-85.
 
 ### Clasificación a los Master (Nico, 2026-12-30)
 

@@ -162,6 +162,10 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 
 `026_circuito_retiro.sql` y `027_circuito_super_tiebreak.sql` (`circuito_matches.is_retirement` y `third_set_is_super_tiebreak`) y `028_circuito_inscripcion_abierta.sql` (`circuito_editions.registration_open`) se corren a mano en el SQL Editor. Sin ellas el sitio anda igual: no hay retiros, el tercer set de zona vale como súper tie-break y la inscripción figura cerrada. Todavía nada las escribe: la carga desde el panel tiene que limpiar las dos marcas del partido cuando se borra su resultado (`syncCircuitoBracketSlots`).
 
+### Inscripción online del Circuito (migración 029)
+
+`029_circuito_inscripciones.sql` (`circuito_registrations` y `circuito_registration_categories`) se corre a mano en el SQL Editor. Sin ella el sitio anda igual: no hay inscripciones para leer y el alta contesta que no se pudo enviar. Las dos tablas son privadas (número de contacto): se tocan solo desde `lib/data/circuito/registrations.ts`. `getCircuitoRegistrations` y el mínimo de confirmados (`lib/circuito/registration/minimum.ts`) son solo para el panel; el mínimo no se menciona en nada público. Reforzado por `lib/circuito/registration/__tests__/privacy-boundary.test.ts`.
+
 ### Compartir links (WhatsApp, redes)
 
 Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes; Especiales (Mid Master y Final Master) también usa `pageMetadata`.
