@@ -34,7 +34,15 @@ describe("formulario", () => {
     expect(html).toMatch(/El club la tiene que confirmar\.<\/b> Si tenés dudas, <a [^>]*wa\.me\/5491134359489[^>]*>escribinos<\/a>/)
   })
 
-  it("no nombra la lista de inscriptos, el precio, la fecha de cierre ni el mínimo", async () => {
+  it("con fecha de cierre cargada la muestra, y sigue abierta", async () => {
+    use("varias-inscripciones")
+    const html = await form("circuito-2027-02")
+    expect(html).toContain("Cierra el viernes 29 de enero")
+    expect(html).toContain("<form")
+    expect(await form("circuito-2027-03")).not.toContain("Cierra")
+  })
+
+  it("no nombra la lista de inscriptos, el precio ni el mínimo; sin fecha cargada, tampoco el cierre", async () => {
     use("inscripcion-abierta")
     expect(await form("circuito-2027-02")).not.toMatch(/inscriptos|\$\s?\d|Cierra|mínimo/i)
   })
@@ -58,6 +66,7 @@ describe("inscripciones abiertas", () => {
     use("varias-inscripciones")
     const html = await open()
     expect(html).toContain("2 abiertas")
+    expect(html.match(/Cierra el/g)).toHaveLength(1) // solo la que tiene fecha
     const links = [...html.matchAll(/href="(\/circuito-del-parque\/inscripcion\/[^"]+)"/g)].map((m) => m[1])
     expect(links).toEqual(["/circuito-del-parque/inscripcion/circuito-2027-02", "/circuito-del-parque/inscripcion/circuito-2027-03"])
   })

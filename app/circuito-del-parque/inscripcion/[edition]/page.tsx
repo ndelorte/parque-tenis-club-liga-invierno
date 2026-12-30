@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { PaginaInscripcion } from "@/components/circuito/pagina-inscripcion"
 import "@/components/circuito/torneo.css"
 import "@/components/circuito/inscripcion.css"
-import { acceptsRegistration } from "@/lib/circuito/registrationOpen"
+import { acceptsRegistration, registrationClosesText } from "@/lib/circuito/registrationOpen"
 import { MONTH_NAMES } from "@/lib/circuito/seasonCalendar"
 import { tournamentOfYear } from "@/lib/circuito/tournamentLanding"
 import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
@@ -43,11 +43,17 @@ export default async function CircuitoInscripcionPage({ params }: Props) {
   // lanza para no dejar guardado un formulario sin nada para elegir.
   if (categories?.length === 0) throw new Error("No se pudieron leer las categorías del torneo.")
 
+  const closes = open ? registrationClosesText(edition) : null
+
   return (
     <main className="cdp-torneo cdp-i">
       <PaginaInscripcion
         edition={{ slug: edition.slug, name: edition.name, year: edition.year }}
-        facts={[`${MONTH_NAMES[edition.month - 1]} ${edition.year}`, tournamentOfYear(edition)]}
+        facts={[
+          `${MONTH_NAMES[edition.month - 1]} ${edition.year}`,
+          tournamentOfYear(edition),
+          ...(closes ? [closes] : []),
+        ]}
         categories={categories?.map(({ id, name, slug, type }) => ({ id, name, slug, type })) ?? null}
       />
     </main>

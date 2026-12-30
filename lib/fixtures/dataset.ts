@@ -110,6 +110,7 @@ interface PlannedEdition {
   status: CircuitoEditionRow["status"]
   plan: EditionPlan
   registrationOpen?: boolean
+  registrationClosesOn?: string
 }
 
 function planEditions(scenario: FixtureScenario, year: number, month: number): PlannedEdition[] {
@@ -133,7 +134,11 @@ function planEditions(scenario: FixtureScenario, year: number, month: number): P
     })
     const active = (plan: EditionPlan) => ({ ...edition, status: "active" as const, plan })
 
-    if (offset > 0) plans.push({ ...upcoming, registrationOpen: offset <= openUntil })
+    if (offset > 0) {
+      // Con dos abiertas, la primera tiene la fecha de cierre cargada y la otra no.
+      const closing = scenario === "varias-inscripciones" && offset === 1 ? { registrationClosesOn: closingDate(edition) } : {}
+      plans.push({ ...upcoming, registrationOpen: offset <= openUntil, ...closing })
+    }
     else if (offset === 0) {
       if (scenario === "sin-torneo") plans.push(upcoming)
       else if (scenario === "proximo-con-inscripcion" || scenario === "proximos-con-inscripcion") plans.push({ ...upcoming, registrationOpen: true })
@@ -146,6 +151,9 @@ function planEditions(scenario: FixtureScenario, year: number, month: number): P
 }
 
 const firstDayOf = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}-01T12:00:00.000Z`
+
+// Tres días antes de que empiece el mes del torneo.
+const closingDate = ({ year, month }: { year: number; month: number }) => addDays(firstDayOf(year, month).slice(0, 10), -3)
 
 function addDays(dateKey: string, days: number): string {
   const date = new Date(`${dateKey}T12:00:00.000Z`)
@@ -299,6 +307,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         year: planned.year,
         status: planned.status,
         registration_open: planned.registrationOpen ?? false,
+        registration_closes_on: planned.registrationClosesOn ?? null,
         created_at: firstDayOf(planned.year, planned.month),
       }
       editions.push(edition)

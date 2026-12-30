@@ -55,3 +55,10 @@ it("filas de la página con todas: mes, torneo y enlace a su formulario, sin fec
     },
   ])
 })
+
+it("con fecha de cierre cargada la muestran la fila y la franja; no cierra nada: una fecha pasada sigue abierta", () => {
+  const closing = edition(2, { registration_closes_on: "2027-01-29" })
+  expect(openRegistrationRows([closing])[0].detail).toBe("Torneo mensual. Cierra el viernes 29 de enero.")
+  expect(registrationStrip([closing], [closing])?.detail).toBe("Febrero 2027. Cierra el viernes 29 de enero.")
+  expect(openRegistrations([edition(2, { registration_closes_on: "2020-01-01" })])).toHaveLength(1)
+})

@@ -37,6 +37,7 @@ export interface LandingEditionInput {
   year: number
   status: EditionStatus
   registration_open?: boolean | null
+  registration_closes_on?: string | null
 }
 
 export interface LandingCategoryInput extends RankedCategory {

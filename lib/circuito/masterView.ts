@@ -5,6 +5,7 @@
 // clasificados provisorios de la Carrera (masterQualifiers.ts) y los de una
 // edición publicada son los inscriptos guardados.
 
+import { dateParts } from "@/lib/dates/dateOnly"
 import { PARTNER_TBD_LABEL } from "@/lib/final-master/partner"
 import { FINAL_MASTER_CATEGORIES } from "@/lib/final-master/categories"
 import { sortZoneMatches } from "@/lib/mid-master/sortZoneMatches"
@@ -19,7 +20,6 @@ import { pairDisplayName } from "./pairDisplayName"
 import { rankingCategorySlug } from "./ranking12Months"
 import { buildRaceTable } from "./rankingView"
 import { usesRules2027 } from "./season"
-import { MONTH_NAMES } from "./seasonCalendar"
 import { isPlayed, masterCategoryRound, masterChampions } from "./seasonTournaments"
 import { categoryFullName, shownSeed, STATUS_TEXT, type LandingChampion, type LandingRow } from "./tournamentLanding"
 import type { ZonePage, ZoneView } from "./zoneView"
@@ -151,15 +151,6 @@ export interface MasterLanding {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
-// "AAAA-MM-DD" sin pasar por la zona horaria del servidor.
-function dateParts(date: string): { day: number; month: string; weekday: string; year: number } {
-  const [year, month, day] = date.slice(0, 10).split("-").map(Number)
-  const weekday = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][
-    new Date(Date.UTC(year, month - 1, day)).getUTCDay()
-  ]
-  return { day, month: MONTH_NAMES[month - 1].toLowerCase(), weekday, year }
-}
 
 // Solo si todas las finales tienen cargado el mismo día.
 function finalsDate(categories: readonly MmCategory[]): string | null {
