@@ -5,9 +5,9 @@ import { Escena } from "./torneo-hero"
 import { displayWidthEm, roundLines } from "@/lib/circuito/displayText"
 import type { ActiveTournamentRow, TournamentRow } from "@/lib/circuito/seasonTournaments"
 
-/** Primera pantalla de la página de torneos: "Torneos 2027". */
-export function TorneosHero({ year }: { year: number }) {
-  const words = ["Torneos", String(year)]
+/** Primera pantalla con el año al lado del título: "Torneos 2027", "Ranking 2027". */
+export function TituloAnual({ word, year }: { word: string; year: number }) {
+  const words = [word, String(year)]
   const style = {
     "--ancho": displayWidthEm(words.join(" ")),
     "--ancho-celular": Math.max(...words.map(displayWidthEm)),

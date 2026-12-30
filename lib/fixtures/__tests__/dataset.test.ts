@@ -17,6 +17,7 @@ vi.mock("@/lib/fonts/circuito", () => ({ circuitoFontVariables: "" }))
 
 import CircuitoLayout from "@/app/circuito-del-parque/layout"
 import CircuitoPage from "@/app/circuito-del-parque/page"
+import RankingPage from "@/app/circuito-del-parque/ranking/page"
 import CategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
 import TorneosPage from "@/app/circuito-del-parque/torneos/page"
 import TorneoPage from "@/app/circuito-del-parque/torneos/[edition]/page"
@@ -412,6 +413,51 @@ describe("páginas", () => {
       const page = await TorneoPage({ params: Promise.resolve({ edition: slug }) })
       expect(renderToStaticMarkup(page), slug).toContain('id="t-cuadros"')
     }
+  })
+
+  describe("Ranking y Carrera", () => {
+    const html = async (params: Record<string, string>) =>
+      renderToStaticMarkup(await RankingPage({ searchParams: Promise.resolve(params) }))
+    const CUT = "Los 8 primeros clasifican al Final Master"
+    const categoria = "caballeros-segunda-single"
+
+    it("dos pestañas con el mismo diseño; el corte de los 8, solo en la Carrera", async () => {
+      use("en-juego")
+      const ranking = await html({ categoria })
+      const carrera = await html({ categoria, tabla: "carrera" })
+      expect(ranking).toMatch(/<h1[^>]*><span>Ranking<\/span> <span>2027/)
+      expect(carrera).toMatch(/<h1[^>]*><span>Carrera<\/span> <span>2027/)
+      expect(ranking).not.toContain(CUT)
+      expect(carrera).toContain(CUT)
+      for (const page of [ranking, carrera]) {
+        expect(page.match(/data-banda="top"/g)).toHaveLength(7)
+        expect(page).toContain('data-banda="rest"')
+        expect(page).toContain("Single Caballeros Segunda</h2>")
+        // Cambiar de pestaña conserva la categoría.
+        expect(page).toContain(`href="/circuito-del-parque/ranking?tabla=carrera&amp;categoria=${categoria}"`)
+      }
+    })
+
+    it("un año anterior abre su Carrera, y los slugs de 2026 siguen valiendo", async () => {
+      use("en-juego", "2027-01-15")
+      expect(await html({ anio: "2026", categoria })).toMatch(/<h1[^>]*><span>Carrera<\/span> <span>2026/)
+      expect(await html({ categoria: "caballeros-mas50-single" })).toContain("Single Caballeros +50 Primera</h2>")
+    })
+
+    it("en enero están las categorías que solo sumaron el año anterior; su Carrera arranca vacía", async () => {
+      use("en-juego", "2027-01-15")
+      const page = await html({ categoria: "damas-segunda-single" })
+      expect(page).toContain("Single Damas Segunda</h2>")
+      expect(page).toContain("cdp-k-fila")
+      expect(await html({ categoria: "damas-segunda-single", tabla: "carrera" })).toContain("Nadie sumó puntos todavía en 2027.")
+    })
+
+    it("sin datos: estado vacío, sin selector", async () => {
+      use("vacio")
+      const page = await html({})
+      expect(page).toContain("Nadie sumó puntos en los últimos 12 meses.")
+      expect(page).not.toContain("<select")
+    })
   })
 
   it("la home muestra el Circuito de ejemplo y la Liga e Interparque sin datos", async () => {
