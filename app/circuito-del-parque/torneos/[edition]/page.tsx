@@ -1,18 +1,33 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getCircuitoEditionBySlug } from "@/lib/data/circuito/editions"
+import { InscripcionFranja } from "@/components/circuito/inscripcion-franja"
+import { RankingAcceso } from "@/components/circuito/ranking-acceso"
+import { Temporada } from "@/components/circuito/temporada"
+import { TorneoCuadros } from "@/components/circuito/torneo-cuadros"
+import { TorneoCampeones, TorneoDestacados } from "@/components/circuito/torneo-destacados"
+import { TorneoHero } from "@/components/circuito/torneo-hero"
+import "@/components/circuito/torneo.css"
+import { menuMidMaster } from "@/lib/circuito/navigation"
+import { rankingHref } from "@/lib/circuito/rankingYear"
+import {
+  aboutLinks,
+  aboutText,
+  buildSeasonLine,
+  buildTournamentLanding,
+  openRegistration,
+  rankingAccessText,
+  seasonSummary,
+  type LandingCategoryInput,
+} from "@/lib/circuito/tournamentLanding"
 import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
-import { getCircuitoParticipants } from "@/lib/data/circuito/participants"
+import { getCircuitoEditionBySlug, getCircuitoEditions } from "@/lib/data/circuito/editions"
 import { getCircuitoMatches } from "@/lib/data/circuito/matches"
-import { categoryStatus, formatLabel } from "@/lib/circuito/categoryStatus"
-import { selectDrawRule } from "@/lib/circuito/generateBracket"
-import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
-import { isGrandSlamMonth } from "@/lib/circuito/pointsTable"
-import { MONTH_NAMES } from "@/lib/circuito/seasonCalendar"
-import { CategoryColumn, type CategoryListItem } from "@/components/circuito/category-list"
-import { CategoryModeSwitch } from "@/components/circuito/category-mode-switch"
+import { getCircuitoParticipants, getParticipantShownNames } from "@/lib/data/circuito/participants"
+import { getCircuitoCategoriesWithRanking } from "@/lib/data/circuito/ranking"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
+import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
+import { getMmEditions } from "@/lib/data/mid-master"
+import { getArgentinaYear } from "@/lib/dates/argentina"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 // ISR como la página de categoría: se genera en la primera visita y se cachea.
@@ -41,37 +56,19 @@ export async function generateMetadata({
     : { title: "Circuito del Parque" }
 }
 
-// "Campeón"/"Campeona"/"Campeones" según la categoría — dato de presentación
-// (no una regla deportiva): dobles siempre es una pareja ("Campeones"),
-// single femenino "Campeona", el resto "Campeón".
-function championWord(category: Pick<CircuitoCategoryRow, "type" | "name">): string {
-  if (category.type === "dobles") return "Campeones"
-  return category.name.includes("Damas") ? "Campeona" : "Campeón"
-}
-
-async function toListItem(category: CircuitoCategoryRow): Promise<CategoryListItem> {
+async function loadCategory(category: CircuitoCategoryRow): Promise<LandingCategoryInput> {
   const [participants, matches] = await Promise.all([
     getCircuitoParticipants(category.id),
     getCircuitoMatches(category.id),
   ])
-  const names = Object.fromEntries(participants.map((p) => [p.id, { name: p.display_name, seed: p.seed }]))
-  const status = categoryStatus(category.draw_size ?? 0, matches, names)
-
-  const statusText =
-    status.kind === "finished"
-      ? `${championWord(category)}: ${status.champion}`
-      : status.kind === "live"
-        ? status.label
-        : "Por definir"
-  const statusTone = status.kind === "finished" ? "done" : status.kind === "live" ? "live" : "pending"
-
   return {
-    slug: category.slug,
     name: category.name,
-    formatText: formatLabel(category.draw_size ?? 0),
-    countText: `${category.draw_size} ${category.type === "single" ? "inscriptos" : "parejas"}`,
-    statusText,
-    statusTone,
+    slug: category.slug,
+    type: category.type,
+    drawSize: category.draw_size,
+    participants,
+    matches,
+    shownNames: await getParticipantShownNames(participants, category.type),
   }
 }
 
@@ -84,57 +81,45 @@ export default async function CircuitoTorneoPage({
   const edition = await getCircuitoEditionBySlug(editionSlug)
   if (!edition) notFound()
 
-  // Solo las categorías que se juegan este mes (tienen cuadro armado con un
-  // formato válido). No alcanza con chequear que draw_size no sea null: un
-  // draw_size cargado a mano o por un import con menos del mínimo de 4
-  // inscriptos (reglas-circuito-del-parque.md) no matchea ningún drawRule y
-  // esa categoría tampoco se jugó ese mes — se trata igual que "sin cuadro
-  // armado" en vez de listarla y romper al entrar.
-  const categories = (await getCircuitoCategoriesForEdition(edition.id)).filter(
-    (c) => c.draw_size && selectDrawRule(c.draw_size, CIRCUITO_FORMAT_SPEC),
-  )
-  const [singleItems, doblesItems] = await Promise.all([
-    Promise.all(categories.filter((c) => c.type === "single").map(toListItem)),
-    Promise.all(categories.filter((c) => c.type === "dobles").map(toListItem)),
+  const currentYear = getArgentinaYear()
+  // El ranking de un año que todavía no empezó no existe: va el del actual.
+  const rankingYear = Math.min(edition.year, currentYear)
+  const [categories, allEditions, rankedCategories, midMasters, finalMaster] = await Promise.all([
+    getCircuitoCategoriesForEdition(edition.id).then((rows) =>
+      Promise.all(rows.filter((c) => c.draw_size).map(loadCategory)),
+    ),
+    getCircuitoEditions(),
+    getCircuitoCategoriesWithRanking(rankingYear),
+    getMmEditions(),
+    getCurrentFinalMasterEdition(),
   ])
 
-  const grandSlam = isGrandSlamMonth(edition.month)
+  const landing = buildTournamentLanding(edition, categories)
+  // Este torneo figura en la temporada con el mismo estado que en su título.
+  const editions = allEditions.map((e) => (e.id === edition.id ? { ...e, status: landing.status } : e))
+  const season = buildSeasonLine(editions, edition.year)
+  const base = `/circuito-del-parque/torneos/${edition.slug}`
 
   return (
-    <main>
-      <section className="court-stripe-header px-4 py-11 text-board-foreground sm:px-6 lg:px-8 lg:py-14">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3">
-          <Link href="/circuito-del-parque" className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold no-underline hover:underline">
-            Temporada {edition.year}
-          </Link>
-          <h1 className="font-heading text-7xl font-extrabold uppercase leading-[0.85] sm:text-8xl lg:text-[9rem]">
-            {edition.name}
-          </h1>
-          <p className="text-base sm:text-lg">
-            {MONTH_NAMES[edition.month - 1]} {edition.year}
-            {grandSlam && ". Grand Slam: puntos dobles para el ranking."}
-          </p>
-          <Link href="/circuito-del-parque" className="inline-flex min-h-11 items-center self-start font-semibold underline underline-offset-4">
-            Todos los torneos
-          </Link>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-        {categories.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Todavía no hay categorías con cuadro armado para este torneo.</p>
-        ) : (
-          <>
-            <div className="hidden gap-14 lg:grid lg:grid-cols-2">
-              <CategoryColumn title="Single" items={singleItems} editionSlug={editionSlug} />
-              <CategoryColumn title="Dobles" items={doblesItems} editionSlug={editionSlug} />
-            </div>
-            <div className="lg:hidden">
-              <CategoryModeSwitch single={singleItems} dobles={doblesItems} editionSlug={editionSlug} />
-            </div>
-          </>
-        )}
-      </div>
+    <main className="cdp-torneo">
+      <TorneoHero name={edition.name} landing={landing} />
+      <InscripcionFranja registration={openRegistration(edition, landing.status, editions)} />
+      <TorneoDestacados matches={landing.featured} base={base} />
+      <TorneoCampeones champions={landing.champions} base={base} />
+      <TorneoCuadros rows={landing.rows} compact={landing.compact} summary={landing.summary} base={base} />
+      <RankingAcceso
+        year={rankingYear}
+        href={rankingHref("/circuito-del-parque/ranking", rankingYear, currentYear)}
+        text={rankingAccessText(rankedCategories.length, rankingYear)}
+      />
+      <Temporada
+        year={edition.year}
+        season={season}
+        summary={seasonSummary(season, edition.year)}
+        viewedSlug={edition.slug}
+        about={aboutText(edition.year)}
+        links={aboutLinks({ midMasterSlug: menuMidMaster(midMasters)?.slug ?? null, finalMaster })}
+      />
     </main>
   )
 }

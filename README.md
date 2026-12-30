@@ -57,7 +57,7 @@ Para entrar a los paneles hace falta un usuario de Supabase Auth con `app_metada
 
 ### Datos de ejemplo locales
 
-`CIRCUITO_FIXTURES=<escenario> npm run dev` muestra las pantallas del Circuito y los Master con datos inventados, sin base ni credenciales (`lib/fixtures/`). Escenarios: `en-juego`, `inicio`, `varios-en-juego`, `sin-torneo`, `master-en-juego`, `vacio`.
+`CIRCUITO_FIXTURES=<escenario> npm run dev` muestra las pantallas del Circuito y los Master con datos inventados, sin base ni credenciales (`lib/fixtures/`). Escenarios: `en-juego`, `inicio`, `inscripcion-abierta`, `varios-en-juego`, `sin-torneo`, `master-en-juego`, `vacio`.
 
 - Solo funciona con `next dev` y sin `VERCEL` ni `VERCEL_ENV` (`lib/fixtures/mode.ts`): nunca en producción, en vistas previas ni en un build. `vercel env pull` agrega `VERCEL_ENV` a `.env.local` y deja el modo apagado.
 - Reemplaza la fuente entera en `createPublicClient()`, sin mezclar: Liga e Interparque se ven vacías. No poner condiciones de fixtures en páginas ni componentes.

@@ -204,6 +204,30 @@ Después de puntos, menos torneos jugados y más torneos ganados (OQ-38) no hay 
 
 ---
 
+### OQ-76: Circuito 2027 — ¿las categorías sin cuadro aparecen en la landing del torneo?
+
+La regla dice que con menos de 4 inscriptos una categoría no se juega ese mes, pero no si se la nombra. **Mientras
+tanto** la landing (`lib/circuito/tournamentLanding.ts`) lista y cuenta solo las que tienen un cuadro de tamaño válido:
+con 4 o más inscriptos y sin partidos, "Sin sortear"; con menos, no aparece ni suma para "7 o más, lista compacta".
+
+---
+
+### OQ-77: Circuito 2027 — la franja de inscripción: ¿adónde lleva "Inscribirme" y qué torneo se anuncia?
+
+El boceto tiene un botón "Inscribirme", pero la inscripción online todavía no existe y no hay un destino decidido
+(¿WhatsApp del club?, ¿página de inscripción?). **Mientras tanto** la franja informa el torneo y el mes, sin botón.
+Tampoco está dicho qué pasa si hay más de una inscripción abierta: se anuncia el torneo más próximo.
+
+---
+
+### OQ-78: Circuito 2027 — ¿qué dice el acceso al ranking sobre la clasificación al Final Master?
+
+El boceto dice "Los 8 mejores de cada una juegan el Final Master" al lado de "Ranking 2026". Desde 2027 el pase sale de
+la Carrera, que todavía no tiene página. **Mientras tanto** esa frase se muestra solo hasta 2026; en 2027 el acceso
+informa la cantidad de categorías.
+
+---
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin

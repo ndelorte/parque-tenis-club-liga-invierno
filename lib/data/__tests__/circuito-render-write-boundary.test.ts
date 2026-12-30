@@ -56,13 +56,19 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }))
 const recalculateRanking = vi.hoisted(() => vi.fn(async () => {}))
-vi.mock("@/lib/data/circuito/ranking", () => ({ recalculateAndPersistCircuitRanking: recalculateRanking }))
+vi.mock("@/lib/data/circuito/ranking", () => ({
+  recalculateAndPersistCircuitRanking: recalculateRanking,
+  getCircuitoCategoriesWithRanking: async () => [],
+}))
+vi.mock("@/lib/data/mid-master", () => ({ getMmEditions: async () => [] }))
+vi.mock("@/lib/data/final-master", () => ({ getCurrentFinalMasterEdition: async () => null }))
 const revalidatePath = vi.hoisted(() => vi.fn())
 vi.mock("next/cache", () => ({ revalidatePath }))
 vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: async () => true }))
 
 import { confirmCircuitoParticipantAction } from "@/app/actions/circuito"
 import CircuitoTorneoCategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
+import CircuitoTorneoPage from "@/app/circuito-del-parque/torneos/[edition]/page"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { generateBracket } from "@/lib/circuito/generateBracket"
 
@@ -120,6 +126,14 @@ describe("render de las páginas del Circuito", () => {
     })
 
     expect(element).toBeTruthy()
+    expect(state.writes).toEqual([])
+    expect(state.adminClients).toBe(0)
+    expect(state.tables).toEqual(before)
+  })
+
+  it("la landing del torneo tampoco", async () => {
+    const before = structuredClone(state.tables)
+    expect(await CircuitoTorneoPage({ params: Promise.resolve({ edition: "marzo" }) })).toBeTruthy()
     expect(state.writes).toEqual([])
     expect(state.adminClients).toBe(0)
     expect(state.tables).toEqual(before)
