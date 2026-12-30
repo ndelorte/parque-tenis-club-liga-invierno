@@ -72,6 +72,15 @@ const JUST_STARTED: EditionPlan = {
   "mixto-intermedia-dobles": { size: 8, progress: at(1, 0) },
 }
 
+// Pocas categorías (lista normal, no compacta), con dobles en semifinales.
+const FEW_IN_PLAY: EditionPlan = {
+  "caballeros-intermedia-single": { size: 10, progress: at(2, 1) },
+  "caballeros-segunda-single": { size: 9, progress: at(3, 1) },
+  "caballeros-tercera-single": { size: 8, progress: at(2, 0) },
+  "caballeros-segunda-dobles": { size: 6, progress: at(1, 3) },
+  "mixto-intermedia-dobles": { size: 8, progress: at(2, 0) },
+}
+
 const SECOND_IN_PLAY: EditionPlan = {
   "caballeros-primera-single": { size: 16, progress: at(4, 0) },
   "damas-segunda-single": { size: 8, progress: at(2, 1) },
@@ -97,13 +106,17 @@ interface PlannedEdition {
   month: number
   status: CircuitoEditionRow["status"]
   plan: EditionPlan
+  registrationOpen?: boolean
 }
 
 function planEditions(scenario: FixtureScenario, year: number, month: number): PlannedEdition[] {
   const plans: PlannedEdition[] = []
   // El año anterior entero más el actual: alcanza para el año en curso y para
   // los últimos 12 meses.
-  for (let offset = -(month - 1) - 12; offset <= 12 - month; offset++) {
+  const withRegistration = scenario === "inscripcion-abierta"
+  // Con la inscripción abierta, siempre hay un mes siguiente (en diciembre, enero).
+  const last = withRegistration ? Math.max(1, 12 - month) : 12 - month
+  for (let offset = -(month - 1) - 12; offset <= last; offset++) {
     const index = year * 12 + (month - 1) + offset
     const edition = { year: Math.floor(index / 12), month: (index % 12) + 1 }
     const upcoming = { ...edition, status: "upcoming" as const, plan: {} }
@@ -114,11 +127,11 @@ function planEditions(scenario: FixtureScenario, year: number, month: number): P
     })
     const active = (plan: EditionPlan) => ({ ...edition, status: "active" as const, plan })
 
-    if (offset > 0) plans.push(upcoming)
+    if (offset > 0) plans.push({ ...upcoming, registrationOpen: withRegistration && offset === 1 })
     else if (offset === 0) {
       if (scenario === "sin-torneo") plans.push(upcoming)
       else if (scenario === "master-en-juego") plans.push(finished())
-      else plans.push(active(scenario === "inicio" ? JUST_STARTED : IN_PLAY))
+      else plans.push(active(scenario === "inicio" ? JUST_STARTED : withRegistration ? FEW_IN_PLAY : IN_PLAY))
     } else if (offset === -1 && scenario === "varios-en-juego") plans.push(active(SECOND_IN_PLAY))
     else plans.push(finished())
   }
@@ -277,6 +290,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         month: planned.month,
         year: planned.year,
         status: planned.status,
+        registration_open: planned.registrationOpen ?? false,
         created_at: firstDayOf(planned.year, planned.month),
       }
       editions.push(edition)

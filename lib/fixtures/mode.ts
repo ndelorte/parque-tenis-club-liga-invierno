@@ -9,6 +9,7 @@
 export const FIXTURE_SCENARIOS = {
   "en-juego": "Un torneo en juego con categorías en todas las rondas, zonas y cuadros de 8, 16 y 32.",
   inicio: "Un torneo recién empezado: ninguna categoría llegó a semifinales. Incluye un cuadro de más de 32.",
+  "inscripcion-abierta": "Un torneo en juego con pocas categorías y la inscripción abierta al del mes siguiente.",
   "varios-en-juego": "Dos torneos en juego a la vez.",
   "sin-torneo": "Ningún torneo en juego: el del mes todavía no empezó.",
   "master-en-juego": "Mid Master y Final Master en juego, sin torneo mensual en juego.",
