@@ -219,18 +219,25 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
 - **"Al cerrar la inscripción"**: la base guarda solo si está abierta o no, sin fecha de cierre (el boceto muestra una). No
   se distingue una inscripción cerrada de una que nunca se abrió. **Mientras tanto** el aviso del mínimo sale siempre que
   no esté abierta.
-- **Los inscriptos cargados a mano**: ¿cuentan para el mínimo de 4? **Mientras tanto** el cálculo
+- **Los inscriptos cargados a mano** cuentan todos para el mínimo de 4 (Nico, 2026-12-30). Falta hacerlo: el cálculo
   (`lib/circuito/registration/minimum.ts`) cuenta las entradas confirmadas que recibe; lo define el panel. En dobles cada
   pareja cuenta como un inscripto, igual que en el cuadro.
-- **La misma persona se anota dos veces en la misma categoría de single**: **mientras tanto** no se rechaza ni se marca. En
-  dobles, la misma pareja repetida sí se marca.
+- **La misma persona se anota dos veces en la misma categoría de single**: se marca en el panel, no se rechaza (Nico,
+  2026-12-30). Falta hacerlo. En dobles, la misma pareja repetida ya se marca.
 - **Pareja duplicada**: se compara por nombre escrito, así que un apodo no se reconoce y dos personas de nombres parecidos
   se marcan de más. Si solo coincide uno de los dos (se anotó con dos parejas distintas) no se marca.
 - **Formato del número de contacto**: **mientras tanto**, 8 dígitos como mínimo (lo que valida el boceto) y solo números,
   espacios, `+`, paréntesis y guiones (lo mismo que la Liga).
 - **Americanos**: todavía no tienen tabla. La inscripción se vincula hoy solo a una edición mensual; la migración que los
   cree tiene que sumar ese vínculo.
-- **Cuánto tiempo se guarda el número de contacto** después del torneo: no está definido. **Mientras tanto** no se borra.
+- **Cuánto tiempo se guarda el número de contacto**: sin límite, no se borra (Nico, 2026-12-30).
+- **Límite de envíos por origen**: los números no están decididos. **Mientras tanto**, 10 envíos cada 10 minutos
+  (`lib/data/circuito/submissionLimit.ts`), para no frenar a varios socios anotándose desde el wifi del club. Al que lo
+  pasa se le muestra el mismo aviso que en cualquier falla ("No pudimos enviar la inscripción. Probá de nuevo en unos
+  minutos."). Sin la migración 030 no hay límite.
+- **Textos sin aprobar**: el formulario de un torneo cerrado dice "La inscripción está cerrada." y la página sin ninguna
+  abierta, "No hay inscripciones abiertas.". El link "escribinos" abre WhatsApp con el mensaje que ya usa "Torneos y
+  competencia" en la home.
 
 ---
 
@@ -276,13 +283,13 @@ con 4 o más inscriptos y sin partidos, "Sin sortear"; con menos, no aparece ni 
 
 ### OQ-77: Circuito 2027 — la franja de inscripción: ¿adónde lleva "Inscribirme" y qué torneo se anuncia?
 
-El boceto tiene un botón "Inscribirme", pero la inscripción online todavía no existe y no hay un destino decidido
-(¿WhatsApp del club?, ¿página de inscripción?). **Mientras tanto** la franja informa el torneo y el mes, sin botón.
-Tampoco está dicho qué pasa si hay más de una inscripción abierta: se anuncia el torneo más próximo. Lo mismo vale sin
-torneo en juego: la primera pantalla dice "Inscripción abierta", sin botón.
+**Resuelta** (Nico, 2026-12-30): el botón "Inscribirme" lleva al formulario de inscripción si hay una sola abierta; si hay
+más de una, a `/circuito-del-parque/inscripcion`, con todas para elegir. Los americanos se suman a esa página cuando
+existan.
 
-**Respondida** (Nico, 2026-12-30), sin implementar todavía: el botón lleva al formulario de inscripción si hay una sola
-abierta; si hay más de una, a una página con todas (torneos y americanos) para elegir.
+**Sin definir**: qué torneo nombra la franja con más de una abierta. **Mientras tanto** nombra el más próximo. Sin torneo
+en juego, si el próximo no tiene la inscripción abierta pero otro sí (en julio, el próximo es el Mid Master y Wimbledon
+puede estar abierto), la entrada muestra la franja con ese otro.
 
 ---
 

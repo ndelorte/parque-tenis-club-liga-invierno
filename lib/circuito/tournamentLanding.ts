@@ -20,8 +20,7 @@ import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
 import { selectDrawRule } from "./generateBracket"
 import { matchEndingMark, winnerSideOf } from "./matchTally"
 import { circuitoNavLinks } from "./navigation"
-import { isGrandSlamMonth } from "./pointsTable"
-import { isCircuitoRegistrationOpen } from "./registrationOpen"
+import { openRegistrations, registrationStrip, type RegistrationStrip } from "./openRegistrations"
 import { scoreFromWinnerSide } from "./scoreFromWinnerSide"
 import { usesRules2027 } from "./season"
 import { buildSeasonCalendar, MONTH_NAMES } from "./seasonCalendar"
@@ -294,6 +293,9 @@ export function landingEditionStatus(
   return landingStatus(edition, prepared, hasAnyMatch(categories))
 }
 
+/** "Torneo 2 de 12": hay un torneo mensual por mes. */
+export const tournamentOfYear = ({ month }: { month: number }) => `Torneo ${month} de ${TOURNAMENTS_PER_YEAR}`
+
 export function buildTournamentLanding(
   edition: LandingEditionInput,
   categories: readonly LandingCategoryInput[],
@@ -316,7 +318,7 @@ export function buildTournamentLanding(
     status,
     statusText: STATUS_TEXT[status],
     facts: [
-      `Torneo ${edition.month} de ${TOURNAMENTS_PER_YEAR}`,
+      tournamentOfYear(edition),
       `${MONTH_NAMES[edition.month - 1]} ${year}`,
       ...(listed.length > 0 ? [plural(listed.length, "categoría", "categorías")] : []),
     ],
@@ -337,25 +339,16 @@ export function buildTournamentLanding(
 
 // ── Franja de inscripción ────────────────────────────────────────────────────
 
-export interface RegistrationStrip {
-  name: string
-  detail: string
-}
-
 // Con el torneo en juego, el próximo que tenga la inscripción abierta. Si hay
-// más de uno, el más cercano (OQ-77).
+// más de uno anuncia el más cercano, y el botón lleva a la página con todos (I9).
 export function openRegistration(
-  viewed: Pick<LandingEditionInput, "id" | "month" | "year">,
+  viewed: Pick<LandingEditionInput, "id">,
   status: EditionStatus,
   editions: readonly LandingEditionInput[],
 ): RegistrationStrip | null {
   if (status !== "active") return null
-  const [next] = editions
-    .filter((e) => e.id !== viewed.id && e.status !== "finished" && isCircuitoRegistrationOpen(e))
-    .sort((a, b) => a.year - b.year || a.month - b.month)
-  if (!next) return null
-  const month = `${MONTH_NAMES[next.month - 1]} ${next.year}`
-  return { name: next.name, detail: isGrandSlamMonth(next.month) ? `${month}, Grand Slam` : month }
+  const open = openRegistrations(editions)
+  return registrationStrip(open.filter((e) => e.id !== viewed.id), open)
 }
 
 // ── Temporada ────────────────────────────────────────────────────────────────

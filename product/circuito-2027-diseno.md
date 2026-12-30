@@ -93,7 +93,8 @@ oscuro).
   los accesos "Todos los torneos".
 - **Sin torneo en juego**: primera pantalla con el próximo torneo (fecha, e inscripción si está abierta) y debajo
   "Últimos campeones", los del último torneo terminado, común o Master.
-- **Inscripción abierta con torneo en juego**: franja color polvo bajo el título, antes de los destacados.
+- **Inscripción abierta con torneo en juego**: franja color polvo bajo el título, antes de los destacados, con el botón
+  "Inscribirme". Sin torneo en juego, el botón va en la primera pantalla, debajo de los datos.
 
 ## Día, hora y sede
 

@@ -887,6 +887,22 @@ export type Database = {
           updated_at?: string
         }
       }
+      // Migración 030.
+      public_form_submissions: {
+        Row: {
+          id: string
+          form: string
+          origin_hash: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          form: string
+          origin_hash: string
+          created_at?: string
+        }
+        Update: Record<string, never>
+      }
     }
     Views: { [_ in never]: never }
     Functions: { [_ in never]: never }

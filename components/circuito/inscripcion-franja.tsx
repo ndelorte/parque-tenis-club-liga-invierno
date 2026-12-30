@@ -1,7 +1,7 @@
-import type { RegistrationStrip } from "@/lib/circuito/tournamentLanding"
+import Link from "next/link"
+import type { RegistrationStrip } from "@/lib/circuito/openRegistrations"
 
-// Inscripción abierta al próximo torneo mientras se juega este. Todavía sin
-// botón: la inscripción online no existe y no hay destino decidido (OQ-77).
+// Inscripción abierta de un torneo que no es el que se está viendo.
 export function InscripcionFranja({ registration }: { registration: RegistrationStrip | null }) {
   if (!registration) return null
   return (
@@ -10,6 +10,9 @@ export function InscripcionFranja({ registration }: { registration: Registration
         <span>Inscripción abierta:</span> <span>{registration.name}</span>
       </p>
       <p>{registration.detail}</p>
+      <Link href={registration.href} className="cdp-boton">
+        Inscribirme
+      </Link>
     </aside>
   )
 }

@@ -7,6 +7,7 @@ import {
   buildCircuitTournaments,
   entryDestination,
   entryHero,
+  entryRegistration,
   lastFinishedTournament,
   masterCategoryRound,
   masterChampions,
@@ -117,6 +118,22 @@ describe("sin torneo en juego (R9)", () => {
     expect(hero(true)).toMatchObject({ status: "registration_open", statusText: "Inscripción abierta", facts: ["Junio 2027"] })
     expect(hero(false).statusText).toBe("Próximo torneo")
     expect(hero().statusText).toBe("Próximo torneo")
+  })
+
+  it("«Inscribirme» sin torneo en juego: al formulario del próximo, a la página con todas, o en la franja si la abierta es otra", () => {
+    const open = { registration_open: true }
+    const registration = (editions: ReturnType<typeof edition>[], now = JUNE) =>
+      entryRegistration(nextTournament(buildCircuitTournaments(editions, [], now), now), editions)
+    const june = edition(2027, 6, "upcoming", open)
+    const july = edition(2027, 7, "upcoming", open)
+    expect(registration([june])).toEqual({ heroHref: `/circuito-del-parque/inscripcion/${june.slug}`, strip: null })
+    expect(registration([june, july])).toEqual({ heroHref: "/circuito-del-parque/inscripcion", strip: null })
+    // En julio el próximo es el Mid Master, que no tiene inscripción online.
+    expect(registration([july], { year: 2027, month: 7 })).toEqual({
+      heroHref: null,
+      strip: { name: july.name, detail: "Julio 2027, Grand Slam", href: `/circuito-del-parque/inscripcion/${july.slug}` },
+    })
+    expect(registration([edition(2027, 6, "upcoming")])).toEqual({ heroHref: null, strip: null })
   })
 
   it("no toma por próximo uno viejo que quedó sin resultados", () => {

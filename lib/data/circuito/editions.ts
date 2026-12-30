@@ -110,6 +110,17 @@ export async function getCircuitoEditionBySlug(slug: string): Promise<CircuitoEd
   return (await withDerivedStatus([data]))[0]
 }
 
+/**
+ * La edición para inscribirse, con el mismo estado que muestran las pantallas que
+ * llevan al formulario. null: no existe. Una falla de lectura se lanza, para no
+ * decir "no existe" o "está cerrada" cuando no se pudo leer.
+ */
+export async function getEditionForRegistration(slug: string): Promise<CircuitoEditionRow | null> {
+  const { data, error } = await createPublicClient().from("circuito_editions").select("*").eq("slug", slug).maybeSingle()
+  if (error) throw new Error(`No se pudo leer la edición (${error.code || "sin código"}).`)
+  return data && (await withLandingStatus(await withDerivedStatus([data])))[0]
+}
+
 export async function createCircuitoEdition(input: {
   slug: string
   name: string

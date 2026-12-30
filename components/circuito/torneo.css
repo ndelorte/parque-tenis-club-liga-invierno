@@ -57,6 +57,31 @@
     text-decoration-thickness: 4px;
   }
 
+  /* Botón: todo se mide en em, así cada lugar solo pone el tamaño de letra. */
+  .cdp-boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.45em 1.15em 0.35em 0.7em;
+    background: var(--accent);
+    color: #ffffff;
+    font: 800 40px/1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.4em) 100%, 0 100%);
+    cursor: pointer;
+  }
+  .cdp-boton:hover {
+    background: #8f3f18;
+  }
+  /* El corte en diagonal recorta un contorno por fuera. */
+  .cdp-boton:focus-visible {
+    outline-color: #ffffff;
+    outline-offset: -5px;
+  }
+
   /* ── Primera pantalla ── */
   .cdp-t-escena {
     --corte: 52%; /* dónde empieza la foto, abajo */
@@ -172,6 +197,21 @@
     font-weight: 600;
     color: var(--cdp-tinta);
   }
+  /* Entra en la sangría del segundo renglón, que depende del tamaño del título. */
+  .cdp-t-accion {
+    margin-top: 18px;
+    letter-spacing: 0;
+  }
+  .cdp-t-accion .cdp-boton {
+    font-size: min(40px, var(--t) * 0.138);
+  }
+  .cdp-t-escena[data-datos="abajo"] .cdp-t-accion {
+    flex-basis: 100%;
+    margin-top: 10px;
+  }
+  .cdp-t-escena[data-datos="abajo"] .cdp-t-accion .cdp-boton {
+    font-size: 34px;
+  }
   .cdp-t-escena[data-datos="abajo"] .cdp-t-datos {
     grid-row: 2;
     display: flex;
@@ -192,18 +232,36 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 30px;
+    gap: 0 30px;
     min-height: 78px;
-    padding: 12px var(--cdp-margen);
+    padding-left: var(--cdp-margen);
     background: var(--clay);
     color: var(--cdp-noche);
     font-size: 1.125rem;
     font-weight: 700;
   }
+  .cdp-inscripcion p {
+    padding-right: var(--cdp-margen);
+  }
   .cdp-inscripcion p:first-child {
-    padding-top: 4px;
+    padding-block: 16px 12px;
+    padding-right: 0;
     font: 900 46px/1 var(--font-sofia-condensed), sans-serif;
     text-transform: uppercase;
+  }
+
+  .cdp-inscripcion .cdp-boton {
+    align-self: stretch;
+    min-height: 60px;
+    margin-left: auto;
+    padding: 4px var(--cdp-margen) 0 62px;
+    background: var(--cdp-noche);
+    color: #eef1ec;
+    font-size: 34px;
+    clip-path: polygon(24px 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .cdp-inscripcion .cdp-boton:hover {
+    background: #1c3a2a;
   }
 
   /* ── Partidos destacados y campeones ── */
@@ -857,8 +915,15 @@
     .cdp-t-datos {
       font-size: 20px;
     }
+    .cdp-inscripcion {
+      column-gap: 20px;
+    }
     .cdp-inscripcion p:first-child {
       font-size: 36px;
+    }
+    .cdp-inscripcion .cdp-boton {
+      padding-left: 46px;
+      font-size: 28px;
     }
     .cdp-f-nombre {
       font-size: 29px;
@@ -990,10 +1055,33 @@
       min-height: 44px;
     }
 
+    .cdp-t-accion,
+    .cdp-t-escena[data-datos="abajo"] .cdp-t-accion {
+      flex-basis: 100%;
+      margin-top: 14px;
+    }
+    .cdp-t-accion .cdp-boton,
+    .cdp-t-escena[data-datos="abajo"] .cdp-t-accion .cdp-boton {
+      width: 100%;
+      min-height: 62px;
+      font-size: 34px;
+    }
+
     .cdp-inscripcion {
       display: block;
-      padding-block: 15px 18px;
+      padding: 15px var(--cdp-margen) 18px;
       font-size: 1.0625rem;
+    }
+    .cdp-inscripcion p,
+    .cdp-inscripcion p:first-child {
+      padding: 0;
+    }
+    .cdp-inscripcion .cdp-boton {
+      width: 100%;
+      margin: 14px 0 0;
+      padding: 4px 20px 0;
+      font-size: 34px;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
     }
     .cdp-inscripcion p:first-child {
       margin-bottom: 3px;

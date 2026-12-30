@@ -42,6 +42,7 @@ const zonas = rules(read("zonas.css"))
 const ranking = rules(read("ranking.css"))
 const master = rules(read("master.css"))
 const reglamento = rules(read("reglamento.css"))
+const inscripcion = rules(read("inscripcion.css"))
 const pie = rules(read("pie.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
@@ -75,8 +76,9 @@ describe("circuito.css", () => {
     expect(ranking.length).toBeGreaterThan(0)
     expect(master.length).toBeGreaterThan(0)
     expect(reglamento.length).toBeGreaterThan(0)
+    expect(inscripcion.length).toBeGreaterThan(0)
     expect(pie.length).toBeGreaterThan(0)
-    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento, ...pie].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento, ...inscripcion, ...pie].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 
@@ -180,6 +182,20 @@ describe("circuito.css", () => {
       expect(contrast(own["--cdp-noche"], t["--clay"])).toBeGreaterThanOrEqual(4.5)
       expect(contrast("#ffffff", t["--accent"])).toBeGreaterThanOrEqual(4.5)
       expect(contrast(t["--clay"], t["--background"])).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it("inscripción: textos 4,5:1; campos, casillas, números de paso y foco 3:1 en los dos modos", () => {
+    const own = tokens(SCOPE, torneo)
+    // Botón de la franja: cal sobre noche.
+    expect(contrast("#eef1ec", own["--cdp-noche"])).toBeGreaterThanOrEqual(4.5)
+    for (const t of [light, dark]) {
+      expect(contrast(own["--cdp-noche"], t["--clay"])).toBeGreaterThanOrEqual(4.5) // banderas
+      for (const bg of [t["--accent"], "#8f3f18"]) expect(contrast("#ffffff", bg)).toBeGreaterThanOrEqual(4.5) // botón
+      for (const bg of ["--background", "--surface"]) {
+        for (const fg of ["--cdp-tinta", "--foreground", "--muted-foreground"]) expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5)
+        for (const fg of ["--accent", "--ring"]) expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(3)
+      }
     }
   })
 

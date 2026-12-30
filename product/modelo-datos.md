@@ -777,6 +777,19 @@ La lógica pura está en `lib/circuito/registration/`: validación (`schema.ts`)
 | paid | boolean | Default `false`. "Pagó", en el club. No es público ni condiciona nada |
 | created_at / updated_at | timestamptz | |
 
+### Límite de envíos de formularios públicos (migración 030, a mano)
+
+**public_form_submissions**: una fila por envío, para frenar abusos (`lib/data/circuito/submissionLimit.ts`). RLS activada
+sin policies: solo la service role. No guarda la dirección IP ni datos del formulario. Las filas vencidas se borran con los
+envíos siguientes. Sin la migración el formulario anda igual, sin límite.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| form | text | Qué formulario: `circuito-inscripcion` |
+| origin_hash | text | 64 caracteres. Huella (HMAC-SHA256) de la dirección de quien envía |
+| created_at | timestamptz | |
+
 ### Final Master (migraciones 018, 019 y 020)
 
 El Final Master reutiliza las tablas del Mid Master (`mid_master_editions`, `_categories`,

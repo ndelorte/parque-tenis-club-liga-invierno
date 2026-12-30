@@ -7,9 +7,19 @@ const db = vi.hoisted(() => ({
   calls: [] as { table: string; op: string; payload?: unknown }[],
   errors: {} as Record<string, { code: string; message: string } | undefined>, // por "operación tabla"
   rows: [] as unknown[],
+  failRead: "", // tabla que la lectura pública no puede leer
 }))
 
-vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => createMemoryClient(db.tables as FixtureTables) }))
+vi.mock("@/lib/supabase/public", () => ({
+  createPublicClient: () => {
+    const client = createMemoryClient(db.tables as FixtureTables)
+    const failed = { data: null, error: { code: "57014", message: "timeout" } }
+    const broken: unknown = new Proxy(() => {}, {
+      get: (_, key) => (key === "then" ? (resolve: (v: unknown) => unknown) => Promise.resolve(failed).then(resolve) : () => broken),
+    })
+    return { from: (table: string) => (table === db.failRead ? broken : client.from(table)) }
+  },
+}))
 // Service role falsa: registra cada escritura y contesta el error que se le pida.
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -60,8 +70,9 @@ function setEdition(over: Record<string, unknown> = {}) {
 let logged: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   setEdition()
-  Object.assign(db, { calls: [], errors: {}, rows: [] })
+  Object.assign(db, { calls: [], errors: {}, rows: [], failRead: "" })
   logged = vi.spyOn(console, "error").mockImplementation(() => {})
+  logged.mockClear()
 })
 
 const send = (input: unknown = valid) => createCircuitoRegistration("argentina-open-2027", input)
@@ -98,6 +109,12 @@ describe("createCircuitoRegistration", () => {
     expect(db.calls).toEqual([])
   })
 
+  it.each(["circuito_editions", "circuito_categories"])("si no se puede leer %s dice que no se pudo enviar, no que está cerrada", async (table) => {
+    db.failRead = table
+    expect(await send()).toEqual({ ok: false, error: "No pudimos enviar la inscripción. Probá de nuevo en unos minutos." })
+    expect(db.calls).toEqual([])
+  })
+
   it("datos inválidos o categoría de otro torneo: devuelve el error de cada campo y no guarda", async () => {
     expect(await send({ ...valid, playerName: "", entries: [{ categoryId: "ajena" }, { categoryId: "dobles" }] })).toEqual({
       ok: false,
@@ -119,6 +136,19 @@ describe("createCircuitoRegistration", () => {
       "insert circuito_registration_categories",
       "delete circuito_registrations",
     ])
+    expect(logged).toHaveBeenCalledTimes(1)
+  })
+
+  it("si tampoco puede borrar el envío lo registra, solo con el código", async () => {
+    db.errors["insert circuito_registration_categories"] = { code: "23503", message: "x" }
+    db.errors["delete circuito_registrations"] = { code: "57014", message: `detalle con ${PHONE}` }
+    const result = await send()
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("No pudimos enviar") })
+    const log = JSON.stringify(logged.mock.calls)
+    expect(log).toContain("57014")
+    expect(log).toContain("23503")
+    expect(log).not.toContain(PHONE)
+    expect(log).not.toContain("Salas")
   })
 
   it("sin la migración 029 avisa que no se pudo enviar, y no registra datos personales", async () => {

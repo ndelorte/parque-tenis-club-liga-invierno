@@ -30,7 +30,9 @@ describe("inscripción del Circuito: lo que no es público", () => {
 
   it("el mínimo solo lo puede usar el panel, y ningún mensaje del formulario lo nombra", () => {
     expect(using(/registration\/minimum"/).filter((f) => !isPanel(f))).toEqual([])
-    for (const file of ["lib/circuito/registration/schema.ts", "lib/data/circuito/registrations.ts"])
-      expect(read(file)).not.toMatch(/m[ií]nimo|MIN_CONFIRMED/i)
+    const form = using(/cdp-i-|registration\/(form|messages|schema)"/).filter((f) => !isPanel(f))
+    expect(form).toContain("components/circuito/inscripcion-form.tsx")
+    for (const file of ["lib/circuito/registration/schema.ts", "lib/circuito/registration/messages.ts", ...form])
+      expect(read(file), file).not.toMatch(/m[ií]nimo|MIN_CONFIRMED/i)
   })
 })

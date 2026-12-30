@@ -166,13 +166,15 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 
 `029_circuito_inscripciones.sql` (`circuito_registrations` y `circuito_registration_categories`) se corre a mano en el SQL Editor. Sin ella el sitio anda igual: no hay inscripciones para leer y el alta contesta que no se pudo enviar. Las dos tablas son privadas (número de contacto): se tocan solo desde `lib/data/circuito/registrations.ts`. `getCircuitoRegistrations` y el mínimo de confirmados (`lib/circuito/registration/minimum.ts`) son solo para el panel; el mínimo no se menciona en nada público. Reforzado por `lib/circuito/registration/__tests__/privacy-boundary.test.ts`.
 
+`030_limite_formularios_publicos.sql` (`public_form_submissions`, privada) también se corre a mano: es el límite de envíos por origen del formulario público. Sin ella el formulario anda igual, sin límite.
+
 ### Compartir links (WhatsApp, redes)
 
 Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes; Especiales (Mid Master y Final Master) también usa `pageMetadata`.
 
 ### Server actions validan admin
 
-`proxy.ts` protege las páginas `/panel-*`, no las server actions (son endpoints POST invocables desde cualquier ruta). Toda action exportada en `app/actions/` que escribe tiene que validar el rol admin en su primera línea (`isRequestFromAdmin()` de `lib/auth/requireAdmin.ts`, o `isAdminUser` como en `admin.ts`). Reforzado por `app/actions/__tests__/admin-guard.test.ts`. `requireAdminActor()` (devuelve el email para el historial) cuenta como guardia. Única excepción: `submitLigaRegistration` (`liga-registration-public.ts`), la inscripción pública sin login, que se endurece con Zod en el servidor, honeypot y chequeo de la ventana de inscripción.
+`proxy.ts` protege las páginas `/panel-*`, no las server actions (son endpoints POST invocables desde cualquier ruta). Toda action exportada en `app/actions/` que escribe tiene que validar el rol admin en su primera línea (`isRequestFromAdmin()` de `lib/auth/requireAdmin.ts`, o `isAdminUser` como en `admin.ts`). Reforzado por `app/actions/__tests__/admin-guard.test.ts`. `requireAdminActor()` (devuelve el email para el historial) cuenta como guardia. Hay dos excepciones, las inscripciones públicas sin login, que se endurecen con Zod en el servidor, honeypot y chequeo de que la inscripción esté abierta: `submitLigaRegistration` (`liga-registration-public.ts`) y `submitCircuitoRegistration` (`circuito-registration-public.ts`), que además limita los envíos por origen.
 
 ---
 
@@ -193,6 +195,8 @@ Next combina los metadatos de layout y página de forma superficial: el `openGra
 | `/circuito-del-parque/torneos` | Torneos del año con mes y estado, los que están en juego arriba |
 | `/circuito-del-parque/torneos/[edition]` | Landing de un torneo mensual: destacados o campeones, cuadros por categoría, ranking y temporada |
 | `/circuito-del-parque/torneos/[edition]/[categoria]` | Cuadro principal + repechaje de una categoría |
+| `/circuito-del-parque/inscripcion` | Todas las inscripciones abiertas, para elegir. "Inscribirme" lleva acá solo si hay más de una (`lib/circuito/openRegistrations.ts`) |
+| `/circuito-del-parque/inscripcion/[edition]` | Formulario de inscripción de un torneo mensual; si no está abierta, lo dice. No nombra la lista de inscriptos (no se publica) ni el mínimo |
 | `/circuito-del-parque/ranking` | Dos pestañas por categoría: Ranking (últimos 12 meses) y Carrera (`?tabla=carrera`, desde enero, con el corte de los 8 del Final Master). `?anio=` abre la Carrera de un año anterior |
 | `/circuito-del-parque/reglamento` | Reglamento resumido. El texto está solo en `lib/circuito/reglamento.ts`, sale de `product/reglas-circuito-del-parque.md` y lo aprueba el dueño. Se enlaza desde el pie del Circuito (`components/circuito/circuito-pie.tsx`), no desde el menú |
 | `/circuito-del-parque/final-master` | Clasificación provisoria por categoría (`?categoria=`): los 8 primeros de la Carrera; cuando el Final Master está publicado o finalizado redirige a `/circuito-del-parque/especiales/final-master-YYYY` |

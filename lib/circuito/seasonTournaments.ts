@@ -9,8 +9,9 @@ import { CIRCUITO_CALENDAR_2027, type SeasonTournament } from "./calendar2027"
 import { mostAdvancedCategories, type CategoryRound } from "./categoryRound"
 import type { EditionStatus } from "./editionStatus"
 import { TORNEOS_PATH } from "./navigation"
+import { openRegistrations, registrationHref, registrationStrip, type RegistrationStrip } from "./openRegistrations"
 import { isGrandSlamMonth } from "./pointsTable"
-import { isCircuitoRegistrationOpen } from "./registrationOpen"
+import { acceptsRegistration } from "./registrationOpen"
 import { scoreFromWinnerSide } from "./scoreFromWinnerSide"
 import { MONTH_NAMES } from "./seasonCalendar"
 import {
@@ -83,7 +84,7 @@ export function buildCircuitTournaments(
         status: e.status,
         slug: e.slug,
         href: `${TORNEOS_PATH}/${e.slug}`,
-        registrationOpen: e.status === "upcoming" && isCircuitoRegistrationOpen(e),
+        registrationOpen: acceptsRegistration(e),
       })),
     ...masters
       .filter((m) => m.status !== "upcoming")
@@ -176,6 +177,21 @@ export function entryHero(next: CircuitTournament | null): EntryHero {
     statusText: next.registrationOpen ? "Inscripción abierta" : "Próximo torneo",
     facts: [monthYear(next), ...(next.isGrandSlam ? ["Grand Slam"] : [])],
   }
+}
+
+/**
+ * "Inscribirme" en la pantalla sin torneo en juego. Si el próximo torneo tiene la
+ * inscripción abierta, el botón va con sus datos. Si la abierta es otra (por
+ * ejemplo Wimbledon, cuando antes viene el Mid Master), la anuncia la franja: el
+ * botón al lado de otro torneo confundiría.
+ */
+export function entryRegistration(
+  next: CircuitTournament | null,
+  editions: readonly LandingEditionInput[],
+): { heroHref: string | null; strip: RegistrationStrip | null } {
+  const open = openRegistrations(editions)
+  if (next?.registrationOpen) return { heroHref: registrationHref(open), strip: null }
+  return { heroHref: null, strip: registrationStrip(open, open) }
 }
 
 /**
