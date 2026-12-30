@@ -4,8 +4,9 @@
 > Reemplaza la dirección A2 "Cancha iluminada" (D33) y la tipografía Archivo + Chivo Mono (D34): los bocetos de
 > `refactor-visual/maquetas/2027/` quedan solo como historia. **Implementado hasta ahora:** la base
 > (tokens, tipografías, modo claro y oscuro, cabecera, menú del Circuito y menú en celular), la landing de un torneo
-> (`components/circuito/torneo.css`, modelo en `lib/circuito/tournamentLanding.ts`) y la entrada con la página de torneos
-> (modelo en `lib/circuito/seasonTournaments.ts`). Las demás pantallas, todavía no.
+> (`components/circuito/torneo.css`, modelo en `lib/circuito/tournamentLanding.ts`), la entrada con la página de torneos
+> (modelo en `lib/circuito/seasonTournaments.ts`) y el cuadro de una categoría por eliminación
+> (`components/circuito/cuadro.css`, modelo en `lib/circuito/drawView.ts`). Las demás pantallas, todavía no.
 > La foto de la primera pantalla (`public/images/circuito/cancha.jpg`) es provisoria: de día, de 633 px y retocada para
 > sacar a una persona del fondo. Falta la foto definitiva, de noche y con la cancha vacía.
 >

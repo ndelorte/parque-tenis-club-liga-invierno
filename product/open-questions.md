@@ -254,6 +254,19 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 
 ---
 
+### OQ-81: Circuito 2027 — detalles de la página del cuadro que no están decididos
+
+- **Categoría sin sortear**: la cantidad de inscriptos se fija al armar el cuadro. Antes de eso no se sabe si irá por
+  eliminación o por zonas. **Mientras tanto** la página no existe (404), la landing no la lista (OQ-76) y no está en el
+  selector de categoría. "Sin sortear" se ve solo si la cantidad está fijada y no hay cruces.
+- **Repechaje**: el boceto no lo dibuja. **Mientras tanto** va debajo del cuadro, con el mismo diseño, el texto que ya
+  tenía y "Ganó el repechaje" en lugar de "Campeón".
+- **Datos que la página anterior mostraba y el diseño aprobado no**: puntos del campeón, "Grand Slam: puntos dobles" y el
+  resultado de la final junto al campeón (sigue en su partido). **Mientras tanto** no se muestran.
+- **Súper tie-break cortado por retiro** (OQ-60): se ven los puntos jugados y ninguno figura como ganador de ese set.
+
+---
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin

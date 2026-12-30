@@ -149,7 +149,8 @@ export function categoryRound<M extends CategoryMatchRow>(input: CategoryProgres
   return categoryProgress(input).round
 }
 
-function eliminationProgress<M extends CategoryMatchRow>(main: M[]): CategoryProgress<M> {
+// Solo eliminación directa: las rondas de un cuadro y la que se está jugando.
+export function eliminationProgress<M extends CategoryMatchRow>(main: readonly M[]): CategoryProgress<M> {
   const lastRound = Math.max(...main.map((m) => m.round_number))
   // Los importados solo traen partidos jugados: si la última ronda cargada tiene
   // más de un partido, faltan rondas y no es la final.

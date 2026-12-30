@@ -26,6 +26,8 @@ export interface DrawInput {
   nextId: IdFactory
   // El primer partido jugado se registra como W.O.
   withWalkover?: boolean
+  // El partido siguiente (o el primero, si no hay W.O.) termina por retiro.
+  withRetirement?: boolean
   // Zona de cuatro con los tres primeros empatados en partidos, sets y games.
   zoneTie?: boolean
 }
@@ -113,6 +115,7 @@ export function buildDraw(input: DrawInput): CircuitoMatchRow[] {
   }
 
   let walkoverPending = !!input.withWalkover
+  let retirementPending = !!input.withRetirement
   const play = (m: CircuitoMatchRow) => {
     const a = levelOf.get(m.participant_a_id!)!
     const b = levelOf.get(m.participant_b_id!)!
@@ -129,6 +132,11 @@ export function buildDraw(input: DrawInput): CircuitoMatchRow[] {
       walkoverPending = false
       m.is_walkover = true
       score = walkoverScore(winnerIsA)
+    } else if (retirementPending) {
+      // El que se retiró había ganado el primer set; el segundo quedó cortado.
+      retirementPending = false
+      m.is_retirement = true
+      score = winnerIsA ? "4-6 3-1" : "6-4 1-3"
     }
     m.winner_id = winnerIsA ? m.participant_a_id : m.participant_b_id
     m.score = score

@@ -37,8 +37,10 @@ const MID_MASTER_MONTH = 7
 // Cómo está una categoría dentro de un torneo. `size`: inscriptos.
 interface CategoryPlan {
   size: number
-  progress: DrawProgress | "sin-sortear"
+  // "sin-partidos": con la cantidad de inscriptos fijada, pero sin cruces.
+  progress: DrawProgress | "sin-sortear" | "sin-partidos"
   withWalkover?: boolean
+  withRetirement?: boolean
   zoneTie?: boolean
   withToConfirm?: boolean
 }
@@ -50,7 +52,7 @@ const at = (round: number, played: number): DrawProgress => ({ round, played })
 const IN_PLAY: EditionPlan = {
   "caballeros-primera-single": { size: 8, progress: at(3, 0) }, // final con los dos finalistas
   "caballeros-intermedia-single": { size: 16, progress: at(3, 1) }, // un finalista y una semifinal pendiente
-  "caballeros-segunda-single": { size: 32, progress: at(2, 5), withWalkover: true }, // octavos
+  "caballeros-segunda-single": { size: 32, progress: at(2, 5), withWalkover: true, withRetirement: true }, // octavos
   "caballeros-tercera-single": { size: 27, progress: at(1, 6), withToConfirm: true }, // 16avos, con pases libres
   "caballeros-mas50-primera-single": { size: 4, progress: at(1, 4), withWalkover: true }, // zona única con final
   "caballeros-mas50-segunda-single": { size: 5, progress: at(1, 6) }, // zona única sin final
@@ -69,6 +71,7 @@ const JUST_STARTED: EditionPlan = {
   "caballeros-segunda-single": { size: 32, progress: at(1, 5) },
   "caballeros-tercera-single": { size: 40, progress: at(1, 3) }, // cuadro de 64
   "damas-segunda-single": { size: 7, progress: at(1, 2) },
+  "caballeros-segunda-dobles": { size: 8, progress: "sin-partidos" },
   "mixto-intermedia-dobles": { size: 8, progress: at(1, 0) },
 }
 
@@ -220,7 +223,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         }
       })
       participants.push(...entered)
-      if (plan.progress === "sin-sortear") return
+      if (plan.progress === "sin-sortear" || plan.progress === "sin-partidos") return
 
       const ranking = rankingOrder(source.slug, edition.year)
       const seeds = assignSeedsFromRanking(
@@ -238,6 +241,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         random,
         nextId,
         withWalkover: plan.withWalkover,
+        withRetirement: plan.withRetirement,
         zoneTie: plan.zoneTie,
       })
       matches.push(...drawn)

@@ -92,7 +92,7 @@ export interface TournamentLanding {
   summary: string
 }
 
-const STATUS_TEXT: Record<EditionStatus, string> = {
+export const STATUS_TEXT: Record<EditionStatus, string> = {
   active: "En juego",
   finished: "Finalizado",
   upcoming: "Por jugarse",

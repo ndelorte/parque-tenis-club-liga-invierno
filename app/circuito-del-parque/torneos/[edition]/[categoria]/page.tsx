@@ -1,24 +1,28 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getCircuitoEditionBySlug } from "@/lib/data/circuito/editions"
-import { getCircuitoCategoryBySlug } from "@/lib/data/circuito/categories"
+import { getCircuitoEditionBySlug, withLandingStatus } from "@/lib/data/circuito/editions"
+import { getCircuitoCategoriesForEdition, getCircuitoCategoryBySlug } from "@/lib/data/circuito/categories"
 import { getCircuitoParticipants, getParticipantShownNames } from "@/lib/data/circuito/participants"
 import { getCircuitoMatches } from "@/lib/data/circuito/matches"
-import type { CircuitoMatchRow, CircuitoParticipantRow } from "@/lib/data/circuito/types"
+import type { CircuitoEditionRow, CircuitoMatchRow, CircuitoParticipantRow } from "@/lib/data/circuito/types"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
-import { classifyMainBracketSections, eliminationSections, type DisplayMatch } from "@/lib/circuito/bracketDisplay"
+import { classifyMainBracketSections, type DisplayMatch } from "@/lib/circuito/bracketDisplay"
 import { buildBracketTree, type BracketTreeParticipant } from "@/lib/circuito/bracketTree"
+import { buildDrawPage, categoryOptions } from "@/lib/circuito/drawView"
 import { calculateZoneStandings } from "@/lib/circuito/calculateZoneStandings"
 import { parseCircuitoScore } from "@/lib/circuito/parseCircuitoScore"
 import { isGrandSlamMonth, pointsForInstance } from "@/lib/circuito/pointsTable"
-import type { CircuitoParticipant, DrawFormatKind } from "@/lib/circuito/types"
+import type { CircuitoParticipant } from "@/lib/circuito/types"
 import { BracketTreeView } from "@/components/circuito/bracket-tree"
 import { RoundsView } from "@/components/circuito/rounds-view"
 import { ChampionCard } from "@/components/circuito/champion-card"
 import { BracketMatchCard } from "@/components/circuito/bracket-match-card"
+import { Cuadro, CuadroEncabezado } from "@/components/circuito/cuadro"
+import "@/components/circuito/torneo.css"
+import "@/components/circuito/cuadro.css"
 import { scoreFromWinnerSide } from "@/lib/circuito/scoreFromWinnerSide"
 import { ZoneStandingsTable, type ZoneMatchRow, type ZoneStandingsRow } from "@/components/circuito/zone-standings-table"
 import { pageMetadata } from "@/lib/seo/metadata"
@@ -178,7 +182,6 @@ export default async function CircuitoTorneoCategoriaPage({
   const label = championWord(category)
 
   const mainMatches = matches.filter((m) => m.bracket === "main")
-  const repechajeMatches = matches.filter((m) => m.bracket === "repechaje")
   const rule = selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)
   // draw_size fuera de todo drawRule conocido (ej. cargado a mano o por un
   // import con menos del mínimo de 4 inscriptos) — reglas-circuito-del-parque.md:
@@ -186,6 +189,25 @@ export default async function CircuitoTorneoCategoriaPage({
   // la página seguía de largo y renderizaba solo el encabezado, sin ninguna
   // sección de contenido (pantalla en blanco sin explicación).
   if (!rule) notFound()
+
+  if (rule.format === "single_elimination") {
+    // El torneo dice el mismo estado que en su página.
+    const [[shownEdition], categories] = await Promise.all([
+      withLandingStatus([edition]),
+      getCircuitoCategoriesForEdition(edition.id),
+    ])
+    return (
+      <EliminationPage
+        edition={shownEdition}
+        categories={categories}
+        category={{ ...category, draw_size: category.draw_size }}
+        participants={participants}
+        shownNames={shownNames}
+        matches={matches}
+        championLabel={label}
+      />
+    )
+  }
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -203,16 +225,6 @@ export default async function CircuitoTorneoCategoriaPage({
         {category.type === "single" ? "inscriptos" : "parejas"}
         {grandSlam && ". Grand Slam: puntos dobles para el ranking."}
       </p>
-
-      {rule?.format === "single_elimination" && (
-        <EliminationSections
-          mainMatches={mainMatches}
-          repechajeMatches={repechajeMatches}
-          names={names}
-          championLabel={label}
-          championPoints={championPoints}
-        />
-      )}
 
       {rule?.format === "round_robin_pure" && (
         <PureZoneSection participants={circuitoParticipants} matches={mainMatches} names={names} championLabel={label} championPoints={championPoints} />
@@ -243,97 +255,62 @@ export default async function CircuitoTorneoCategoriaPage({
 
 // ── Eliminación directa (N≥8) ────────────────────────────────────────────
 
-function EliminationSections({
-  mainMatches,
-  repechajeMatches,
-  names,
+function EliminationPage({
+  edition,
+  categories,
+  category,
+  participants,
+  shownNames,
+  matches,
   championLabel,
-  championPoints,
 }: {
-  mainMatches: CircuitoMatchRow[]
-  repechajeMatches: CircuitoMatchRow[]
-  names: Record<string, BracketTreeParticipant>
+  edition: CircuitoEditionRow
+  categories: CircuitoCategoryRow[]
+  category: CircuitoCategoryRow & { draw_size: number }
+  participants: CircuitoParticipantRow[]
+  shownNames: Record<string, string>
+  matches: CircuitoMatchRow[]
   championLabel: string
-  championPoints: number
 }) {
-  const mainTree = buildBracketTree(mainMatches, names)
-  const repechajeTree = repechajeMatches.length > 0 ? buildBracketTree(repechajeMatches, names, { fromPanel: true }) : null
+  const page = buildDrawPage(edition, category, { drawSize: category.draw_size, participants, shownNames, matches })
 
   return (
-    <div>
-      {mainTree ? (
-        <>
-          <div className="hidden lg:block">
-            <BracketTreeView
-              tree={mainTree}
-              championLabel={championLabel}
-              championPoints={championPoints}
-              idPrefix="principal"
-              scrollAreaLabel="Cuadro principal"
-            />
-          </div>
-          <div className="lg:hidden">
-            <RoundsView tree={mainTree} championLabel={championLabel} />
-          </div>
-        </>
-      ) : (
-        <FallbackSections matches={mainMatches} names={names} />
-      )}
-
-      {repechajeMatches.length > 0 && (
-        <section className="mt-14 border-t border-border pt-8">
-          <h2 className="mb-2 font-heading text-3xl font-extrabold uppercase text-foreground">Repechaje</h2>
-          <p className="mb-6 max-w-2xl text-sm text-muted-foreground">
-            Para quienes pierden su primer partido: asegura un segundo partido. Se va completando a medida que se juegan los partidos. No suma puntos al ranking.
-          </p>
-          {repechajeTree ? (
-            <>
-              <div className="hidden lg:block">
-                <BracketTreeView
-                  tree={repechajeTree}
-                  championLabel="Ganó el repechaje"
-                  idPrefix="repechaje"
-                  scrollAreaLabel="Repechaje"
-                />
-              </div>
-              <div className="lg:hidden">
-                <RoundsView tree={repechajeTree} championLabel="Ganó el repechaje" />
-              </div>
-            </>
-          ) : (
-            // El repechaje SIEMPRE es eliminación directa (generateRepechaje.ts,
-            // formatSpec.ts sección `repechaje`) — no hay que inferir el formato
-            // por cantidad de jugadores como hace classifyMainBracketSections
-            // (esa inferencia es para el cuadro PRINCIPAL). El repechaje suele
-            // tener 4-7 jugadores (perdedores de 1ª ronda), que classify... lee
-            // como round robin/zonas y muestra como "fase de grupos" — por eso
-            // se fuerza acá el formato en vez de dejarlo inferir.
-            <FallbackSections matches={repechajeMatches} names={names} format="single_elimination" />
-          )}
-        </section>
-      )}
-    </div>
+    <main className="cdp-torneo cdp-cuadro">
+      <CuadroEncabezado
+        page={page}
+        tournament={edition.name}
+        base={`/circuito-del-parque/torneos/${edition.slug}`}
+        categories={categoryOptions(categories, edition.year)}
+        currentSlug={category.slug}
+      />
+      <div className="cdp-q-cuerpo">
+        <Cuadro body={page.main} label="Cuadro principal" championLabel={championLabel} />
+        {page.repechaje && (
+          <section className="cdp-q-repechaje">
+            <h2>Repechaje</h2>
+            <p>
+              Para quienes pierden su primer partido: asegura un segundo partido. Se va completando a medida que se
+              juegan los partidos. No suma puntos al ranking.
+            </p>
+            <Cuadro body={page.repechaje} label="Repechaje" championLabel="Ganó el repechaje" headingLevel={3} />
+          </section>
+        )}
+      </div>
+    </main>
   )
 }
 
 // Cuando buildBracketTree no puede armar un árbol válido (cuadros
 // importados, ver bracketDisplay.ts): listas por ronda con el mismo estilo
-// de tarjeta, sin conectores. `format`: si se pasa, fuerza esa clasificación
-// en vez de inferirla por cantidad de participantes (el repechaje ya sabe su
-// formato de antemano, no hay que inferirlo).
+// de tarjeta, sin conectores.
 function FallbackSections({
   matches,
   names,
-  format,
 }: {
   matches: CircuitoMatchRow[]
   names: Record<string, BracketTreeParticipant>
-  format?: DrawFormatKind
 }) {
-  const sections =
-    format === "single_elimination"
-      ? eliminationSections(matches as DisplayMatch[])
-      : classifyMainBracketSections(matches as DisplayMatch[])
+  const sections = classifyMainBracketSections(matches as DisplayMatch[])
   if (sections.length === 0) return null
 
   return (
