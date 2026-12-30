@@ -17,7 +17,7 @@ export interface MasterQualifiers {
   tiedAtCut: AnnualRankingEntry[]
 }
 
-const sameLevel = (a: AnnualRankingEntry, b: AnnualRankingEntry) =>
+export const sameLevel = (a: AnnualRankingEntry, b: AnnualRankingEntry) =>
   a.points === b.points && a.tournamentsPlayed === b.tournamentsPlayed && a.tournamentsWon === b.tournamentsWon
 
 export function masterQualifiers(race: readonly AnnualRankingEntry[]): MasterQualifiers {
