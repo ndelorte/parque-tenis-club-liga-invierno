@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
 import { findSimilarPlayers, SimilarPlayersError } from "@/lib/players/similarNames"
 import { mergePlayers } from "@/lib/players/mergePlayers"
+import { fetchAllRows } from "@/lib/data/fetchAll"
 import { fetchActivePlayers } from "@/lib/players/fetchActivePlayers"
 import { recalculateAndPersistCircuitRanking } from "./ranking"
 import { assertBracketResettable, regenerateCircuitoBracket } from "./bracket"
@@ -32,6 +33,17 @@ export async function getPlayersForSelect(): Promise<SelectablePlayer[]> {
 
   if (error || !data) return []
   return (data as PlayerRow[]).map((p) => ({ id: p.id, displayName: p.display_name }))
+}
+
+// Las fichas activas, todas: para sugerir a quién vincular una inscripción. A
+// diferencia de getPlayersForSelect, pagina y una falla se lanza (sin las fichas se
+// crearían repetidas).
+export async function getAllActivePlayers(): Promise<SelectablePlayer[]> {
+  // Solo cambia la clave con la que lee: players es de lectura pública.
+  const players = await fetchActivePlayers(createPublicClient() as unknown as ReturnType<typeof createAdminClient>)
+  return players
+    .map((p) => ({ id: p.id, displayName: p.display_name }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, "es"))
 }
 
 // Alta rápida de un jugador que todavía no existe en `players` desde el panel
@@ -76,6 +88,22 @@ export async function getCircuitoParticipants(categoryId: string): Promise<Circu
     .order("created_at")
 
   if (error || !data) return []
+  return data
+}
+
+// Los inscriptos de varias categorías. Una falla se lanza: con una lista vacía el
+// panel avisaría que faltan inscriptos cuando no los pudo leer.
+export async function getParticipantsOfCategories(categoryIds: string[]): Promise<CircuitoParticipantRow[]> {
+  if (categoryIds.length === 0) return []
+  const { data, error } = await fetchAllRows<CircuitoParticipantRow>((from, to) =>
+    createPublicClient()
+      .from("circuito_participants")
+      .select("*")
+      .in("category_id", categoryIds)
+      .order("id")
+      .range(from, to),
+  )
+  if (error || !data) throw new Error("No se pudieron leer los inscriptos.")
   return data
 }
 
