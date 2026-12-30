@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
+import { InscripcionFranja } from "@/components/circuito/inscripcion-franja"
 import { RankingAcceso } from "@/components/circuito/ranking-acceso"
 import { Temporada } from "@/components/circuito/temporada"
 import { TorneoCampeones } from "@/components/circuito/torneo-destacados"
@@ -9,6 +10,7 @@ import { menuMidMaster } from "@/lib/circuito/navigation"
 import {
   entryDestination,
   entryHero,
+  entryRegistration,
   lastFinishedTournament,
   nextTournament,
   seasonSummaryWithNext,
@@ -47,10 +49,12 @@ export default async function CircuitoDelParquePage() {
   ])
   const season = buildSeasonLine(editions, year)
   const hero = entryHero(next)
+  const registration = entryRegistration(next, editions)
 
   return (
     <main className="cdp-torneo">
-      <TorneoHero name={hero.name} landing={hero} withBackLink={false} />
+      <TorneoHero name={hero.name} landing={hero} withBackLink={false} registrationHref={registration.heroHref} />
+      <InscripcionFranja registration={registration.strip} />
       {last && lastChampions && (
         <TorneoCampeones champions={lastChampions.champions} base={lastChampions.base} tournament={last.name} />
       )}

@@ -69,6 +69,8 @@ vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: async () => true
 
 import { confirmCircuitoParticipantAction } from "@/app/actions/circuito"
 import CircuitoTorneoCategoriaPage from "@/app/circuito-del-parque/torneos/[edition]/[categoria]/page"
+import CircuitoInscripcionPage from "@/app/circuito-del-parque/inscripcion/[edition]/page"
+import CircuitoInscripcionesPage from "@/app/circuito-del-parque/inscripcion/page"
 import CircuitoPage from "@/app/circuito-del-parque/page"
 import CircuitoTorneosPage from "@/app/circuito-del-parque/torneos/page"
 import CircuitoTorneoPage from "@/app/circuito-del-parque/torneos/[edition]/page"
@@ -171,6 +173,19 @@ describe("render de las páginas del Circuito", () => {
     expect(state.adminClients).toBe(0)
   })
 
+  it("las de inscripción tampoco, con la inscripción abierta, cerrada o sin ninguna", async () => {
+    const [edition] = state.tables.circuito_editions
+    for (const registration_open of [true, false]) {
+      edition.registration_open = registration_open
+      const before = structuredClone(state.tables)
+      expect(await CircuitoInscripcionPage({ params: Promise.resolve({ edition: "marzo" }) })).toBeTruthy()
+      expect(await CircuitoInscripcionesPage()).toBeTruthy()
+      expect(state.tables).toEqual(before)
+    }
+    expect(state.writes).toEqual([])
+    expect(state.adminClients).toBe(0)
+  })
+
   it("ninguna página ni layout del Circuito (público o panel) usa funciones que escriben el cuadro", () => {
     const WRITERS =
       /\b(createAdminClient|refreshRepechajeStructure|rebuildCircuitoRepechaje|ensureRepechajeStructure|syncCircuitoBracketSlots|syncSingleEliminationBracket|insertCircuitoBracket|generateAndPersistCircuitoBracket|regenerateCircuitoBracket|recalculateAndPersistCircuitRanking)\b/
@@ -196,7 +211,7 @@ describe("confirmar un «A confirmar» cuando falla el repechaje", () => {
     expect(result).toEqual({ ok: false, error: expect.stringContaining("quedó confirmado") })
     expect(pending.player_id).toBe("nuevo")
     expect(recalculateRanking).toHaveBeenCalledWith("c1")
-    for (const path of ["", "/torneos", "/torneos/marzo", "/torneos/marzo/a", "/ranking"])
+    for (const path of ["", "/torneos", "/torneos/marzo", "/torneos/marzo/a", "/ranking", "/inscripcion"])
       expect(revalidatePath).toHaveBeenCalledWith(`/circuito-del-parque${path}`)
   })
 })

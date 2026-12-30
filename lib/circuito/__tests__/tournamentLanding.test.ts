@@ -217,8 +217,15 @@ describe("openRegistration", () => {
     expect(openRegistration(viewed, "active", [viewed, later, next])).toEqual({
       name: "Wimbledon",
       detail: "Julio 2027, Grand Slam",
+      href: "/circuito-del-parque/inscripcion", // hay dos abiertas
     })
     expect(openRegistration(viewed, "active", [{ ...next, month: 8 }])?.detail).toBe("Agosto 2027")
+  })
+
+  it("con una sola abierta, el botón va directo a su formulario; la del que se está jugando también cuenta", () => {
+    expect(openRegistration(viewed, "active", [viewed, next])?.href).toBe(`/circuito-del-parque/inscripcion/${next.slug}`)
+    const both = openRegistration(viewed, "active", [{ ...viewed, registration_open: true }, next])
+    expect(both).toMatchObject({ name: "Wimbledon", href: "/circuito-del-parque/inscripcion" })
   })
 
   it("sin franja si no está en juego, si es el mismo torneo o si la inscripción está cerrada", () => {

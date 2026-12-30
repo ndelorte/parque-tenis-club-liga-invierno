@@ -10,6 +10,7 @@ interface Props {
   name: string
   landing: Pick<TournamentLanding | EntryHero, "status" | "statusText" | "facts">
   withBackLink?: boolean // "Todos los torneos" bajo los datos
+  registrationHref?: string | null // botón "Inscribirme" bajo los datos
 }
 
 // Foto de la cancha cortada en diagonal, con el título encima.
@@ -47,7 +48,7 @@ export function Escena({
 // Primera pantalla de la landing de un torneo: título gigante, datos y foto de
 // la cancha cortada en diagonal. El tamaño del título lo calcula torneo.css con
 // el ancho estimado del nombre: entra siempre, sin medir en el navegador.
-export function TorneoHero({ name, landing, withBackLink = true }: Props) {
+export function TorneoHero({ name, landing, withBackLink = true, registrationHref = null }: Props) {
   const { lines, wideEm, narrowEm, dataBelow } = titleLayout(name)
   const style = { "--ancho": wideEm, "--ancho-celular": narrowEm } as CSSProperties
   const [first, second] = lines
@@ -79,6 +80,13 @@ export function TorneoHero({ name, landing, withBackLink = true }: Props) {
           <li className="cdp-t-volver">
             <Link href={TORNEOS_PATH} className="cdp-enlace">
               Todos los torneos
+            </Link>
+          </li>
+        )}
+        {registrationHref && (
+          <li className="cdp-t-accion">
+            <Link href={registrationHref} className="cdp-boton">
+              Inscribirme
             </Link>
           </li>
         )}
