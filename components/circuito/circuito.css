@@ -414,8 +414,13 @@
       display: block;
     }
   }
+  @media (max-width: 1100px) {
+    .cdp-links {
+      gap: 22px;
+    }
+  }
   /* El nombre pasa a dos renglones antes de chocar con el menú. */
-  @media (max-width: 940px) {
+  @media (max-width: 1040px) {
     .cdp-circuito {
       gap: 12px;
     }
@@ -427,6 +432,24 @@
       gap: 18px;
     }
   }
+  /* Con cinco links ya no entran al lado del nombre: van debajo. */
+  @media (max-width: 900px) {
+    .cdp-banda {
+      flex-direction: column;
+      gap: 0;
+      padding-right: 0;
+      border-bottom: 0;
+    }
+    .cdp-nombre {
+      white-space: nowrap;
+    }
+    .cdp-links {
+      justify-content: space-between;
+      gap: 0;
+      padding-inline: var(--cdp-margen);
+      border-block: 1px solid var(--border);
+    }
+  }
   @media (max-width: 760px) {
     .cdp-club {
       gap: 16px;
@@ -435,15 +458,6 @@
     .cdp-marca img {
       width: 30px;
       height: 30px;
-    }
-    .cdp-banda {
-      flex-direction: column;
-      gap: 0;
-      padding-right: 0;
-      border-bottom: 0;
-    }
-    .cdp-circuito {
-      gap: 12px;
     }
     .cdp-logo {
       padding: 3px 22px 3px var(--cdp-margen);
@@ -456,15 +470,16 @@
     .cdp-nombre {
       font-size: 1.5625rem;
     }
-    .cdp-links {
-      justify-content: space-between;
-      gap: 0;
-      padding-inline: var(--cdp-margen);
-      border-block: 1px solid var(--border);
-    }
     .cdp-links a {
       font-size: 1.1875rem;
       letter-spacing: 0.03em;
+    }
+  }
+  /* Dos renglones con las columnas alineadas. */
+  @media (max-width: 460px) {
+    .cdp-links {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
     }
   }
   @media (max-width: 350px) {
