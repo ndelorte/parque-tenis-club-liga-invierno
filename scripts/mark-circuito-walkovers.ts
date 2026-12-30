@@ -1,8 +1,9 @@
 /**
  * Marca como WO (is_walkover = true, status = "walkover") partidos del Circuito
  * de una lista revisada por el dueño (CSV match_id,es_wo; solo las filas con S).
- * No cambia score ni ganador, y no recalcula el ranking: is_walkover no
- * interviene en los puntos (lib/circuito/calculateRankingPoints.ts).
+ * No cambia score ni ganador, y no recalcula el ranking: en los torneos de
+ * 2026 is_walkover no interviene en los puntos. Desde 2027 sí (regla de W.O. de
+ * lib/circuito/calculateRankingPoints.ts): ahí se marca desde el panel, que recalcula.
  *
  * Uso:
  *   npm run mark:wo -- --file <csv> [--out <informe.md>]     → simula (clave pública, no escribe)

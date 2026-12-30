@@ -170,6 +170,8 @@ No mostrar teléfonos ni DNI en vistas públicas (el DNI vive en `player_private
 
 `031_circuito_panel_inscripciones.sql` (`circuito_editions.registration_closes_on`, `circuito_registration_categories.participant_id` y `circuito_race_exclusions`) también se corre a mano. Sin ella el panel avisa al guardar la fecha de cierre o sacar a alguien de la Carrera, y confirmar inscribe igual. Confirmar una inscripción pasa siempre por `addCircuitoParticipant`, el mismo camino de la carga a mano. Las páginas que se rearman después de cada cambio están en `lib/data/circuito/revalidate.ts`.
 
+`032_circuito_ranking_del_sorteo.sql` (`circuito_draw_rankings`, privada) también se corre a mano: guarda el Ranking con el que se sorteó cada categoría desde 2027. Sin ella se sortea igual y el panel lo avisa. Los preclasificados de 2027 salen de `prepareDrawSeeding` (`lib/data/circuito/drawSeeding.ts`), que se llama antes de cambiar inscriptos o cuadro: si hay un puesto compartido sin resolver lanza `SeedTieError` y no se escribe nada.
+
 ### Compartir links (WhatsApp, redes)
 
 Next combina los metadatos de layout y página de forma superficial: el `openGraph` de una página reemplaza al del layout entero (nombre del sitio, idioma e imagen). Las páginas públicas que ponen su propio título usan `pageMetadata({ title, description })` de `lib/seo/metadata.ts`, que repite todo y agrega la imagen del sitio (`app/opengraph-image.tsx` y `app/twitter-image.tsx`, 1200×630, dibujada con `components/seo/site-og-image.tsx`). No definir `openGraph` a mano sin las imágenes; Especiales (Mid Master y Final Master) también usa `pageMetadata`.

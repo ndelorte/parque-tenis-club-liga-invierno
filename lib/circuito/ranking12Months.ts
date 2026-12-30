@@ -4,7 +4,7 @@
 //
 // Los puntos son por jugador. Los americanos no están incluidos (OQ-69). Quien no
 // tiene puntos en la ventana no aparece: ahí los preclasificados los elige el
-// organizador. Lo que falta definir está en OQ-63.
+// organizador. Lo que falta definir está en OQ-63 y OQ-86.
 
 import {
   buildAnnualRanking,
