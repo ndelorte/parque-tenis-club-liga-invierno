@@ -16,6 +16,8 @@ export function ZoneAdmin({ data, zone, allowAddParticipant = true }: Props) {
   const { group, participants, matches } = data
 
   const standings = zone?.standings ?? []
+  const tied = (zone && pendingTie(zone)) ?? []
+  const unclear = zone?.pendingScore?.ids ?? []
 
   const completedCount = matches.filter((m) => m.status === "played").length
 
@@ -77,8 +79,8 @@ export function ZoneAdmin({ data, zone, allowAddParticipant = true }: Props) {
                 return (
                   <tr key={row.participantId} className="border-t border-border/50">
                     <td className="py-1.5">
-                      <span className={`font-bold ${row.position <= 2 && !(zone && pendingTie(zone)?.includes(row.participantId)) ? "text-accent" : "text-muted-foreground"}`}>
-                        {row.position}
+                      <span className={`font-bold ${row.position <= 2 && ![...tied, ...unclear].includes(row.participantId) ? "text-accent" : "text-muted-foreground"}`}>
+                        {unclear.includes(row.participantId) ? "–" : row.position}
                       </span>
                       {row.advances && (
                         <span className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />
@@ -97,7 +99,7 @@ export function ZoneAdmin({ data, zone, allowAddParticipant = true }: Props) {
               })}
             </tbody>
           </table>
-          {zone && pendingTie(zone) && <p className="mt-2 text-sm font-semibold text-foreground">Empate, a definir</p>}
+          {tied.length > 0 && <p className="mt-2 text-sm font-semibold text-foreground">Empate, a definir</p>}
         </div>
       )}
 

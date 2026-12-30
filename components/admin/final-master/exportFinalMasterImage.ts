@@ -270,7 +270,7 @@ function drawZone(
     ctx.textAlign = "left"
     ctx.fillStyle = r.advances ? C.goldLight : C.muted
     ctx.font = `700 26px ${f.heading}`
-    ctx.fillText(`${r.position}`, x + 18, mid)
+    ctx.fillText(r.position === null ? "–" : `${r.position}`, x + 18, mid)
     const nameRoom = w - statsW - ZC.pos - 14
     drawName(ctx, r.name, x + ZC.pos, mid, nameRoom, r.advances ? 700 : 500, 21, 12, C.text, f.sans)
     ctx.textAlign = "right"
@@ -287,7 +287,7 @@ function drawZone(
   ctx.font = `500 15px ${f.sans}`
   const parts = [
     `${z.playedCount} de ${z.totalCount} partidos jugados`,
-    z.undefinedTie ? "Empate, a definir" : "Los 2 primeros pasan a semifinales",
+    ...(z.undefinedTie ? ["Empate, a definir"] : z.undefinedScore ? [] : ["Los 2 primeros pasan a semifinales"]),
     "PJ jugados · PG ganados · PP perdidos · DIF G diferencia de games",
   ]
   let shown = parts

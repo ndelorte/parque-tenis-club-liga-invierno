@@ -100,7 +100,7 @@ export function fitPairName(measure: Measure, name: string, maxWidth: number, si
 
 export interface ZoneRowExport {
   participantId: string
-  position: number
+  position: number | null // null: depende de un marcador que no se puede contar
   name: string
   played: number
   won: number
@@ -118,6 +118,7 @@ export interface ZoneExport {
   playedCount: number
   totalCount: number
   undefinedTie: boolean // empate en el primero o el segundo que espera al organizador
+  undefinedScore: boolean // no se sabe quiénes pasan hasta corregir un marcador
 }
 
 export interface KnockoutSideExport {
@@ -209,7 +210,7 @@ export function buildFinalMasterExport(input: FinalMasterExportInput): FinalMast
   const nameOf = (id: string | null) => (id ? (nameById.get(id) ?? null) : null)
 
   const zones: ZoneExport[] = input.zones.map((z) => {
-    const { standings } = z.zone
+    const { standings, pendingScore } = z.zone
     const started = standings.some((r) => r.played > 0)
     const played = z.matches.filter((m) => m.status === "played" || m.status === "walkover").length
     return {
@@ -218,9 +219,10 @@ export function buildFinalMasterExport(input: FinalMasterExportInput): FinalMast
       playedCount: played,
       totalCount: z.matches.length,
       undefinedTie: pendingTie(z.zone) !== null,
+      undefinedScore: pendingScore !== null,
       rows: standings.map((r) => ({
         participantId: r.participantId,
-        position: r.position,
+        position: pendingScore?.ids.includes(r.participantId) ? null : r.position,
         name: nameOf(r.participantId) ?? "—",
         played: r.played,
         won: r.won,
