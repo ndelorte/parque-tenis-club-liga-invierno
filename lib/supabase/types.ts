@@ -837,6 +837,56 @@ export type Database = {
           computed_at?: string
         }
       }
+      // Inscripción online (migración 029). Privadas: solo service role.
+      circuito_registrations: {
+        Row: {
+          id: string
+          edition_id: string
+          player_name: string
+          contact_phone: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          edition_id: string
+          player_name: string
+          contact_phone: string
+          created_at?: string
+        }
+        Update: {
+          player_name?: string
+          contact_phone?: string
+        }
+      }
+      circuito_registration_categories: {
+        Row: {
+          id: string
+          registration_id: string
+          category_id: string
+          partner_name: string | null
+          status: "pending" | "confirmed" | "rejected"
+          paid: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          registration_id: string
+          category_id: string
+          partner_name?: string | null
+          status?: "pending" | "confirmed" | "rejected"
+          paid?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          partner_name?: string | null
+          status?: "pending" | "confirmed" | "rejected"
+          paid?: boolean
+          updated_at?: string
+        }
+      }
     }
     Views: { [_ in never]: never }
     Functions: { [_ in never]: never }
