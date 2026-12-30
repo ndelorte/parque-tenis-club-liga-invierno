@@ -42,6 +42,7 @@ const zonas = rules(read("zonas.css"))
 const ranking = rules(read("ranking.css"))
 const master = rules(read("master.css"))
 const reglamento = rules(read("reglamento.css"))
+const pie = rules(read("pie.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
   const found = source.filter((r) => r.selector.split(",").some((s) => s.trim() === selector))
@@ -74,7 +75,8 @@ describe("circuito.css", () => {
     expect(ranking.length).toBeGreaterThan(0)
     expect(master.length).toBeGreaterThan(0)
     expect(reglamento.length).toBeGreaterThan(0)
-    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    expect(pie.length).toBeGreaterThan(0)
+    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento, ...pie].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 

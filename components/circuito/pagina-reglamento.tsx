@@ -32,14 +32,16 @@ export function PaginaReglamento({ intro, sections }: { intro: string; sections:
           <h2 id={`t-${s.id}`}>{s.title}</h2>
           <div>
             {s.table && <Tabla table={s.table} />}
-            <dl className="cdp-g-reglas">
-              {s.rules.map((rule) => (
-                <div key={rule.term}>
-                  <dt>{rule.term}</dt>
-                  <dd>{rule.text}</dd>
-                </div>
-              ))}
-            </dl>
+            {s.rules.length > 0 && (
+              <dl className="cdp-g-reglas">
+                {s.rules.map((rule) => (
+                  <div key={rule.term}>
+                    <dt>{rule.term}</dt>
+                    <dd>{rule.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
         </section>
       ))}

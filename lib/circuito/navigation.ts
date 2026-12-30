@@ -47,8 +47,8 @@ export function menuMidMaster<T extends { slug: string; year: number; status: st
 }
 
 /**
- * Menú del Circuito: Torneos, Ranking, Final Master, Mid Master y Reglamento. El
- * Mid Master falta solo si nunca se publicó una edición: no hay página a la cual ir (OQ-71).
+ * Menú del Circuito: Torneos, Ranking, Final Master y Mid Master. El Mid Master
+ * falta solo si nunca se publicó una edición: no hay página a la cual ir (OQ-71).
  */
 export function circuitoNavLinks({
   pathname,
@@ -79,9 +79,6 @@ export function circuitoNavLinks({
     const href = `${ESPECIALES}${midMasterSlug}`
     links.push({ label: "Mid Master", href, current: currentFor(pathname, href, especial === midMasterSlug) })
   }
-
-  const reglamento = `${BASE}/reglamento`
-  links.push({ label: "Reglamento", href: reglamento, current: currentFor(pathname, reglamento, false) })
 
   return links
 }

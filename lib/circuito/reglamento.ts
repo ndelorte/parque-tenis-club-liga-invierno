@@ -27,7 +27,7 @@ export const REGLAMENTO_INTRO = "Lo más importante del reglamento del Circuito 
 
 export const REGLAMENTO: readonly ReglamentoSection[] = [
   {
-    // "Categorías 2027 (18)"; el mínimo, de "Categorías 2026"
+    // "Categorías 2027 (18)". Sin el mínimo de inscriptos, por pedido del dueño (2026-12-30)
     id: "categorias",
     title: "Categorías",
     table: {
@@ -42,7 +42,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
         ["Doble Mixto", "Primera, Intermedia, Segunda"],
       ],
     },
-    rules: [{ term: "Mínimo", text: "Con menos de 4 inscriptos, la categoría no se juega ese mes." }],
+    rules: [],
   },
   {
     // "Calendario 2027"
@@ -108,7 +108,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
         term: "Cómo se juega",
         text: "Es un cuadro aparte, de eliminación directa. Quien lo gana no vuelve al cuadro principal.",
       },
-      { term: "Puntos", text: "No da puntos. Existe para que todos jueguen al menos dos partidos." },
+      { term: "Puntos", text: "No da puntos." },
     ],
   },
   {

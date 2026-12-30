@@ -11,21 +11,20 @@ function currents(pathname: string, over: Partial<Slugs> = {}) {
 }
 
 describe("circuitoNavLinks", () => {
-  it("lista Torneos, Ranking, Final Master, Mid Master y Reglamento, en ese orden", () => {
+  it("lista Torneos, Ranking, Final Master y Mid Master, en ese orden", () => {
     const links = circuitoNavLinks({ pathname: "/circuito-del-parque", ...slugs })
-    expect(links.map((l) => l.label)).toEqual(["Torneos", "Ranking", "Final Master", "Mid Master", "Reglamento"])
+    expect(links.map((l) => l.label)).toEqual(["Torneos", "Ranking", "Final Master", "Mid Master"])
     expect(links.map((l) => l.href)).toEqual([
       "/circuito-del-parque/torneos",
       "/circuito-del-parque/ranking",
       "/circuito-del-parque/especiales/final-master-2027",
       "/circuito-del-parque/especiales/mid-master-2027",
-      "/circuito-del-parque/reglamento",
     ])
   })
 
   it("sin edición de Mid Master no hay link (no hay página a la cual ir)", () => {
     const links = circuitoNavLinks({ pathname: "/circuito-del-parque", midMasterSlug: null, finalMasterSlug: null })
-    expect(links.map((l) => l.label)).toEqual(["Torneos", "Ranking", "Final Master", "Reglamento"])
+    expect(links.map((l) => l.label)).toEqual(["Torneos", "Ranking", "Final Master"])
     expect(links[2].href).toBe("/circuito-del-parque/final-master")
   })
 
@@ -35,7 +34,7 @@ describe("circuitoNavLinks", () => {
     expect(currents("/circuito-del-parque/torneos/us-open-2026")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/torneos/us-open-2026/primera")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/ranking")).toEqual({ Ranking: "page" })
-    expect(currents("/circuito-del-parque/reglamento")).toEqual({ Reglamento: "page" })
+    expect(currents("/circuito-del-parque/reglamento")).toEqual({}) // va en el pie, no en el menú
     expect(currents("/circuito-del-parque/final-master")).toEqual({ "Final Master": "true" })
     expect(currents("/circuito-del-parque/final-master", { finalMasterSlug: null })).toEqual({ "Final Master": "page" })
   })

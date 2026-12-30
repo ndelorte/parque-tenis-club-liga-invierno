@@ -45,7 +45,6 @@ describe("reglamento: coincide con las reglas del código", () => {
     const label = ({ minN, maxN }: { minN: number; maxN: number | null }) =>
       maxN === null ? `${minN} o más` : minN === maxN ? `${minN}` : `${minN} o ${maxN}`
     expect(rows("formato").map(([n]) => n)).toEqual(CIRCUITO_FORMAT_SPEC.drawRules.map(label))
-    expect(section("categorias").rules[0].text).toContain(`menos de ${CIRCUITO_FORMAT_SPEC.drawRules[0].minN} inscriptos`)
   })
 })
 
@@ -53,6 +52,12 @@ describe("reglamento: lo que no se publica", () => {
   it("sin notas internas, temas abiertos ni temas fuera de la web", () => {
     const banned = /\bOQ-|\bD\d{2}\b|a definir|pendiente|parque coin|sponsor|premio|americano|ascen|online|panel|\.ts\b/i
     expect(allText.match(banned)).toBeNull()
+  })
+
+  it("sin el mínimo de inscriptos ni el motivo del repechaje (los sacó el dueño)", () => {
+    expect(allText).not.toMatch(/mínimo de inscriptos|menos de \d+ inscriptos|no se juega ese mes|al menos dos partidos/i)
+    expect(section("categorias").rules).toEqual([])
+    expect(section("repechaje").rules.find((r) => r.term === "Puntos")?.text).toBe("No da puntos.")
   })
 })
 
