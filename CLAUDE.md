@@ -189,7 +189,7 @@ Next combina los metadatos de layout y página de forma superficial: el `openGra
 | `/circuito-del-parque/torneos` | Torneos del año con mes y estado, los que están en juego arriba |
 | `/circuito-del-parque/torneos/[edition]` | Landing de un torneo mensual: destacados o campeones, cuadros por categoría, ranking y temporada |
 | `/circuito-del-parque/torneos/[edition]/[categoria]` | Cuadro principal + repechaje de una categoría |
-| `/circuito-del-parque/ranking` | Ranking anual, filtrable por categoría |
+| `/circuito-del-parque/ranking` | Dos pestañas por categoría: Ranking (últimos 12 meses) y Carrera (`?tabla=carrera`, desde enero, con el corte de los 8 del Final Master). `?anio=` abre la Carrera de un año anterior |
 | `/circuito-del-parque/final-master` | Clasificados provisorios (top 8) por categoría; cuando el Final Master está publicado o finalizado redirige a `/circuito-del-parque/especiales/final-master-YYYY` |
 | `/circuito-del-parque/especiales/[edition]` | Torneo especial (Mid Master, Final Master, ...) — zonas + semis + final |
 | `/circuito-del-parque/especiales/[edition]/categorias/[slug]` | Zonas, fixture y cuadro final de una categoría de esa edición |

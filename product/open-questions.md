@@ -117,7 +117,7 @@ el desempate y la categoría sin puntos. También cuándo caen los puntos: prime
 confirmó que salen cuando **empieza** (cuadro sorteado). Ese momento está en una sola función (`replacesLastYear`).
 
 **Falta definir**. "Mientras tanto" es lo que hace el cálculo (`tournamentLivePoints.ts` y `ranking12Months.ts`, en
-`lib/circuito/`), que todavía no usan ni las pantallas ni el sorteo:
+`lib/circuito/`). Lo usa la página "Ranking y Carrera"; el sorteo, todavía no:
 
 1. **Pase libre y "primer partido jugado"**: ¿pasar sin jugar cuenta como haber jugado? Y quien pasó libre y pierde su primer
    partido, que ya es de segunda ronda, ¿suma los puntos de primera o los de segunda? **Mientras tanto**: no suma en vivo
@@ -138,7 +138,8 @@ confirmó que salen cuando **empieza** (cuadro sorteado). Ese momento está en u
 
 El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo no los incluye.
 
-**Mientras tanto**, el ranking público y los cabezas de serie siguen con el ranking anual.
+**Mientras tanto**, la página del ranking muestra este cálculo tal cual, y los cabezas de serie y la página del Final Master
+siguen con el ranking anual de puntos guardados: con un torneo de 2027 en juego, pueden no coincidir con la Carrera.
 
 ---
 
@@ -230,7 +231,8 @@ dice "cada categoría", pero no si se juegan las 18. No cambiar la lista sin res
 ### OQ-75: Circuito 2027 — ¿qué pasa si hay empate total en el corte de los 8 de un Master?
 
 Después de puntos, menos torneos jugados y más torneos ganados (OQ-38) no hay otro criterio. **Mientras tanto**:
-`lib/circuito/masterQualifiers.ts` informa quiénes empatan en el corte y no da por clasificado a ninguno de ellos.
+`lib/circuito/masterQualifiers.ts` informa quiénes empatan en el corte y no da por clasificado a ninguno de ellos. En la
+Carrera, la línea de los 8 va debajo de todos los empatados y avisa "Empate en el puesto N: a definir quiénes clasifican".
 
 ---
 
@@ -253,9 +255,9 @@ torneo en juego: la primera pantalla dice "Inscripción abierta", sin botón.
 
 ### OQ-78: Circuito 2027 — ¿qué dice el acceso al ranking sobre la clasificación al Final Master?
 
-El boceto dice "Los 8 mejores de cada una juegan el Final Master" al lado de "Ranking 2026". Desde 2027 el pase sale de
-la Carrera, que todavía no tiene página. **Mientras tanto** esa frase se muestra solo hasta 2026; en 2027 el acceso
-informa la cantidad de categorías.
+**Resuelta** con la página "Ranking y Carrera" (el pase sale de la Carrera, D43): desde 2027 dice "Los 8 primeros de la
+Carrera de cada una juegan el Final Master"; en 2026 queda la frase del boceto. El acceso de un torneo de un año anterior
+se titula "Carrera" y lleva a la de ese año.
 
 ---
 
