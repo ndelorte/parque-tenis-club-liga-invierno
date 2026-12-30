@@ -36,6 +36,7 @@ import { getCircuitoMatches } from "@/lib/data/circuito/matches"
 import { getCircuitoParticipants } from "@/lib/data/circuito/participants"
 import { getAnnualCircuitRanking } from "@/lib/data/circuito/ranking"
 import type { CircuitoMatchRow } from "@/lib/data/circuito/types"
+import { readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getEnJuego } from "@/lib/data/home"
 import { getMmActiveEdition, getMmCategoriesForPublic, getMmEditions } from "@/lib/data/mid-master"
@@ -82,11 +83,12 @@ async function categoriesOf(editionId: string) {
   const categories = await getCircuitoCategoriesForEdition(editionId)
   return Promise.all(
     categories.map(async (category) => {
-      const [participants, matches] = await Promise.all([
+      const [participants, matches, tieChoices] = await Promise.all([
         getCircuitoParticipants(category.id),
         getCircuitoMatches(category.id),
+        readCategoryTieChoices("category_id", category.id),
       ])
-      return { category, participants, matches, status: categoryStatus(category.draw_size ?? 0, matches, {}) }
+      return { category, participants, matches, tieChoices, status: categoryStatus(category.draw_size ?? 0, matches, {}) }
     }),
   )
 }
@@ -158,8 +160,8 @@ describe("escenarios, leídos con lib/data", () => {
     use("en-juego")
     const [edition] = await activeEditions()
     const categories = await categoriesOf(edition.id)
-    const rounds = categories.map(({ category, matches }) => {
-      const { label } = categoryRound({ year: edition.year, drawSize: category.draw_size, matches })
+    const rounds = categories.map(({ category, matches, tieChoices }) => {
+      const { label } = categoryRound({ year: edition.year, drawSize: category.draw_size, matches, tieChoices })
       return `${category.slug}: ${label}`
     })
     expect(rounds).toEqual([
@@ -175,8 +177,8 @@ describe("escenarios, leídos con lib/data", () => {
       "caballeros-primera-dobles: Finalizado",
       "caballeros-intermedia-dobles: Cuartos de final",
       "caballeros-segunda-dobles: Octavos de final",
-      "damas-primera-dobles: Sin sortear",
-      "damas-intermedia-dobles: Sin sortear",
+      "damas-primera-dobles: Final", // empate que ya definió el organizador
+      "damas-intermedia-dobles: Zonas", // empate a definir en el segundo puesto
       "damas-segunda-dobles: Sin sortear",
       "mixto-primera-dobles: Sin sortear",
       "mixto-intermedia-dobles: Semifinales",
@@ -184,7 +186,7 @@ describe("escenarios, leídos con lib/data", () => {
     ])
 
     const featured = selectFeaturedMatches(
-      categories.map(({ category, participants, matches }) => ({ ...category, drawSize: category.draw_size, participants, matches })),
+      categories.map(({ category, ...rows }) => ({ ...category, drawSize: category.draw_size, ...rows })),
       edition.year,
     )
     expect(featured.slice(0, 3).map((f) => `${f.category.slug}: ${f.label}`)).toEqual([

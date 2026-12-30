@@ -2,6 +2,7 @@ import { countMonthlyTitles, type MonthlyTitles } from "@/lib/circuito/registrat
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { createPublicClient } from "@/lib/supabase/public"
 import type { CircuitoCategoryRow, CircuitoEditionRow, CircuitoMatchRow, CircuitoParticipantRow } from "./types"
+import { mayHaveTies, readTieChoices } from "./zoneTies"
 
 type CategoryWithEdition = Pick<CircuitoCategoryRow, "id" | "name" | "slug" | "type" | "draw_size"> & {
   circuito_editions: Pick<CircuitoEditionRow, "id" | "year" | "month">
@@ -60,9 +61,10 @@ export async function getMonthlyTitles(
   if (drawn.length === 0) return new Map()
 
   const ids = drawn.map((c) => c.id)
-  const [participantsOf, matchesOf] = await Promise.all([
+  const [participantsOf, matchesOf, tieChoicesOf] = await Promise.all([
     readByCategory<CircuitoParticipantRow>("circuito_participants", ids),
     readByCategory<CircuitoMatchRow>("circuito_matches", ids),
+    readTieChoices("category_id", drawn.filter((c) => mayHaveTies(edition.year, c.draw_size)).map((c) => c.id)),
   ])
   return countMonthlyTitles(
     drawn.map((c) => ({
@@ -75,6 +77,7 @@ export async function getMonthlyTitles(
           drawSize: c.draw_size,
           participants: participantsOf(c.id),
           matches: matchesOf(c.id),
+          tieChoices: tieChoicesOf(c.id),
           shownNames: {},
         },
       ],

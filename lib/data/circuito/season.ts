@@ -34,7 +34,7 @@ export async function getCircuitoSeason(now: YearMonth): Promise<CircuitoSeason>
     await Promise.all(
       rows
         .filter((e) => e.status === "active")
-        .map(async (e) => [e.id, buildTournamentLanding(e, await getLandingCategories(e.id))] as const),
+        .map(async (e) => [e.id, buildTournamentLanding(e, await getLandingCategories(e))] as const),
     ),
   )
   const editions = rows.map((e) => ({ ...e, status: landings.get(e.id)?.status ?? e.status }))
@@ -65,6 +65,6 @@ export async function getTournamentChampions(
   }
   const edition = editions.find((e) => e.id === tournament.id)
   if (!edition) return { champions: [], base: "" }
-  const { champions } = buildTournamentLanding(edition, await getLandingCategories(edition.id))
+  const { champions } = buildTournamentLanding(edition, await getLandingCategories(edition))
   return { champions, base: tournament.href ?? "" }
 }

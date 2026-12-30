@@ -13,6 +13,7 @@ import { fetchAllRows } from "@/lib/data/fetchAll"
 import type { CircuitoParticipant } from "@/lib/circuito/types"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { CircuitoParticipantRow } from "./types"
+import { readCategoryTieChoices } from "./zoneTies"
 
 // Único escritor de circuito_ranking_points (patrón calcado de
 // lib/data/standings.ts:recalculateAndPersistStandings). Reforzado por
@@ -70,10 +71,12 @@ export async function computeCircuitRankingForCategory(categoryId: string): Prom
     return {
       editionId: category.edition_id,
       pointsByPlayer: pointsUnder2027Rules({
+        year: edition.year,
         month: edition.month,
         drawSize: category.draw_size,
         participants: participantsRaw,
         matches: matchRows ?? [],
+        tieChoices: await readCategoryTieChoices("category_id", categoryId, supabase),
       }),
     }
   }

@@ -4,6 +4,7 @@ import { getCircuitoEditionBySlug, withLandingStatus } from "@/lib/data/circuito
 import { getCircuitoCategoriesForEdition, getCircuitoCategoryBySlug } from "@/lib/data/circuito/categories"
 import { getCircuitoParticipants, getParticipantShownNames } from "@/lib/data/circuito/participants"
 import { getCircuitoMatches } from "@/lib/data/circuito/matches"
+import { mayHaveTies, readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
@@ -71,12 +72,13 @@ export default async function CircuitoTorneoCategoriaPage({
   // "con menos de 4 inscriptos la categoría no se disputa ese mes".
   if (!selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)) notFound()
 
-  const [participants, matches, [edition], categories] = await Promise.all([
+  const [participants, matches, [edition], categories, tieChoices] = await Promise.all([
     getCircuitoParticipants(category.id),
     getCircuitoMatches(category.id),
     // El torneo dice el mismo estado que en su página.
     withLandingStatus([editionRow]),
     getCircuitoCategoriesForEdition(editionRow.id),
+    mayHaveTies(editionRow.year, category.draw_size) ? readCategoryTieChoices("category_id", category.id) : [],
   ])
   // En dobles se muestra solo "Apellido / Apellido".
   const shownNames = await getParticipantShownNames(participants, category.type)
@@ -90,7 +92,7 @@ export default async function CircuitoTorneoCategoriaPage({
   const championLabel = championWord(category)
 
   if (isZoneCategory(category)) {
-    const page = buildZonePage(edition, category, input)
+    const page = buildZonePage(edition, category, { ...input, tieChoices })
     return (
       <main className="cdp-torneo cdp-cuadro cdp-zonas">
         <CuadroEncabezado page={page} {...header} />

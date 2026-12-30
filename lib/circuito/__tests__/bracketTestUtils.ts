@@ -3,6 +3,7 @@
 // resultado, sincronizar lugares) sin Supabase.
 import { desiredRepechajeLineCount, repechajeShape } from "../repechajePlan"
 import { computeSlotUpdates, type BracketSlotMatch, type SlotUpdate } from "../syncBracketSlots"
+import type { ZoneRules } from "../zoneTable"
 import type { CircuitoBracket, CircuitoParticipant, DrawFormatKind } from "../types"
 
 export function participants(n: number): CircuitoParticipant[] {
@@ -39,8 +40,8 @@ export function apply(matches: BracketSlotMatch[], updates: SlotUpdate[]): Brack
   })
 }
 
-export function sync(format: DrawFormatKind, ps: CircuitoParticipant[], matches: BracketSlotMatch[]) {
-  return apply(matches, computeSlotUpdates(format, ps, matches))
+export function sync(format: DrawFormatKind, ps: CircuitoParticipant[], matches: BracketSlotMatch[], rules?: ZoneRules) {
+  return apply(matches, computeSlotUpdates(format, ps, matches, new Set(), rules))
 }
 
 // Carga el resultado de un partido: gana `winnerId` por 6-0 6-0.

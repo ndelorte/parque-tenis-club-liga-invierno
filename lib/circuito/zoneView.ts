@@ -3,10 +3,9 @@
 // final, campeón y partidos, con sus textos. Las reglas salen de sus módulos.
 //
 // Los torneos de 2026 conservan el desempate con el que se jugaron (season.ts).
-// Desde 2027, un primer puesto empatado queda "a definir" y no pasa nadie: el
-// motor del panel igual completa la semifinal o la final con el desempate
-// anterior (OQ-61), y acá esos lugares no se muestran. Tampoco se muestran si el
-// panel cargó como primero a otro que el de la tabla (retiros, OQ-61).
+// Desde 2027 las posiciones salen de buildZoneTable, igual que el avance del cuadro:
+// un primero o un segundo empatado queda "a definir" hasta que lo carga el organizador,
+// y los lugares de semifinal o final que salen de ese puesto no muestran a nadie.
 
 import { calculateZoneStandings } from "./calculateZoneStandings"
 import { formatLabel } from "./categoryStatus"
@@ -30,11 +29,11 @@ import { usesRules2027 } from "./season"
 import { MONTH_NAMES } from "./seasonCalendar"
 import { isToConfirmParticipant } from "./toConfirm"
 import { categoryFullName, categoryOutcome, shownSeed, STATUS_TEXT } from "./tournamentLanding"
-import { buildZoneTable, type ZoneFirstPlace, type ZoneTable } from "./zoneTable"
+import { buildZoneTable, type ZonePlace, type ZoneRules, type ZoneTable, type ZoneTieChoice } from "./zoneTable"
 
 export interface ZoneRow {
   id: string
-  // null: el orden depende de un marcador que no se puede contar (OQ-60).
+  // null: el orden depende de un marcador que no se puede contar.
   position: number | null
   name: string
   seed: number | null // solo los primeros 8
@@ -74,6 +73,7 @@ export interface ZonePage extends Pick<DrawPage, "title" | "round" | "detail"> {
 type Row = FeaturedMatchRow
 export interface ZoneInput extends DrawInput {
   matches: readonly Row[]
+  tieChoices: readonly ZoneTieChoice[]
 }
 
 const byPosition = (a: Row, b: Row) => a.round_number - b.round_number || a.position - b.position
@@ -88,17 +88,18 @@ interface Zone {
   name: string
   rows: Row[]
   ids: Set<string>
-  table: Pick<ZoneTable, "rows" | "firstPlace">
+  table: Pick<ZoneTable, "rows" | "firstPlace" | "secondPlace">
 }
 
-function buildZone(name: string, rows: Row[], participants: Participants, year: number): Zone {
+function buildZone(name: string, rows: Row[], participants: Participants, rules: ZoneRules): Zone {
   const ids = idsOf(rows)
   const members = [...participants.values()].filter((p) => ids.has(p.id))
   const table = buildZoneTable(
     members.map((p) => p.id),
     rows,
+    rules,
   )
-  if (usesRules2027(year)) return { name, rows, ids, table }
+  if (usesRules2027(rules.year)) return { name, rows, ids, table }
 
   // Hasta 2026, el partido entre ellos y la preclasificación definían todos los puestos.
   const results = rows.flatMap((m) =>
@@ -117,25 +118,27 @@ function buildZone(name: string, rows: Row[], participants: Participants, year: 
     members.map(({ id, seed }) => ({ id, seed })),
     results,
   ).map(({ id }, i) => ({ ...table.rows.find((r) => r.id === id)!, position: i + 1 }))
-  const firstPlace: ZoneFirstPlace =
-    table.firstPlace.kind === "in_play" ? table.firstPlace : { kind: "winner", id: ordered[0].id }
-  return { name, rows, ids, table: { rows: ordered, firstPlace } }
+  const place = (index: number): ZonePlace =>
+    table.firstPlace.kind === "in_play" ? table.firstPlace : { kind: "winner", id: ordered[index].id }
+  return { name, rows, ids, table: { rows: ordered, firstPlace: place(0), secondPlace: place(1) } }
 }
-
-const isUndecided = ({ table }: Zone) => table.firstPlace.kind === "tie" || table.firstPlace.kind === "score_pending"
 
 function toZoneView(
   zone: Zone,
   participants: Participants,
-  // goesTo: adónde pasan los dos primeros; null si no hay final. resolved: ya se jugó
-  // una semifinal o la final, así que el empate se definió por fuera.
-  { goesTo, resolved }: { goesTo: string | null; resolved: boolean },
+  // goesTo: adónde pasan los dos primeros; null si no hay final. advanced: quiénes ya
+  // jugaron una semifinal o la final (si estaban empatados, se definió por fuera).
+  { goesTo, advanced }: { goesTo: string | null; advanced: ReadonlySet<string> },
 ): ZoneView {
-  const { rows, firstPlace } = zone.table
-  const pending = new Set(firstPlace.kind === "score_pending" ? firstPlace.ids : [])
+  const { rows, firstPlace, secondPlace } = zone.table
+  const pending = new Set([firstPlace, secondPlace].flatMap((p) => (p.kind === "score_pending" ? p.ids : [])))
   const cut = (): ZoneView["cut"] => {
-    if (firstPlace.kind === "tie") return resolved ? null : { after: firstPlace.ids.length, label: "Empate, a definir" }
-    if (firstPlace.kind === "score_pending" || !goesTo) return null
+    const tie = [firstPlace, secondPlace].find((p) => p.kind === "tie")
+    if (tie) {
+      if (tie.ids.some((id) => advanced.has(id))) return null
+      return { after: rows.findLastIndex((r) => tie.ids.includes(r.id)) + 1, label: "Empate, a definir" }
+    }
+    if (pending.size > 0 || !goesTo) return null
     return { after: 2, label: `Los dos primeros pasan a ${goesTo}` }
   }
   return {
@@ -167,25 +170,24 @@ function toZoneView(
 type Source = { zone: Zone; first: boolean } | { semifinal: number }
 
 const TO_DEFINE = "Por definir"
-const undecidedText = (zone: Zone) =>
-  zone.table.firstPlace.kind === "tie" ? `Empate en la ${zone.name}, a definir` : TO_DEFINE
-
 function knockoutMatch(
   row: Row,
   sources: readonly (Source | null)[],
   participants: Participants,
-  undecided: readonly Zone[], // zonas de las que todavía no pasa nadie
+  { rules2027, advanced }: { rules2027: boolean; advanced: ReadonlySet<string> },
 ): DrawMatch {
   const resolve = (id: string | null, source: Source | null): { id: string | null; text: string } => {
-    const from = id ? undecided.find((z) => z.ids.has(id)) : undefined
-    if (from) return { id: null, text: undecidedText(from) }
-    if (id || !source) return { id, text: TO_DEFINE }
-    if ("semifinal" in source) return { id: null, text: `Ganador de la semifinal ${source.semifinal}` }
-    if (undecided.includes(source.zone)) return { id: null, text: undecidedText(source.zone) }
-    // El segundo no se completa desde la tabla: un empate en ese puesto no tiene regla (OQ-61).
-    if (!source.first) return { id: null, text: `2.º de la ${source.zone.name}` }
-    const { firstPlace } = source.zone.table
-    return { id: firstPlace.kind === "winner" ? firstPlace.id : null, text: `1.º de la ${source.zone.name}` }
+    if (!source) return { id, text: TO_DEFINE }
+    if ("semifinal" in source) return { id, text: `Ganador de la semifinal ${source.semifinal}` }
+    const { zone, first } = source
+    const place = first ? zone.table.firstPlace : zone.table.secondPlace
+    const text = `${first ? 1 : 2}.º de la ${zone.name}`
+    if (!rules2027) return { id: id ?? (first && place.kind === "winner" ? place.id : null), text }
+    // Un lugar ya cargado vale si coincide con la tabla o si su partido ya se jugó.
+    if (id && advanced.has(id)) return { id, text }
+    if (place.kind === "winner") return { id: place.id, text }
+    if (place.kind === "in_play") return { id: null, text }
+    return { id: null, text: place.kind === "tie" ? `Empate en la ${zone.name}, a definir` : TO_DEFINE }
   }
   const slots = [resolve(row.participant_a_id, sources[0] ?? null), resolve(row.participant_b_id, sources[1] ?? null)]
   const match = toMatch(
@@ -226,11 +228,12 @@ export function buildZonePage(
 function buildBody(
   year: number,
   category: RankedCategory,
-  { drawSize, participants: entrants, shownNames }: ZoneInput,
+  { drawSize, participants: entrants, shownNames, tieChoices }: ZoneInput,
   main: Row[],
   outcome: ReturnType<typeof categoryOutcome>,
 ): ZoneBody {
   const format = formatOf(drawSize)!
+  const rules = { year, tieChoices }
   const hasSemifinals = format === "groups_then_knockout"
   const hasFinal = format !== "round_robin_pure"
   const participants: Participants = new Map(
@@ -262,8 +265,8 @@ function buildBody(
   const zones = !readable
     ? []
     : hasSemifinals
-      ? (["A", "B"] as const).map((letter) => buildZone(`Zona ${letter}`, inRound(1, letter), participants, year))
-      : [buildZone("Zona única", inRound(1), participants, year)]
+      ? (["A", "B"] as const).map((letter) => buildZone(`Zona ${letter}`, inRound(1, letter), participants, rules))
+      : [buildZone("Zona única", inRound(1), participants, rules)]
   const semis = hasSemifinals ? inRound(2) : []
 
   // La final se muestra aunque su partido todavía no esté cargado.
@@ -282,16 +285,9 @@ function buildBody(
       ? (inRound(hasSemifinals ? 3 : 2)[0] ?? outcome.final ?? (readable ? emptyFinal : null))
       : null
 
-  const resolved = [...semis, finalRow].some((m) => m?.winner_id)
-  // El panel carga al primero de cada zona en el lugar A de su semifinal o de la
-  // final. Con un retiro puede no ser el de la tabla: el panel cuenta como ganado
-  // el set cortado y la tabla de 2027 no (OQ-61).
-  const loadedFirst = (i: number) => (hasSemifinals ? semis[i] : finalRow)?.participant_a_id
-  const contradictsTable = ({ table: { firstPlace } }: Zone, i: number) => {
-    const loaded = loadedFirst(i)
-    return usesRules2027(year) && hasFinal && firstPlace.kind === "winner" && !!loaded && loaded !== firstPlace.id
-  }
-  const undecided = resolved ? [] : zones.filter((zone, i) => isUndecided(zone) || contradictsTable(zone, i))
+  // Quiénes ya jugaron una semifinal o la final.
+  const advanced: ReadonlySet<string> = idsOf([...semis, ...(finalRow ? [finalRow] : [])].filter((m) => m.winner_id))
+  const slots = { rules2027: usesRules2027(year), advanced }
 
   // El cruce del panel: el primero de una zona contra el segundo de la otra.
   const from = (zone: number, first: boolean): Source => ({ zone: zones[zone], first })
@@ -314,9 +310,9 @@ function buildBody(
   return {
     kind: "zones",
     entrantLabel: category.type === "dobles" ? "Pareja" : category.name.includes("Damas") ? "Jugadora" : "Jugador",
-    zones: zones.map((zone) => toZoneView(zone, participants, { goesTo, resolved })),
-    semifinals: semis.map((row, i) => knockoutMatch(row, semiSources[i] ?? [], participants, undecided)),
-    final: finalRow && knockoutMatch(finalRow, finalSources, participants, undecided),
+    zones: zones.map((zone) => toZoneView(zone, participants, { goesTo, advanced })),
+    semifinals: semis.map((row, i) => knockoutMatch(row, semiSources[i] ?? [], participants, slots)),
+    final: finalRow && knockoutMatch(finalRow, finalSources, participants, slots),
     // En campeones, nombre completo también en dobles.
     champion: finalRow || !hasFinal || champion ? { name: champion } : null,
     groups: readable

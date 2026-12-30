@@ -3,6 +3,7 @@ import type { FeaturedMatchRow } from "../featuredMatches"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
 import { generateBracket } from "../generateBracket"
 import { computeSlotUpdates } from "../syncBracketSlots"
+import type { ZoneTieChoice } from "../zoneTable"
 import { buildZonePage, type ZoneBody } from "../zoneView"
 
 type Row = FeaturedMatchRow
@@ -43,8 +44,13 @@ const drawn = (n: number): Row[] =>
     ),
   )
 
+interface Rules {
+  year?: number
+  tieChoices?: ZoneTieChoice[]
+}
+
 // Lo que hace el panel después de cada resultado: completa semifinales y final.
-function sync(n: number, rows: Row[]): Row[] {
+function sync(n: number, rows: Row[], { year = 2027, tieChoices = [] }: Rules = {}): Row[] {
   const updates = computeSlotUpdates(
     generateBracket(people(n), CIRCUITO_FORMAT_SPEC).format,
     people(n).map(({ id, seed }) => ({ id, seed })),
@@ -58,7 +64,12 @@ function sync(n: number, rows: Row[]): Row[] {
       participantBId: m.participant_b_id,
       winnerId: m.winner_id,
       score: m.score,
+      isWalkover: m.is_walkover,
+      isRetirement: m.is_retirement,
+      thirdSetIsSuperTiebreak: m.third_set_is_super_tiebreak,
     })),
+    new Set(),
+    { year, tieChoices },
   )
   return rows.map((m) => {
     const u = updates.find((x) => x.matchId === m.id)
@@ -67,7 +78,7 @@ function sync(n: number, rows: Row[]): Row[] {
 }
 
 // Juega una ronda. Sin resultado propio, gana el de menor número por 6-3 6-3.
-function playRound(n: number, rows: Row[], round: number, results: Record<string, Result> = {}): Row[] {
+function playRound(n: number, rows: Row[], round: number, results: Record<string, Result> = {}, rules?: Rules): Row[] {
   const number = (id: string) => Number(id.slice(1))
   return sync(
     n,
@@ -78,17 +89,17 @@ function playRound(n: number, rows: Row[], round: number, results: Record<string
       const { winner, score, ...marks } = results[pair.join("-")] ?? { winner: pair[0] }
       return { ...m, ...marks, winner_id: winner, score: score ?? (winner === a ? "6-3 6-3" : "3-6 3-6") }
     }),
+    rules,
   )
 }
 
-interface Options {
-  year?: number
+interface Options extends Rules {
   participants?: ReturnType<typeof people>
   category?: typeof SEGUNDA | typeof DOBLE
   shownNames?: Record<string, string>
 }
-const page = (size: number, matches: Row[], { year = 2027, participants = people(size), category = SEGUNDA, shownNames = {} }: Options = {}) =>
-  buildZonePage({ month: 12, year, status: "active" }, category, { drawSize: size, participants, shownNames, matches })
+const page = (size: number, matches: Row[], { year = 2027, tieChoices = [], participants = people(size), category = SEGUNDA, shownNames = {} }: Options = {}) =>
+  buildZonePage({ month: 12, year, status: "active" }, category, { drawSize: size, participants, shownNames, matches, tieChoices })
 
 function body(...args: Parameters<typeof page>): ZoneBody {
   const { main } = page(...args)
@@ -141,13 +152,13 @@ describe("seis inscriptos: dos zonas, semifinales y final", () => {
     expect(b.groups.map((g) => [g.title, g.matches.length])).toEqual([["Zona A", 3], ["Zona B", 3]])
   })
 
-  it("una zona terminada y la otra en juego: el primero ya ocupa su lugar", () => {
+  it("una zona terminada y la otra en juego: los dos que pasan ya ocupan su lugar", () => {
     const rows = playRound(6, drawn(6), 1).map((m) => (m.id === "r1-5" ? { ...m, winner_id: null, score: null } : m))
     const b = body(6, sync(6, rows))
     expect(b.zones.map((z) => z.leader)).toEqual(["closed", "open"])
     expect(b.semifinals.map(names)).toEqual([
       ["Jugador 1", "2.º de la Zona B"],
-      ["1.º de la Zona B", "2.º de la Zona A"],
+      ["1.º de la Zona B", "Jugador 4"],
     ])
   })
 
@@ -185,9 +196,9 @@ describe("cuatro inscriptos: zona única y final", () => {
 })
 
 describe("empate en el primer puesto", () => {
-  it("«Empate, a definir» y no pasa nadie, aunque el panel ya haya cargado la final", () => {
+  it("«Empate, a definir» y no pasa nadie, ni en la página ni en el cuadro", () => {
     const rows = playRound(4, drawn(4), 1, TRIPLE_TIE)
-    expect(rows.find((m) => m.round_number === 2)!.participant_a_id).not.toBeNull()
+    expect(rows.find((m) => m.round_number === 2)).toMatchObject({ participant_a_id: null, participant_b_id: null })
     const b = body(4, rows)
     expect(b.zones[0]).toMatchObject({ leader: null, cut: { after: 3, label: "Empate, a definir" } })
     expect(order(b).map(([position]) => position)).toEqual([1, 1, 1, 4])
@@ -207,8 +218,34 @@ describe("empate en el primer puesto", () => {
     ])
   })
 
+  it("resuelto por el organizador: pasan los elegidos, y queda como cualquier zona terminada", () => {
+    const tieChoices = [{ tiedIds: ["p1", "p2", "p3"], pickedIds: ["p3", "p1"] }]
+    const rows = playRound(4, drawn(4), 1, TRIPLE_TIE, { tieChoices })
+    const b = body(4, rows, { tieChoices })
+    expect(order(b)).toEqual([[1, "p3"], [2, "p1"], [3, "p2"], [4, "p4"]])
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a la final" } })
+    expect(names(b.final)).toEqual(["Jugador 3", "Jugador 1"])
+    expect(page(4, rows, { tieChoices }).round).toBe("Final")
+  })
+
+  it("si después cambia un resultado y los empatados son otros, la elección vieja no vale", () => {
+    const tieChoices = [{ tiedIds: ["p1", "p2", "p3"], pickedIds: ["p3", "p1"] }]
+    const rows = playRound(4, drawn(4), 1, TRIPLE_TIE, { tieChoices })
+    // p4 le gana a p3 y ahora empatan p1 y p2 solos: define el partido entre ellos.
+    const changed = sync(4, rows.map((m) => {
+      const ids = [m.participant_a_id, m.participant_b_id]
+      return ids.includes("p3") && ids.includes("p4")
+        ? { ...m, winner_id: "p4", score: m.participant_a_id === "p4" ? "6-3 6-3" : "3-6 3-6" }
+        : m
+    }), { tieChoices })
+    const b = body(4, changed, { tieChoices })
+    expect(names(b.final)).toEqual(["Jugador 1", "Jugador 2"])
+    expect(changed.find((m) => m.round_number === 2)).toMatchObject({ participant_a_id: "p1", participant_b_id: "p2" })
+  })
+
   it("con la final ya jugada, el empate se resolvió: se muestra la final y no se anuncia «a definir»", () => {
-    const rows = playRound(4, playRound(4, drawn(4), 1, TRIPLE_TIE), 2)
+    // Cargada antes de esta regla, con el desempate de 2026.
+    const rows = playRound(4, playRound(4, drawn(4), 1, TRIPLE_TIE, { year: 2026 }), 2, {}, { year: 2026 })
     const b = body(4, rows)
     expect(b.final!.state).toBe("done")
     expect(b.zones[0].cut).toBeNull()
@@ -216,7 +253,7 @@ describe("empate en el primer puesto", () => {
   })
 
   it("un torneo de 2026 conserva el desempate con el que se jugó", () => {
-    const rows = playRound(4, drawn(4), 1, TRIPLE_TIE)
+    const rows = playRound(4, drawn(4), 1, TRIPLE_TIE, { year: 2026 })
     const b = body(4, rows, { year: 2026 })
     expect(order(b)).toEqual([[1, "p1"], [2, "p2"], [3, "p3"], [4, "p4"]])
     expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a la final" } })
@@ -224,28 +261,42 @@ describe("empate en el primer puesto", () => {
   })
 })
 
-// Sin regla decidida (OQ-61): fija lo que hoy resulta, no una decisión.
-describe("empate solo en el segundo puesto", () => {
+describe("empate solo en el segundo puesto (OQ-61)", () => {
   // p1 gana todo; p2, p3 y p4 se ganan entre ellos por el mismo marcador.
-  const rows = playRound(4, drawn(4), 1, { "p2-p4": { winner: "p4" } })
+  const TIE = { "p2-p4": { winner: "p4" } }
 
-  it("no se anuncia: la línea va debajo del segundo renglón y juega la final el que cargó el panel", () => {
+  it("«Empate, a definir»: pasa el primero y el otro lugar espera", () => {
+    const rows = playRound(4, drawn(4), 1, TIE)
+    expect(rows.find((m) => m.round_number === 2)).toMatchObject({ participant_a_id: "p1", participant_b_id: null })
     const b = body(4, rows)
-    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a la final" } })
-    expect(order(b).map(([position]) => position)).toEqual([1, 2, 3, 4])
-    const loaded = rows.find((m) => m.round_number === 2)!
-    expect(names(b.final)).toEqual([loaded.participant_a_id, loaded.participant_b_id].map((id) => `Jugador ${id!.slice(1)}`))
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 4, label: "Empate, a definir" } })
+    expect(order(b).map(([position]) => position)).toEqual([1, 2, 2, 2])
+    expect(names(b.final)).toEqual(["Jugador 1", "Empate en la Zona única, a definir"])
+    expect(page(4, rows).round).toBe("Zonas")
   })
 
-  it("puede jugar la final alguien que la tabla deja debajo de la línea", () => {
-    // La tabla los deja en orden de entrada; el panel, por preclasificación.
+  it("nunca lo decide el orden de los inscriptos", () => {
+    const rows = playRound(4, drawn(4), 1, TIE)
     const b = body(4, rows, { participants: people(4).toReversed() })
-    expect(order(b)[1]).toEqual([2, "p4"])
+    expect(names(b.final)).toEqual(["Jugador 1", "Empate en la Zona única, a definir"])
+  })
+
+  it("resuelto por el organizador, pasa el elegido", () => {
+    const tieChoices = [{ tiedIds: ["p2", "p3", "p4"], pickedIds: ["p4"] }]
+    const b = body(4, playRound(4, drawn(4), 1, TIE, { tieChoices }), { tieChoices })
+    expect(names(b.final)).toEqual(["Jugador 1", "Jugador 4"])
+    expect(b.zones[0].cut).toEqual({ after: 2, label: "Los dos primeros pasan a la final" })
+  })
+
+  it("en 2026 se define por la preclasificación, como siempre", () => {
+    const rows = playRound(4, drawn(4), 1, TIE, { year: 2026 })
+    const b = body(4, rows, { year: 2026 })
+    expect(order(b)).toEqual([[1, "p1"], [2, "p2"], [3, "p3"], [4, "p4"]])
     expect(names(b.final)).toEqual(["Jugador 1", "Jugador 2"])
   })
 })
 
-describe("retiro que cambia al primero: la tabla no cuenta el set cortado y el panel sí (OQ-61)", () => {
+describe("retiro que cambia al primero: la tabla y el cuadro salen del mismo cálculo", () => {
   // Resultados con el marcador visto desde el ganador, como los carga el panel.
   const play = (n: number, results: Record<string, Result>) => {
     const lose = (score: string) => score.split(" ").map((set) => set.split("-").reverse().join("-")).join(" ")
@@ -256,37 +307,30 @@ describe("retiro que cambia al primero: la tabla no cuenta el set cortado y el p
     return playRound(n, drawn(n), 1, Object.fromEntries(oriented))
   }
 
-  // Zona A: p1, p4 y p5.
-  const SIX = {
-    "p1-p4": { winner: "p1", score: "6-4 6-4" },
-    "p4-p5": { winner: "p4", score: "6-0 6-0" },
-    "p1-p5": { winner: "p5", score: "6-0 5-0", is_retirement: true },
-  }
-
-  it("con dos zonas, los lugares de esa zona quedan por definir y los de la otra no", () => {
-    const rows = play(6, SIX)
-    expect(rows.find((m) => m.round_number === 2 && m.position === 0)!.participant_a_id).toBe("p4")
+  it("con dos zonas, juegan las semifinales los que dice la tabla", () => {
+    // Zona A: p1, p4 y p5.
+    const rows = play(6, {
+      "p1-p4": { winner: "p1", score: "6-4 6-4" },
+      "p4-p5": { winner: "p4", score: "6-0 6-0" },
+      "p1-p5": { winner: "p5", score: "6-0 5-0", is_retirement: true },
+    })
     const b = body(6, rows)
-    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a semifinales" } })
-    expect(order(b)[0]).toEqual([1, "p1"])
-    expect(b.semifinals.map(names)).toEqual([["Por definir", "Jugador 3"], ["Jugador 2", "Por definir"]])
+    expect(order(b)).toEqual([[1, "p1"], [2, "p4"], [3, "p5"]])
+    expect(b.semifinals.map(names)).toEqual([["Jugador 1", "Jugador 3"], ["Jugador 2", "Jugador 4"]])
+    expect(rows.find((m) => m.round_number === 2 && m.position === 0)!.participant_a_id).toBe("p1")
+    expect(rows.find((m) => m.round_number === 2 && m.position === 1)!.participant_b_id).toBe("p4")
   })
 
-  it("con una semifinal ya jugada, se muestra lo que se jugó", () => {
-    const b = body(6, playRound(6, play(6, SIX), 2))
-    expect(b.semifinals.map(names)).toEqual([["Jugador 4", "Jugador 3"], ["Jugador 2", "Jugador 5"]])
-  })
-
-  it("con zona única, la final queda por definir", () => {
+  it("con zona única, también la final", () => {
     const rows = play(4, {
       "p1-p2": { winner: "p1", score: "6-4 6-4" },
       "p2-p3": { winner: "p2", score: "6-0 6-0" },
       "p1-p3": { winner: "p3", score: "6-0 5-0", is_retirement: true },
     })
-    expect(rows.find((m) => m.round_number === 2)!.participant_a_id).not.toBe("p1")
     const b = body(4, rows)
-    expect(order(b)[0]).toEqual([1, "p1"])
-    expect(names(b.final)).toEqual(["Por definir", "Por definir"])
+    expect(order(b).slice(0, 2)).toEqual([[1, "p1"], [2, "p2"]])
+    expect(names(b.final)).toEqual(["Jugador 1", "Jugador 2"])
+    expect(rows.find((m) => m.round_number === 2)).toMatchObject({ participant_a_id: "p1", participant_b_id: "p2" })
   })
 })
 
@@ -327,14 +371,28 @@ describe("partidos", () => {
     expect(row("p1")).toMatchObject({ setsWon: 5, setsLost: 0 })
   })
 
-  it("súper tie-break cortado que decide el primer puesto: sin puesto, sin «empate» y nadie pasa (OQ-60)", () => {
-    const rows = playRound(4, drawn(4), 1, TRIPLE_TIE).map((m) =>
-      m.id === "r1-0" ? { ...m, score: "6-4 4-6 5-3", is_retirement: true, third_set_is_super_tiebreak: true } : m,
-    )
+  const inTripleTie = (change: Partial<Row>) =>
+    sync(4, playRound(4, drawn(4), 1, TRIPLE_TIE).map((m) => {
+      const ids = [m.participant_a_id, m.participant_b_id]
+      return ids.includes("p1") && ids.includes("p2") ? { ...m, ...change } : m
+    }))
+
+  it("súper tie-break cortado por retiro: vale como un set 7-6 y define el orden (OQ-60)", () => {
+    const p1IsA = drawn(4).some((m) => m.participant_a_id === "p1" && m.participant_b_id === "p2")
+    const rows = inTripleTie({ score: p1IsA ? "6-4 4-6 5-3" : "4-6 6-4 3-5", is_retirement: true, third_set_is_super_tiebreak: true })
+    const b = body(4, rows)
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { label: "Los dos primeros pasan a la final" } })
+    expect(order(b).slice(0, 2)).toEqual([[1, "p2"], [2, "p3"]])
+    expect(names(b.final)).toEqual(["Jugador 2", "Jugador 3"])
+  })
+
+  it("marcador ilegible que decide el primer puesto: sin puesto, sin «empate» y nadie pasa", () => {
+    const rows = inTripleTie({ score: "6-4" })
     const b = body(4, rows)
     expect(b.zones[0]).toMatchObject({ leader: null, cut: null })
     expect(b.zones[0].rows.map((r) => r.position)).toEqual([null, null, null, 4])
     expect(names(b.final)).toEqual(["Por definir", "Por definir"])
+    expect(rows.find((m) => m.round_number === 2)).toMatchObject({ participant_a_id: null, participant_b_id: null })
   })
 
   it("dobles: apellidos en tablas y partidos, nombre completo en el campeón", () => {

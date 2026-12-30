@@ -14,7 +14,7 @@ import { selectDrawRule } from "./generateBracket"
 import type { PlayedMatchRow } from "./matchTally"
 import { normalizeZoneMatches } from "./normalizeZoneMatches"
 import { usesRules2027 } from "./season"
-import { buildZoneTable } from "./zoneTable"
+import { buildZoneTable, type ZoneRules, type ZoneTieChoice } from "./zoneTable"
 
 // Forma de una fila de circuito_matches.
 export interface CategoryMatchRow extends PlayedMatchRow {
@@ -41,8 +41,8 @@ export interface CategoryProgress<M extends CategoryMatchRow> {
   round: CategoryRound
   // Partidos del cuadro principal, cada uno con su ronda.
   matches: StagedMatch<M>[]
-  // La zona terminó sin un primero definido ("Empate, a definir"): no pasa
-  // nadie, así que los lugares de semifinal y final todavía no valen.
+  // Las zonas terminaron, pero falta definir el primero o el segundo de alguna
+  // ("Empate, a definir"): los cruces de semifinal y final todavía no están completos.
   waitingForZone: boolean
 }
 
@@ -50,6 +50,7 @@ export interface CategoryProgressInput<M extends CategoryMatchRow> {
   year: number // año de la edición: decide qué reglas de zona valen
   drawSize: number | null
   matches: readonly M[]
+  tieChoices: readonly ZoneTieChoice[] // empates de zona que resolvió el organizador
 }
 
 const NOT_DRAWN: CategoryRound = { kind: "not_drawn", label: "Sin sortear" }
@@ -76,6 +77,7 @@ export function categoryProgress<M extends CategoryMatchRow>({
   year,
   drawSize,
   matches,
+  tieChoices,
 }: CategoryProgressInput<M>): CategoryProgress<M> {
   const main = matches.filter((m) => m.bracket === "main")
   const rule = drawSize ? selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC) : null
@@ -126,7 +128,7 @@ export function categoryProgress<M extends CategoryMatchRow>({
   const zones = groups.map((zone) =>
     zoneOutcome(
       zoneRows.filter((s) => s.zone === zone).map((s) => s.match),
-      year,
+      { year, tieChoices },
     ),
   )
   const entrants = zones.reduce((sum, z) => sum + z.size, 0)
@@ -134,10 +136,11 @@ export function categoryProgress<M extends CategoryMatchRow>({
   // no es confiable: no se toma ningún partido por la final.
   if (entrants < drawSize) return result(ZONES)
   if (final?.winner_id) return result(FINISHED)
-  if (zones.some((z) => z.outcome === "in_play")) return result(ZONES)
+  if (zones.some((z) => z.inPlay)) return result(ZONES)
 
-  // Un partido ya jugado de semifinal o final prueba que el empate se resolvió.
-  const waiting = zones.some((z) => z.outcome === "undefined") && !knockout.some((s) => s.match.winner_id)
+  // Si quien falta definir ya jugó la semifinal o la final, el empate se resolvió.
+  const advanced = new Set(knockout.filter((s) => s.match.winner_id).flatMap((s) => participantIds([s.match])))
+  const waiting = zones.some((z) => z.undefinedIds.length > 0 && !z.undefinedIds.some((id) => advanced.has(id)))
   if (waiting) return result(ZONES, true)
   if (finalRound === null) return result(FINISHED)
 
@@ -173,16 +176,17 @@ function participantIds(matches: CategoryMatchRow[]): string[] {
   return [...new Set(ids)].filter((id): id is string => id !== null)
 }
 
+// `undefinedIds`: entre quiénes está el primero o el segundo puesto que falta definir.
 function zoneOutcome(
   matches: CategoryMatchRow[],
-  year: number,
-): { size: number; outcome: "in_play" | "defined" | "undefined" } {
+  rules: ZoneRules,
+): { size: number; inPlay: boolean; undefinedIds: string[] } {
   const ids = participantIds(matches)
-  const { firstPlace } = buildZoneTable(ids, matches)
-  if (firstPlace.kind === "in_play") return { size: ids.length, outcome: "in_play" }
+  const { firstPlace, secondPlace } = buildZoneTable(ids, matches, rules)
+  if (firstPlace.kind === "in_play") return { size: ids.length, inPlay: true, undefinedIds: [] }
   // Hasta 2026 el partido entre ellos y la preclasificación siempre definían.
-  const defined = !usesRules2027(year) || firstPlace.kind === "winner"
-  return { size: ids.length, outcome: defined ? "defined" : "undefined" }
+  const pending = usesRules2027(rules.year) ? [firstPlace, secondPlace] : []
+  return { size: ids.length, inPlay: false, undefinedIds: pending.flatMap((place) => ("ids" in place ? place.ids : [])) }
 }
 
 // Categorías que se resaltan en la lista de cuadros: todas las que estén en la

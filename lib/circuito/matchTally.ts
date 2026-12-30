@@ -25,7 +25,7 @@ export interface MatchTally {
 
 export type MatchTallyResult =
   | { kind: "ok"; tally: MatchTally }
-  // Súper tie-break cortado por retiro: falta decidir cuánto vale (OQ-60).
+  // Solo hasta 2026: súper tie-break cortado por retiro.
   | { kind: "undecided" }
   | { kind: "unreadable" }
 
@@ -73,11 +73,16 @@ function parseSets(score: string | null): [number, number][] | null {
 // - W.O.: 6-0 6-0 para el ganador, sin mirar el marcador.
 // - Súper tie-break: un set 7-6 para el que lo ganó; sus puntos no son games.
 // - Retiro: suman como sets solo los completos, y como games todos los jugados.
+//   Excepción desde 2027 (`cutSuperTiebreakCounts`, S6): el súper tie-break cortado
+//   vale un set 7-6 para el que siguió, que puede no ser quien iba arriba.
 //
 // El tercer set es súper tie-break si el dato lo dice. Sin el dato (partidos
 // anteriores a la migración 027) no se deduce del puntaje: vale el reglamento,
 // que en las zonas juega siempre súper tie-break como tercer set.
-export function zoneMatchTally(match: PlayedMatchRow): MatchTallyResult {
+export function zoneMatchTally(
+  match: PlayedMatchRow,
+  { cutSuperTiebreakCounts }: { cutSuperTiebreakCounts: boolean },
+): MatchTallyResult {
   const winner = winnerSideOf(match)
   if (!winner) return { kind: "unreadable" }
   if (match.is_walkover) {
@@ -102,13 +107,13 @@ export function zoneMatchTally(match: PlayedMatchRow): MatchTallyResult {
     if (i === 2 && marked !== false) {
       // Si hubo retiro en el tercer set, el súper tie-break no terminó: un 7-6
       // son puntos parciales, no un set ganado.
-      if (retired) return { kind: "undecided" }
+      if (retired && !cutSuperTiebreakCounts) return { kind: "undecided" }
       // 7-6 es como se registra hoy un súper tie-break terminado.
       const finished = isCompleteSuperTiebreak(a, b) || (Math.max(a, b) === 7 && Math.min(a, b) === 6)
       // Sin la marca, un marcador importado puede venir anotado de otra forma
       // ("7-3"): alcanza con que tenga ganador.
-      if (finished || (marked === null && a !== b)) {
-        games = a > b ? [7, 6] : [6, 7]
+      if (retired || finished || (marked === null && a !== b)) {
+        games = (retired ? winner === "A" : a > b) ? [7, 6] : [6, 7]
         complete = true
       } else return { kind: "unreadable" }
     }

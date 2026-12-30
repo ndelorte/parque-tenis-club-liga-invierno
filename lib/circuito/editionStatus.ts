@@ -1,4 +1,5 @@
 import { categoryStatus, type CategoryStatusMatch } from "./categoryStatus"
+import type { ZoneRules } from "./zoneTable"
 import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 
 export type EditionStatus = "finished" | "active" | "upcoming"
@@ -12,7 +13,7 @@ export type EditionStatus = "finished" | "active" | "upcoming"
 // Las categorías sin cuadro generado no cuentan. Devuelve null si ninguna
 // tiene cuadro: no hay datos para decidir y se conserva el estado guardado.
 export function deriveEditionStatus(
-  categories: { drawSize: number | null; matches: CategoryStatusMatch[] }[],
+  categories: { drawSize: number | null; matches: CategoryStatusMatch[]; rules?: ZoneRules }[],
 ): EditionStatus | null {
   const withBracket = categories.filter((c) => c.drawSize && c.matches.length > 0)
   if (withBracket.length === 0) return null
@@ -20,7 +21,7 @@ export function deriveEditionStatus(
   const hasResult = withBracket.some((c) => c.matches.some((m) => m.winner_id || m.score))
   if (!hasResult) return "upcoming"
 
-  const allFinished = withBracket.every((c) => categoryStatus(c.drawSize!, c.matches, {}).kind === "finished")
+  const allFinished = withBracket.every((c) => categoryStatus(c.drawSize!, c.matches, {}, c.rules).kind === "finished")
   return allFinished ? "finished" : "active"
 }
 

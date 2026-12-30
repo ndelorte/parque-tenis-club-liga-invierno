@@ -1,16 +1,30 @@
-// Tabla de posiciones de una zona con las reglas de 2027
-// (reglas-circuito-del-parque.md, D44): partidos ganados, diferencia de sets,
-// diferencia de games. Si con la zona terminada persiste el empate en el primer
-// puesto, "Empate, a definir": no pasa nadie.
+// Posiciones de una zona con las reglas de 2027 (reglas-circuito-del-parque.md, S5):
+// partidos ganados, diferencia de sets, diferencia de games. Si persiste el empate,
+// entre dos define el partido entre ellos; entre tres o más, en el primero o el
+// segundo puesto, elige el organizador en el panel, y hasta entonces está "a definir".
 //
-// calculateZoneStandings (2026) suma dos criterios más, partido entre ellos y
-// preclasificación, y sigue decidiendo el avance del cuadro y los puntos.
+// Es el único cálculo desde 2027: lo usan la página, el avance del cuadro, los puntos y
+// las imágenes que exporta el panel, en los torneos mensuales y en los Master. Hasta
+// 2026 decide calculateZoneStandings (acá salen solo los sets que se muestran).
 
 import { zoneMatchTally, type PlayedMatchRow } from "./matchTally"
+import { usesRules2027 } from "./season"
+
+/** Lo que eligió el organizador en un empate (migración 033). */
+export interface ZoneTieChoice {
+  tiedIds: readonly string[] // los empatados cuando eligió: con otros, la elección no vale
+  pickedIds: readonly string[] // quiénes ocupan los puestos en juego, en orden
+}
+
+export interface ZoneRules {
+  year: number // año de la edición
+  // De toda la categoría: cada elección se reconoce por sus empatados.
+  tieChoices: readonly ZoneTieChoice[]
+}
 
 export interface ZoneTableRow {
   id: string
-  // Los empatados en el primer puesto de una zona terminada son todos 1.º.
+  // Los empatados que esperan al organizador comparten el puesto.
   position: number
   played: number
   won: number
@@ -21,21 +35,49 @@ export interface ZoneTableRow {
   gamesLost: number
 }
 
-export type ZoneFirstPlace =
+export type ZonePlace =
   | { kind: "in_play" }
   | { kind: "winner"; id: string }
   | { kind: "tie"; ids: string[] } // "Empate, a definir"
-  // El primer puesto depende de los sets o games de un partido que no se puede
-  // contar: súper tie-break cortado por retiro (OQ-60) o marcador ilegible.
+  // Depende de los sets o games de un partido con el marcador ilegible.
   | { kind: "score_pending"; ids: string[] }
+
+/** Empate de tres o más en el primero o el segundo puesto: lo define el organizador. */
+export interface OrganizerTie {
+  ids: string[]
+  places: number[] // los puestos en juego: [1, 2] o [2]
+  pickedIds: string[] | null // null: falta elegir
+}
 
 export interface ZoneTable {
   rows: ZoneTableRow[]
-  firstPlace: ZoneFirstPlace
-  // Grupos que siguen iguales en los tres criterios, en cualquier puesto, con
-  // la zona terminada. Fuera del primero no está decidido qué hacer (OQ-61):
-  // entre ellos queda el orden de entrada, que no es un criterio deportivo.
-  ties: string[][]
+  // Los dos que importan: pasan de zona o, con 5 inscriptos, son campeón y subcampeón.
+  firstPlace: ZonePlace
+  secondPlace: ZonePlace
+  organizerTie: OrganizerTie | null
+}
+
+const DECISIVE_PLACES = 2
+
+/** De la forma que usan el motor del cuadro y los puntos a la de una fila de la base. */
+export function toPlayedMatchRow(m: {
+  participantAId: string | null
+  participantBId: string | null
+  winnerId: string | null
+  score: string | null
+  isWalkover?: boolean
+  isRetirement?: boolean
+  thirdSetIsSuperTiebreak?: boolean | null
+}): PlayedMatchRow {
+  return {
+    participant_a_id: m.participantAId,
+    participant_b_id: m.participantBId,
+    winner_id: m.winnerId,
+    score: m.score,
+    is_walkover: m.isWalkover ?? false,
+    is_retirement: m.isRetirement,
+    third_set_is_super_tiebreak: m.thirdSetIsSuperTiebreak,
+  }
 }
 
 const compare = (a: ZoneTableRow, b: ZoneTableRow) =>
@@ -43,14 +85,29 @@ const compare = (a: ZoneTableRow, b: ZoneTableRow) =>
   b.setsWon - b.setsLost - (a.setsWon - a.setsLost) ||
   b.gamesWon - b.gamesLost - (a.gamesWon - a.gamesLost)
 
-export function buildZoneTable(participantIds: readonly string[], matches: readonly PlayedMatchRow[]): ZoneTable {
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id))
+
+/** Lo elegido para ese empate, si es de los mismos y cubre los mismos puestos. */
+function pickedFor(ids: readonly string[], places: readonly number[], choices: readonly ZoneTieChoice[]): string[] | null {
+  const choice = choices.find((c) => sameSet(c.tiedIds, ids))
+  if (!choice) return null
+  const picked = [...new Set(choice.pickedIds)].filter((id) => ids.includes(id))
+  return picked.length === places.length ? picked : null
+}
+
+export function buildZoneTable(
+  participantIds: readonly string[],
+  matches: readonly PlayedMatchRow[],
+  rules: ZoneRules,
+): ZoneTable {
   const rows = new Map<string, ZoneTableRow>(
     participantIds.map((id) => [
       id,
       { id, position: 0, played: 0, won: 0, lost: 0, setsWon: 0, setsLost: 0, gamesWon: 0, gamesLost: 0 },
     ]),
   )
-  const playedPairs = new Set<string>()
+  const winnerOfPair = new Map<string, string>()
+  const pairKey = (a: string, b: string) => [a, b].sort().join("::")
   const uncounted = new Set<string>() // participantes con un partido sin sets ni games
 
   for (const match of matches) {
@@ -63,14 +120,14 @@ export function buildZoneTable(participantIds: readonly string[], matches: reado
       )
       continue
     }
-    playedPairs.add([a.id, b.id].sort().join("::"))
+    winnerOfPair.set(pairKey(a.id, b.id), match.winner_id)
     const [winner, loser] = match.winner_id === a.id ? [a, b] : [b, a]
     winner.played++
     loser.played++
     winner.won++
     loser.lost++
 
-    const result = zoneMatchTally(match)
+    const result = zoneMatchTally(match, { cutSuperTiebreakCounts: usesRules2027(rules.year) })
     if (result.kind !== "ok") {
       uncounted.add(a.id).add(b.id)
       console.error(`[buildZoneTable] marcador "${match.score}" sin contar (${result.kind}): no suma sets ni games`)
@@ -89,32 +146,52 @@ export function buildZoneTable(participantIds: readonly string[], matches: reado
 
   const sorted = [...rows.values()].sort(compare)
   const total = (participantIds.length * (participantIds.length - 1)) / 2
-  const complete = total > 0 && playedPairs.size === total
-
-  const ties: string[][] = []
-  if (complete) {
-    for (let i = 0; i < sorted.length; ) {
-      const group = sorted.slice(i).filter((r) => compare(sorted[i], r) === 0)
-      if (group.length > 1) ties.push(group.map((r) => r.id))
-      i += group.length
-    }
+  if (total === 0 || winnerOfPair.size < total) {
+    sorted.forEach((row, i) => (row.position = i + 1))
+    return { rows: sorted, firstPlace: { kind: "in_play" }, secondPlace: { kind: "in_play" }, organizerTie: null }
   }
 
-  const firstPlace = resolveFirstPlace(sorted, complete, uncounted)
-  const tiedFirst = new Set(firstPlace.kind === "tie" ? firstPlace.ids : [])
-  sorted.forEach((row, i) => {
-    row.position = tiedFirst.has(row.id) ? 1 : i + 1
-  })
-  return { rows: sorted, firstPlace, ties }
+  const ordered: ZoneTableRow[] = []
+  let organizerTie: OrganizerTie | null = null
+  while (ordered.length < sorted.length) {
+    const start = ordered.length
+    let group = sorted.slice(start).filter((r) => compare(sorted[start], r) === 0)
+    if (group.length === 2) {
+      const winner = winnerOfPair.get(pairKey(group[0].id, group[1].id))
+      if (group[1].id === winner) group.reverse()
+    } else if (group.length > 2 && start < DECISIVE_PLACES) {
+      const ids = group.map((r) => r.id)
+      const places = [1, 2].filter((place) => place > start)
+      const pickedIds = pickedFor(ids, places, rules.tieChoices)
+      organizerTie = { ids, places, pickedIds }
+      if (pickedIds) {
+        group = [...pickedIds.map((id) => group.find((r) => r.id === id)!), ...group.filter((r) => !pickedIds.includes(r.id))]
+      }
+    }
+    const shared = organizerTie !== null && !organizerTie.pickedIds && organizerTie.ids.includes(group[0].id)
+    group.forEach((row, i) => (row.position = shared ? start + 1 : start + i + 1))
+    ordered.push(...group)
+  }
+
+  const place = (index: number): ZonePlace => {
+    const row = ordered[index]
+    // Un partido sin contar importa solo si hay otros con los mismos ganados.
+    const level = ordered.filter((r) => r.won === row.won)
+    if (level.length > 1 && level.some((r) => uncounted.has(r.id))) {
+      return { kind: "score_pending", ids: level.map((r) => r.id) }
+    }
+    return organizerTie && !organizerTie.pickedIds && organizerTie.ids.includes(row.id)
+      ? { kind: "tie", ids: organizerTie.ids }
+      : { kind: "winner", id: row.id }
+  }
+  const [firstPlace, secondPlace] = [place(0), place(1)]
+  // Con un marcador que no se puede contar no se sabe quiénes empataron: no se elige.
+  const askable = firstPlace.kind !== "score_pending" && secondPlace.kind !== "score_pending"
+  return { rows: ordered, firstPlace, secondPlace, organizerTie: askable ? organizerTie : null }
 }
 
-function resolveFirstPlace(sorted: ZoneTableRow[], complete: boolean, uncounted: Set<string>): ZoneFirstPlace {
-  if (!complete) return { kind: "in_play" }
-  // Un partido sin contar importa solo si los de arriba empataron en ganados.
-  const level = sorted.filter((r) => r.won === sorted[0].won)
-  if (level.length > 1 && level.some((r) => uncounted.has(r.id))) {
-    return { kind: "score_pending", ids: level.map((r) => r.id) }
-  }
-  const tied = sorted.filter((r) => compare(sorted[0], r) === 0)
-  return tied.length > 1 ? { kind: "tie", ids: tied.map((r) => r.id) } : { kind: "winner", id: sorted[0].id }
+/** Los dos primeros, en orden, o null en el que todavía no está definido. */
+export function decidedPlaces({ firstPlace, secondPlace }: Pick<ZoneTable, "firstPlace" | "secondPlace">): [string | null, string | null] {
+  const id = (place: ZonePlace) => (place.kind === "winner" ? place.id : null)
+  return [id(firstPlace), id(secondPlace)]
 }

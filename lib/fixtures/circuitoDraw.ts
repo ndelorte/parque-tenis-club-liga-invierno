@@ -3,6 +3,8 @@ import { generateBracket } from "@/lib/circuito/generateBracket"
 import { desiredRepechajeLineCount, repechajeShape } from "@/lib/circuito/repechajePlan"
 import { computeSlotUpdates, type BracketSlotMatch } from "@/lib/circuito/syncBracketSlots"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
+import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { categoryZones, zoneTies, type TieZone } from "@/lib/circuito/zoneTies"
 import type { CircuitoMatchRow, CircuitoParticipantRow } from "@/lib/data/circuito/types"
 import type { IdFactory } from "./ids"
 import type { Random } from "./random"
@@ -18,6 +20,7 @@ export interface DrawProgress {
 export const FINISHED: DrawProgress = { round: Number.POSITIVE_INFINITY, played: 0 }
 
 export interface DrawInput {
+  year: number // de la edición: decide las reglas de las zonas
   categoryId: string
   participants: CircuitoParticipantRow[] // en orden de nivel: el primero es el mejor
   progress: DrawProgress
@@ -28,8 +31,14 @@ export interface DrawInput {
   withWalkover?: boolean
   // El partido siguiente (o el primero, si no hay W.O.) termina por retiro.
   withRetirement?: boolean
-  // Zona de cuatro con los tres primeros empatados en partidos, sets y games.
-  zoneTie?: boolean
+  // Zona de cuatro con un empate de tres en partidos, sets y games, en ese puesto.
+  // `resolved`: el organizador ya eligió, en orden de nivel (desde 2027).
+  zoneTie?: { place: 1 | 2; resolved?: boolean }
+}
+
+export interface Draw {
+  matches: CircuitoMatchRow[]
+  tieChoices: (ZoneTieChoice & { zone: TieZone })[]
 }
 
 const FAVORITE_WINS = 0.72
@@ -44,12 +53,14 @@ const toSlot = (m: CircuitoMatchRow): BracketSlotMatch => ({
   participantBId: m.participant_b_id,
   winnerId: m.winner_id,
   score: m.score,
+  isWalkover: m.is_walkover,
+  isRetirement: m.is_retirement,
 })
 
 // Arma y juega un cuadro con el mismo motor que el panel (armado, avance y
 // repechaje): los datos de ejemplo quedan como los dejaría la carga real y
 // siguen solos cualquier cambio de esas reglas.
-export function buildDraw(input: DrawInput): CircuitoMatchRow[] {
+export function buildDraw(input: DrawInput): Draw {
   const { categoryId, participants, progress, random, nextId } = input
   const seeds = participants.map((p) => ({ id: p.id, seed: p.seed }))
   const bracket = generateBracket(seeds, CIRCUITO_FORMAT_SPEC)
@@ -93,11 +104,15 @@ export function buildDraw(input: DrawInput): CircuitoMatchRow[] {
     ),
   )
   let repechaje: CircuitoMatchRow[] = []
+  let tieChoices: Draw["tieChoices"] = []
 
   const applySlots = () => {
     const rows = new Map([...main, ...repechaje].map((m) => [m.id, m]))
     for (;;) {
-      const updates = computeSlotUpdates(bracket.format, seeds, [...rows.values()].map(toSlot), toConfirm)
+      const updates = computeSlotUpdates(bracket.format, seeds, [...rows.values()].map(toSlot), toConfirm, {
+        year: input.year,
+        tieChoices,
+      })
       if (updates.length === 0) return
       for (const u of updates) {
         Object.assign(rows.get(u.matchId)!, { participant_a_id: u.participantAId, participant_b_id: u.participantBId })
@@ -124,9 +139,10 @@ export function buildDraw(input: DrawInput): CircuitoMatchRow[] {
     let score = randomScore(random, winnerIsA, isFinal)
 
     if (input.zoneTie && m.round_number === 1) {
-      // 1.º a 2.º, 2.º a 3.º y 3.º a 1.º, todos por el mismo marcador.
+      // Los tres empatados se ganan en ronda, todos por el mismo marcador.
+      const first = input.zoneTie.place - 1
       const [top, low] = [Math.min(a, b), Math.max(a, b)]
-      winnerIsA = (top === 0 && low === 2 ? low : top) === a
+      winnerIsA = (top === first && low === first + 2 ? low : top) === a
       score = winnerIsA ? "6-4 6-4" : "4-6 4-6"
     } else if (walkoverPending) {
       walkoverPending = false
@@ -149,6 +165,13 @@ export function buildDraw(input: DrawInput): CircuitoMatchRow[] {
       .filter((m) => m.round_number === round && canPlay(m.participant_a_id) && canPlay(m.participant_b_id))
       .slice(0, limit)
       .forEach(play)
+    if (input.zoneTie?.resolved && round === 1) {
+      tieChoices = zoneTies(categoryZones(bracket.format, main, { year: input.year, tieChoices })).map(({ zone, tie }) => ({
+        zone,
+        tiedIds: tie.ids,
+        pickedIds: [...tie.ids].sort((x, y) => levelOf.get(x)! - levelOf.get(y)!).slice(0, tie.places.length),
+      }))
+    }
     settle()
   }
 
@@ -164,5 +187,5 @@ export function buildDraw(input: DrawInput): CircuitoMatchRow[] {
     playRound(repechaje, r, Number.POSITIVE_INFINITY)
   }
 
-  return [...main, ...repechaje]
+  return { matches: [...main, ...repechaje], tieChoices }
 }

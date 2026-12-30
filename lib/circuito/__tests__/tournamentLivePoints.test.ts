@@ -12,6 +12,8 @@ import { participants, play, sync, toRows } from "./bracketTestUtils"
 const NORMAL_MONTH = 3
 const GRAND_SLAM_MONTH = 5
 
+const RULES = { year: 2027, tieChoices: [] }
+
 const formatOf = (n: number): DrawFormatKind =>
   n === 4 ? "round_robin_with_final" : n === 5 ? "round_robin_pure" : n < 8 ? "groups_then_knockout" : "single_elimination"
 
@@ -23,7 +25,7 @@ class Tournament {
 
   constructor(readonly n: number) {
     this.ps = participants(n)
-    this.rows = sync(formatOf(n), this.ps, toRows(generateBracket(this.ps, CIRCUITO_FORMAT_SPEC), "main"))
+    this.rows = sync(formatOf(n), this.ps, toRows(generateBracket(this.ps, CIRCUITO_FORMAT_SPEC), "main"), RULES)
   }
 
   // Gana `winner` su partido pendiente de esa ronda (contra `rival`, si se dice).
@@ -34,7 +36,7 @@ class Tournament {
     })
     if (!match) throw new Error(`${winner} no tiene partido en la ronda ${round}`)
     if (walkover) this.walkovers.add(match.id)
-    this.rows = sync(formatOf(this.n), this.ps, play(this.rows, match.id, winner))
+    this.rows = sync(formatOf(this.n), this.ps, play(this.rows, match.id, winner), RULES)
     return this
   }
 
@@ -78,6 +80,7 @@ class Tournament {
       participants: this.ps.map((p) => ({ id: p.id, player_id: `j${p.id.slice(1)}`, player_2_id: null })),
       matches: this.matches(),
       savedPoints: new Map(),
+      tieChoices: [],
       ...overrides,
     })
   }
@@ -91,7 +94,7 @@ class Tournament {
     expect(this.calculate().progress).toBe("finished")
     const people = this.ps.map((p) => ({ id: p.id, player_id: `j${p.id.slice(1)}`, player_2_id: null }))
     return Object.fromEntries(
-      pointsUnder2027Rules({ month: NORMAL_MONTH, drawSize: this.n, participants: people, matches: this.matches(), ...overrides }),
+      pointsUnder2027Rules({ year: 2027, tieChoices: [], month: NORMAL_MONTH, drawSize: this.n, participants: people, matches: this.matches(), ...overrides }),
     )
   }
 }
@@ -203,8 +206,21 @@ describe("pase libre y W.O. (S3)", () => {
     const people = t.ps.map((p) => ({ id: p.id, player_id: p.id === "p8" ? null : `j${p.id.slice(1)}`, player_2_id: null }))
     t.playThrough()
     expect(t.final({ participants: people })).not.toHaveProperty("j1")
-    // Contra un jugador real, su primer partido fue el que ganó.
-    expect(t.final()).toMatchObject({ j1: 400 })
+    // Aunque el rival fuera un jugador real: no jugó ninguno.
+    expect(t.final()).not.toHaveProperty("j1")
+  })
+
+  it("ganó el primero por W.O. y perdió el siguiente también por W.O.: nada, en vivo y al terminar (S3)", () => {
+    const t = new Tournament(8).win("p1", 1, true).playThrough(1).win("p4", 2, true)
+    expect(t.points()).not.toHaveProperty("j1")
+    expect(t.points()).toMatchObject({ j4: 650 })
+    expect(t.playThrough().final()).not.toHaveProperty("j1")
+  })
+
+  it("el mismo caso habiendo jugado uno: conserva los de la ronda a la que llegó", () => {
+    const t = new Tournament(8).playThrough(1).win("p4", 2, true)
+    expect(t.points()).toMatchObject({ j1: 400, j4: 650 })
+    expect(t.playThrough().final()).toMatchObject({ j1: 400 })
   })
 
   it("Grand Slam: el doble, también con un ausente", () => {
@@ -225,26 +241,50 @@ describe("zonas (S4): se suma en vivo desde semifinales o final", () => {
     }
   })
 
-  it("4: los dos que llegan a la final ya tienen los de subcampeón; los demás, al terminar", () => {
+  it("4: con la final definida, los dos que llegan tienen los de subcampeón y los otros dos los de 16avos", () => {
     const t = new Tournament(4).playThrough(1)
-    expect(t.points()).toEqual({ j1: 650, j2: 650 })
+    expect(t.points()).toEqual({ j1: 650, j2: 650, j3: 50, j4: 50 })
     expect(t.playThrough().final()).toEqual({ j1: 1000, j2: 650, j3: 50, j4: 50 })
   })
 
-  it.each([6, 7])("%i: los cuatro que llegan a semifinales, y suben al llegar a la final", (n) => {
+  it.each([6, 7])("%i: con las semifinales definidas suman todos, y los que siguen suben al llegar a la final", (n) => {
     const t = new Tournament(n).playThrough(1)
     const semifinalists = t.rows.filter((m) => m.round === 2).flatMap((m) => [m.participantAId!, m.participantBId!])
     expect(semifinalists).toHaveLength(4)
-    expect(t.points()).toEqual(Object.fromEntries(semifinalists.map((id) => [`j${id.slice(1)}`, 400])))
+    const eliminated = Object.fromEntries(Array.from({ length: n - 4 }, (_, i) => [`j${i + 5}`, 50]))
+    expect(t.points()).toEqual({ ...Object.fromEntries(semifinalists.map((id) => [`j${id.slice(1)}`, 400])), ...eliminated })
 
     t.playNext()
     const [semifinal] = t.rows.filter((m) => m.round === 2 && m.winnerId)
     const loser = semifinal.winnerId === semifinal.participantAId ? semifinal.participantBId! : semifinal.participantAId!
     expect(t.points()).toMatchObject({ [`j${loser.slice(1)}`]: 400 })
     t.playNext()
-    expect(t.points()).toEqual({ j1: 650, j2: 650, j3: 400, j4: 400 })
-    const eliminated = Object.fromEntries(Array.from({ length: n - 4 }, (_, i) => [`j${i + 5}`, 50]))
+    expect(t.points()).toEqual({ j1: 650, j2: 650, j3: 400, j4: 400, ...eliminated })
     expect(t.playThrough().final()).toEqual({ j1: 1000, j2: 650, j3: 400, j4: 400, ...eliminated })
+  })
+
+  it.each([6, 7])("%i: con una sola zona terminada, los eliminados de esa zona todavía no suman", (n) => {
+    const t = new Tournament(n)
+    const inZoneA = t.rows.filter((m) => m.round === 1 && m.zone === "A")
+    for (const m of inZoneA) {
+      const [winner, loser] = [m.participantAId!, m.participantBId!].sort()
+      t.win(winner, 1, false, loser)
+    }
+    expect(t.points()).toEqual({})
+  })
+
+  it("un empate a definir demora los puntos hasta que lo define el organizador", () => {
+    // p1, p2 y p3 se ganan en ronda.
+    const t = new Tournament(4)
+    t.win("p1", 1, false, "p2").win("p2", 1, false, "p3").win("p3", 1, false, "p1").playThrough(1)
+    expect(t.rows.find((m) => m.round === 2)).toMatchObject({ participantAId: null, participantBId: null })
+    expect(t.points()).toEqual({})
+  })
+
+  it("quien perdió todos los de su zona por W.O. no suma tampoco en vivo", () => {
+    const t = new Tournament(4)
+    t.win("p1", 1, true, "p4").win("p2", 1, true, "p4").win("p3", 1, true, "p4").playThrough(1)
+    expect(t.points()).toEqual({ j1: 650, j2: 650, j3: 50 })
   })
 
   it("5: suma todo junto al terminar", () => {
@@ -260,7 +300,7 @@ describe("zonas (S4): se suma en vivo desde semifinales o final", () => {
   it("quien llegó a la final sin haber jugado ninguno no suma hasta jugar", () => {
     const t = new Tournament(4)
     t.win("p1", 1, true, "p2").win("p1", 1, true, "p3").win("p1", 1, true, "p4").playThrough(1)
-    expect(t.points()).toEqual({ j2: 650 })
+    expect(t.points()).toEqual({ j2: 650, j3: 50, j4: 50 })
     expect(t.playThrough().final()).toMatchObject({ j1: 1000 })
   })
 })

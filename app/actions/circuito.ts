@@ -4,13 +4,16 @@ import { revalidatePath } from "next/cache"
 import { SimilarPlayersError } from "@/lib/players/similarNames"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { SeedTieError, type SeedChoice, type SeedTie } from "@/lib/circuito/drawSeeding"
+import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import { seedChoicesSchema } from "@/lib/circuito/seedChoiceSchema"
+import { LostResultsError } from "@/lib/circuito/zoneTies"
+import { tieChoiceSchema } from "@/lib/circuito/zoneTieSchema"
 import { addCategoryToEdition } from "@/lib/data/circuito/categories"
 import { createCircuitoEdition } from "@/lib/data/circuito/editions"
 import { addCircuitoParticipant, addCircuitoToConfirmParticipant, confirmCircuitoParticipant, createPlayerByName, removeCircuitoParticipant, renameCircuitoParticipant, mergeParticipantIntoExistingPlayer } from "@/lib/data/circuito/participants"
 import { generateAndPersistCircuitoBracket } from "@/lib/data/circuito/bracket"
 import { revalidateCategory, revalidateTournamentPages } from "@/lib/data/circuito/revalidate"
-import { giveWinOverToConfirm, rebuildCircuitoRepechaje, refreshRepechajeStructure, submitCircuitoMatchResult, swapCircuitoParticipants } from "@/lib/data/circuito/matches"
+import { giveWinOverToConfirm, rebuildCircuitoRepechaje, refreshRepechajeStructure, resolveCircuitoZoneTie, submitCircuitoMatchResult, swapCircuitoParticipants } from "@/lib/data/circuito/matches"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -24,6 +27,14 @@ const INVALID_CHOICES: DrawActionResult = { ok: false, error: "La elección no e
 
 function drawFailure(e: unknown, fallback: string): DrawActionResult {
   return { ok: false, error: errorMessage(e, fallback), ...(e instanceof SeedTieError && { ties: e.ties }) }
+}
+
+// Un cambio en la zona puede borrar semifinales o final ya cargadas (S5): vuelven cuáles,
+// el panel lo avisa y repite la acción con `confirmedLoss`.
+type ZoneActionResult = { ok: true } | { ok: false; error: string; lostResults?: string[] }
+
+function zoneFailure(e: unknown, fallback: string): ZoneActionResult {
+  return { ok: false, error: errorMessage(e, fallback), ...(e instanceof LostResultsError && { lostResults: e.results }) }
 }
 
 function errorMessage(e: unknown, fallback: string): string {
@@ -196,17 +207,18 @@ export async function submitCircuitoMatchResultAction(
   isWalkover: boolean,
   editionSlug: string,
   categorySlug: string,
-): Promise<ActionResult> {
+  confirmedLoss = false,
+): Promise<ZoneActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   if (!score.trim()) return { ok: false, error: "Ingresá el score." }
 
   // Se revalida aunque falle: el resultado puede haber quedado guardado y haber
   // fallado recién el recálculo del ranking.
-  let error: string | null = null
+  let failure: ZoneActionResult | null = null
   try {
-    await submitCircuitoMatchResult(matchId, score.trim(), isWalkover)
+    await submitCircuitoMatchResult(matchId, score.trim(), isWalkover, confirmedLoss === true)
   } catch (e) {
-    error = errorMessage(e, "Error al guardar el resultado.")
+    failure = zoneFailure(e, "Error al guardar el resultado.")
   }
 
   revalidatePath(`/panel-circuito/mensual/${editionSlug}/${categorySlug}`)
@@ -216,7 +228,31 @@ export async function submitCircuitoMatchResultAction(
   revalidatePath(`/circuito-del-parque/torneos/${editionSlug}`)
   revalidateTournamentPages()
   revalidatePath("/")
-  return error ? { ok: false, error } : { ok: true }
+  return failure ?? { ok: true }
+}
+
+/** Quién pasa en un empate de zona de tres o más (S5, desde 2027). */
+export async function resolveCircuitoZoneTieAction(
+  categoryId: string,
+  choice: ZoneTieChoice,
+  editionSlug: string,
+  categorySlug: string,
+  confirmedLoss = false,
+): Promise<ZoneActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const parsed = tieChoiceSchema.safeParse({ categoryId, ...choice })
+  if (!parsed.success) return { ok: false, error: "La elección no es válida. Actualizá la página y probá de nuevo." }
+  const { categoryId: id, ...picked } = parsed.data
+
+  // Se revalida aunque falle: la elección puede haber quedado guardada.
+  let failure: ZoneActionResult | null = null
+  try {
+    await resolveCircuitoZoneTie(id, picked, confirmedLoss === true)
+  } catch (e) {
+    failure = zoneFailure(e, "No se pudo guardar quién pasa.")
+  }
+  revalidateCategory(editionSlug, categorySlug)
+  return failure ?? { ok: true }
 }
 
 // Jugadores parecidos al nombre que se quiso cargar: la UI pregunta si es el mismo.

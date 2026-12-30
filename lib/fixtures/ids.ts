@@ -12,6 +12,7 @@ const TABLE_CODES = {
   mid_master_groups: "0009",
   mid_master_participants: "000a",
   mid_master_matches: "000b",
+  circuito_zone_tie_choices: "000c",
 } as const
 
 export type IdFactory = (table: keyof typeof TABLE_CODES) => string

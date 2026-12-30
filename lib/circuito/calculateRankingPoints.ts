@@ -2,6 +2,7 @@ import type { CircuitoParticipant, DrawFormatKind } from "./types"
 import { calculateZoneStandings, type ZoneMatchResult } from "./calculateZoneStandings"
 import { pointsForInstance, type CircuitoInstance } from "./pointsTable"
 import { normalizeZoneMatches } from "./normalizeZoneMatches"
+import { buildZoneTable, decidedPlaces, toPlayedMatchRow, type ZoneRules } from "./zoneTable"
 
 export interface CircuitoBracketMatchResult {
   bracket: "main" | "repechaje"
@@ -12,7 +13,10 @@ export interface CircuitoBracketMatchResult {
   participantBId: string | null
   winnerId: string | null
   score: string | null
-  isWalkover?: boolean // solo lo usa la regla de 2027
+  // Cómo terminó: solo lo usa la regla de 2027.
+  isWalkover?: boolean
+  isRetirement?: boolean
+  thirdSetIsSuperTiebreak?: boolean | null
 }
 
 /**
@@ -23,6 +27,7 @@ export interface Rules2027 {
   inPlay: boolean // la categoría no terminó: valen los puntos en vivo
   // Lugares sin jugador ("A confirmar"): ganarles cuenta como pase libre (OQ-43).
   withoutPlayer: ReadonlySet<string>
+  zones: ZoneRules // año y lo que eligió el organizador en los empates de zona
 }
 
 export interface CalculateRankingPointsInput {
@@ -53,7 +58,7 @@ export function calculateRankingPoints(input: CalculateRankingPointsInput): Map<
 
   switch (format) {
     case "round_robin_pure":
-      resolveRoundRobinPure(participants, mainMatches, instances)
+      resolveRoundRobinPure(participants, mainMatches, instances, input.rules2027?.zones)
       break
     case "round_robin_with_final":
       resolveRoundRobinWithFinal(participants, mainMatches, instances)
@@ -82,9 +87,11 @@ export function calculateRankingPoints(input: CalculateRankingPointsInput): Map<
 }
 
 // Regla de 2027. En vivo suma quien ya jugó un partido, por la ronda a la que
-// llegó; en las zonas, recién desde semifinales o final, y durante la zona nadie.
+// llegó; en las zonas, recién desde semifinales o final, y durante la zona nadie:
+// quien queda afuera suma cuando esa ronda ya tiene a todos sus participantes (S4).
 // Al terminar valen los puntos finales, menos para quien no se presentó a su
-// primer partido. Es W.O. solo el marcado, nunca un 6-0 6-0.
+// primer partido y, en eliminación, para quien no jugó ninguno (S3). Es W.O. solo el
+// marcado, nunca un 6-0 6-0.
 function pointsUnder2027(
   { format, participants, isGrandSlam }: CalculateRankingPointsInput,
   { inPlay, withoutPlayer }: Rules2027,
@@ -92,23 +99,36 @@ function pointsUnder2027(
   instances: Map<string, CircuitoInstance>,
 ): Map<string, number> {
   const valueOf = (instance: CircuitoInstance | undefined) => (instance ? pointsForInstance(instance, isGrandSlam) : 0)
-
-  if (!inPlay) {
-    const noShows = firstMatchNoShows(format, participants, mainMatches, withoutPlayer)
-    return new Map(participants.map((p) => [p.id, noShows.has(p.id) ? 0 : valueOf(instances.get(p.id))]))
-  }
-
-  const counted = format === "single_elimination" ? mainMatches : mainMatches.filter((m) => m.round > 1)
-  const reached = resolveGuaranteedInstances(format, counted)
+  const noShows = firstMatchNoShows(format, participants, mainMatches, withoutPlayer)
   const played = new Set(
     mainMatches.filter((m) => loserOf(m) !== null && !m.isWalkover).flatMap((m) => [m.participantAId, m.participantBId]),
   )
+
+  if (!inPlay) {
+    // En las zonas alcanza con no haber perdido todos por W.O. (OQ-86).
+    const adds = (id: string) => !noShows.has(id) && (format !== "single_elimination" || played.has(id))
+    return new Map(participants.map((p) => [p.id, adds(p.id) ? valueOf(instances.get(p.id)) : 0]))
+  }
+
+  const outOfZone = format === "single_elimination" ? new Set<string>() : eliminatedInZone(participants, mainMatches)
+
+  const counted = format === "single_elimination" ? mainMatches : mainMatches.filter((m) => m.round > 1)
+  const reached = resolveGuaranteedInstances(format, counted)
   return new Map(
-    participants.map((p) => [
-      p.id,
-      played.has(p.id) && reached.has(p.id) ? Math.max(valueOf(reached.get(p.id)), valueOf(instances.get(p.id))) : 0,
-    ]),
+    participants.map((p) => {
+      if (outOfZone.has(p.id)) return [p.id, noShows.has(p.id) ? 0 : valueOf("round_of_32_plus")]
+      const adds = played.has(p.id) && reached.has(p.id)
+      return [p.id, adds ? Math.max(valueOf(reached.get(p.id)), valueOf(instances.get(p.id))) : 0]
+    }),
   )
+}
+
+// Quiénes quedaron afuera en la zona: nadie, hasta que las semifinales (o la final, con
+// 4 inscriptos) tienen a todos sus participantes.
+function eliminatedInZone(participants: CircuitoParticipant[], mainMatches: CircuitoBracketMatchResult[]): Set<string> {
+  const next = mainMatches.filter((m) => m.round === 2).flatMap((m) => [m.participantAId, m.participantBId])
+  if (next.length === 0 || next.includes(null)) return new Set()
+  return new Set(participants.map((p) => p.id).filter((id) => !next.includes(id)))
 }
 
 // Quiénes no se presentaron a su primer partido. En una zona los partidos no tienen
@@ -208,8 +228,22 @@ function resolveRoundRobinPure(
   participants: CircuitoParticipant[],
   mainMatches: CircuitoBracketMatchResult[],
   instances: Map<string, CircuitoInstance>,
+  rules2027?: ZoneRules,
 ) {
   const zoneMatches = mainMatches.filter((m) => m.round === 1)
+  if (rules2027) {
+    const table = buildZoneTable(
+      participants.map((p) => p.id),
+      zoneMatches.map(toPlayedMatchRow),
+      rules2027,
+    )
+    const [first, second] = decidedPlaces(table)
+    if (!first || !second) return
+    for (const p of participants) {
+      instances.set(p.id, p.id === first ? "champion" : p.id === second ? "runner_up" : "round_of_32_plus")
+    }
+    return
+  }
   const totalPossible = (participants.length * (participants.length - 1)) / 2
   const completed = toZoneMatches(zoneMatches)
   if (completed.length < totalPossible) return

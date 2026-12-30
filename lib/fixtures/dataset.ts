@@ -20,7 +20,7 @@ import { getArgentinaDateKey, getArgentinaMonth, getArgentinaYear } from "@/lib/
 import { finalMasterSlug } from "@/lib/final-master/categories"
 import type { Database } from "@/lib/supabase/types"
 import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES, type FixtureCategory } from "./categories"
-import { buildDraw, FINISHED, type DrawProgress } from "./circuitoDraw"
+import { buildDraw, FINISHED, type DrawInput, type DrawProgress } from "./circuitoDraw"
 import { createIdFactory } from "./ids"
 import { addMaster, type MasterTables } from "./master"
 import type { FixtureRow, FixtureTables } from "./memoryClient"
@@ -28,6 +28,7 @@ import type { FixtureScenario } from "./mode"
 import { pick, seededRandom } from "./random"
 
 type PlayerRow = Database["public"]["Tables"]["players"]["Row"]
+type ZoneTieChoiceRow = Database["public"]["Tables"]["circuito_zone_tie_choices"]["Row"]
 
 // Calendario 2027 (product/reglas-circuito-del-parque.md, "Temporada 2027").
 const TOURNAMENT_NAMES = [
@@ -43,7 +44,7 @@ interface CategoryPlan {
   progress: DrawProgress | "sin-sortear" | "sin-partidos"
   withWalkover?: boolean
   withRetirement?: boolean
-  zoneTie?: boolean
+  zoneTie?: DrawInput["zoneTie"]
   withToConfirm?: boolean
 }
 type EditionPlan = Record<string, CategoryPlan>
@@ -58,12 +59,14 @@ const IN_PLAY: EditionPlan = {
   "caballeros-tercera-single": { size: 27, progress: at(1, 6), withToConfirm: true }, // 16avos, con pases libres
   "caballeros-mas50-primera-single": { size: 4, progress: at(1, 4), withWalkover: true }, // zona única con final
   "caballeros-mas50-segunda-single": { size: 5, progress: at(1, 6) }, // zona única sin final
-  "damas-primera-single": { size: 4, progress: at(1, 6), zoneTie: true }, // zona terminada con triple empate
+  "damas-primera-single": { size: 4, progress: at(1, 6), zoneTie: { place: 1 } }, // zona terminada con triple empate
   "damas-intermedia-single": { size: 6, progress: at(2, 1) }, // dos zonas, una semifinal jugada
   "damas-segunda-single": { size: 7, progress: at(1, 5) }, // dos zonas en juego
   "caballeros-primera-dobles": { size: 8, progress: FINISHED },
   "caballeros-intermedia-dobles": { size: 12, progress: at(2, 2) }, // cuartos, con pases libres
   "caballeros-segunda-dobles": { size: 16, progress: at(1, 0) }, // sorteada, sin resultados
+  "damas-primera-dobles": { size: 4, progress: at(2, 0), zoneTie: { place: 1, resolved: true } }, // triple empate que resolvió el organizador
+  "damas-intermedia-dobles": { size: 4, progress: at(1, 6), zoneTie: { place: 2 } }, // triple empate en el segundo puesto
   "damas-segunda-dobles": { size: 6, progress: "sin-sortear" },
   "mixto-intermedia-dobles": { size: 8, progress: at(2, 0) },
 }
@@ -173,6 +176,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
   const participants: CircuitoParticipantRow[] = []
   const matches: CircuitoMatchRow[] = []
   const rankingPoints: CircuitoRankingPointsRow[] = []
+  const tieChoices: ZoneTieChoiceRow[] = []
   const master: MasterTables = { editions: [], categories: [], groups: [], participants: [], matches: [] }
 
   if (scenario !== "vacio") {
@@ -246,7 +250,8 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
       )
       for (const p of entered) p.seed = seeds.get(p.id) ?? null
 
-      const drawn = buildDraw({
+      const { matches: drawn, tieChoices: resolved } = buildDraw({
+        year: edition.year,
         categoryId: category.id,
         participants: entered,
         progress: plan.progress,
@@ -258,9 +263,28 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         zoneTie: plan.zoneTie,
       })
       matches.push(...drawn)
+      for (const { zone, tiedIds, pickedIds } of resolved) {
+        tieChoices.push({
+          id: nextId("circuito_zone_tie_choices"),
+          category_id: category.id,
+          master_category_id: null,
+          zone,
+          tied_ids: [...tiedIds],
+          picked_ids: [...pickedIds],
+          created_at: createdAt,
+          updated_at: createdAt,
+        })
+      }
 
       const points = usesRules2027(edition.year)
-        ? pointsUnder2027Rules({ month: edition.month, drawSize: plan.size, participants: entered, matches: drawn })
+        ? pointsUnder2027Rules({
+            year: edition.year,
+            month: edition.month,
+            drawSize: plan.size,
+            participants: entered,
+            matches: drawn,
+            tieChoices: resolved,
+          })
         : pointsByPlayer(
             entered,
             calculateRankingPoints({
@@ -363,6 +387,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     circuito_participants: participants,
     circuito_matches: matches,
     circuito_ranking_points: rankingPoints,
+    circuito_zone_tie_choices: tieChoices,
     mid_master_editions: master.editions,
     mid_master_categories: master.categories,
     mid_master_groups: master.groups,

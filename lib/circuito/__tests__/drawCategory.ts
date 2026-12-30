@@ -1,5 +1,5 @@
 import type { CircuitoMatchRow, CircuitoParticipantRow } from "@/lib/data/circuito/types"
-import { buildDraw } from "@/lib/fixtures/circuitoDraw"
+import { buildDraw, type Draw, type DrawInput } from "@/lib/fixtures/circuitoDraw"
 import { seededRandom } from "@/lib/fixtures/random"
 
 // Cuadro de `size` inscriptos (p1 es el preclasificado 1) armado y avanzado con
@@ -9,8 +9,8 @@ export function drawCategory(
   size: number,
   round: number,
   played: number,
-  options: { zoneTie?: boolean; key?: string } = {},
-): { participants: CircuitoParticipantRow[]; matches: CircuitoMatchRow[] } {
+  options: { year?: number; zoneTie?: DrawInput["zoneTie"]; key?: string } = {},
+): { participants: CircuitoParticipantRow[]; matches: CircuitoMatchRow[]; tieChoices: Draw["tieChoices"] } {
   const key = options.key ?? "c"
   const createdAt = "2027-06-01T12:00:00.000Z"
   const participants = Array.from({ length: size }, (_, i): CircuitoParticipantRow => ({
@@ -24,7 +24,8 @@ export function drawCategory(
     updated_at: createdAt,
   }))
   let next = 0
-  const matches = buildDraw({
+  const { matches, tieChoices } = buildDraw({
+    year: options.year ?? 2027,
     categoryId: key,
     participants,
     progress: { round, played },
@@ -33,5 +34,5 @@ export function drawCategory(
     nextId: () => `${key}-m${++next}`,
     zoneTie: options.zoneTie,
   })
-  return { participants, matches }
+  return { participants, matches, tieChoices }
 }
