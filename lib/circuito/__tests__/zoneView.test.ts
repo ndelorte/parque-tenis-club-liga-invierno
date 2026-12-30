@@ -206,6 +206,51 @@ describe("empate en el primer puesto", () => {
   })
 })
 
+describe("retiro que cambia al primero: la tabla no cuenta el set cortado y el panel sí (OQ-61)", () => {
+  // Resultados con el marcador visto desde el ganador, como los carga el panel.
+  const play = (n: number, results: Record<string, Result>) => {
+    const lose = (score: string) => score.split(" ").map((set) => set.split("-").reverse().join("-")).join(" ")
+    const oriented = Object.entries(results).map(([pair, r]) => {
+      const match = drawn(n).find((m) => pair.split("-").every((id) => [m.participant_a_id, m.participant_b_id].includes(id)))!
+      return [pair, { ...r, score: match.participant_a_id === r.winner ? r.score : lose(r.score!) }]
+    })
+    return playRound(n, drawn(n), 1, Object.fromEntries(oriented))
+  }
+
+  // Zona A: p1, p4 y p5.
+  const SIX = {
+    "p1-p4": { winner: "p1", score: "6-4 6-4" },
+    "p4-p5": { winner: "p4", score: "6-0 6-0" },
+    "p1-p5": { winner: "p5", score: "6-0 5-0", is_retirement: true },
+  }
+
+  it("con dos zonas, los lugares de esa zona quedan por definir y los de la otra no", () => {
+    const rows = play(6, SIX)
+    expect(rows.find((m) => m.round_number === 2 && m.position === 0)!.participant_a_id).toBe("p4")
+    const b = body(6, rows)
+    expect(b.zones[0]).toMatchObject({ leader: "closed", cut: { after: 1, label: "El primero pasa a semifinales" } })
+    expect(order(b)[0]).toEqual([1, "p1"])
+    expect(b.semifinals.map(names)).toEqual([["Por definir", "Jugador 3"], ["Jugador 2", "Por definir"]])
+  })
+
+  it("con una semifinal ya jugada, se muestra lo que se jugó", () => {
+    const b = body(6, playRound(6, play(6, SIX), 2))
+    expect(b.semifinals.map(names)).toEqual([["Jugador 4", "Jugador 3"], ["Jugador 2", "Jugador 5"]])
+  })
+
+  it("con zona única, la final queda por definir", () => {
+    const rows = play(4, {
+      "p1-p2": { winner: "p1", score: "6-4 6-4" },
+      "p2-p3": { winner: "p2", score: "6-0 6-0" },
+      "p1-p3": { winner: "p3", score: "6-0 5-0", is_retirement: true },
+    })
+    expect(rows.find((m) => m.round_number === 2)!.participant_a_id).not.toBe("p1")
+    const b = body(4, rows)
+    expect(order(b)[0]).toEqual([1, "p1"])
+    expect(names(b.final)).toEqual(["Por definir", "Por definir"])
+  })
+})
+
 describe("cinco inscriptos: sin final", () => {
   it("el campeón es el primero y nadie «pasa»", () => {
     const b = body(5, playRound(5, drawn(5), 1))

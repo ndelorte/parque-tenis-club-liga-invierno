@@ -5,7 +5,8 @@
 // Los torneos de 2026 conservan el desempate con el que se jugaron (season.ts).
 // Desde 2027, un primer puesto empatado queda "a definir" y no pasa nadie: el
 // motor del panel igual completa la semifinal o la final con el desempate
-// anterior (OQ-61), y acá esos lugares no se muestran.
+// anterior (OQ-61), y acá esos lugares no se muestran. Tampoco se muestran si el
+// panel cargó como primero a otro que el de la tabla (retiros, OQ-61).
 
 import { calculateZoneStandings } from "./calculateZoneStandings"
 import { formatLabel } from "./categoryStatus"
@@ -281,7 +282,15 @@ function buildBody(
       : null
 
   const resolved = [...semis, finalRow].some((m) => m?.winner_id)
-  const undecided = resolved ? [] : zones.filter(isUndecided)
+  // El panel carga al primero de cada zona en el lugar A de su semifinal o de la
+  // final. Con un retiro puede no ser el de la tabla: el panel cuenta como ganado
+  // el set cortado y la tabla de 2027 no (OQ-61).
+  const loadedFirst = (i: number) => (hasSemifinals ? semis[i] : finalRow)?.participant_a_id
+  const contradictsTable = ({ table: { firstPlace } }: Zone, i: number) => {
+    const loaded = loadedFirst(i)
+    return usesRules2027(year) && hasFinal && firstPlace.kind === "winner" && !!loaded && loaded !== firstPlace.id
+  }
+  const undecided = resolved ? [] : zones.filter((zone, i) => isUndecided(zone) || contradictsTable(zone, i))
 
   // El cruce del panel: el primero de una zona contra el segundo de la otra.
   const from = (zone: number, first: boolean): Source => ({ zone: zones[zone], first })

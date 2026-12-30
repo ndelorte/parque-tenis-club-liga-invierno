@@ -92,6 +92,13 @@ semifinal ni final en destacados. El avance del cuadro y los puntos (`syncCircui
 usan el desempate anterior (OQ-37): si no pasara nadie, hoy no habría forma de cargar quién pasa y el torneo se trabaría.
 Hay que resolverlo antes de jugar la primera zona de 2027.
 
+**Con un retiro, la tabla y el avance pueden dar distinto**: la tabla de 2027 cuenta solo los sets completos y el avance
+cuenta como ganado el set cortado. Puede cambiar quién sale primero y también quién sale segundo. El panel todavía no
+carga retiros. **Mientras tanto**, si el primero que cargó el panel no es el de la tabla y no se jugó ninguna semifinal
+ni la final, la página de zonas muestra "Por definir" en los lugares que salen de esa zona. Si el primero coincide y
+cambia solo el segundo, se muestra el segundo que cargó el panel, aunque la tabla ponga a otro en ese puesto. Hay que
+unificar el cálculo antes de permitir cargar retiros.
+
 ---
 
 ### OQ-62: Circuito 2027 — ¿cuántos pasan de cada zona?
