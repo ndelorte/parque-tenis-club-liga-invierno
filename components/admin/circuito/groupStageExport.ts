@@ -8,7 +8,7 @@ import { buildBracketTree, type BracketTree, type BracketTreeMatchInput, type Br
 import { calculateZoneStandings, type ZoneMatchResult } from "@/lib/circuito/calculateZoneStandings"
 import { usesRules2027 } from "@/lib/circuito/season"
 import type { DrawFormatKind } from "@/lib/circuito/types"
-import { buildZoneTable, decidedPlaces, type ZoneRules, type ZoneTable } from "@/lib/circuito/zoneTable"
+import { buildZoneTable, decidedPlaces, entryOrder, type ZoneRules, type ZoneTable } from "@/lib/circuito/zoneTable"
 
 export interface GroupStageMatchInput extends BracketTreeMatchInput {
   zone: "A" | "B" | null
@@ -68,10 +68,7 @@ function buildGroup(
     .filter((m) => m.winner_id && m.score && m.participant_a_id && m.participant_b_id)
     .map((m) => ({ participantAId: m.participant_a_id!, participantBId: m.participant_b_id!, winnerId: m.winner_id!, score: m.score! }))
   // Sin partidos jugados, el orden es el de la preclasificación.
-  const bySeed = calculateZoneStandings(
-    ids.map((id) => ({ id, seed: participants[id]?.seed ?? null })),
-    usesRules2027(rules.year) ? [] : results,
-  )
+  const entrants = ids.map((id) => ({ id, seed: participants[id]?.seed ?? null }))
   const row = (id: string, position: number | null, highlighted: boolean): GroupRow => ({
     id,
     name: participants[id]?.name ?? "?",
@@ -79,7 +76,7 @@ function buildGroup(
     position,
     highlighted,
   })
-  const table = usesRules2027(rules.year) ? buildZoneTable(bySeed.map((p) => p.id), matches, rules) : null
+  const table = usesRules2027(rules.year) ? buildZoneTable(entryOrder(entrants), matches, rules) : null
   const leads = (index: number) => results.length > 0 && index < qualifies
   const rowsOf = ({ rows, firstPlace, secondPlace }: ZoneTable): GroupRow[] => {
     const passing = decidedPlaces({ firstPlace, secondPlace }).slice(0, qualifies)
@@ -92,7 +89,7 @@ function buildGroup(
     name,
     table,
     undefinedTie: !!table?.organizerTie && !table.organizerTie.pickedIds,
-    rows: table ? rowsOf(table) : bySeed.map(({ id }, i) => row(id, i + 1, leads(i))),
+    rows: table ? rowsOf(table) : calculateZoneStandings(entrants, results).map(({ id }, i) => row(id, i + 1, leads(i))),
     matches: matches
       .filter((m) => m.participant_a_id && m.participant_b_id)
       .map((m) => ({

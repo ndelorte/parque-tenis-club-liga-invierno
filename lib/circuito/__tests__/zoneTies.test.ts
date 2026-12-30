@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest"
+import { renderToStaticMarkup } from "react-dom/server"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { ZoneScoreNotices } from "@/components/admin/circuito/ZoneScoreNotices"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
 import { generateBracket } from "../generateBracket"
 import type { BracketSlotMatch } from "../syncBracketSlots"
 import { decidedPlaces, toPlayedMatchRow, type ZoneTieChoice } from "../zoneTable"
-import { categoryZones, checkTieChoice, lostResults, withTieChoice, zoneTies } from "../zoneTies"
+import { categoryZones, checkTieChoice, lostResults, withTieChoice, zoneScoreProblems, zoneTies } from "../zoneTies"
 import { get, participants, play, slots, sync, toRows } from "./bracketTestUtils"
 
 const FORMAT = "groups_then_knockout" as const
@@ -62,6 +64,53 @@ describe.each([6, 7])("%i inscriptos con empate de tres en la zona A", (n) => {
     expect(checkTieChoice(ties, { tiedIds: tied, pickedIds })).toEqual({ zone: "A" })
     expect(checkTieChoice(ties, { tiedIds: tied.slice(1), pickedIds })).toHaveProperty("error")
     expect(checkTieChoice(ties, { tiedIds: tied, pickedIds: ["p99"] })).toHaveProperty("error")
+  })
+})
+
+describe("marcador que no se puede contar", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  // 4 inscriptos: tres con dos ganados y un "6-5 6-4" que el panel acepta.
+  const four = (score: string) => {
+    const ps = participants(4)
+    let rows = toRows(generateBracket(ps, CIRCUITO_FORMAT_SPEC), "main")
+    for (const m of rows.filter((x) => x.round === 1)) {
+      const [low, high] = [m.participantAId!, m.participantBId!].sort((a, b) => num(a) - num(b))
+      rows = play(rows, m.id, low === "p1" && high === "p3" ? high : low)
+    }
+    const bad = rows.find((m) => m.participantAId && [m.participantAId, m.participantBId].sort().join() === "p1,p2")!
+    const oriented = bad.winnerId === bad.participantAId ? score : score.split(" ").map((s) => s.split("-").reverse().join("-")).join(" ")
+    return { ps, bad, oriented, rows: rows.map((m) => (m.id === bad.id ? { ...m, score: oriented } : m)) }
+  }
+  const problemsOf = (rows: BracketSlotMatch[]) => {
+    const zones = categoryZones("round_robin_with_final", toZoneRows(rows), rules())
+    return { problems: zoneScoreProblems(zones), ties: zoneTies(zones) }
+  }
+
+  it("no se llena la final ni se pregunta un empate: el panel dice qué partido corregir", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const { ps, bad, oriented, rows } = four("6-5 6-4")
+    expect(slots(get(sync("round_robin_with_final", ps, rows, rules()), "main-2-0"))).toEqual([null, null])
+    const { problems, ties } = problemsOf(rows)
+    expect(ties).toEqual([])
+    expect(problems).toEqual([{ zone: "unica", matches: [expect.objectContaining({ participant_a_id: bad.participantAId, score: oriented })] }])
+
+    const names = { p1: "Ana", p2: "Bea", p3: "Cata", p4: "Dora" }
+    const html = renderToStaticMarkup(ZoneScoreNotices({ problems, names, format: "round_robin_with_final" }))
+    expect(html).toContain("No se sabe quiénes pasan de la zona")
+    expect(html).toContain(`${names[bad.participantAId as "p1"]} contra ${names[bad.participantBId as "p1"]}: ${oriented}`)
+    expect(html).not.toContain("Dora")
+  })
+
+  it("con el marcador corregido no hay aviso, y tampoco si no cambia quiénes pasan", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    expect(problemsOf(four("6-4 6-4").rows).problems).toEqual([])
+    const { rows } = four("6-5 6-4")
+    // p1 gana los tres: el marcador ilegible ya no decide nada.
+    const clear = rows.map((m) =>
+      [m.participantAId, m.participantBId].sort().join() === "p1,p3" ? { ...m, winnerId: "p1", score: m.participantAId === "p1" ? "6-0 6-0" : "0-6 0-6" } : m,
+    )
+    expect(problemsOf(clear).problems).toEqual([])
   })
 })
 

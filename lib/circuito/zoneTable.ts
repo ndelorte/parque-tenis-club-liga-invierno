@@ -55,6 +55,7 @@ export interface ZoneTable {
   firstPlace: ZonePlace
   secondPlace: ZonePlace
   organizerTie: OrganizerTie | null
+  uncountedMatches: PlayedMatchRow[] // jugados, con un marcador que no se puede contar
 }
 
 const DECISIVE_PLACES = 2
@@ -85,6 +86,17 @@ const compare = (a: ZoneTableRow, b: ZoneTableRow) =>
   b.setsWon - b.setsLost - (a.setsWon - a.setsLost) ||
   b.gamesWon - b.gamesLost - (a.gamesWon - a.gamesLost)
 
+/**
+ * En qué orden pasarle los inscriptos a buildZoneTable: así se listan los que están
+ * iguales mientras se juega la zona. Con la zona terminada no influye.
+ */
+export function entryOrder(participants: readonly { id: string; seed: number | null }[]): string[] {
+  const seedOf = (p: { seed: number | null }) => p.seed ?? Number.MAX_SAFE_INTEGER
+  return participants.toSorted((a, b) => seedOf(a) - seedOf(b) || byId(a, b)).map((p) => p.id)
+}
+
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id))
 
 /** Lo elegido para ese empate, si es de los mismos y cubre los mismos puestos. */
@@ -108,7 +120,7 @@ export function buildZoneTable(
   )
   const winnerOfPair = new Map<string, string>()
   const pairKey = (a: string, b: string) => [a, b].sort().join("::")
-  const uncounted = new Set<string>() // participantes con un partido sin sets ni games
+  const uncountedMatches: PlayedMatchRow[] = []
 
   for (const match of matches) {
     if (!match.winner_id) continue
@@ -129,7 +141,7 @@ export function buildZoneTable(
 
     const result = zoneMatchTally(match, { cutSuperTiebreakCounts: usesRules2027(rules.year) })
     if (result.kind !== "ok") {
-      uncounted.add(a.id).add(b.id)
+      uncountedMatches.push(match)
       console.error(`[buildZoneTable] marcador "${match.score}" sin contar (${result.kind}): no suma sets ni games`)
       continue
     }
@@ -144,12 +156,15 @@ export function buildZoneTable(
     b.gamesLost += gamesA
   }
 
-  const sorted = [...rows.values()].sort(compare)
   const total = (participantIds.length * (participantIds.length - 1)) / 2
   if (total === 0 || winnerOfPair.size < total) {
+    const sorted = [...rows.values()].sort(compare)
     sorted.forEach((row, i) => (row.position = i + 1))
-    return { rows: sorted, firstPlace: { kind: "in_play" }, secondPlace: { kind: "in_play" }, organizerTie: null }
+    return { rows: sorted, firstPlace: { kind: "in_play" }, secondPlace: { kind: "in_play" }, organizerTie: null, uncountedMatches }
   }
+  // Los iguales van por id: no decide nada, pero la página y la imagen los listan en el
+  // mismo orden sin importar cómo llegaron. Qué número llevan está en OQ-82.
+  const sorted = [...rows.values()].sort((a, b) => compare(a, b) || byId(a, b))
 
   const ordered: ZoneTableRow[] = []
   let organizerTie: OrganizerTie | null = null
@@ -177,7 +192,7 @@ export function buildZoneTable(
     const row = ordered[index]
     // Un partido sin contar importa solo si hay otros con los mismos ganados.
     const level = ordered.filter((r) => r.won === row.won)
-    if (level.length > 1 && level.some((r) => uncounted.has(r.id))) {
+    if (level.length > 1 && level.some((r) => uncountedMatches.some((m) => playsIn(m, r.id)))) {
       return { kind: "score_pending", ids: level.map((r) => r.id) }
     }
     return organizerTie && !organizerTie.pickedIds && organizerTie.ids.includes(row.id)
@@ -187,8 +202,10 @@ export function buildZoneTable(
   const [firstPlace, secondPlace] = [place(0), place(1)]
   // Con un marcador que no se puede contar no se sabe quiénes empataron: no se elige.
   const askable = firstPlace.kind !== "score_pending" && secondPlace.kind !== "score_pending"
-  return { rows: ordered, firstPlace, secondPlace, organizerTie: askable ? organizerTie : null }
+  return { rows: ordered, firstPlace, secondPlace, organizerTie: askable ? organizerTie : null, uncountedMatches }
 }
+
+export const playsIn = (match: PlayedMatchRow, id: string) => match.participant_a_id === id || match.participant_b_id === id
 
 /** Los dos primeros, en orden, o null en el que todavía no está definido. */
 export function decidedPlaces({ firstPlace, secondPlace }: Pick<ZoneTable, "firstPlace" | "secondPlace">): [string | null, string | null] {

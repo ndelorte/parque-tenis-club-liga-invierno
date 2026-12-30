@@ -5,7 +5,7 @@ import type { PlayedMatchRow } from "./matchTally"
 import { usesRules2027 } from "./season"
 import { computeSlotUpdates, type BracketSlotMatch } from "./syncBracketSlots"
 import type { CircuitoParticipant, DrawFormatKind } from "./types"
-import { buildZoneTable, type OrganizerTie, type ZoneRules, type ZoneTable, type ZoneTieChoice } from "./zoneTable"
+import { buildZoneTable, playsIn, type OrganizerTie, type ZoneRules, type ZoneTable, type ZoneTieChoice } from "./zoneTable"
 
 export type TieZone = "A" | "B" | "unica"
 
@@ -36,6 +36,19 @@ export interface ZoneTieView {
 
 export function zoneTies(zones: readonly CategoryZone[]): ZoneTieView[] {
   return zones.flatMap(({ zone, table }) => (table.organizerTie ? [{ zone, tie: table.organizerTie }] : []))
+}
+
+/** Una zona terminada en la que no se sabe quiénes pasan por marcadores que no se pueden contar. */
+export interface ZoneScoreProblem {
+  zone: TieZone
+  matches: PlayedMatchRow[] // los que hay que corregir
+}
+
+export function zoneScoreProblems(zones: readonly CategoryZone[]): ZoneScoreProblem[] {
+  return zones.flatMap(({ zone, table }) => {
+    const ids = [table.firstPlace, table.secondPlace].flatMap((p) => (p.kind === "score_pending" ? p.ids : []))
+    return ids.length > 0 ? [{ zone, matches: table.uncountedMatches.filter((m) => ids.some((id) => playsIn(m, id))) }] : []
+  })
 }
 
 const STALE = "Los empatados ya no son los mismos: actualizá la página y elegí de nuevo."

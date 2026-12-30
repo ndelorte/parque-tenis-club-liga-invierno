@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { buildZonePage } from "@/lib/circuito/zoneView"
 import { buildGroupStageExport as buildExport, isGroupFormat, type GroupStageMatchInput } from "../groupStageExport"
 
 type Args = Parameters<typeof buildExport>
@@ -213,6 +214,43 @@ describe("buildGroupStageExport — empates", () => {
     )
     const data = buildGroupStageExport("round_robin_with_final", [...ms, final], participants(4), 2027)
     expect(data.groups[0].rows.map((r) => r.id).slice(0, 2)).toEqual(["p2", "p3"])
+  })
+
+  // La página recibe a los inscriptos por orden de carga; acá, el inverso de la preclasificación.
+  const pageRows = (matches: GroupStageMatchInput[], n: number, tieChoices: ZoneTieChoice[]) => {
+    const entrants = Object.entries(participants(n)).map(([id, { name, seed }]) => ({
+      id, seed, player_id: id, player_2_id: null, display_name: name,
+    })).toReversed()
+    const { main } = buildZonePage(
+      { month: 3, year: 2027, status: "active" },
+      { name: "Caballeros Segunda", slug: "caballeros-segunda-single", type: "single" },
+      {
+        drawSize: n, participants: entrants, shownNames: {}, tieChoices,
+        matches: matches.map((x) => ({ ...x, bracket: "main", scheduled_date: null, scheduled_time: null })),
+      },
+    )
+    if (main.kind !== "zones") throw new Error("sin sortear")
+    return main.zones.map((z) => z.rows.map((r) => [r.position, r.id]))
+  }
+
+  // p1 le gana a todos; p2, p3 y p4 se ganan en ronda.
+  const second = roundRobin(FOUR, null).map((m) =>
+    m.participant_a_id === "p2" && m.participant_b_id === "p4" ? { ...m, winner_id: "p4", score: "2-6 2-6" } : m,
+  )
+  const FIVE = [...FOUR, "p5"]
+  // p1 y p2 arriba; p3, p4 y p5 se ganan en ronda.
+  const third = roundRobin(FIVE, null).map((m) =>
+    m.participant_a_id === "p3" && m.participant_b_id === "p5" ? { ...m, winner_id: "p5", score: "2-6 2-6" } : m,
+  )
+  it.each<[string, "round_robin_with_final" | "round_robin_pure", GroupStageMatchInput[], number, ZoneTieChoice[]]>([
+    ["sin jugar", "round_robin_with_final", [...roundRobin(FOUR, null, 0), final], 4, []],
+    ["en juego", "round_robin_with_final", [...roundRobin(FOUR, null, 1), final], 4, []],
+    ["triple empate sin definir", "round_robin_with_final", [...second, final], 4, []],
+    ["triple empate con el segundo elegido", "round_robin_with_final", [...second, final], 4, [{ tiedIds: ["p2", "p3", "p4"], pickedIds: ["p3"] }]],
+    ["triple empate del tercero al quinto", "round_robin_pure", third, 5, []],
+  ])("2027: la imagen y la página dicen los mismos puestos, %s", (_, format, matches, n, choices) => {
+    const { groups } = buildGroupStageExport(format, matches, participants(n), 2027, choices)
+    expect(pageRows(matches, n, choices)).toEqual(groups.map((g) => g.rows.map((r) => [r.position, r.id])))
   })
 
   it("2026 no cambia: define la preclasificación y se resaltan los dos primeros", () => {

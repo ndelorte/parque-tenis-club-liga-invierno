@@ -97,8 +97,20 @@ describe("buildZoneTable", () => {
     }
   })
 
+  const five = [...secondTie, ...FOUR.map((id) => m("z", id, "z", "6-4 6-4"))]
+
+  it.each<[string, string[], PlayedMatchRow[], ZoneTieChoice[]]>([
+    ["sin definir", FOUR, secondTie, []],
+    ["con el segundo elegido", FOUR, secondTie, [{ tiedIds: ["b", "c", "d"], pickedIds: ["c"] }]],
+    ["del tercero al quinto", ["z", ...FOUR], five, []],
+  ])("empate de tres %s: los renglones no dependen del orden en que llegan los inscriptos", (_, ids, matches, choices) => {
+    const { rows } = buildZoneTable(ids, matches, choices)
+    for (const other of [ids.toReversed(), [...ids.slice(2), ...ids.slice(0, 2)]]) {
+      expect(buildZoneTable(other, matches, choices).rows).toEqual(rows)
+    }
+  })
+
   it("empate de tres del tercer puesto para abajo: no se pregunta", () => {
-    const five = [...secondTie, ...FOUR.map((id) => m("z", id, "z", "6-4 6-4"))]
     const table = buildZoneTable(["z", ...FOUR], five)
     expect(decidedPlaces(table)).toEqual(["z", "a"])
     expect(table.organizerTie).toBeNull()

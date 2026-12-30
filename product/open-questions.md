@@ -339,7 +339,11 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 - **Empate con una semifinal o la final ya jugada** (se corrigió un resultado de zona y el organizador todavía no eligió): la
   página no dice "a definir" y muestra el partido jugado.
 - **Puesto que depende de un marcador ilegible**: esos inscriptos figuran sin puesto ("–"), sin línea de corte, y la semifinal
-  o la final dice "Por definir".
+  o la final dice "Por definir". El panel avisa qué partidos hay que corregir.
+- **Qué número llevan los que empatan en puestos que no cambian nada** (Nico no lo definió): un empate de tres o más del
+  tercero para abajo, o los que quedan de un triple empate cuando el organizador ya eligió quién pasa. ¿Comparten puesto, o
+  si quedan dos define el partido entre ellos? **Mientras tanto** llevan números seguidos en un orden fijo que no significa
+  nada (el identificador interno), el mismo en la página y en la imagen del panel.
 - **Zona única** es el nombre de la tabla cuando hay una sola zona; el diseño solo nombra "Zona A" y "Zona B".
 - **Datos que la página anterior mostraba y el diseño aprobado no**: diferencia de games, puntos del campeón, "Grand Slam:
   puntos dobles" y la nota del desempate. **Mientras tanto** no se muestran.

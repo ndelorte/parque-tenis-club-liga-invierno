@@ -11,7 +11,7 @@ import { toBracketSlotMatch } from "@/lib/data/circuito/bracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
 import { MIGRATION_033_MESSAGE } from "@/lib/circuito/pendingMigrations"
-import { categoryZones, zoneTies } from "@/lib/circuito/zoneTies"
+import { categoryZones, zoneScoreProblems, zoneTies } from "@/lib/circuito/zoneTies"
 import { buildRaceControl } from "@/lib/circuito/raceExclusions"
 import { buildRace, rankingCategorySlug } from "@/lib/circuito/ranking12Months"
 import { playersToPromote } from "@/lib/circuito/registration/promotion"
@@ -26,6 +26,7 @@ import { isTieMigrationMissing, mayHaveTies, readCategoryTieChoices } from "@/li
 import { RaceControl } from "@/components/admin/circuito/RaceControl"
 import { ParticipantsPanel } from "@/components/admin/circuito/ParticipantsPanel"
 import { MatchesList } from "@/components/admin/circuito/MatchesList"
+import { ZoneScoreNotices } from "@/components/admin/circuito/ZoneScoreNotices"
 import { MonthlyZoneTies } from "@/components/admin/circuito/ZoneTiePicker"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 import { Notice } from "@/components/admin/states"
@@ -89,11 +90,13 @@ export default async function CircuitoCategoryPage({
   const format = category.draw_size ? (selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)?.format ?? null) : null
   // Empates de zona que define el organizador (S5, desde 2027). Si no se pueden leer se
   // avisa: no se muestra la zona como si no hubiera ninguno.
-  const tieChoices = mayHaveTies(edition.year, category.draw_size)
+  const hasTies = mayHaveTies(edition.year, category.draw_size)
+  const tieChoices = hasTies
     ? await readCategoryTieChoices("category_id", category.id).catch(() => null)
     : []
   const zoneRules = tieChoices && { year: edition.year, tieChoices }
-  const ties = zoneRules ? zoneTies(categoryZones(format, matches, zoneRules)) : []
+  const zones = hasTies && zoneRules ? categoryZones(format, matches, zoneRules) : []
+  const ties = zoneTies(zones)
   const tieMigrationMissing = ties.some(({ tie }) => !tie.pickedIds) && (await isTieMigrationMissing())
 
   // Abrir la página no escribe: si el repechaje quedó desactualizado se avisa, y
@@ -152,6 +155,7 @@ export default async function CircuitoCategoryPage({
               Actualizá la página antes de cargar un resultado o exportar la imagen.
             </Notice>
           )}
+          <ZoneScoreNotices problems={zoneScoreProblems(zones)} names={participantNames} format={format} />
           {ties.length > 0 && (
             <MonthlyZoneTies
               ties={ties}

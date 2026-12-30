@@ -29,7 +29,7 @@ import { usesRules2027 } from "./season"
 import { MONTH_NAMES } from "./seasonCalendar"
 import { isToConfirmParticipant } from "./toConfirm"
 import { categoryFullName, categoryOutcome, shownSeed, STATUS_TEXT } from "./tournamentLanding"
-import { buildZoneTable, type ZonePlace, type ZoneRules, type ZoneTable, type ZoneTieChoice } from "./zoneTable"
+import { buildZoneTable, entryOrder, type ZonePlace, type ZoneRules, type ZoneTable, type ZoneTieChoice } from "./zoneTable"
 
 export interface ZoneRow {
   id: string
@@ -94,11 +94,7 @@ interface Zone {
 function buildZone(name: string, rows: Row[], participants: Participants, rules: ZoneRules): Zone {
   const ids = idsOf(rows)
   const members = [...participants.values()].filter((p) => ids.has(p.id))
-  const table = buildZoneTable(
-    members.map((p) => p.id),
-    rows,
-    rules,
-  )
+  const table = buildZoneTable(entryOrder(members), rows, rules)
   if (usesRules2027(rules.year)) return { name, rows, ids, table }
 
   // Hasta 2026, el partido entre ellos y la preclasificación definían todos los puestos.
