@@ -186,7 +186,7 @@ Next combina los metadatos de layout y página de forma superficial: el `openGra
 | `/interparque` | Selector de ediciones de Interparque (estado, fechas, campeones) |
 | `/interparque/[edicion]` | Una edición (número: `/interparque/1`): fechas, reglas, tabla y partidos jugados |
 | `/circuito-del-parque` | Landing: torneos mensuales, acceso a ranking y Final Master |
-| `/circuito-del-parque/torneos/[edition]` | Categorías de una edición mensual |
+| `/circuito-del-parque/torneos/[edition]` | Landing de un torneo mensual: destacados o campeones, cuadros por categoría, ranking y temporada |
 | `/circuito-del-parque/torneos/[edition]/[categoria]` | Cuadro principal + repechaje de una categoría |
 | `/circuito-del-parque/ranking` | Ranking anual, filtrable por categoría |
 | `/circuito-del-parque/final-master` | Clasificados provisorios (top 8) por categoría; cuando el Final Master está publicado o finalizado redirige a `/circuito-del-parque/especiales/final-master-YYYY` |
