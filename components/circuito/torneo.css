@@ -876,6 +876,12 @@
     .cdp-c-ronda {
       font-size: 23px;
     }
+    /* La columna es angosta: antes que quedar más chico que "Ver cuadro", el
+       nombre conserva su tamaño y baja a un segundo renglón. */
+    .cdp-c-nombre span {
+      font-size: max(min(46px, 5vw), min(78px, 100cqi / var(--ancho)));
+      white-space: normal;
+    }
     .cdp-c-ir {
       padding-left: 20px;
     }
@@ -1084,6 +1090,7 @@
     }
     .cdp-c-nombre span {
       font-size: min(10vw, 100cqi / var(--ancho));
+      white-space: nowrap;
     }
     .cdp-c-dato {
       grid-area: auto / 1;
