@@ -100,14 +100,17 @@ export function zoneMatchTally(match: PlayedMatchRow): MatchTallyResult {
     let complete = isCompleteSet(a, b)
 
     if (i === 2 && marked !== false) {
+      // Si hubo retiro en el tercer set, el súper tie-break no terminó: un 7-6
+      // son puntos parciales, no un set ganado.
+      if (retired) return { kind: "undecided" }
       // 7-6 es como se registra hoy un súper tie-break terminado.
       const finished = isCompleteSuperTiebreak(a, b) || (Math.max(a, b) === 7 && Math.min(a, b) === 6)
       // Sin la marca, un marcador importado puede venir anotado de otra forma
       // ("7-3"): alcanza con que tenga ganador.
-      if (finished || (marked === null && !retired && a !== b)) {
+      if (finished || (marked === null && a !== b)) {
         games = a > b ? [7, 6] : [6, 7]
         complete = true
-      } else return { kind: retired ? "undecided" : "unreadable" }
+      } else return { kind: "unreadable" }
     }
 
     if (complete) {

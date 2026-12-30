@@ -71,9 +71,14 @@ describe("zoneMatchTally", () => {
   })
 
   it("súper tie-break cortado por retiro: sin decidir, no se inventa un valor", () => {
-    const cut = match("6-4 4-6 5-3", { is_retirement: true, third_set_is_super_tiebreak: true })
-    expect(zoneMatchTally(cut)).toEqual({ kind: "undecided" })
-    expect(zoneMatchTally({ ...cut, third_set_is_super_tiebreak: undefined })).toEqual({ kind: "undecided" })
+    // 7-6 y 6-7 son puntos parciales: no se leen como un súper tie-break terminado.
+    for (const third of ["5-3", "7-6", "6-7", "10-8"]) {
+      for (const winner_id of ["a", "b"]) {
+        const cut = match(`6-4 4-6 ${third}`, { is_retirement: true, third_set_is_super_tiebreak: true, winner_id })
+        expect(zoneMatchTally(cut), third).toEqual({ kind: "undecided" })
+        expect(zoneMatchTally({ ...cut, third_set_is_super_tiebreak: undefined }), third).toEqual({ kind: "undecided" })
+      }
+    }
   })
 
   it("marcadores que no cierran: ilegibles, no se completan", () => {
