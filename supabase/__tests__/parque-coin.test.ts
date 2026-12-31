@@ -108,6 +108,7 @@ describe("canje", () => {
   it("primero bloquea al jugador, después comprueba el libro y el saldo, y recién ahí agrega", () => {
     const steps = [
       "from public.players where id = p_player_id for update",
+      "from public.players where id = any (v_player_ids) order by id for update",
       "is distinct from p_movements_read",
       "p_coins > p_balance",
       "insert into public.parque_coin_movements",

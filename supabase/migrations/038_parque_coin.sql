@@ -233,6 +233,8 @@ begin
     union all
     select old_player_id from public.player_redirects where new_player_id = p_player_id
   );
+  -- Las fichas unidas también: una corrección se anota en la ficha del movimiento que corrige.
+  perform 1 from public.players where id = any (v_player_ids) order by id for update;
 
   -- El mismo pedido repetido es un solo canje.
   select id into v_id
