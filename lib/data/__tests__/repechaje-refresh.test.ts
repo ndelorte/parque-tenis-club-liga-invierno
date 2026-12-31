@@ -50,6 +50,8 @@ import { generateBracket } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { repechajeSyncState } from "@/lib/circuito/repechajeSync"
 import { ensureRepechajeStructure, insertCircuitoBracket, syncCircuitoBracketSlots, toBracketSlotMatch } from "../circuito/bracket"
+import { LostScheduleError } from "@/lib/circuito/matchSchedule"
+import { isFreePass, scheduleGroups, shownSchedule, type MatchSlotRow } from "@/lib/circuito/scheduleEditor"
 import { rebuildCircuitoRepechaje, refreshRepechajeStructure, submitCircuitoMatchResult } from "../circuito/matches"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -181,5 +183,89 @@ describe("las acciones dejan el repechaje al día", () => {
       expect(syncState(), `cuadro ${run}, repechaje rehecho`).toBe("up_to_date")
     }
     expect(corrections).toBeGreaterThan(0)
+  })
+
+  // H2: cargar un resultado no borra el día ni la hora; si el repechaje se achica, se avisa antes.
+  const schedules = () =>
+    matches().filter((m) => m.scheduled_date).map((m) => `${m.scheduled_date} ${m.scheduled_time} ${m.venue_id}`).sort()
+  const scheduleAll = () =>
+    matches().forEach((m, i) =>
+      Object.assign(m, { scheduled_date: `2027-02-${String(i + 1).padStart(2, "0")}`, scheduled_time: "18:00:00", venue_id: "ducilo" }),
+    )
+
+  it.each([9, 11, 13, 16])("%i inscriptos, todo programado: solo se pierde lo que se avisó", async (n) => {
+    let seed = n
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+    let warned = 0
+    for (let run = 0; run < 12; run++) {
+      await draw(n)
+      scheduleAll()
+      for (;;) {
+        const pending = matches().filter((m) => m.participant_a_id && m.participant_b_id && !m.winner_id)
+        if (pending.length === 0) break
+        const m = pending[Math.floor(random() * pending.length)]
+        const score = random() < 0.5 ? "6-0 6-0" : "0-6 0-6"
+        const before = structuredClone(state.tables)
+        const lost = await submitCircuitoMatchResult(m.id, score, false).then(
+          () => 0,
+          (e) => {
+            expect(e).toBeInstanceOf(LostScheduleError)
+            expect(state.tables).toEqual(before) // avisó sin cambiar nada
+            return e.matches.length as number
+          },
+        )
+        if (lost > 0) {
+          warned++
+          await submitCircuitoMatchResult(m.id, score, false, true)
+        }
+        expect(before.circuito_matches.filter((x) => x.scheduled_date).length - schedules().length).toBe(lost)
+        expect(syncState()).toBe("up_to_date")
+      }
+    }
+    if (n === 9) expect(warned).toBeGreaterThan(0)
+  })
+
+  // Con el repechaje programado de antemano, los primeros partidos dejan pases libres en él.
+  it("10 inscriptos: lo programado en un pase libre sigue en el panel y no se muestra como partido", async () => {
+    await draw(10)
+    scheduleAll()
+    const firstMatches = () => matches().filter((m) => m.bracket === "main" && m.participant_a_id && m.participant_b_id && !m.winner_id && m.round_number <= 2)
+    for (let next = firstMatches()[0]; next; next = firstMatches()[0]) await submitCircuitoMatchResult(next.id, "6-0 6-0", false, true)
+
+    const rows = matches() as MatchSlotRow[]
+    const scheduled = rows.filter((m) => m.scheduled_date)
+    const freePasses = scheduled.filter((m) => isFreePass(m, rows))
+    expect(freePasses.length).toBeGreaterThan(0)
+    const items = scheduleGroups(rows, "single_elimination", {}).flatMap((g) => g.matches)
+    expect(items.map((i) => i.id)).toEqual(expect.arrayContaining(scheduled.map((m) => m.id)))
+    expect(items.filter((i) => i.freePass).map((i) => i.id).sort()).toEqual(freePasses.map((m) => m.id).sort())
+    expect(freePasses.map((m) => shownSchedule(m, rows))).toEqual(freePasses.map(() => null))
+  })
+
+  it("la final del repechaje conserva su día cuando el cuadro se achica", async () => {
+    await draw(9)
+    scheduleAll()
+    const lastRound = () => Math.max(...matches().filter((m) => m.bracket === "repechaje").map((m) => m.round_number))
+    const rounds = lastRound()
+    const { scheduled_date } = match("repechaje", rounds, 0)
+    for (let i = 0; i < 20; i++) {
+      const next = matches().find((m) => m.bracket === "main" && m.participant_a_id && m.participant_b_id && !m.winner_id)
+      if (next) await submitCircuitoMatchResult(next.id, "6-0 6-0", false, true)
+    }
+    expect(lastRound()).toBeLessThan(rounds)
+    expect(match("repechaje", lastRound(), 0)).toMatchObject({ scheduled_date, scheduled_time: "18:00", venue_id: "ducilo", status: "scheduled" })
+  })
+
+  it("rehacer el repechaje avisa si hay partidos programados, y no toca el cuadro principal", async () => {
+    await draw(8)
+    const [first] = matches().filter((m) => m.bracket === "main")
+    first.scheduled_date = "2027-02-01"
+    await rebuildCircuitoRepechaje("c1") // en el repechaje no hay nada programado
+    match("repechaje", 1, 0).scheduled_date = "2027-02-05"
+    const before = structuredClone(state.tables)
+    await expect(rebuildCircuitoRepechaje("c1")).rejects.toThrow(LostScheduleError)
+    expect(state.tables).toEqual(before)
+    await rebuildCircuitoRepechaje("c1", true)
+    expect(schedules()).toHaveLength(1)
   })
 })

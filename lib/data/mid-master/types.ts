@@ -56,6 +56,7 @@ export interface DbMmMatch {
   winner_participant_id: string | null
   scheduled_date: string | null
   scheduled_time: string | null
+  venue_id?: string | null   // sede (migración 034; ausente si no se corrió)
   score: string | null
   status: string             // "pending" | "scheduled" | "played" | "walkover"
   is_walkover?: boolean      // WO (migración 025; ausente si no se corrió)

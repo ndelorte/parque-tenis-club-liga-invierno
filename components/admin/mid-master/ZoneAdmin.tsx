@@ -1,6 +1,7 @@
 import type { MmGroupWithData } from "@/lib/data/mid-master/types"
 import { pendingTie, type MasterZone } from "@/lib/mid-master/masterZones"
 import { ParticipantForm } from "./ParticipantForm"
+import type { VenuesRead } from "@/lib/data/circuito/venues"
 import { MatchForm } from "./MatchForm"
 import { AddParticipantButton } from "./AddParticipantButton"
 
@@ -10,9 +11,10 @@ interface Props {
   zone: MasterZone | null
   // El Final Master carga los jugadores antes de armar los cuadros: no se agregan desde la zona.
   allowAddParticipant?: boolean
+  venues: VenuesRead | null // null: no se pudieron leer
 }
 
-export function ZoneAdmin({ data, zone, allowAddParticipant = true }: Props) {
+export function ZoneAdmin({ data, zone, allowAddParticipant = true, venues }: Props) {
   const { group, participants, matches } = data
 
   const standings = zone?.standings ?? []
@@ -119,6 +121,7 @@ export function ZoneAdmin({ data, zone, allowAddParticipant = true }: Props) {
               match={match}
               participants={participants}
               isFinal={false}
+              venues={venues}
             />
           ))
         )}

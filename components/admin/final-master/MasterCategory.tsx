@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { resolveMasterZoneTieAction } from "@/app/actions/mid-master"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
+import { VenuesNotice } from "@/components/admin/circuito/VenueCounts"
 import { ZoneScoreNotices } from "@/components/admin/circuito/ZoneScoreNotices"
 import { ZoneTiePicker } from "@/components/admin/circuito/ZoneTiePicker"
 import { KnockoutAdmin } from "@/components/admin/mid-master/KnockoutAdmin"
@@ -10,6 +11,7 @@ import type { AnnualRankingEntry } from "@/lib/circuito/buildAnnualRanking"
 import { MIGRATION_033_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { usesRules2027 } from "@/lib/circuito/season"
 import { getPlayersForSelect } from "@/lib/data/circuito/participants"
+import { getVenues } from "@/lib/data/circuito/venues"
 import { isTieMigrationMissing } from "@/lib/data/circuito/zoneTies"
 import { FinalMasterSchemaError, getFinalMasterEntries, getMasterRace } from "@/lib/data/final-master"
 import { getMmCategoryAdminData, getMmCategoryBySlug, normalizeGroupName } from "@/lib/data/mid-master"
@@ -87,6 +89,7 @@ export async function MasterCategory({ kind, edition, slug }: { kind: MasterKind
     race && !drawn && usesRules2027(year)
       ? masterCallUps(race, entries.flatMap((e) => (e.playerId ? [[e.playerId, e.player2Id] as const] : [])))
       : null
+  const venues = drawn ? await getVenues().catch(() => null) : null
   const ties = zones ? masterZoneTies(zones.A, zones.B) : []
   const tieMigrationMissing = ties.some(({ tie }) => !tie.pickedIds) && (await isTieMigrationMissing())
   // Con cuadros armados solo se necesita la lista para completar parejas pendientes.
@@ -192,16 +195,17 @@ export async function MasterCategory({ kind, edition, slug }: { kind: MasterKind
               save={resolveMasterZoneTieAction.bind(null, category.id)}
             />
           )}
+          <VenuesNotice venues={venues} className="mb-6" />
           <section className="mb-8">
             <h2 className="mb-3 font-heading text-xl font-bold uppercase">Fase de zonas</h2>
             <div className="grid gap-6 lg:grid-cols-2">
-              <div data-testid="zone-A">
+              <div data-testid="zone-A" className="min-w-0">
                 <p className="mb-2 text-sm font-semibold text-muted-foreground">{groupA.group.name}</p>
-                <ZoneAdmin data={groupA} zone={zones?.A ?? null} allowAddParticipant={false} />
+                <ZoneAdmin data={groupA} zone={zones?.A ?? null} allowAddParticipant={false} venues={venues} />
               </div>
-              <div data-testid="zone-B">
+              <div data-testid="zone-B" className="min-w-0">
                 <p className="mb-2 text-sm font-semibold text-muted-foreground">{groupB.group.name}</p>
-                <ZoneAdmin data={groupB} zone={zones?.B ?? null} allowAddParticipant={false} />
+                <ZoneAdmin data={groupB} zone={zones?.B ?? null} allowAddParticipant={false} venues={venues} />
               </div>
             </div>
           </section>
@@ -213,6 +217,7 @@ export async function MasterCategory({ kind, edition, slug }: { kind: MasterKind
               participants={allParticipants}
               categoryId={category.id}
               fillsEmptySlots={usesRules2027(year)}
+              venues={venues}
             />
           </section>
 

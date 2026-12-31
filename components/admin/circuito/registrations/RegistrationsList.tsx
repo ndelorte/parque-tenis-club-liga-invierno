@@ -14,6 +14,7 @@ import { SeedTiePicker } from "@/components/admin/circuito/SeedPicker"
 import { EmptyState, InlineError, Notice } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 import type { SeedChoice, SeedTie } from "@/lib/circuito/drawSeeding"
+import { lostScheduleMessage } from "@/lib/circuito/matchSchedule"
 import type { PanelCategory, PanelEntry, PanelRegistration, RegistrationsPanelModel } from "@/lib/circuito/registration/panel"
 import type { RegistrationStatus } from "@/lib/circuito/registration/types"
 import { AR_TIME_ZONE } from "@/lib/dates/argentina"
@@ -74,6 +75,9 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
   const feedbackRef = useRef<HTMLDivElement>(null)
   const [tied, setTied] = useState<TiedEntry[]>([])
   const filtersRef = useRef<HTMLDivElement>(null)
+  // Inscripciones para las que ya se aceptó borrar días y horas: si después hay que resolver
+  // un empate, no se vuelve a preguntar.
+  const lossConfirmed = useRef(new Set<string>())
   // Fichas elegidas: la de quien se anotó vale para todo el envío (clave: id del
   // envío); la de cada compañero, para su categoría (clave: id de la inscripción).
   const [picked, setPicked] = useState<Record<string, NamedPlayer | null>>({})
@@ -114,25 +118,38 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
     if (!player) return
     const drawn = entries.map((e) => categoryById.get(e.categoryId)!).filter((c) => c.hasBracket)
     if (!seedChoices && drawn.length > 0 && !confirm(`${drawn.map((c) => c.name).join(", ")}. ${REDRAW_WARNING}\n\n¿Confirmar y rehacer el cuadro?`)) return
-    void run(async () => {
-      const response = await confirmRegistrationEntriesAction({
+    const send = (toSend: PanelEntry[]) =>
+      confirmRegistrationEntriesAction({
         editionSlug,
-        entries: entries.map((e) => ({
+        entries: toSend.map((e) => ({
           entryId: e.id,
           categorySlug: categoryById.get(e.categoryId)!.slug,
           playerId: player.id,
           player2Id: picked[e.id]?.id ?? null,
           seedChoices,
+          confirmedLoss: lossConfirmed.current.has(e.id),
         })),
       })
+    void run(async () => {
+      const response = await send(entries)
       if (!response.ok) return { ok: false, title: response.error, lines: [] }
       const nameOf = (entryId: string) => categoryById.get(entries.find((e) => e.id === entryId)!.categoryId)!.name
-      const failed = response.results.filter((r) => !r.ok)
-      const newTies = response.results.flatMap((r) =>
+      let results = response.results
+      // Las que borrarían partidos ya programados siguen pendientes: se pregunta y se repiten.
+      const losing = results.flatMap((r) => (!r.ok && r.lostSchedule ? [{ id: r.entryId, matches: r.lostSchedule }] : []))
+      const lost = losing.flatMap(({ id, matches }) => matches.map((m) => `${nameOf(id)}: ${m}`))
+      if (lost.length > 0 && confirm(lostScheduleMessage(lost))) {
+        losing.forEach(({ id }) => lossConfirmed.current.add(id))
+        const retry = await send(entries.filter((e) => losing.some(({ id }) => id === e.id)))
+        if (!retry.ok) return { ok: false, title: retry.error, lines: [] }
+        results = results.map((r) => retry.results.find((again) => again.entryId === r.entryId) ?? r)
+      }
+      const failed = results.filter((r) => !r.ok)
+      const newTies = results.flatMap((r) =>
         !r.ok && r.ties ? [{ registration, entry: entries.find((e) => e.id === r.entryId)!, ties: r.ties }] : [],
       )
       setTied((prev) => [...prev.filter((t) => !entries.some((e) => e.id === t.entry.id)), ...newTies])
-      if (newTies.length === response.results.length) return null
+      if (newTies.length === results.length) return null
       return {
         ok: failed.length === 0,
         quiet: newTies.length > 0,
@@ -142,7 +159,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
             : failed.length === entries.length
               ? `${registration.playerName}: no se pudo confirmar`
               : `${registration.playerName}: se confirmaron ${entries.length - failed.length} de ${entries.length}`,
-        lines: response.results.flatMap((r) => {
+        lines: results.flatMap((r) => {
           if (!r.ok && r.ties) return [`${nameOf(r.entryId)}: falta elegir a los preclasificados.`]
           if (!r.ok) return [`${nameOf(r.entryId)}: ${r.error}`]
           return r.notice ? [`${nameOf(r.entryId)}: ${r.notice}`] : []

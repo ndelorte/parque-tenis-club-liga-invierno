@@ -15,6 +15,8 @@ export interface MmMatch {
   status: MatchStatus
   scheduledDate?: string
   scheduledTime?: string
+  // Sede del partido; ausente: la de siempre (venueOf, lib/circuito/venues.ts).
+  venueId?: string
   score?: string
   winnerId?: string
   isWalkover?: boolean
@@ -59,6 +61,8 @@ export interface MmKnockoutMatch {
   status: MatchStatus
   scheduledDate?: string
   scheduledTime?: string
+  // Sede del partido; ausente: la de siempre (venueOf, lib/circuito/venues.ts).
+  venueId?: string
   score?: string
   winnerId?: string
   isWalkover?: boolean

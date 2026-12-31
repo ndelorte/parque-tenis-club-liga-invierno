@@ -168,7 +168,8 @@ function SectionList({ sections, current }: { sections: PanelSection[]; current:
 
 function SignOutButton({ action, full }: { action: () => Promise<void>; full?: boolean }) {
   return (
-    <form action={action}>
+    // data-leaves-page: avisar antes si hay cambios sin guardar (useUnsavedWarning).
+    <form action={action} data-leaves-page="">
       <button
         type="submit"
         className={cn(

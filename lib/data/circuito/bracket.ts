@@ -1,7 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { generateBracket, selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
-import { desiredRepechajeLineCount, repechajeShape } from "@/lib/circuito/repechajePlan"
+import { assertNoSchedules, readSchedule } from "@/lib/circuito/matchSchedule"
+import { lostRepechajeSchedules, planRepechajeReshape, type ScheduledSlotMatch } from "@/lib/circuito/repechajeSchedule"
 import { computeSlotUpdates, type BracketSlotMatch } from "@/lib/circuito/syncBracketSlots"
 import type { CircuitoBracket, CircuitoParticipant, DrawFormatKind } from "@/lib/circuito/types"
 import { assignSeedsFromRanking } from "@/lib/circuito/assignSeedsFromRanking"
@@ -33,6 +34,8 @@ export function toBracketSlotMatch(row: CircuitoMatchRow): BracketSlotMatch {
     thirdSetIsSuperTiebreak: row.third_set_is_super_tiebreak,
   }
 }
+
+const toScheduledMatch = (row: CircuitoMatchRow): ScheduledSlotMatch => ({ ...toBracketSlotMatch(row), ...readSchedule(row) })
 
 /** Año de la edición y empates resueltos de una categoría por zonas. Una falla al leer se lanza. */
 export async function readZoneRules(supabase: AdminClient, categoryId: string): Promise<ZoneRules> {
@@ -79,6 +82,8 @@ export async function insertCircuitoBracket(
 // (cuadro entre los perdedores). Idempotente; devuelve true si escribió algo.
 // Un repechaje ya en juego con otra forma (armado con el criterio anterior:
 // solo perdedores de 1ª ronda) se deja como está.
+// El día, la hora y la sede ya cargados siguen al mismo lugar contado desde la
+// final (lib/circuito/repechajeSchedule.ts).
 export async function ensureRepechajeStructure(supabase: AdminClient, categoryId: string): Promise<boolean> {
   const [{ data, error }, { data: participantRows, error: participantsError }] = await Promise.all([
     supabase.from("circuito_matches").select("*").eq("category_id", categoryId),
@@ -88,15 +93,11 @@ export async function ensureRepechajeStructure(supabase: AdminClient, categoryId
   if (participantsError) throw new Error(`Error al leer participantes: ${participantsError.message}`)
   const rows = (data ?? []) as CircuitoMatchRow[]
 
-  const shape = repechajeShape(desiredRepechajeLineCount(rows.map(toBracketSlotMatch), toConfirmIds(participantRows ?? [])))
-  const existing = rows.filter((r) => r.bracket === "repechaje")
-  const sameShape =
-    existing.length === shape.reduce((a, b) => a + b, 0) &&
-    shape.every((count, i) => existing.filter((r) => r.round_number === i + 1).length === count)
-  if (sameShape) return false
-  if (existing.some((r) => r.winner_id || r.score)) return false
+  const plan = planRepechajeReshape(rows.map(toScheduledMatch), toConfirmIds(participantRows ?? []))
+  if (!plan) return false
 
-  if (existing.length > 0) {
+  const hadRepechaje = rows.some((r) => r.bracket === "repechaje")
+  if (hadRepechaje) {
     const { error: deleteError } = await supabase
       .from("circuito_matches")
       .delete()
@@ -105,19 +106,22 @@ export async function ensureRepechajeStructure(supabase: AdminClient, categoryId
     if (deleteError) throw new Error(`Error al rehacer el repechaje: ${deleteError.message}`)
   }
 
-  const empty = shape.flatMap((count, roundIdx) =>
-    Array.from({ length: count }, (_, position) => ({
-      category_id: categoryId,
-      bracket: "repechaje" as const,
-      round_number: roundIdx + 1,
-      position,
-      zone: null,
-      participant_a_id: null,
-      participant_b_id: null,
-      status: "pending" as const,
-    })),
-  )
-  if (empty.length === 0) return existing.length > 0
+  // La columna de la sede es de la migración 034: solo se escribe si alguno la tiene cargada.
+  const withVenue = plan.rows.some((r) => r.venueId)
+  const empty = plan.rows.map((r) => ({
+    category_id: categoryId,
+    bracket: "repechaje" as const,
+    round_number: r.round,
+    position: r.position,
+    zone: null,
+    participant_a_id: null,
+    participant_b_id: null,
+    scheduled_date: r.date,
+    scheduled_time: r.time,
+    ...(withVenue && { venue_id: r.venueId }),
+    status: r.date ? ("scheduled" as const) : ("pending" as const),
+  }))
+  if (empty.length === 0) return hadRepechaje
   const { error: insertError } = await supabase.from("circuito_matches").insert(empty)
   if (insertError) throw new Error(`Error al armar el repechaje: ${insertError.message}`)
   return true
@@ -181,6 +185,38 @@ export async function syncSingleEliminationBracket(supabase: AdminClient, catego
     if (!reshaped && !moved) return
   }
   throw new Error(`El repechaje no quedó estable después de ${MAX_SYNC_PASSES} pasadas. Volvé a intentarlo.`)
+}
+
+/**
+ * Antes de un cambio que pone al día el repechaje: lanza LostScheduleError si desaparecerían
+ * partidos con día, hora o sede cargados. No escribe nada. `result`: el que se está por
+ * guardar; `confirmingId`: el inscripto "A confirmar" que se está por completar.
+ */
+export async function assertNoRepechajeScheduleLoss(
+  supabase: AdminClient,
+  categoryId: string,
+  change: { result?: { matchId: string; winnerId: string; score: string }; confirmingId?: string } = {},
+): Promise<void> {
+  const [participants, matches] = await Promise.all([
+    supabase.from("circuito_participants").select("id, seed, player_id, player_2_id, display_name").eq("category_id", categoryId),
+    supabase.from("circuito_matches").select("*").eq("category_id", categoryId),
+  ])
+  if (participants.error || matches.error) throw new Error("No se pudo leer la categoría. No se cambió nada: probá de nuevo.")
+  const toConfirm = toConfirmIds(participants.data ?? [])
+  if (change.confirmingId) toConfirm.delete(change.confirmingId)
+  const { result } = change
+  const rows = ((matches.data ?? []) as CircuitoMatchRow[]).map((row) => ({
+    ...toScheduledMatch(row),
+    ...(row.id === result?.matchId && { winnerId: result.winnerId, score: result.score }),
+  }))
+  assertNoSchedules(
+    lostRepechajeSchedules(
+      (participants.data ?? []).map((p) => ({ id: p.id, seed: p.seed })),
+      rows,
+      toConfirm,
+      MAX_SYNC_PASSES,
+    ),
+  )
 }
 
 // Torneos de 2026 (desde 2027, drawSeeding.ts).
@@ -292,8 +328,9 @@ async function drawBracket(supabase: AdminClient, categoryId: string, seeding: R
 
 // Cambiar los inscriptos con el cuadro ya armado obliga a rehacer el sorteo
 // (los lugares dependen de la cantidad). Solo se puede mientras no haya
-// resultados cargados: tirar el cuadro borraría partidos jugados.
-export async function assertBracketResettable(supabase: AdminClient, categoryId: string): Promise<boolean> {
+// resultados cargados: tirar el cuadro borraría partidos jugados. Si hay partidos
+// con día, hora o sede cargados lanza LostScheduleError, salvo con `confirmedLoss`.
+export async function assertBracketResettable(supabase: AdminClient, categoryId: string, confirmedLoss: boolean): Promise<boolean> {
   const { data, error } = await supabase.from("circuito_matches").select("*").eq("category_id", categoryId)
   if (error) throw new Error(`Error al leer el cuadro: ${error.message}`)
   const rows = (data ?? []) as CircuitoMatchRow[]
@@ -301,16 +338,18 @@ export async function assertBracketResettable(supabase: AdminClient, categoryId:
   if (!canReorderBracket(rows.map(toBracketSlotMatch))) {
     throw new Error("Ya hay resultados cargados: no se pueden cambiar los participantes de este cuadro.")
   }
+  if (!confirmedLoss) assertNoSchedules(rows.map(readSchedule))
   return true
 }
 
 // Borra el cuadro (sin resultados) y lo vuelve a sortear con los inscriptos
 // actuales. Con menos de 4 inscriptos queda sin cuadro, listo para generarlo
 // de nuevo desde el panel. Los intercambios manuales previos se pierden.
-// `seeding` es lo que devolvió prepareDrawSeeding antes de cambiar los inscriptos.
+// `seeding` es lo que devolvió prepareDrawSeeding antes de cambiar los inscriptos. Quien
+// llama ya pasó por assertBracketResettable: lo programado se borra sin volver a avisar.
 export async function regenerateCircuitoBracket(categoryId: string, seeding: ReadonlyMap<string, number> | null): Promise<void> {
   const supabase = createAdminClient()
-  await assertBracketResettable(supabase, categoryId)
+  await assertBracketResettable(supabase, categoryId, true)
 
   const { error: matchesError } = await supabase.from("circuito_matches").delete().eq("category_id", categoryId)
   if (matchesError) throw new Error(`Error al rehacer el cuadro: ${matchesError.message}`)

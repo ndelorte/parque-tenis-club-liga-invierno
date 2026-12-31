@@ -716,7 +716,8 @@ role desde las server actions.
 | is_retirement | boolean | Default `false`. Terminó por retiro: se retiró el que perdió y `score` guarda lo jugado (`6-4 2-2`). Excluyente con `is_walkover` (migración 026, a mano) |
 | third_set_is_super_tiebreak | boolean nullable | El tercer set fue súper tie-break (`true`) o set normal (`false`); `null` = no se sabe o no hubo. No se deduce del puntaje (migración 027, a mano) |
 | status | text | `pending`, `scheduled`, `played`, `walkover` |
-| scheduled_date / scheduled_time | date / time, nullable | |
+| scheduled_date / scheduled_time | date / time, nullable | Día y hora de Argentina, tal como se cargan en el panel |
+| venue_id | text FK → circuito_venues, nullable | Sede. `null` = Parque Tenis (migración 034, a mano) |
 | created_at / updated_at | timestamptz | |
 
 Un bye (participante único, `participant_b_id = null` con `participant_a_id` definido) no
@@ -824,6 +825,28 @@ quedan "a definir" y el panel avisa que no se puede guardar.
 | tied_ids | uuid[] | Los inscriptos empatados cuando se eligió (3 o más) |
 | picked_ids | uuid[] | Quiénes ocupan los puestos en juego, en orden (1 o 2) |
 | created_at / updated_at | timestamptz | |
+
+### Sedes del Circuito (migración 034, a mano)
+
+**circuito_venues**: dónde se juegan los partidos del Circuito y de los Master. Lectura pública y escritura solo con la
+service role; no hay pantalla para agregarlas (`operacion.md`). La migración carga `parque-tenis` y `ducilo`. El nombre, la
+dirección y el mapa de Parque Tenis salen del código (`DEFAULT_VENUE`, `lib/circuito/venues.ts`), no de su fila.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | text PK | Nombre corto, en minúsculas y con guiones. No se cambia: es lo que guardan los partidos |
+| name | text | |
+| address | text | |
+| map_url | text | Link al mapa (`https://`) |
+| display_order | integer | Orden en el panel; Parque Tenis va siempre primera |
+| created_at | timestamptz | |
+
+`circuito_matches.venue_id` y `mid_master_matches.venue_id` guardan la sede; `null` es Parque Tenis, y así quedan todos los
+partidos anteriores. Sin la migración se cargan día y hora, y el panel avisa que falta para elegir la sede. Lecturas:
+`getVenues` y `getVenueCounts` (`lib/data/circuito/venues.ts`), `readSchedule` (`lib/circuito/matchSchedule.ts`) y `venueOf`.
+Para mostrar un partido mensual (web, imagen, cronograma) se usa `shownSchedule` (`lib/circuito/scheduleEditor.ts`), que da
+`null` en un pase libre aunque su fila tenga algo cargado.
+Escritura: `saveMatchSchedules` (`lib/data/circuito/matchSchedule.ts`).
 
 ### Límite de envíos de formularios públicos (migración 030, a mano)
 

@@ -10,6 +10,7 @@ import {
 } from "@/app/actions/final-master"
 import { createCircuitoPlayerAction } from "@/app/actions/circuito"
 import { Button } from "@/components/ui/button"
+import { askBeforeLosingSchedule } from "@/components/admin/circuito/scheduleLoss"
 import { CallUpList } from "@/components/admin/final-master/CallUpList"
 import { PartnerPicker } from "@/components/admin/final-master/PartnerPicker"
 import { InlineError } from "@/components/admin/states"
@@ -93,7 +94,7 @@ export function EntriesPanel({ categoryId, isDouble, year, entries, players: ini
     if (!confirm(`¿Armar los cuadros con ${entries.length} inscriptos?${note}`)) return
     setLoading(true)
     setError("")
-    const result = await drawFinalMasterCategoryAction(categoryId)
+    const result = await askBeforeLosingSchedule((confirmed) => drawFinalMasterCategoryAction(categoryId, confirmed))()
     setLoading(false)
     if (result.ok) router.refresh()
     else setError(result.error)

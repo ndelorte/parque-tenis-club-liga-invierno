@@ -11,6 +11,7 @@ import {
   undoFinalMasterDrawAction,
 } from "@/app/actions/final-master"
 import { Button } from "@/components/ui/button"
+import { askBeforeLosingSchedule } from "@/components/admin/circuito/scheduleLoss"
 import { InlineError } from "@/components/admin/states"
 import type { FinalMasterStatus } from "@/lib/final-master/finish"
 import { MASTER_KINDS, type MasterKind } from "@/lib/final-master/kinds"
@@ -240,7 +241,7 @@ export function UndoDrawButton({ categoryId, disabled }: { categoryId: string; d
       disabled={disabled}
       confirmText="Se borran las zonas, el fixture y las semifinales. Los inscriptos se mantienen. ¿Deshacer los cuadros?"
       confirmLabel="Sí, deshacer"
-      run={() => undoFinalMasterDrawAction(categoryId)}
+      run={askBeforeLosingSchedule((confirmed) => undoFinalMasterDrawAction(categoryId, confirmed))}
     />
   )
 }

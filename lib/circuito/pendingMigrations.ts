@@ -14,3 +14,7 @@ export const MIGRATION_032_MESSAGE =
 // La 033 guarda a quién eligió el organizador en un empate de zona.
 export const MIGRATION_033_MESSAGE =
   "Falta correr la migración 033 en Supabase para guardar quién pasa cuando hay un empate de zona. Hasta entonces, el empate queda a definir."
+
+// La 034 agrega la lista de sedes y la sede de cada partido. Sin ella se cargan día y hora.
+export const MIGRATION_034_MESSAGE =
+  "Falta correr la migración 034 en Supabase para elegir la sede. Hasta entonces se cargan el día y la hora, y todos los partidos figuran en Parque Tenis."

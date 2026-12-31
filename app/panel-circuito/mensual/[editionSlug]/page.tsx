@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react"
 import { getEditionForRegistration } from "@/lib/data/circuito/editions"
 import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
 import { AddCategoryForm } from "@/components/admin/circuito/AddCategoryForm"
+import { VenueCounts } from "@/components/admin/circuito/VenueCounts"
 import { RegistrationsSection } from "@/components/admin/circuito/registrations/RegistrationsSection"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
 
@@ -54,6 +55,8 @@ export default async function CircuitoEditionPage({
 
       <CategoryGroup title="Single" categories={singles} editionSlug={editionSlug} />
       <CategoryGroup title="Dobles" categories={dobles} editionSlug={editionSlug} />
+
+      {categories.length > 0 && <VenueCounts tournament="monthly" categoryIds={categories.map((c) => c.id)} />}
 
       <AddCategoryForm editionId={edition.id} editionSlug={editionSlug} />
     </AdminShell>

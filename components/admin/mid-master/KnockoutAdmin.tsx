@@ -1,4 +1,5 @@
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
+import type { VenuesRead } from "@/lib/data/circuito/venues"
 import { MatchForm } from "./MatchForm"
 import { ResolveKnockoutButton } from "./ResolveKnockoutButton"
 
@@ -8,9 +9,10 @@ interface Props {
   categoryId: string
   // Desde 2027 "Asignar semifinalistas" ocupa los lugares que estén vacíos.
   fillsEmptySlots?: boolean
+  venues: VenuesRead | null // null: no se pudieron leer
 }
 
-export function KnockoutAdmin({ knockoutMatches, participants, categoryId, fillsEmptySlots = false }: Props) {
+export function KnockoutAdmin({ knockoutMatches, participants, categoryId, fillsEmptySlots = false, venues }: Props) {
   const sfMatches = knockoutMatches.filter((m) => m.phase === "semifinal")
   const finalMatches = knockoutMatches.filter((m) => m.phase === "final")
   const championMatch = finalMatches.find((m) => m.status === "played" && m.winner_participant_id)
@@ -46,6 +48,7 @@ export function KnockoutAdmin({ knockoutMatches, participants, categoryId, fills
               match={match}
               participants={participants}
               isFinal={false}
+              venues={venues}
             />
           ))}
         </div>
@@ -65,6 +68,7 @@ export function KnockoutAdmin({ knockoutMatches, participants, categoryId, fills
               match={match}
               participants={participants}
               isFinal={true}
+              venues={venues}
             />
           ))}
         </div>
