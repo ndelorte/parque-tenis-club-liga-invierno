@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MIGRATION_039_WALKOVER_MESSAGE } from "@/lib/circuito/pendingMigrations"
 
 type Row = Record<string, unknown>
-const state = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, missing: [] as string[], admin: true, credit: vi.fn() }))
+const state = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, missing: [] as string[], admin: true, updateError: "", credit: vi.fn() }))
 
 // Supabase en memoria. `missing`: columnas que todavía no existen.
 vi.mock("@/lib/supabase/admin", () => ({
@@ -13,6 +13,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       const used: string[] = []
       const run = () => {
         if ([...used, ...Object.keys(payload ?? {})].some((c) => state.missing.includes(c))) return { data: null, error: { code: "PGRST204", message: "" } }
+        if (payload && state.updateError) return { data: null, error: { code: state.updateError, message: "" } }
         const rows = state.tables[table].filter((r) => filters.every((f) => f(r)))
         if (payload) rows.forEach((r) => Object.assign(r, payload))
         return { data: rows, error: null }
@@ -47,6 +48,7 @@ const player = (n: number) => state.tables.interparque_players.find((p) => p.id 
 beforeEach(() => {
   state.admin = true
   state.missing = []
+  state.updateError = ""
   state.credit.mockReset()
   state.tables = {
     interparque_matches: [{ id: "m", player_a_id: "a", player_b_id: "b", status: "scheduled", is_walkover: false }],
@@ -96,6 +98,11 @@ describe("ficha de un jugador", () => {
     expect(await setInterparqueProfile(id(1), id(12))).toEqual({ ok: false, error: "Esa ficha ya es la de Luis Paz en esta edición." })
     expect(player(1).player_id).toBeNull()
     expect(await setInterparqueProfile(id(3), id(12))).toEqual({ ok: true })
+  })
+
+  it("si otro la eligió a la vez, el índice único la rechaza con un mensaje claro", async () => {
+    state.updateError = "23505"
+    expect(await setInterparqueProfile(id(1), id(11))).toEqual({ ok: false, error: "Esa ficha ya es la de otro jugador de esta edición." })
   })
 
   it("rechaza una ficha inactiva, que no existe o con un id inválido", async () => {

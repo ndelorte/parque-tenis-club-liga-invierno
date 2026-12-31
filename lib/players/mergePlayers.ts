@@ -192,6 +192,16 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
     throw new Error("Las dos fichas están inscriptas como pareja en un americano: corregí esa inscripción antes de unificar.")
   }
 
+  // Interparque (migración 039): una ficha por edición. También se falla antes de escribir nada.
+  const links = await db.from("interparque_players").select("edition_id, player_id").in("player_id", [keepId, dropId])
+  if (links.error && !isMissingTableError(links.error) && !isMissingColumnError(links.error)) {
+    throw new Error(`Leyendo Interparque: ${links.error.message}`)
+  }
+  const linkRows = (links.data ?? []) as Array<{ edition_id: string; player_id: string }>
+  if (linkRows.some((d) => d.player_id === dropId && linkRows.some((k) => k.player_id === keepId && k.edition_id === d.edition_id))) {
+    throw new Error("Las dos fichas están elegidas en la misma edición de Interparque: quitá una antes de unificar.")
+  }
+
   // DNI (dato privado, único): dos DNI distintos son dos personas distintas.
   // También se comprueba antes de escribir nada.
   const dnis = await must<Array<{ player_id: string; dni: string }>>(

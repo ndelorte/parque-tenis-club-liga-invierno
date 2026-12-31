@@ -140,6 +140,13 @@ describe("mergePlayers: vínculos y redirección", () => {
     expect(data.interparque_players[0].player_id).toBe(KEEP)
   })
 
+  it("las dos fichas en la misma edición de Interparque: rechaza antes de escribir nada", async () => {
+    data.interparque_players = [{ id: "i1", edition_id: "e", player_id: DROP }, { id: "i2", edition_id: "e", player_id: KEEP }]
+    await expect(merge()).rejects.toThrow(/misma edición de Interparque/)
+    expect(writes).toEqual([])
+    expect(mergeRankingPoints).not.toHaveBeenCalled()
+  })
+
   it("registra la redirección con el slug viejo y no deja cadenas", async () => {
     await expect(merge()).resolves.toMatchObject({ redirectRecorded: true, redirectsRepointed: 1 })
     expect(data.player_redirects).toEqual([

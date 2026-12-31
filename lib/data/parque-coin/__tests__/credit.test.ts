@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { MIGRATION_039_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { MIGRATION_038_MESSAGE, MIGRATION_039_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { Draw, RULES } from "@/lib/parque-coin/__tests__/helpers"
 import type { NewCoinMovement } from "@/lib/parque-coin/types"
 
@@ -188,6 +188,19 @@ describe("desde una acción del panel", () => {
     expect(balances()).toEqual(EXPECTED)
     db.start = null // creditCoins lanza
     await expect(task()).resolves.toBeUndefined()
+  })
+
+  it("que falte una migración no se registra como error; una falla real sí", async () => {
+    creditCoinsLater()
+    const task = after.mock.calls[0][0] as () => Promise<void>
+    for (const migration of [MIGRATION_038_MESSAGE, MIGRATION_039_MESSAGE]) {
+      db.start = { migration }
+      await task()
+    }
+    expect(console.error).not.toHaveBeenCalled()
+    db.start = null // creditCoins lanza
+    await task()
+    expect(console.error).toHaveBeenCalledTimes(1)
   })
 
   it("si no se puede programar, la acción sigue", () => {

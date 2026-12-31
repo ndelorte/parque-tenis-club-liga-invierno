@@ -19,6 +19,15 @@ it("la marca de W.O. empieza apagada en todos los partidos ya cargados", () => {
   expect(sql).toContain("alter table public.interparque_matches add column if not exists is_walkover boolean not null default false;")
 })
 
+it("una ficha por edición: índice único parcial, que se omite con un aviso si ya hay repetidas", () => {
+  expect(sql).toContain(
+    "if exists ( select 1 from public.interparque_players where player_id is not null group by edition_id, player_id having count(*) > 1 ) then raise notice 'OMITIDO interparque_players_edition_player_uidx:",
+  )
+  expect(sql).toContain(
+    "else create unique index if not exists interparque_players_edition_player_uidx on public.interparque_players (edition_id, player_id) where player_id is not null; end if;",
+  )
+})
+
 describe("arranque", () => {
   it("tiene una sola fila posible, con cuándo y quién", () => {
     expect(sql).toContain("only_row boolean primary key default true check (only_row)")

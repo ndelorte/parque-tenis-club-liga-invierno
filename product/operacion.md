@@ -256,8 +256,12 @@ página del americano, su formulario y el anuncio en el Circuito; al cerrarla se
 Crea el libro vacío y carga las reglas de 2027. No acredita nada. Sin ella el sitio y el panel andan igual.
 
 Después, `039_parque_coin_panel.sql`, del mismo modo. Su verificación tiene que devolver
-`1, true, 0, 1, false, false, true, false, true, false, true, 0`. **Si más adelante se vuelve a correr la 038, hay que correr
+`1, true, 0, 1, false, false, true, false, true, false, true, 1, 0`. **Si más adelante se vuelve a correr la 038, hay que correr
 otra vez la 039**: la 038 repone la función de canje vieja.
+
+La 039 también impide que una ficha sea la de dos jugadores de una misma edición de Interparque. Si al correrla aparece el aviso
+`OMITIDO interparque_players_edition_player_uidx` (y el anteúltimo número da 0), quitar la ficha repetida desde el panel y
+volver a correrla.
 
 **Empezar** (una sola vez, no se puede deshacer):
 

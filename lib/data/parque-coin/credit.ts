@@ -6,6 +6,7 @@
 
 import { after } from "next/server"
 import type { AmericanoKind, AmericanoStep } from "@/lib/circuito/americanos"
+import { MIGRATION_038_MESSAGE, MIGRATION_039_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { mayHaveTies, readTieChoices } from "@/lib/data/circuito/zoneTies"
 import { panelMasterKind } from "@/lib/final-master/kinds"
@@ -228,7 +229,8 @@ export function creditCoinsLater(): void {
   try {
     after(async () => {
       const result = await creditCoins().catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "error inesperado" }))
-      if (!result.ok) console.error("Parque Coin: no se completó la acreditación:", result.error)
+      // Que falte una migración es un estado previsto, no una falla.
+      if (!result.ok && result.error !== MIGRATION_038_MESSAGE && result.error !== MIGRATION_039_MESSAGE) console.error("Parque Coin: no se completó la acreditación:", result.error)
     })
   } catch {
     console.error("Parque Coin: no se pudo programar la acreditación")

@@ -186,6 +186,8 @@ export async function setInterparqueProfile(playerId: string, profileId: string 
     .eq("id", playerId)
     .select("id")
   if (isMissingColumnError(error)) return { ok: false, error: MIGRATION_024_PROFILE_MESSAGE }
+  // Índice único de la 039: otro la eligió entre la lectura de arriba y este guardado.
+  if (error?.code === "23505") return { ok: false, error: "Esa ficha ya es la de otro jugador de esta edición." }
   if (error) return failed
   if (saved.length === 0) return { ok: false, error: "No se encontró al jugador. Actualizá la página." }
 

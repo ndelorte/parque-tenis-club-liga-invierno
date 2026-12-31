@@ -13,6 +13,9 @@
 --      - si ese canje ya se anuló, error PC003 (antes devolvía el anulado como si estuviera hecho);
 --      - si era por otra cantidad, error PC004.
 --      Los bloqueos, las comprobaciones, el dueño, los permisos y el search_path son los de la 038.
+--   4. Índice único en interparque_players (edition_id, player_id): una ficha del club es la de un
+--      solo jugador por edición. Si ya hay repetidas, se omite con un NOTICE y el resto sigue:
+--      corregirlas desde el panel y volver a correr la 039.
 --
 -- RLS: activada en parque_coin_start y sin ninguna policy. anon y authenticated no tienen ningún
 -- permiso; la service role puede leer y agregar. is_walkover hereda los permisos de su tabla: se
@@ -26,7 +29,7 @@
 -- vez la 039.
 --
 -- Verificación para correr después (tiene que devolver una fila: 1, true, 0, 1, false, false,
--- true, false, true, false, true, 0):
+-- true, false, true, false, true, 1, 0):
 --   select
 --     (select count(*) from information_schema.columns
 --       where table_schema = 'public' and table_name = 'interparque_matches'
@@ -50,6 +53,9 @@
 --     has_function_privilege('service_role',
 --       'public.parque_coin_redeem(uuid, integer, text, text, text, integer, integer, date)',
 --       'execute') as servidor_canjea,
+--     (select count(*) from pg_indexes
+--       where schemaname = 'public'
+--         and indexname = 'interparque_players_edition_player_uidx') as ficha_unica,
 --     (select count(*) from public.parque_coin_start) as empezo;
 -- El último número es 0 hasta que se toca "Empezar a acreditar" en el panel; después, 1.
 -- ============================================================
@@ -161,5 +167,24 @@ revoke all on function public.parque_coin_redeem(uuid, integer, text, text, text
   from public, anon, authenticated;
 grant execute on function public.parque_coin_redeem(uuid, integer, text, text, text, integer, integer, date)
   to service_role;
+
+-- 4. Una ficha por edición de Interparque (player_id lo crea la 024, que la 038 exige)
+-- Detectar repetidas:
+--   select edition_id, player_id, count(*) from public.interparque_players
+--   where player_id is not null group by 1, 2 having count(*) > 1;
+do $$
+begin
+  if exists (
+    select 1 from public.interparque_players
+    where player_id is not null
+    group by edition_id, player_id having count(*) > 1
+  ) then
+    raise notice 'OMITIDO interparque_players_edition_player_uidx: hay fichas repetidas en una edición (edition_id, player_id).';
+  else
+    create unique index if not exists interparque_players_edition_player_uidx
+      on public.interparque_players (edition_id, player_id)
+      where player_id is not null;
+  end if;
+end $$;
 
 commit;

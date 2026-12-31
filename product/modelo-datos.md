@@ -969,6 +969,9 @@ Las toca solo `lib/data/parque-coin/index.ts`. **El saldo no se guarda**: sale d
 es el que se leyó para calcular el saldo o si el canje lo supera. Desde la 039, repetir un pedido ya anulado da el error `PC003` y
 repetirlo por otra cantidad, `PC004`.
 
+La 039 suma además el índice único parcial `interparque_players_edition_player_uidx` (`edition_id`, `player_id`) con
+`player_id` cargado: una ficha es la de un solo jugador por edición. Si ya hay repetidas lo omite con un `NOTICE`.
+
 **parque_coin_start** (migración 039): si Parque Coin empezó. Una sola fila posible; vacía, no se acredita nada.
 
 | Campo | Tipo | Descripción |
