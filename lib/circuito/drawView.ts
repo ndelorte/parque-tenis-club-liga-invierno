@@ -120,6 +120,14 @@ function setWinner([a, b]: [string, string], index: number, retired: boolean): 0
 
 export type Participants = ReadonlyMap<string, DrawParticipantInput & { shownName: string }>
 
+const nameWidths = (name: string, seed: number | null) => ({
+  longestWordEm: Math.max(...name.split(/\s+/).map(displayWidthEm)),
+  widthEm: displayWidthEm(seed ? `${name} (${seed})` : name),
+})
+
+/** El mismo lugar con otro texto, por ejemplo de dónde sale quien falta. */
+export const renamedSide = (side: DrawSide, name: string): DrawSide => ({ ...side, name, ...nameWidths(name, side.seed) })
+
 function toSide(id: string | null, participants: Participants, result: DrawSide["result"]): DrawSide {
   const participant = id ? participants.get(id) : undefined
   const name = participant?.shownName ?? "Por definir"
@@ -129,8 +137,7 @@ function toSide(id: string | null, participants: Participants, result: DrawSide[
     seed,
     known: !!participant && !isToConfirmParticipant(participant),
     result,
-    longestWordEm: Math.max(...name.split(/\s+/).map(displayWidthEm)),
-    widthEm: displayWidthEm(seed ? `${name} (${seed})` : name),
+    ...nameWidths(name, seed),
   }
 }
 

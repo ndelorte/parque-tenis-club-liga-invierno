@@ -12,6 +12,7 @@ import { formatLabel } from "./categoryStatus"
 import { displayWidthEm, titleLines } from "./displayText"
 import {
   matchStory,
+  renamedSide,
   toMatch,
   type DrawInput,
   type DrawMatch,
@@ -193,7 +194,7 @@ function knockoutMatch(
     participants,
     { schedule: when.get(row.id) },
   )
-  const side = (i: 0 | 1): DrawSide => (slots[i].id ? match.sides[i] : { ...match.sides[i], name: slots[i].text })
+  const side = (i: 0 | 1): DrawSide => (slots[i].id ? match.sides[i] : renamedSide(match.sides[i], slots[i].text))
   const shown = { ...match, sides: [side(0), side(1)] as DrawMatch["sides"] }
   return { ...shown, story: matchStory(shown) }
 }

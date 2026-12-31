@@ -172,23 +172,38 @@
     color: var(--cdp-tinta);
   }
   /* Día, hora y sede: una columna que ocupa los dos renglones, en el lugar de los
-     casilleros. No cambia el alto del cuadro: entra en el mínimo de la caja, y el
-     nombre que no entra en un renglón se achica hasta el tamaño en que dos entran
-     en la fila, y recién ahí baja al segundo. */
+     casilleros. La caja mide lo mismo que sin programar: ese alto lo da
+     .cdp-q-medida, que no se ve y reserva los casilleros. Los dos lados se reparten
+     el alto por igual, salvo que un nombre necesite más. */
   .cdp-q-caja[data-programado] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .cdp-q-caja[data-programado] > .cdp-q-lado {
-    grid-column: 1;
+  .cdp-q-medida {
+    grid-area: 1 / 1 / 2 / 3;
+    visibility: hidden;
   }
-  .cdp-q-caja[data-programado] .cdp-q-lado:not([data-falta]) .cdp-q-nombre > span {
+  .cdp-q-partido[data-estado="ready"] .cdp-q-medida > .cdp-q-lado {
+    padding-right: calc(var(--casillero) * 3);
+  }
+  .cdp-q-lados {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+  }
+  .cdp-q-lados > .cdp-q-lado {
+    flex: 1 1 0px;
+    min-height: auto;
+  }
+  /* El nombre que no entra en un renglón se achica hasta el tamaño en que dos entran
+     en la fila, y recién ahí baja al segundo. */
+  .cdp-q-lados .cdp-q-nombre > span {
     --dos: max(98cqi / var(--ancho), min((var(--fila) - 4px) / 1.9, 160cqi / var(--ancho)));
     font-size: max(14px, min(var(--letra), 98cqi / var(--palabra), var(--dos)));
   }
   .cdp-q-cuando {
     display: flex;
-    grid-area: 1 / 2 / span 2;
+    grid-area: 1 / 2;
     flex-direction: column;
     align-items: flex-end;
     justify-content: center;
@@ -243,6 +258,17 @@
   }
   .cdp-q-lado[data-falta] .cdp-q-nombre > span {
     font-size: max(15px, calc(var(--letra) * 0.74));
+  }
+  /* Al lado del horario, igual que un nombre: un renglón o dos que entran en la fila.
+     Bodoni en minúsculas mide 1,24 veces lo que calcula --ancho, y la "f" baja del
+     renglón: necesita aire abajo para no pisar la línea. */
+  .cdp-q-lados > .cdp-q-lado[data-falta] .cdp-q-nombre {
+    margin-block: 0 2px;
+  }
+  .cdp-q-lados > .cdp-q-lado[data-falta] .cdp-q-nombre > span {
+    --em: calc(var(--ancho) * 1.24);
+    --dos: max(98cqi / var(--em), min((var(--fila) - 4px) / 2.15, 138cqi / var(--em)));
+    font-size: max(14px, min(var(--letra) * 0.74, var(--dos)));
   }
   .cdp-q-partido[data-estado="ready"] .cdp-q-caja {
     border-color: var(--clay);
@@ -470,6 +496,31 @@
     }
     .cdp-q-llave[data-lugares="32"] .cdp-q-ronda :is(h2, h3) {
       font-size: 22px;
+    }
+  }
+
+  /* Árbol de 16 o 32 en el escritorio más angosto: el horario le cede ancho al nombre. */
+  @media (min-width: 1201px) and (max-width: 1400px) {
+    .cdp-q-llave:is([data-lugares="16"], [data-lugares="32"]) {
+      .cdp-q-lados .cdp-q-nombre {
+        margin-inline: 6px 2px;
+      }
+      .cdp-q-lados > .cdp-q-lado:not([data-falta]) .cdp-q-nombre > span {
+        line-height: 0.9;
+        letter-spacing: -0.01em;
+      }
+      .cdp-q-cuando {
+        padding-inline: 4px;
+      }
+      .cdp-sede {
+        letter-spacing: 0;
+      }
+      .cdp-sede > span:first-child {
+        padding-inline: 5px;
+      }
+      .cdp-sede:not([data-local]) > span:first-child {
+        padding-right: 9px;
+      }
     }
   }
 

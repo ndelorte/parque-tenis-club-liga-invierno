@@ -128,6 +128,13 @@ describe("un partido programado", () => {
     expect(plain).not.toMatch(/cdp-q-cuando|<a |data-programado/)
   })
 
+  it("la caja conserva el alto que tiene sin programar: se mide con los mismos dos lados, que no se ven", () => {
+    const [, measure, shown] = html().match(/<div class="cdp-q-medida" aria-hidden="true">(.*)<\/div><div class="cdp-q-lados">(.*)<\/div><div class="cdp-q-cuando">/)!
+    expect(measure).toBe(shown)
+    expect(count(measure, 'class="cdp-q-lado"')).toBe(2)
+    expect(html({ schedule: null })).not.toMatch(/cdp-q-medida|cdp-q-lados/)
+  })
+
   it("sin hora o sin sede, no queda un hueco vacío", () => {
     const schedule = match.schedule!
     expect(html({ schedule: { ...schedule, time: null } })).not.toMatch(/<b[ >]/)

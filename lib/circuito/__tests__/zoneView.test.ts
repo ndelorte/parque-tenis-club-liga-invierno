@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { displayWidthEm } from "../displayText"
 import type { FeaturedMatchRow } from "../featuredMatches"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
 import { generateBracket } from "../generateBracket"
@@ -207,6 +208,9 @@ describe("empate en el primer puesto", () => {
     expect(b.zones[0]).toMatchObject({ leader: null, cut: { after: 3, label: "Empate, a definir" } })
     expect(order(b).map(([position]) => position)).toEqual([1, 1, 1, 4])
     expect(names(b.final)).toEqual(["Empate en la Zona única, a definir", "Empate en la Zona única, a definir"])
+    // El tamaño de letra sale del texto que se ve, no de "Por definir".
+    expect(b.final!.sides[0].widthEm).toBe(displayWidthEm("Empate en la Zona única, a definir"))
+    expect(b.final!.sides[0].longestWordEm).toBe(displayWidthEm("Empate"))
     expect(b.final!.state).toBe("waiting")
     expect(b.champion).toEqual({ name: null })
     expect(page(4, rows).round).toBe("Zonas")

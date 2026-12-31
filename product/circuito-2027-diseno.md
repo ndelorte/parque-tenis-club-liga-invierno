@@ -102,9 +102,9 @@ Se cargan en el panel (D47). Implementado: `lib/circuito/matchWhen.ts` (qué se 
 para los torneos mensuales y los Master.
 
 - **Cuadro y zonas**: día, hora y sede a la derecha de la caja, en el lugar de los casilleros de sets del partido sin
-  jugar. No agranda el cuadro: el nombre que no entra en un renglón se achica un poco y recién después baja a dos, que
-  entran en la misma fila (un apellido doble con nombre largo puede necesitar tres en el cuadro de 32 entre 1201 y 1300 px,
-  porque la letra no baja de 14 px). Cuando se juega, ahí va el resultado.
+  jugar. La caja mide lo mismo que sin programar. El nombre que no entra en un renglón se achica un poco, hasta 14 px como
+  mínimo, y recién después baja a dos; lo mismo un texto como "Empate en la Zona única, a definir". Cuando se juega, ahí
+  va el resultado.
 - **Destacados**: renglón arriba de los nombres ("Sábado 9 · 10:00", en polvo).
 - **Sede**: siempre visible. Etiqueta polvo para la otra sede; etiqueta neutra "Parque Tenis" para la local. Las dos son
   links al mapa de esa sede. La dirección completa de cada una va una sola vez, al pie de las páginas del torneo.

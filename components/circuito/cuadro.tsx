@@ -125,6 +125,12 @@ function Cuando({ schedule: { shortDay, time, venue } }: { schedule: MatchWhen }
 // El lector de pantalla lee el relato y después la sede, que es un link: el resto de la caja
 // está oculto por partes, para que el link no quede adentro de algo oculto.
 export function Partido({ match }: { match: DrawMatch }) {
+  const lados = (
+    <>
+      <Lado match={match} index={0} />
+      {match.state !== "bye" && <Lado match={match} index={1} />}
+    </>
+  )
   return (
     <div className="cdp-q-partido" data-estado={match.state} data-armado={match.fed || undefined}>
       {match.label && (
@@ -134,9 +140,18 @@ export function Partido({ match }: { match: DrawMatch }) {
       )}
       <p className="sr-only">{match.story}</p>
       <div className="cdp-q-caja" data-programado={!!match.schedule || undefined}>
-        <Lado match={match} index={0} />
-        {match.state !== "bye" && <Lado match={match} index={1} />}
-        {match.schedule && <Cuando schedule={match.schedule} />}
+        {match.schedule ? (
+          <>
+            {/* No se ve: le da a la caja el alto que tendría sin programar. */}
+            <div className="cdp-q-medida" aria-hidden="true">
+              {lados}
+            </div>
+            <div className="cdp-q-lados">{lados}</div>
+            <Cuando schedule={match.schedule} />
+          </>
+        ) : (
+          lados
+        )}
       </div>
     </div>
   )

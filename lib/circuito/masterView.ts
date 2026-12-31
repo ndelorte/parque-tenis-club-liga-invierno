@@ -13,7 +13,7 @@ import type { MmCategory, MmKnockoutMatch, MmMatch, MmParticipant, MmZone } from
 import type { AnnualRanking } from "./buildAnnualRanking"
 import { isCompactCategoryList, mostAdvancedCategories } from "./categoryRound"
 import { displayWidthEm, titleLines } from "./displayText"
-import { matchStory, toMatch, type DrawMatch, type Participants } from "./drawView"
+import { matchStory, renamedSide, toMatch, type DrawMatch, type Participants } from "./drawView"
 import type { EditionStatus } from "./editionStatus"
 import type { RankedCategory } from "./fixedCategories"
 import { matchWhen } from "./matchWhen"
@@ -262,7 +262,7 @@ function masterMatch(
     participants,
     { schedule: schedule(match, venues) },
   )
-  const side = (i: 0 | 1) => (ids[i] || !sources ? base.sides[i] : { ...base.sides[i], name: sources[i] })
+  const side = (i: 0 | 1) => (ids[i] || !sources ? base.sides[i] : renamedSide(base.sides[i], sources[i]))
   const shown: DrawMatch = { ...base, sides: [side(0), side(1)] }
   return { ...shown, story: matchStory(shown) }
 }
