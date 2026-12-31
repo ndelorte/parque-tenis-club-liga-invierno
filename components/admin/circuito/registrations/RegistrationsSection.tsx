@@ -45,6 +45,7 @@ async function load({ edition, categories }: Props) {
 /** Inscripción online de un torneo mensual: abrirla, cerrarla y resolver los envíos. */
 export async function RegistrationsSection(props: Props) {
   const { edition } = props
+  const event = { type: "monthly" as const, id: edition.id, slug: edition.slug }
   const data = await load(props).catch(() => null)
   if (!data) console.error("No se pudo armar el panel de inscripciones del Circuito")
   return (
@@ -53,16 +54,15 @@ export async function RegistrationsSection(props: Props) {
         Inscripciones
       </h2>
       <RegistrationSettings
-        editionId={edition.id}
-        editionSlug={edition.slug}
+        event={event}
         open={edition.registration_open}
         closesOn={edition.registration_closes_on}
         finished={edition.status === "finished"}
       />
       {data ? (
         <>
-          {data.belowMinimum.length > 0 && <BelowMinimum items={data.belowMinimum} />}
-          <RegistrationsList editionSlug={edition.slug} model={data.model} players={data.players} />
+          {data.belowMinimum.length > 0 && <BelowMinimum items={data.belowMinimum} counted="Cuentan todos, también los cargados a mano." />}
+          <RegistrationsList event={event} model={data.model} players={data.players} />
         </>
       ) : (
         <Notice variant="error" title="No se pudieron leer las inscripciones">
@@ -75,14 +75,18 @@ export async function RegistrationsSection(props: Props) {
 
 export function BelowMinimum({
   items,
+  unit = "inscriptos",
+  counted,
 }: {
   items: { category: Pick<CircuitoCategoryRow, "id" | "name" | "type">; confirmed: number }[]
+  unit?: string
+  counted: string // qué se contó, en una frase
 }) {
   return (
     <div role="status" className="rounded-lg border-l-4 border-pending bg-pending-soft px-4 py-3.5">
       <p className="font-bold">
         La inscripción está cerrada y {items.length === 1 ? "hay 1 categoría" : `hay ${items.length} categorías`} con menos de{" "}
-        {MIN_CONFIRMED} inscriptos
+        {MIN_CONFIRMED} {unit}
       </p>
       <ul className="mt-1.5 grid gap-x-6 text-sm sm:grid-cols-2">
         {items.map(({ category, confirmed }) => (
@@ -91,7 +95,7 @@ export function BelowMinimum({
           </li>
         ))}
       </ul>
-      <p className="mt-1.5 text-sm">Cuentan todos, también los cargados a mano. Es solo un aviso: no se cierra ni se borra nada.</p>
+      <p className="mt-1.5 text-sm">{counted} Es solo un aviso: no se cierra ni se borra nada.</p>
     </div>
   )
 }
