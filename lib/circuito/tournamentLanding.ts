@@ -107,7 +107,7 @@ export function joinList(parts: string[]): string {
   return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`
 }
 
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 // "Caballeros Segunda" → "Single Caballeros Segunda". Las de mixto ya se llaman
 // "Doble Mixto …".
