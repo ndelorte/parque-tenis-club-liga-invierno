@@ -43,8 +43,16 @@
   .cdp-ma-uno > * {
     position: relative;
   }
+  /* El anillo va encima de todo: un outline hacia adentro lo tapan la diagonal y la bandera. */
   .cdp-ma-uno:focus-visible {
-    outline-offset: -6px;
+    outline: none;
+  }
+  .cdp-ma-uno:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 3px solid var(--ring);
+    pointer-events: none;
   }
   .cdp-ma-cuando {
     margin-left: calc(var(--cdp-margen) * -1);
