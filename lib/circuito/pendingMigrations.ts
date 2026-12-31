@@ -21,3 +21,7 @@ export const MIGRATION_034_MESSAGE =
 
 // La 035 crea los americanos. Sin ella no hay ninguno y los rankings salen como antes.
 export const MIGRATION_035_MESSAGE = "Falta correr la migración 035 en Supabase para cargar los americanos."
+
+// La 036 guarda las fichas de una inscripción a un americano y el ganador del Aniversario.
+export const MIGRATION_036_MESSAGE =
+  "Falta correr la migración 036 en Supabase para confirmar inscripciones de los americanos y guardar el equipo ganador del Aniversario."

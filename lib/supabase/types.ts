@@ -877,6 +877,9 @@ export type Database = {
           status: "pending" | "confirmed" | "rejected"
           paid: boolean
           participant_id?: string | null // migración 031: falta si no se corrió
+          // Migración 036, solo en americanos: las fichas con las que se confirmó.
+          player_id?: string | null
+          player_2_id?: string | null
           created_at: string
           updated_at: string
         }
@@ -898,6 +901,8 @@ export type Database = {
           status?: "pending" | "confirmed" | "rejected"
           paid?: boolean
           participant_id?: string | null
+          player_id?: string | null
+          player_2_id?: string | null
           updated_at?: string
         }
       }
@@ -1009,6 +1014,7 @@ export type Database = {
           status: "upcoming" | "finished"
           registration_open: boolean
           registration_closes_on: string | null
+          winner_team?: string | null // migración 036: falta si no se corrió
           created_at: string
         }
         Insert: {
@@ -1019,6 +1025,7 @@ export type Database = {
           status?: "upcoming" | "finished"
           registration_open?: boolean
           registration_closes_on?: string | null
+          winner_team?: string | null
           created_at?: string
         }
         Update: {
@@ -1026,6 +1033,7 @@ export type Database = {
           status?: "upcoming" | "finished"
           registration_open?: boolean
           registration_closes_on?: string | null
+          winner_team?: string | null
         }
       }
       circuito_americano_categories: {

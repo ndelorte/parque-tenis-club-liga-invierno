@@ -4,8 +4,8 @@
 
 import { fixedCategoriesForYear, type RankedCategory } from "./fixedCategories"
 
-// "aniversario" es por equipos. No está definido con qué categorías ni cómo se cargan sus
-// resultados (OQ-89): hasta entonces no tiene ninguna de las dos cosas.
+// "aniversario" es por equipos: solo se carga la fecha y, una vez jugado, el nombre del equipo
+// ganador. No tiene inscripción, categorías ni resultados por jugador (Nico, 2026-12-31).
 export const AMERICANO_KINDS = ["single", "doble", "mixto", "aniversario"] as const
 export type AmericanoKind = (typeof AMERICANO_KINDS)[number]
 
@@ -27,6 +27,9 @@ export function pointsForStep(step: AmericanoStep): number {
 
 /** El Aniversario no suma puntos (A4). */
 export const awardsPoints = (kind: AmericanoKind): boolean => kind !== "aniversario"
+
+/** Largo máximo del nombre del equipo ganador del Aniversario (también lo exige la base, 036). */
+export const WINNER_TEAM_MAX = 80
 
 const isMixed = (category: RankedCategory) => category.slug.startsWith("mixto-")
 
@@ -56,11 +59,36 @@ export interface AmericanoResult {
 
 /** Qué está mal en los resultados de una categoría, o null si se pueden guardar. */
 export function americanoResultsProblem(kind: AmericanoKind, results: readonly AmericanoResult[]): string | null {
-  if (!awardsPoints(kind)) return "El Aniversario todavía no tiene definido cómo se cargan sus resultados."
+  if (!awardsPoints(kind)) return "El Aniversario no lleva resultados por jugador: se carga el equipo ganador."
   const size = kind === "single" ? 1 : 2
   if (results.some((r) => r.playerIds.length !== size))
     return size === 1 ? "En single cada resultado es de un jugador." : "En dobles y mixto cada resultado es de una pareja."
   const players = results.flatMap((r) => r.playerIds)
   if (new Set(players).size < players.length) return "Un jugador figura dos veces en la categoría."
+  return null
+}
+
+/** Por qué no se puede abrir la inscripción de un americano, o null si se puede. */
+export function openRegistrationProblem(americano: {
+  kind: AmericanoKind
+  status: "upcoming" | "finished"
+  categories: number
+}): string | null {
+  if (!awardsPoints(americano.kind)) return "El Aniversario no lleva inscripción."
+  if (americano.status === "finished") return "Este americano ya está publicado: no recibe inscripciones."
+  if (americano.categories === 0) return "Faltan las categorías: elegilas y guardalas antes de abrir la inscripción."
+  return null
+}
+
+/** Por qué todavía no se puede publicar un americano, o null si se puede. */
+export function publishProblem(
+  americano: { kind: AmericanoKind; date: string; categories: number; withResults: number },
+  today: string,
+): string | null {
+  if (americano.date > today) return "Todavía no se jugó: se publica desde el día de su fecha."
+  if (!awardsPoints(americano.kind)) return null
+  if (americano.categories === 0) return "Faltan las categorías y sus resultados."
+  if (americano.withResults < americano.categories)
+    return "Faltan resultados: cargá los de todas las categorías antes de publicar."
   return null
 }
