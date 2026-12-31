@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { InscripcionFranja } from "@/components/circuito/inscripcion-franja"
 import { RankingAcceso } from "@/components/circuito/ranking-acceso"
+import { SedesPie } from "@/components/circuito/sedes"
 import { Temporada } from "@/components/circuito/temporada"
 import { TorneoCuadros } from "@/components/circuito/torneo-cuadros"
 import { TorneoCampeones, TorneoDestacados } from "@/components/circuito/torneo-destacados"
@@ -18,9 +19,11 @@ import {
   rankingAccessText,
   seasonSummary,
 } from "@/lib/circuito/tournamentLanding"
+import { footerVenues } from "@/lib/circuito/venues"
 import { getCircuitoEditionBySlug, getCircuitoEditions, withLandingStatus } from "@/lib/data/circuito/editions"
 import { getLandingCategories } from "@/lib/data/circuito/landing"
 import { getRankingCategoryCount } from "@/lib/data/circuito/rankingPage"
+import { getPublicVenues } from "@/lib/data/circuito/venues"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getMmEditions } from "@/lib/data/mid-master"
 import { getArgentinaYear } from "@/lib/dates/argentina"
@@ -64,15 +67,16 @@ export default async function CircuitoTorneoPage({
   const currentYear = getArgentinaYear()
   // El ranking de un año que todavía no empezó no existe: va el del actual.
   const rankingYear = Math.min(edition.year, currentYear)
-  const [categories, allEditions, rankedCount, midMasters, finalMaster] = await Promise.all([
+  const [categories, allEditions, rankedCount, midMasters, finalMaster, venues] = await Promise.all([
     getLandingCategories(edition),
     getCircuitoEditions().then(withLandingStatus),
     getRankingCategoryCount(rankingYear, currentYear),
     getMmEditions(),
     getCurrentFinalMasterEdition(),
+    getPublicVenues(),
   ])
 
-  const landing = buildTournamentLanding(edition, categories)
+  const landing = buildTournamentLanding(edition, categories, venues)
   // Este torneo figura en la temporada con el mismo estado que en su título.
   const editions = allEditions.map((e) => (e.id === edition.id ? { ...e, status: landing.status } : e))
   const season = buildSeasonLine(editions, edition.year)
@@ -99,6 +103,7 @@ export default async function CircuitoTorneoPage({
         about={aboutText(edition.year)}
         links={aboutLinks({ midMasterSlug: menuMidMaster(midMasters)?.slug ?? null, finalMaster })}
       />
+      <SedesPie venues={footerVenues(venues, { year: edition.year, status: landing.status })} />
     </main>
   )
 }

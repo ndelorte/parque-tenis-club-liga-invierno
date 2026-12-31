@@ -4,13 +4,16 @@ import { getCircuitoEditionBySlug, withLandingStatus } from "@/lib/data/circuito
 import { getCircuitoCategoriesForEdition, getCircuitoCategoryBySlug } from "@/lib/data/circuito/categories"
 import { getCircuitoParticipants, getParticipantShownNames } from "@/lib/data/circuito/participants"
 import { getCircuitoMatches } from "@/lib/data/circuito/matches"
+import { getPublicVenues } from "@/lib/data/circuito/venues"
 import { mayHaveTies, readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { buildDrawPage, categoryOptions } from "@/lib/circuito/drawView"
+import { footerVenues } from "@/lib/circuito/venues"
 import { buildZonePage } from "@/lib/circuito/zoneView"
 import { Cuadro, CuadroEncabezado } from "@/components/circuito/cuadro"
+import { SedesPie } from "@/components/circuito/sedes"
 import { Zonas } from "@/components/circuito/zonas"
 import "@/components/circuito/torneo.css"
 import "@/components/circuito/cuadro.css"
@@ -72,17 +75,18 @@ export default async function CircuitoTorneoCategoriaPage({
   // "con menos de 4 inscriptos la categoría no se disputa ese mes".
   if (!selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)) notFound()
 
-  const [participants, matches, [edition], categories, tieChoices] = await Promise.all([
+  const [participants, matches, [edition], categories, tieChoices, venues] = await Promise.all([
     getCircuitoParticipants(category.id),
     getCircuitoMatches(category.id),
     // El torneo dice el mismo estado que en su página.
     withLandingStatus([editionRow]),
     getCircuitoCategoriesForEdition(editionRow.id),
     mayHaveTies(editionRow.year, category.draw_size) ? readCategoryTieChoices("category_id", category.id) : [],
+    getPublicVenues(),
   ])
   // En dobles se muestra solo "Apellido / Apellido".
   const shownNames = await getParticipantShownNames(participants, category.type)
-  const input = { drawSize: category.draw_size, participants, shownNames, matches }
+  const input = { drawSize: category.draw_size, participants, shownNames, matches, venues }
   const header = {
     tournament: edition.name,
     base: `/circuito-del-parque/torneos/${edition.slug}`,
@@ -90,6 +94,7 @@ export default async function CircuitoTorneoCategoriaPage({
     currentSlug: category.slug,
   }
   const championLabel = championWord(category)
+  const addresses = <SedesPie venues={footerVenues(venues, edition)} />
 
   if (isZoneCategory(category)) {
     const page = buildZonePage(edition, category, { ...input, tieChoices })
@@ -97,6 +102,7 @@ export default async function CircuitoTorneoCategoriaPage({
       <main className="cdp-torneo cdp-cuadro cdp-zonas">
         <CuadroEncabezado page={page} {...header} />
         <Zonas body={page.main} championLabel={championLabel} />
+        {addresses}
       </main>
     )
   }
@@ -118,6 +124,7 @@ export default async function CircuitoTorneoCategoriaPage({
           </section>
         )}
       </div>
+      {addresses}
     </main>
   )
 }

@@ -96,7 +96,7 @@ describe("empate de zona en un Master de 2027 (S5)", () => {
     load(2027, [match("a12", "A", "a1", "a2", "a1", "6-5 6-4")])
     expect(await resolveKnockoutParticipants(CATEGORY)).toMatchObject({ ok: false, error: expect.stringContaining("Zona A") })
     const category = await getMmCategoryForPublic({ id: EDITION, year: 2027 }, "damas-primera-single")
-    const { main, round } = buildMasterCategoryPage({ name: "Mid Master", year: 2027, status: "active" }, category!)
+    const { main, round } = buildMasterCategoryPage({ name: "Mid Master", year: 2027, status: "active" }, category!, null)
     expect(round).toBe("Zonas")
     expect(main).toMatchObject({ zones: [{ leader: null, cut: null }, { leader: "closed" }] })
     expect(main.kind === "zones" && main.zones[0].rows.map((r) => r.position)).toEqual([null, null, null])

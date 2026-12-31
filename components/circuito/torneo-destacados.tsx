@@ -1,8 +1,10 @@
 import { Fragment, type CSSProperties } from "react"
 import Link from "next/link"
 import { Carrusel } from "./carrusel"
+import { SedeEnlace } from "./sedes"
 import { displayWidthEm, needsLongFlag, titleLines } from "@/lib/circuito/displayText"
 import { TOP_SEED_LABEL } from "@/lib/circuito/featuredMatches"
+import type { MatchWhen } from "@/lib/circuito/matchWhen"
 import type { LandingChampion, LandingFeatured, LandingSide } from "@/lib/circuito/tournamentLanding"
 
 // Ancho, en em del nombre, de "(6)" y de "vs" con sus separaciones (torneo.css).
@@ -66,6 +68,14 @@ function CategoryLine({ text, href, linkText }: { text: string; href: string; li
   )
 }
 
+function Cuando({ schedule: { day, time, venue } }: { schedule: MatchWhen }) {
+  return (
+    <p className="cdp-cuando">
+      <span>{time ? `${day} · ${time}` : day}</span> {venue && <SedeEnlace venue={venue} />}
+    </p>
+  )
+}
+
 /** "Partidos destacados". Sin partidos, la sección no se muestra. */
 export function TorneoDestacados({ matches, base }: { matches: LandingFeatured[]; base: string }) {
   if (matches.length === 0) return null
@@ -85,6 +95,7 @@ export function TorneoDestacados({ matches, base }: { matches: LandingFeatured[]
               <>
                 <Flag label={match.label} />
                 <div className="cdp-lamina-texto">
+                  {match.schedule && <Cuando schedule={match.schedule} />}
                   <p className="cdp-cruce" data-dobles={match.isDoubles || undefined} style={style}>
                     <Side side={match.sides[0]} /> <i>vs</i> <Side side={match.sides[1]} />
                   </p>

@@ -16,12 +16,14 @@ import { displayWidthEm, titleLines } from "./displayText"
 import { matchStory, toMatch, type DrawMatch, type Participants } from "./drawView"
 import type { EditionStatus } from "./editionStatus"
 import type { RankedCategory } from "./fixedCategories"
+import { matchWhen } from "./matchWhen"
 import { pairDisplayName } from "./pairDisplayName"
 import { rankingCategorySlug } from "./ranking12Months"
 import { buildRaceTable } from "./rankingView"
 import { usesRules2027 } from "./season"
 import { isPlayed, masterCategoryRound, masterChampions } from "./seasonTournaments"
 import { categoryFullName, shownSeed, STATUS_TEXT, type LandingChampion, type LandingRow } from "./tournamentLanding"
+import type { Venue } from "./venues"
 import type { ZonePage, ZoneView } from "./zoneView"
 
 export interface MasterEdition {
@@ -230,19 +232,20 @@ function participantMap(category: MmCategory): Participants {
   )
 }
 
-function schedule(match: MmMatch | MmKnockoutMatch): DrawMatch["schedule"] {
-  if (isPlayed(match) || !match.scheduledDate) return undefined
-  const { weekday, day, month } = dateParts(match.scheduledDate)
-  const time = match.scheduledTime ? `${match.scheduledTime} h` : ""
-  return {
-    lines: [`${weekday.slice(0, 3)} ${day} ${month.slice(0, 3)}`, time],
-    spoken: [`${weekday} ${day} de ${month}`, time].filter(Boolean).join(", "),
-  }
+interface PageData {
+  participants: Participants
+  venues: readonly Venue[] | null // null: no se pudieron leer
+}
+
+function schedule(match: MmMatch | MmKnockoutMatch, venues: PageData["venues"]): DrawMatch["schedule"] {
+  if (isPlayed(match)) return null
+  const { scheduledDate: date = null, scheduledTime: time = null, venueId = null } = match
+  return matchWhen({ date, time, venueId }, venues)
 }
 
 function masterMatch(
   match: MmMatch | MmKnockoutMatch,
-  participants: Participants,
+  { participants, venues }: PageData,
   // Qué dice un lugar todavía vacío: "1.º de la Zona A".
   sources: [string, string] | null = null,
 ): DrawMatch {
@@ -257,10 +260,10 @@ function masterMatch(
       is_walkover: match.isWalkover === true || match.status === "walkover",
     },
     participants,
-    { label: null, isBye: false, fed: false },
+    { schedule: schedule(match, venues) },
   )
   const side = (i: 0 | 1) => (ids[i] || !sources ? base.sides[i] : { ...base.sides[i], name: sources[i] })
-  const shown: DrawMatch = { ...base, sides: [side(0), side(1)], schedule: schedule(match) }
+  const shown: DrawMatch = { ...base, sides: [side(0), side(1)] }
   return { ...shown, story: matchStory(shown) }
 }
 
@@ -302,7 +305,7 @@ function zoneView(zone: MmZone, participants: Participants, advanced: ReadonlySe
 }
 
 /** Una semifinal: el primero de una zona contra el segundo de la otra (reglas-mid-master.md). */
-function semifinal(match: MmKnockoutMatch, first: MmZone, second: MmZone, participants: Participants): DrawMatch {
+function semifinal(match: MmKnockoutMatch, first: MmZone, second: MmZone, data: PageData): DrawMatch {
   const slot = (zone: MmZone, place: 1 | 2, id: string | undefined) => {
     const tied = zone.pendingTie ?? []
     const undefinedPlace = tied.length > 0 && (place === 2 || tied.includes(zone.standings[0].participantId))
@@ -310,15 +313,20 @@ function semifinal(match: MmKnockoutMatch, first: MmZone, second: MmZone, partic
     return { id: id && !tied.includes(id) ? id : undefined, text: `Empate en la ${zone.name}, a definir` }
   }
   const [a, b] = [slot(first, 1, match.participantAId), slot(second, 2, match.participantBId)]
-  return masterMatch({ ...match, participantAId: a.id, participantBId: b.id }, participants, [a.text, b.text])
+  return masterMatch({ ...match, participantAId: a.id, participantBId: b.id }, data, [a.text, b.text])
 }
 
 /** La categoría con la misma forma que una por zonas del Circuito mensual. */
-export function buildMasterCategoryPage(edition: MasterEdition, category: MmCategory): ZonePage {
+export function buildMasterCategoryPage(
+  edition: MasterEdition,
+  category: MmCategory,
+  venues: readonly Venue[] | null,
+): ZonePage {
   const round = masterCategoryRound(category)
   const drawn = entrantsOf(category).length > 0
   const { semifinal1, semifinal2, final } = category.knockout
   const participants = participantMap(category)
+  const data: PageData = { participants, venues }
   const [champion] = masterChampions([category])
   const [zoneA, zoneB] = category.zones
   const advanced = new Set(
@@ -334,15 +342,15 @@ export function buildMasterCategoryPage(edition: MasterEdition, category: MmCate
           kind: "zones",
           entrantLabel: category.type === "doubles" ? "Pareja" : /damas/i.test(category.name) ? "Jugadora" : "Jugador",
           zones: category.zones.map((zone) => zoneView(zone, participants, advanced)),
-          semifinals: [semifinal(semifinal1, zoneA, zoneB, participants), semifinal(semifinal2, zoneB, zoneA, participants)],
-          final: masterMatch(final, participants, ["Ganador de la semifinal 1", "Ganador de la semifinal 2"]),
+          semifinals: [semifinal(semifinal1, zoneA, zoneB, data), semifinal(semifinal2, zoneB, zoneA, data)],
+          final: masterMatch(final, data, ["Ganador de la semifinal 1", "Ganador de la semifinal 2"]),
           champion: { name: champion?.name ?? null },
           groups: category.zones
             .filter((zone) => zone.matches.length > 0)
             .map((zone) => ({
               title: zone.name,
               // Primero lo que falta jugar, por fecha.
-              matches: sortZoneMatches(zone.matches).map((m) => masterMatch(m, participants)),
+              matches: sortZoneMatches(zone.matches).map((m) => masterMatch(m, data)),
             })),
         },
   }

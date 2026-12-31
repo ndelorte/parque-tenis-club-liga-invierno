@@ -4,12 +4,15 @@ import { MasterCierre } from "@/components/circuito/master-cierre"
 import { MasterClasificadosEdicion } from "@/components/circuito/master-clasificados-edicion"
 import { MasterHero } from "@/components/circuito/master-hero"
 import { MasterSponsors } from "@/components/circuito/master-sponsors"
+import { SedesPie } from "@/components/circuito/sedes"
 import { TorneoCampeones } from "@/components/circuito/torneo-destacados"
 import { TorneoCuadros } from "@/components/circuito/torneo-cuadros"
 import "@/components/circuito/torneo.css"
 import "@/components/circuito/cuadro.css"
 import "@/components/circuito/master.css"
 import { buildMasterLanding } from "@/lib/circuito/masterView"
+import { footerVenues } from "@/lib/circuito/venues"
+import { getPublicVenues } from "@/lib/data/circuito/venues"
 import { getMmEditionBySlug, getMmCategoriesForPublic } from "@/lib/data/mid-master"
 import { getArgentinaYear } from "@/lib/dates/argentina"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
@@ -46,7 +49,8 @@ export default async function EdicionEspecialPage({ params }: Props) {
   // Cualquier edición especial en `upcoming` (borrador) es invisible: 404.
   if (!ed || ed.status === "upcoming") notFound()
 
-  const landing = buildMasterLanding(ed, await getMmCategoriesForPublic(ed))
+  const [categories, venues] = await Promise.all([getMmCategoriesForPublic(ed), getPublicVenues()])
+  const landing = buildMasterLanding(ed, categories)
   const base = `/circuito-del-parque/especiales/${ed.slug}/categorias`
 
   return (
@@ -57,6 +61,7 @@ export default async function EdicionEspecialPage({ params }: Props) {
       <TorneoCuadros rows={landing.rows} compact={landing.compact} base={base} />
       <MasterSponsors slug={ed.slug} />
       <MasterCierre year={ed.year} currentYear={getArgentinaYear()} />
+      <SedesPie venues={footerVenues(venues, ed)} />
     </main>
   )
 }

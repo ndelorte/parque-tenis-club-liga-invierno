@@ -1,4 +1,5 @@
-/* Pie del Circuito (circuito-pie.tsx): solo el enlace al reglamento. */
+/* Pie del Circuito: el enlace al reglamento (circuito-pie.tsx) y, arriba, en las páginas de un
+   torneo, la dirección de cada sede (sedes.tsx). */
 .circuito[data-identity="circuito"] .cdp-pie {
   display: flex;
   padding: 10px var(--cdp-margen);
@@ -20,5 +21,26 @@
   a:hover,
   a[aria-current] {
     text-decoration-thickness: 4px;
+  }
+}
+.circuito[data-identity="circuito"] .cdp-pie-sedes {
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 40px;
+  }
+  a {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 5px 14px;
+    padding-block: 6px;
+  }
+  b {
+    font-weight: inherit;
+  }
+  a > span:not(.sr-only) {
+    font: 400 1rem/1.3 var(--font-sofia-sans), sans-serif;
+    letter-spacing: 0;
+    text-transform: none;
   }
 }

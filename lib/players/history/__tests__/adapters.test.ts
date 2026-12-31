@@ -92,6 +92,23 @@ describe("circuito: single", () => {
     expect(adaptCircuito(circuito(cuadro8), "cora").logros.map((l) => l.tipo)).toEqual(["finalista"])
   })
 
+  it("H10: sin día cargado conserva mes y año; con día, usa ese día", () => {
+    const viejos = adaptCircuito(circuito(cuadro8.map((x) => ({ ...x, scheduled_date: null }))), "ana")
+    expect(viejos).toEqual(adaptCircuito(circuito(cuadro8), "ana"))
+    expect(viejos.partidos.every((p) => p.fecha.valor === "2026-05" && p.fecha.precision === "mes" && !p.fecha.orden)).toBe(true)
+
+    const conDia = cuadro8.map((x) => (x.id === "s1" ? { ...x, scheduled_date: "2026-05-16" } : x))
+    const h = adaptCircuito(circuito(conDia), "ana")
+    expect(h.partidos.map((p) => p.fecha)).toEqual([
+      { valor: "2026-05", precision: "mes", orden: "2026-05-16" },
+      { valor: "2026-05-16", precision: "dia" },
+      { valor: "2026-05", precision: "mes", orden: "2026-05-16" },
+    ])
+    // La final sin día sigue antes que la semifinal; el título conserva el mes.
+    expect(ordenarPartidos(h.partidos).map((p) => p.id)).toEqual(["circuito:f", "circuito:s1", "circuito:q1"])
+    expect(h.logros[0].fecha).toEqual({ valor: "2026-05", precision: "mes" })
+  })
+
   it("muestra el marcador desde el lado del ganador, como el sitio, y dice cuál número es del jugador", () => {
     const h = adaptCircuito(circuito([m("x", 1, "pb", "pa", "pa", { score: "2-6 3-6" })]), "bea")
     expect(h.partidos[0]).toMatchObject({ resultado: "perdido", marcador: "6-2 6-3", posicionEnMarcador: 2 })

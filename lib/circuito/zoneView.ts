@@ -24,6 +24,7 @@ import type { FeaturedMatchRow } from "./featuredMatches"
 import type { RankedCategory } from "./fixedCategories"
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
 import { selectDrawRule } from "./generateBracket"
+import { categoryWhen, type WhenByMatch } from "./matchWhen"
 import { normalizeZoneMatches } from "./normalizeZoneMatches"
 import { usesRules2027 } from "./season"
 import { MONTH_NAMES } from "./seasonCalendar"
@@ -170,7 +171,7 @@ function knockoutMatch(
   row: Row,
   sources: readonly (Source | null)[],
   participants: Participants,
-  { rules2027, advanced }: { rules2027: boolean; advanced: ReadonlySet<string> },
+  { rules2027, advanced, when }: { rules2027: boolean; advanced: ReadonlySet<string>; when: WhenByMatch },
 ): DrawMatch {
   const resolve = (id: string | null, source: Source | null): { id: string | null; text: string } => {
     if (!source) return { id, text: TO_DEFINE }
@@ -190,7 +191,7 @@ function knockoutMatch(
     row.id,
     { ...row, participant_a_id: slots[0].id, participant_b_id: slots[1].id },
     participants,
-    { label: null, isBye: false, fed: false },
+    { schedule: when.get(row.id) },
   )
   const side = (i: 0 | 1): DrawSide => (slots[i].id ? match.sides[i] : { ...match.sides[i], name: slots[i].text })
   const shown = { ...match, sides: [side(0), side(1)] as DrawMatch["sides"] }
@@ -224,7 +225,7 @@ export function buildZonePage(
 function buildBody(
   year: number,
   category: RankedCategory,
-  { drawSize, participants: entrants, shownNames, tieChoices }: ZoneInput,
+  { drawSize, participants: entrants, shownNames, tieChoices, matches, venues }: ZoneInput,
   main: Row[],
   outcome: ReturnType<typeof categoryOutcome>,
 ): ZoneBody {
@@ -265,6 +266,9 @@ function buildBody(
       : [buildZone("Zona única", inRound(1), participants, rules)]
   const semis = hasSemifinals ? inRound(2) : []
 
+  // El partido final que todavía no está cargado ("final") no tiene horario.
+  const when = categoryWhen(matches, venues)
+
   // La final se muestra aunque su partido todavía no esté cargado.
   const emptyFinal: Row = {
     ...main[0],
@@ -283,7 +287,7 @@ function buildBody(
 
   // Quiénes ya jugaron una semifinal o la final.
   const advanced: ReadonlySet<string> = idsOf([...semis, ...(finalRow ? [finalRow] : [])].filter((m) => m.winner_id))
-  const slots = { rules2027: usesRules2027(year), advanced }
+  const slots = { rules2027: usesRules2027(year), advanced, when }
 
   // El cruce del panel: el primero de una zona contra el segundo de la otra.
   const from = (zone: number, first: boolean): Source => ({ zone: zones[zone], first })
@@ -299,7 +303,7 @@ function buildBody(
     title,
     matches: rows
       .filter((m) => m.id !== finalRow?.id)
-      .map((m) => toMatch(m.id, m, participants, { label: null, isBye: false, fed: false })),
+      .map((m) => toMatch(m.id, m, participants, { schedule: when.get(m.id) })),
   })
   const goesTo = hasSemifinals ? "semifinales" : hasFinal ? "la final" : null
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MIGRATION_034_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { writableClient, type Db, type Row } from "./writableDb"
 
+const revalidatePath = vi.hoisted(() => vi.fn())
 const state = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, admin: true, noColumn: false, fail: "" }))
 
 // Además de la base en memoria: sin la columna venue_id (migración 034) o con un partido que no se puede guardar.
@@ -28,7 +29,7 @@ function client() {
   }
 }
 
-vi.mock("next/cache", () => ({ revalidatePath: () => {}, unstable_cache: (f: unknown) => f }))
+vi.mock("next/cache", () => ({ revalidatePath, unstable_cache: (f: unknown) => f }))
 vi.mock("next/navigation", () => ({ redirect: () => {} }))
 vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: async () => state.admin }))
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }))
@@ -105,6 +106,15 @@ describe("guardar día, hora y sede", () => {
     expect(await save(input(1), input(2))).toMatchObject({ ok: false, error: expect.stringContaining("Se guardaron 1 de 2") })
     expect(row(1).scheduled_date).toBe("2027-02-05")
     expect(await save(input(9))).toMatchObject({ ok: false }) // ya no existe
+  })
+
+  it("refresca las páginas públicas que lo muestran: landing y categoría del torneo, y los Master", async () => {
+    revalidatePath.mockClear()
+    await save(input(1))
+    for (const path of ["/circuito-del-parque/torneos/febrero-2027", "/circuito-del-parque/torneos/febrero-2027/damas"])
+      expect(revalidatePath).toHaveBeenCalledWith(path)
+    await updateMmMatchSchedule(input(5))
+    expect(revalidatePath).toHaveBeenCalledWith("/circuito-del-parque", "layout")
   })
 
   it("en los Master, también antes de saber quiénes juegan", async () => {

@@ -11,10 +11,12 @@ import type { EditionStatus } from "./editionStatus"
 import { orderRankedCategories, type RankedCategory } from "./fixedCategories"
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
 import { nextPowerOfTwo, selectDrawRule } from "./generateBracket"
+import { categoryWhen, type MatchWhen, type WhenByMatch } from "./matchWhen"
 import { isCompleteSet, isCompleteSuperTiebreak, matchEndingMark, winnerSideOf, type PlayedMatchRow } from "./matchTally"
 import { MONTH_NAMES } from "./seasonCalendar"
 import { isToConfirmParticipant, type MaybeToConfirm } from "./toConfirm"
 import { categoryFullName, shownSeed, STATUS_TEXT } from "./tournamentLanding"
+import type { Venue } from "./venues"
 
 const LARGEST_DRAW = 32
 
@@ -47,8 +49,7 @@ export interface DrawMatch {
   ending: { side: 0 | 1; label: "W.O." | "Ret." } | null
   // Marcador guardado que no se puede separar en sets: se muestra tal cual.
   rawScore: string | null
-  // Día y hora del partido sin jugar: un texto por renglón. Hoy solo los cargan los Master.
-  schedule?: { lines: [string, string]; spoken: string }
+  schedule: MatchWhen | null // día, hora y sede, solo del que falta jugar
   fed: boolean // los dos partidos anteriores ya tienen quien pase
   story: string // el partido entero, para lector de pantalla
 }
@@ -150,7 +151,7 @@ export function toMatch(
   id: string,
   row: PlayedMatchRow,
   participants: Participants,
-  { label, isBye, fed }: Pick<DrawMatch, "label" | "fed"> & { isBye: boolean },
+  { label = null, isBye = false, fed = false, schedule = null }: Partial<Pick<DrawMatch, "label" | "fed" | "schedule">> & { isBye?: boolean },
 ): DrawMatch {
   const winner = isBye ? null : winnerSideOf(row)
   const result = (side: "A" | "B") => (winner ? (winner === side ? "won" : "lost") : null)
@@ -170,6 +171,7 @@ export function toMatch(
     cells: (sets ?? []).map((games, i) => ({ games, wonBy: setWinner(games, i, row.is_retirement === true) })),
     ending: ending && { side: ending.side === "A" ? 0 : 1, label: ending.label },
     rawScore: sets ? null : score,
+    schedule: isBye || winner ? null : schedule,
     fed,
   }
   return { ...match, story: matchStory(match) }
@@ -179,7 +181,12 @@ export function toMatch(
 
 const numbered = (name: string, index: number, count: number) => (count > 1 ? `${name} ${index + 1}` : name)
 
-function treeRounds(tree: BracketTree, rows: ReadonlyMap<string, CategoryMatchRow>, participants: Participants): DrawRound[] {
+function treeRounds(
+  tree: BracketTree,
+  rows: ReadonlyMap<string, CategoryMatchRow>,
+  participants: Participants,
+  when: WhenByMatch,
+): DrawRound[] {
   const total = tree.rounds.length
   const isDefined = (r: number, i: number) => {
     const m = tree.rounds[r]?.matches[i]
@@ -203,6 +210,7 @@ function treeRounds(tree: BracketTree, rows: ReadonlyMap<string, CategoryMatchRo
         {
           label: r > 0 ? numbered(names.match, i, round.matches.length) : null,
           isBye: m.isBye,
+          schedule: when.get(m.id),
           fed: r > 0 && isDefined(r - 1, 2 * i) && isDefined(r - 1, 2 * i + 1),
         },
       ),
@@ -247,10 +255,11 @@ export interface DrawInput {
   participants: readonly DrawParticipantInput[]
   shownNames: Record<string, string> // en dobles, solo apellidos
   matches: readonly CategoryMatchRow[] // todos los de la categoría
+  venues: readonly Venue[] | null // null: no se pudieron leer
 }
 
 function buildBody(
-  { participants, shownNames }: DrawInput,
+  { participants, shownNames, matches, venues }: DrawInput,
   rows: readonly CategoryMatchRow[],
   // mainRound: ronda de la categoría; null si es el repechaje, que no la define.
   { expectedSize, mainRound }: { expectedSize: number; mainRound: CategoryRound | null },
@@ -259,6 +268,7 @@ function buildBody(
   const byId: Participants = new Map(
     participants.map((p) => [p.id, { ...p, shownName: shownNames[p.id] ?? p.display_name }]),
   )
+  const when = categoryWhen(matches, venues)
   const tree = buildBracketTree(
     rows.map((m) => ({ ...m, status: "" })),
     Object.fromEntries(participants.map((p) => [p.id, { name: p.display_name, seed: p.seed }])),
@@ -275,13 +285,13 @@ function buildBody(
     for (const { match, round } of staged) {
       const isBye = match.round_number === 1 && !!match.participant_a_id && !match.participant_b_id
       const list = sections.get(round.label) ?? []
-      list.push(toMatch(match.id, match, byId, { label: null, isBye, fed: false }))
+      list.push(toMatch(match.id, match, byId, { isBye, schedule: when.get(match.id) }))
       sections.set(round.label, list)
     }
     return { kind: "list", sections: [...sections].map(([title, matches]) => ({ title, matches })) }
   }
 
-  const rounds = treeRounds(tree, new Map(rows.map((m) => [m.id, m])), byId)
+  const rounds = treeRounds(tree, new Map(rows.map((m) => [m.id, m])), byId, when)
   const last = rounds.length - 1
   const current = !mainRound
     ? repechajeRound(rounds)

@@ -2,9 +2,11 @@ import type { CSSProperties } from "react"
 import Link from "next/link"
 import { displayWidthEm, roundLines } from "@/lib/circuito/displayText"
 import type { DrawBody, DrawMatch, DrawPage, DrawRound } from "@/lib/circuito/drawView"
+import type { MatchWhen } from "@/lib/circuito/matchWhen"
 import { CuadroRondas } from "./cuadro-rondas"
 import { CuadroSelector } from "./cuadro-selector"
 import { Flecha } from "./flecha"
+import { SedeEnlace } from "./sedes"
 import { Escena } from "./torneo-hero"
 
 // ── Encabezado ───────────────────────────────────────────────────────────────
@@ -78,7 +80,12 @@ function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
   const side = match.sides[index]
   const { state, cells, ending, rawScore, schedule } = match
   return (
-    <div className="cdp-q-lado" data-resultado={side.result ?? undefined} data-falta={!side.known || undefined}>
+    <div
+      className="cdp-q-lado"
+      data-resultado={side.result ?? undefined}
+      data-falta={!side.known || undefined}
+      aria-hidden="true"
+    >
       <span className="cdp-q-nombre">
         <span style={{ "--palabra": side.longestWordEm } as CSSProperties}>
           {side.name}
@@ -91,8 +98,7 @@ function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
         </span>
       </span>
       {state === "bye" && <i>Pase libre</i>}
-      {schedule && <span className="cdp-q-cuando">{schedule.lines[index]}</span>}
-      {/* Partido por jugarse, sin día cargado: los casilleros vacíos. */}
+      {/* Por jugarse y sin día cargado: los casilleros vacíos. */}
       {state === "ready" && !schedule && [0, 1, 2].map((i) => <b key={i} />)}
       {cells.map(({ games, wonBy }, i) => (
         <b key={i} data-ganado={wonBy === index || undefined} data-ancho={Math.max(...games.map(Number)) > 9 || undefined}>
@@ -105,6 +111,19 @@ function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
   )
 }
 
+/** Día, hora y sede del partido que falta jugar, en el lugar de los sets. */
+function Cuando({ schedule: { shortDay, time, venue } }: { schedule: MatchWhen }) {
+  return (
+    <div className="cdp-q-cuando">
+      <span aria-hidden="true">{shortDay}</span>
+      {time && <b aria-hidden="true">{time}</b>}
+      {venue && <SedeEnlace venue={venue} />}
+    </div>
+  )
+}
+
+// El lector de pantalla lee el relato y después la sede, que es un link: el resto de la caja
+// está oculto por partes, para que el link no quede adentro de algo oculto.
 export function Partido({ match }: { match: DrawMatch }) {
   return (
     <div className="cdp-q-partido" data-estado={match.state} data-armado={match.fed || undefined}>
@@ -113,11 +132,12 @@ export function Partido({ match }: { match: DrawMatch }) {
           {match.label}
         </p>
       )}
-      <div className="cdp-q-caja" aria-hidden="true">
+      <p className="sr-only">{match.story}</p>
+      <div className="cdp-q-caja" data-programado={!!match.schedule || undefined}>
         <Lado match={match} index={0} />
         {match.state !== "bye" && <Lado match={match} index={1} />}
+        {match.schedule && <Cuando schedule={match.schedule} />}
       </div>
-      <p className="sr-only">{match.story}</p>
     </div>
   )
 }
