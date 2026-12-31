@@ -35,6 +35,14 @@ function logError(fn: string, error: unknown) {
   console.error(`[mid-master] ${fn}:`, JSON.stringify(error))
 }
 
+// strict: una falla se lanza en vez de seguir sin esos datos, para lo que no puede salir
+// incompleto sin aviso (la imagen del cronograma del día).
+function noRows(fn: string, error: unknown, strict: boolean): never[] {
+  logError(fn, error)
+  if (strict) throw new Error("No se pudieron leer los partidos del torneo.")
+  return []
+}
+
 // ── Schema helpers ────────────────────────────────────────────────────────────
 
 function getParticipantName(row: AnyRow): string {
@@ -80,10 +88,10 @@ export async function getMmActiveEdition(): Promise<DbMmEdition | null> {
 
 // ── Raw DB queries ────────────────────────────────────────────────────────────
 
-export async function getMmCategories(editionId: string): Promise<DbMmCategory[]> {
+export async function getMmCategories(editionId: string, strict = false): Promise<DbMmCategory[]> {
   const sb = await supabase()
   const { data, error } = await sb.from("mid_master_categories").select("*").eq("edition_id", editionId)
-  if (error) { logError("getMmCategories", error); return [] }
+  if (error) return noRows("getMmCategories", error, strict)
   if (!data?.length) return []
   return (data as DbMmCategory[]).sort((a, b) => {
     const ao = getDisplayOrder(a), bo = getDisplayOrder(b)
@@ -104,27 +112,27 @@ export async function getMmCategoryBySlug(editionId: string, slug: string): Prom
   return (data as DbMmCategory) ?? null
 }
 
-export async function getMmGroupsByCategory(categoryId: string): Promise<DbMmGroup[]> {
+export async function getMmGroupsByCategory(categoryId: string, strict = false): Promise<DbMmGroup[]> {
   const sb = await supabase()
   const { data, error } = await sb.from("mid_master_groups").select("*").eq("category_id", categoryId)
-  if (error) { logError("getMmGroupsByCategory", error); return [] }
+  if (error) return noRows("getMmGroupsByCategory", error, strict)
   return ((data as DbMmGroup[]) ?? []).sort((a, b) =>
     ((a.display_order ?? 999) - (b.display_order ?? 999)) || a.name.localeCompare(b.name)
   )
 }
 
-export async function getMmParticipantsByCategory(categoryId: string): Promise<DbMmParticipant[]> {
+export async function getMmParticipantsByCategory(categoryId: string, strict = false): Promise<DbMmParticipant[]> {
   const sb = await supabase()
   const { data, error } = await sb
     .from("mid_master_participants")
     .select("*")
     .eq("category_id", categoryId)
     .order("display_order", { ascending: true })
-  if (error) { logError("getMmParticipantsByCategory", error); return [] }
+  if (error) return noRows("getMmParticipantsByCategory", error, strict)
   return (data as DbMmParticipant[]) ?? []
 }
 
-export async function getMmMatchesByCategory(categoryId: string): Promise<AnyRow[]> {
+export async function getMmMatchesByCategory(categoryId: string, strict = false): Promise<AnyRow[]> {
   const sb = await supabase()
   const { data, error } = await sb
     .from("mid_master_matches")
@@ -132,7 +140,7 @@ export async function getMmMatchesByCategory(categoryId: string): Promise<AnyRow
     .eq("category_id", categoryId)
     .order("match_order", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true })
-  if (error) { logError("getMmMatchesByCategory", error); return [] }
+  if (error) return noRows("getMmMatchesByCategory", error, strict)
   return data ?? []
 }
 
@@ -234,11 +242,11 @@ function adaptKnockout(knockoutMatches: AnyRow[], allParticipants: AnyRow[]): Mm
 
 // ── Construcción de categoría (común a público y admin) ───────────────────────
 
-async function buildCategory(cat: DbMmCategory, rules: ZoneRules): Promise<MmCategory | null> {
+async function buildCategory(cat: DbMmCategory, rules: ZoneRules, strict = false): Promise<MmCategory | null> {
   const [groups, allParticipants, allMatches] = await Promise.all([
-    getMmGroupsByCategory(cat.id),
-    getMmParticipantsByCategory(cat.id),
-    getMmMatchesByCategory(cat.id),
+    getMmGroupsByCategory(cat.id, strict),
+    getMmParticipantsByCategory(cat.id, strict),
+    getMmMatchesByCategory(cat.id, strict),
   ])
 
   const groupA = groups.find(isGroupA) ?? groups[0]
@@ -278,13 +286,13 @@ type EditionYear = Pick<DbMmEdition, "id" | "year">
 
 // Lo que eligió el organizador en los empates de zona, que existen desde 2027 (S5). Si no
 // se puede leer, lanza: la página no puede decir "a definir" por una lectura fallida.
-export async function getMmCategoriesForPublic({ id, year }: EditionYear): Promise<MmCategory[]> {
-  const categories = await getMmCategories(id)
+export async function getMmCategoriesForPublic({ id, year }: EditionYear, { strict = false } = {}): Promise<MmCategory[]> {
+  const categories = await getMmCategories(id, strict)
   if (!categories.length) return []
   const tieChoicesOf: (categoryId: string) => ZoneTieChoice[] = usesRules2027(year)
     ? await readTieChoices("master_category_id", categories.map((c) => c.id))
     : () => []
-  const results = await Promise.all(categories.map((c) => buildCategory(c, { year, tieChoices: tieChoicesOf(c.id) })))
+  const results = await Promise.all(categories.map((c) => buildCategory(c, { year, tieChoices: tieChoicesOf(c.id) }, strict)))
   // Sin participantes en zonas (ej. una categoría del Final Master sin
   // inscriptos) no se muestra.
   return results.filter(

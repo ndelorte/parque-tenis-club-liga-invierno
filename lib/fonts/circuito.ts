@@ -25,3 +25,10 @@ const bodoniModa = Bodoni_Moda({
 })
 
 export const circuitoFontVariables = `${sofiaSans.variable} ${sofiaSansExtraCondensed.variable} ${bodoniModa.variable}`
+
+/** Para dibujar en un canvas fuera de las páginas del Circuito, donde no están esas variables (cronograma del día). */
+export const circuitoFontFamilies = {
+  text: sofiaSans.style.fontFamily,
+  condensed: sofiaSansExtraCondensed.style.fontFamily,
+  accent: bodoniModa.style.fontFamily,
+}

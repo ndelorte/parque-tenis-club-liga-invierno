@@ -1,6 +1,6 @@
 import { TIME_WITHOUT_DAY } from "../matchSchedule"
 import { describe, expect, it } from "vitest"
-import { fieldsError, isFreePass, pendingLabel, sameFields, scheduleGroups, shownSchedule, toFields, toInput, type MatchSlotRow } from "../scheduleEditor"
+import { EMPTY_FIELDS, fieldsError, isFreePass, lostEdits, pendingLabel, sameFields, scheduleGroups, shownSchedule, toFields, toInput, type MatchSlotRow } from "../scheduleEditor"
 
 const row = (over: Partial<MatchSlotRow>): MatchSlotRow => ({
   id: "m",
@@ -112,4 +112,13 @@ describe("partidos para programar", () => {
     const groups = scheduleGroups([row({ zone: "B" }), row({ id: "x", zone: "A" })], "groups_then_knockout", names)
     expect(groups.map((g) => g.label)).toEqual(["Zona A", "Zona B"])
   })
+})
+
+it("avisa solo por los cambios que se perdieron, no por un pase libre que se vació", () => {
+  const edited = { ...EMPTY_FIELDS, date: "2027-02-05", freePass: false }
+  expect(lostEdits({ a: edited, b: edited }, ["a", "b"])).toBe(0)
+  expect(lostEdits({ a: edited, b: edited }, ["a"])).toBe(1)
+  expect(lostEdits({ a: { ...EMPTY_FIELDS, freePass: true } }, [])).toBe(0)
+  expect(lostEdits({ a: { ...edited, freePass: true } }, [])).toBe(1)
+  expect(lostEdits({ a: { ...EMPTY_FIELDS, freePass: false } }, [])).toBe(1)
 })

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest"
 
 type Row = Record<string, any>
-const state = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, nextId: 0 }))
+const state = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, nextId: 0, failInserts: 0 }))
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }))
 vi.mock("../circuito/ranking", () => ({ recalculateAndPersistCircuitRanking: async () => {} }))
@@ -18,6 +18,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       const run = () => {
         const rows = state.tables[table]
         if (op === "insert") {
+          if (state.failInserts > 0) return state.failInserts--, { data: null, error: { message: "sin conexión" } }
           for (const r of payload) rows.push({ id: `${table}-${++state.nextId}`, score: null, winner_id: null, is_walkover: false, scheduled_date: null, ...r })
           return { data: null, error: null }
         }
@@ -267,5 +268,40 @@ describe("las acciones dejan el repechaje al día", () => {
     expect(state.tables).toEqual(before)
     await rebuildCircuitoRepechaje("c1", true)
     expect(schedules()).toHaveLength(1)
+  })
+})
+
+// Se borra y se vuelve a insertar, sin transacción: lo programado no se puede perder en silencio.
+describe("si falla el armado del repechaje después de borrarlo", () => {
+  const repechaje = () => state.tables.circuito_matches.filter((m) => m.bracket === "repechaje")
+  const db = () => createAdminClient() as any
+
+  // El repechaje tiene un partido de más: al ponerlo al día cambia de forma.
+  async function outdated() {
+    const participants = Array.from({ length: 8 }, (_, i) => ({ id: `p${i + 1}`, category_id: "c1", seed: i + 1, player_id: `pl${i + 1}`, player_2_id: null, display_name: `Jugador ${i + 1}` }))
+    state.tables = { circuito_categories: [{ id: "c1", draw_size: 8 }], circuito_participants: participants, circuito_matches: [] }
+    await insertCircuitoBracket(db(), "c1", "main", generateBracket(participants, CIRCUITO_FORMAT_SPEC))
+    await ensureRepechajeStructure(db(), "c1")
+    const [first] = repechaje()
+    state.tables.circuito_matches.push({ ...first, id: "de-mas", position: 9 })
+    Object.assign(first, { scheduled_date: "2027-02-05", scheduled_time: "18:00:00", venue_id: "ducilo" })
+    return structuredClone(repechaje())
+  }
+
+  it("lo borrado vuelve a quedar como estaba", async () => {
+    const before = await outdated()
+    state.failInserts = 1
+    await expect(ensureRepechajeStructure(db(), "c1")).rejects.toThrow("El repechaje quedó como estaba.")
+    expect(repechaje()).toEqual(before)
+  })
+
+  it("si tampoco se puede reponer, dice qué estaba programado, y «Actualizar repechaje» lo rehace", async () => {
+    await outdated()
+    state.failInserts = 2
+    const result = await refreshRepechajeStructure("c1", true)
+    expect(result).toMatchObject({ ok: false, failed: true })
+    expect(result.message).toMatch(/tocá «Actualizar repechaje».*Semifinal, partido 1: Viernes 5 de febrero, 18:00 h \(ducilo\)/)
+    expect(await refreshRepechajeStructure("c1")).toMatchObject({ ok: true })
+    expect(repechaje().length).toBeGreaterThan(0)
   })
 })

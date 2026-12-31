@@ -39,6 +39,7 @@ function onSubmit(e: SubmitEvent) {
 // cambia de página antes de que se pueda preguntar.
 
 const MARK = "beforeUnsavedGuard"
+const STAYED_MS = 1000
 let mounted = 0
 let page = ""
 let guarded = false // la entrada actual es el resguardo
@@ -59,6 +60,10 @@ function onPopState(e: PopStateEvent) {
   guarded = false
   leaving = true
   history.back()
+  // Sin una página anterior, history.back() no hace nada y seguimos acá: se vuelve a avisar.
+  setTimeout(() => {
+    leaving = false
+  }, STAYED_MS)
 }
 
 function addGuard() {

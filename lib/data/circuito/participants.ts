@@ -296,7 +296,7 @@ export async function confirmCircuitoParticipant(input: {
   await recalculateAndPersistCircuitRanking(participant.category_id)
   // Ninguna página lo corrige después al abrirse: si falló, hay que decirlo.
   if (repechaje.failed) {
-    throw new Error("El jugador quedó confirmado, pero falló la actualización del repechaje. Tocá «Actualizar repechaje» para reintentar.")
+    throw new Error(`El jugador quedó confirmado. ${repechaje.message} Tocá «Actualizar repechaje» para reintentar.`)
   }
 }
 

@@ -2,10 +2,12 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight, Trophy } from "lucide-react"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
+import { DayStorySection } from "@/components/admin/circuito/DayStorySection"
 import { VenueCounts } from "@/components/admin/circuito/VenueCounts"
 import { EmptyState } from "@/components/admin/states"
 import { CreateMasterBox, MasterHome } from "@/components/admin/final-master/MasterHome"
 import { usesRules2027 } from "@/lib/circuito/season"
+import { getMasterDayStory } from "@/lib/data/circuito/dayStory"
 import { getPanelMidMasterEdition } from "@/lib/data/final-master"
 import { getMmActiveEdition, getMmCategories } from "@/lib/data/mid-master"
 import type { DbMmCategory } from "@/lib/data/mid-master/types"
@@ -113,6 +115,7 @@ export default async function PanelMasterPage() {
             </section>
           )}
 
+          <DayStorySection edition={activeEdition} load={() => getMasterDayStory(activeEdition)} />
           <VenueCounts tournament="master" categoryIds={categories.map((c) => c.id)} />
         </>
       )}

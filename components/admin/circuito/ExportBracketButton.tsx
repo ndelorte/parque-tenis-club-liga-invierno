@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { ImageDown, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { IG_FORMATS, type IgFormat } from "./exportBracketImage"
+import { downloadBlob, IG_FORMATS, type IgFormat } from "./exportBracketImage"
 
 interface Props {
   // Dibuja la imagen en el formato elegido: el cuadro de eliminación
@@ -29,15 +29,7 @@ export function ExportBracketButton({ renderImage, fileName, description = "Expo
     setBusy("download")
     setError(null)
     try {
-      const blob = await render()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = name
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      downloadBlob(await render(), name)
     } catch {
       setError("No se pudo generar la imagen. Probá de nuevo.")
     } finally {

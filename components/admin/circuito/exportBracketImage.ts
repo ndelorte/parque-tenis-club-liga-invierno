@@ -186,6 +186,17 @@ export function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
   )
 }
 
+export function downloadBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
 // Título de sección (ronda o grupo) con la raya de polvo de ladrillo abajo.
 function sectionTitle(ctx: CanvasRenderingContext2D, label: string, x: number, w: number, baseY: number, size: number, f: Fonts) {
   ctx.textBaseline = "alphabetic"

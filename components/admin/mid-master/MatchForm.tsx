@@ -126,21 +126,22 @@ export function MatchForm({ match, participants, isFinal = false, venues }: Prop
 
         {/* Names + score */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-sm">
-            <span className={`truncate ${isCompleted && match.winner_participant_id === match.participant_1_id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+          {/* Texto corrido: los nombres largos de una pareja bajan de renglón, nunca se cortan. */}
+          <p className="text-sm [overflow-wrap:anywhere]">
+            <span className={`${isCompleted && match.winner_participant_id === match.participant_1_id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
               {nameA}
-            </span>
+            </span>{" "}
             {isCompleted ? (
-              <span className="shrink-0 font-mono text-xs font-semibold text-foreground">
+              <span className="mx-1 whitespace-nowrap font-mono text-xs font-semibold text-foreground">
                 {match.is_walkover ? "W.O." : match.score}
               </span>
             ) : (
-              <span className="shrink-0 text-xs text-muted-foreground">vs</span>
-            )}
-            <span className={`truncate text-right ${isCompleted && match.winner_participant_id === match.participant_2_id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+              <span className="mx-1 text-xs text-muted-foreground">vs</span>
+            )}{" "}
+            <span className={`${isCompleted && match.winner_participant_id === match.participant_2_id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
               {nameB}
             </span>
-          </div>
+          </p>
           {(match.scheduled_date || match.venue_id) && (
             <p className="mt-0.5 text-xs text-muted-foreground">
               {[
@@ -166,11 +167,14 @@ export function MatchForm({ match, participants, isFinal = false, venues }: Prop
             </button>
           )}
           <button
+            type="button"
             data-testid="match-toggle"
+            aria-label={`Editar ${nameA} vs ${nameB}`}
+            aria-expanded={open}
             onClick={() => { setOpen(!open); setError(""); setSuccess("") }}
             className="flex size-11 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+            {open ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
           </button>
         </div>
       </div>
@@ -284,7 +288,7 @@ export function MatchForm({ match, participants, isFinal = false, venues }: Prop
                   </button>
                 </>
               ) : (
-                <p className="text-xs text-loss">No se pudieron leer las sedes. Actualizá la página para cargar el día y la hora.</p>
+                <p role="alert" className="text-xs text-loss">No se pudieron leer las sedes. Actualizá la página para cargar el día y la hora.</p>
               )}
             </div>
           )}
@@ -348,11 +352,11 @@ export function MatchForm({ match, participants, isFinal = false, venues }: Prop
             </div>
           )}
 
-          {(error || success) && (
-            <p className={`mt-3 rounded px-3 py-2 text-xs ${error ? "bg-loss-soft text-loss" : "bg-win-soft text-win"}`}>
-              {error || success}
-            </p>
-          )}
+          {error && <p role="alert" className="mt-3 rounded bg-loss-soft px-3 py-2 text-xs text-loss">{error}</p>}
+          {/* Siempre presente: un aviso que aparece junto con su contenedor puede no leerse. */}
+          <div role="status">
+            {!error && success && <p className="mt-3 rounded bg-win-soft px-3 py-2 text-xs text-win">{success}</p>}
+          </div>
         </div>
       )}
     </div>
