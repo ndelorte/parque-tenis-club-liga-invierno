@@ -126,7 +126,8 @@ describe("un americano", () => {
     const html = await one(doble)
     for (const text of ["Finalizado", "Campeones", "Subcampeones", "Semifinal", "Cuartos", "250", "puntos a cada uno"]) expect(html).toContain(text)
     expect(html).toMatch(/1 categoría, \d+ parejas/)
-    expect(html).toMatch(/<b [^>]*>[^<]+ <i>y<\/i> [^<]+<\/b>/)
+    // Con los perfiles prendidos, cada nombre es un enlace.
+    expect(html.replace(/<a class="cdp-perfil"[^>]*>|<\/a>/g, "")).toMatch(/<b [^>]*>[^<]+ <i>y<\/i> [^<]+<\/b>/)
   })
 
   it("con los resultados cargados y sin publicar, no se ve: lleva a la lista", async () => {

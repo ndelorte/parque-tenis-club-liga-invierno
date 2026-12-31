@@ -112,7 +112,7 @@ export function calcularRachas(partidos: readonly Partido[]): Rachas {
 }
 
 export interface OpcionesPalmares {
-  repechajeCuentaComoTitulo?: boolean // A1 (OQ-52), sin decidir
+  repechajeCuentaComoTitulo?: boolean // no lo es (Nico, 2026-12-30)
 }
 
 export interface Palmares {

@@ -7,57 +7,15 @@
 
 ## Pendientes
 
-### OQ-48: Perfil — ¿quienes solo jugaron Liga o Interparque también tienen página pública?
-
-El plan asume que sí (D1), pero falta confirmarlo.
-
----
-
-### OQ-52: Perfil — ¿ganar el repechaje cuenta como título en el palmarés?
-
-D5 define que los partidos de repechaje cuentan en el récord, pero D10 (títulos y finales) no dice si el repechaje es un título.
-
-Hay hasta tres WO de 2026 en la última ronda del repechaje (Miami confirmado en Challonge; Us Open y China Open sin verificar; ver D36): D35 les aplica solo si la respuesta a esta pregunta es que sí.
-
----
-
-### OQ-54: Historial — ¿un partido abandonado cuenta como jugado?
-
-Hay marcadores que no llegan a un partido terminado (por ejemplo "3-6 0-3") con un ganador cargado. No hay regla escrita
-sobre abandonos. **Mientras tanto**: cuentan como jugados, con el ganador cargado, en historial, récord y cara a cara, y
-quedan marcados como `marcadorIncompleto` (`product/historial-jugador.md`). Relacionada: OQ-V3-02.
-
-D44 (2026-12-29) define cómo cuenta un retiro en el Circuito 2027 (sets completos y games jugados, "Ret." en el renglón),
-pero no dice si el partido entra al récord y al cara a cara.
-
----
-
-### OQ-55: Historial — ¿el podio de la Liga cargado a mano da título de equipo a los jugadores?
-
-El título de equipo sale solo de la serie de fase final (equipo ganador) y del plantel. Los campeones de las ediciones sin
-esa serie están cargados como texto (`categories.manual_champion_name`), que no dice quiénes integraban el equipo.
-**Mientras tanto**: no dan título a ningún jugador. ¿Se quiere vincular esos podios con equipos y planteles? ¿Alcanza con
-estar en el plantel para llevar el título, o hace falta haber jugado?
-
----
-
 ### OQ-56: Interparque — ¿cómo se distingue un WO?
 
 El reglamento registra el WO como "6-0 6-0" y el modelo no tiene marca de WO, así que no se puede distinguir de un partido
 ganado 6-0 6-0. **Hecho** (16.2): el panel de Interparque guarda la marca (`interparque_matches.is_walkover`, migración 039) y
 un partido marcado no da Parque Coin (M11).
 
-**Falta definir**: los 6-0 6-0 cargados antes de la marca siguen como jugados hasta que alguien los marque en el panel, y el
-historial de jugador y el cara a cara todavía no la usan: ahí todos cuentan como jugados.
+El historial de jugador también la usa (14.1): un partido marcado no figura ni cuenta.
 
----
-
-### OQ-57: Historial — ¿en un todos contra todos sin final (5 inscriptos) el 2.º cuenta como finalista?
-
-El ranking le da los puntos de finalista, pero no se juega ninguna final. **Mientras tanto**: solo se lista el campeón; el
-2.º no figura en finales.
-
-En Parque Coin ya está definido: el 2.º cobra como finalista.
+**Falta definir**: los 6-0 6-0 cargados antes de la marca siguen como jugados hasta que alguien los marque en el panel.
 
 ---
 
@@ -127,13 +85,6 @@ Hace falta para la pantalla sin torneo en juego. El calendario solo dice enero.
 
 La página del Final Master muestra a los campeones. Si alguna final no está cargada, falta el dato; no se completa a mano
 en el código.
-
----
-
-### OQ-67: Perfil — ¿qué fecha se muestra en los partidos del Circuito que no tienen día cargado?
-
-D47 reemplaza a D11 y agrega día, hora y sede por partido, pero los torneos ya jugados no los tienen. **Mientras tanto**:
-mes y año del torneo, como hoy. El historial (`lib/players/history/adapters/circuito.ts`) ya usa el día de los que lo tienen.
 
 ---
 
@@ -621,6 +572,22 @@ El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar p
 
 ---
 
+### OQ-91: Perfil de jugador — lo que las reglas no dicen
+
+El perfil está hecho y apagado (14.1). Como decisión provisoria a confirmar por Nico, **mientras tanto**:
+
+- **Posición en el Ranking de quien figura en varias categorías**: se muestra una sola, la de mejor puesto; a igual puesto, la de más puntos.
+- **Categorías del encabezado**: las del Circuito y los Master de sus últimos 12 meses con actividad, de la más reciente a la más
+  vieja. Las de la Liga, solo si no jugó ninguna de esas.
+- **Mejor resultado**: una fecha de la Liga o de Interparque y una ronda que no se pudo determinar no cuentan como ronda alcanzada.
+- **"Ret."**: solo en los partidos que tienen la marca de retiro, que hoy existe en el Circuito mensual. Los Master, la Liga e
+  Interparque no la guardan, y los abandonados viejos tampoco la tienen: cuentan igual y muestran su marcador como está.
+- **Americanos**: no figuran en el historial ni en el palmarés. No se cargan sus partidos, y las reglas del perfil no los nombran.
+- **Rivales más frecuentes**: los cuatro primeros, sin los que no tienen ficha.
+- **Ocultar el récord**: no oculta los resultados del historial ni el cara a cara, que son públicos siempre (D9).
+
+---
+
 ## Resueltas — 2026-12-31 (Parque Coin)
 
 ### ~~OQ-90, en parte~~: Parque Coin — cuándo y a quién se acredita
@@ -683,6 +650,46 @@ Cómo quedó el resto: se ofrecen los días con algún partido confirmado por ju
 próximo; a la misma hora, el orden es el de las categorías en la web y, dentro de cada una, el del cuadro; la ronda del
 repechaje se escribe "Repechaje, semifinal"; un cruce que no entra en un renglón ni con la letra más chica (40 px) va en
 dos, con los nombres enteros; y la historia de un Master se puede descargar antes de publicarlo.
+
+---
+
+## Resueltas — 2026-12-30 (perfil de jugador)
+
+Respuestas de Nico, hechas en la 14.1 y documentadas en `reglas-perfil-jugador.md`.
+
+### ~~OQ-48~~: ¿Quienes solo jugaron Liga o Interparque también tienen perfil?
+
+**Respuesta**: Sí, todos los jugadores.
+
+---
+
+### ~~OQ-52~~: ¿Ganar el repechaje cuenta como título?
+
+**Respuesta**: No. Se muestra aparte, como "Ganador del repechaje".
+
+---
+
+### ~~OQ-54~~: ¿Un partido abandonado cuenta como jugado?
+
+**Respuesta**: Sí, en el historial, el récord y el cara a cara, marcado "Ret.". Qué pasa con los que no tienen la marca: OQ-91.
+
+---
+
+### ~~OQ-55~~: ¿El podio de la Liga cargado a mano da título a los jugadores?
+
+**Respuesta**: Por ahora no. El título de la Liga sale solo de la final cargada y del plantel del equipo.
+
+---
+
+### ~~OQ-57~~: En un todos contra todos sin final (5 inscriptos), ¿el 2.º cuenta como finalista?
+
+**Respuesta**: Figura como subcampeón, junto a las finales.
+
+---
+
+### ~~OQ-67~~: ¿Qué fecha se muestra en los partidos del Circuito sin día cargado?
+
+**Respuesta**: El mes y el año del torneo (H10).
 
 ---
 

@@ -1,7 +1,7 @@
 # Historial por jugador
 
 Capa de solo lectura que junta los partidos de un jugador (`players.id`) en todas las competencias y calcula récord,
-cara a cara, rachas y palmarés. No tiene páginas. Revisión a ojo contra el sitio:
+cara a cara, rachas y palmarés. La usa el perfil de jugador (`/jugadores/[slug]`, apagado: `operacion.md`). Revisión a ojo contra el sitio:
 
 ```
 npm run preview:historial -- --player <id o nombre> [--vs <id o nombre>]
@@ -21,7 +21,7 @@ npm run preview:historial -- --player <id o nombre> [--vs <id o nombre>]
 Identificador `<competencia>:<id de la fila>`, competencia, modalidad (single / dobles), torneo, categoría
 (Interparque no tiene), cuadro (principal / repechaje), instancia, fecha con precisión, lado propio y lado rival (cada
 jugador con `playerId` si tiene ficha y siempre el nombre), `marcador`, `posicionEnMarcador`, `secuencia`, resultado
-desde el jugador, `esWO` y `marcadorIncompleto`.
+desde el jugador, `esWO`, `marcadorIncompleto` y `conRetiro` (solo el Circuito mensual guarda la marca de retiro).
 
 **Marcador**: va siempre como lo muestra el sitio, y el sitio no usa el mismo criterio en todas las competencias.
 `posicionEnMarcador` (1 o 2) dice cuál número de cada set es del jugador del historial (y su compañero).
@@ -72,7 +72,7 @@ llegó con un partido por WO.
 | Circuito | `circuito_*` | `bracketTree.ts`, `bracketDisplay.ts` | árbol del cuadro; en zonas, `categoryStatus.ts` | `is_walkover` |
 | Mid / Final Master | `mid_master_*` (sin ediciones en borrador) | `phase` | partido `final` | `is_walkover` (migración 025) |
 | Liga | `court_matches`, `series`, `rounds` | `rounds.phase` | serie `final` + `team_players` activos | `is_court_walkover`, `is_general_walkover`, serie `walkover` |
-| Interparque | `interparque_*` | todos contra todos | `is_champion` (no hay finalista) | no tiene (OQ-56) |
+| Interparque | `interparque_*` | todos contra todos | `is_champion` (no hay finalista) | `is_walkover` (migración 039; los de antes, sin marcar: OQ-56) |
 
 - **WO en Mid Master y Final Master** (D37): se excluyen los partidos con `is_walkover = true`. Hasta correr la migración
   025 y aplicar el marcado (`npm run mark:wo-master -- --file <csv revisado> --apply --out <reversión.csv>`), los 6-0 6-0
@@ -84,7 +84,7 @@ llegó con un partido por WO.
   esos partidos como jugados.
 - Mid Master e Interparque solo aparecen para jugadores vinculados (`player_id`; `npm run link:mid-master`,
   `npm run link:interparque`). Sin la migración 024, Interparque devuelve vacío.
-- La Liga es por equipos: el título es del equipo (`porEquipo`). No se usa el podio cargado a mano (OQ-55).
+- La Liga es por equipos: el título es del equipo (`porEquipo`). No se usa el podio cargado a mano (Nico, 2026-12-30).
 - En el Circuito, el jugador sin ficha se muestra con el nombre del participante.
 
 ## Qué queda "sin determinar"
@@ -101,11 +101,10 @@ Nunca se adivina una ronda ni un campeón.
 
 ## Abierto
 
-- A1 (OQ-52): si ganar el repechaje es título. Opción `repechajeCuentaComoTitulo` de `calcularPalmares`, por defecto
-  `false`; "campeón de repechaje" se lista aparte en los dos casos.
-- A2 (OQ-54): los marcadores incompletos cuentan y quedan marcados.
-- A3 (OQ-55): títulos de Liga cargados a mano.
-- OQ-56 (WO de Interparque), OQ-57 (2.º sin final), OQ-58 (finales perdidas que se listan).
+- OQ-56 (WO de Interparque anteriores a la marca), OQ-58 (finales perdidas que se listan) y OQ-91 (perfil).
+
+Resuelto el 2026-12-30: ganar el repechaje no es título y se lista aparte; los abandonados cuentan; los campeones de la Liga
+cargados como texto no dan título; el 2.º de un todos contra todos de 5 es `subcampeon` y figura entre las finales.
 
 ## Informe de implementación (medido en producción el 2026-12-23)
 

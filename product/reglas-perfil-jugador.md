@@ -1,13 +1,21 @@
 # Reglas — Perfil de jugador (historial, récord, cara a cara, palmarés y visibilidad)
 
 > Documento canónico del perfil de jugador (Circuito 2027). Fuente: decisiones D1–D13 (2026-12-23), D47 y
-> D50 (2026-12-29) de `investigacion-circuito-2027.md`. **Todavía no está implementado**: el plan está en
-> `plan-circuito-2027.md`.
+> D50 (2026-12-29) de `investigacion-circuito-2027.md`, y las respuestas de Nico del 2026-12-30 y 2026-12-31.
+>
+> **Estado**: el perfil está hecho y **apagado** (corrida 14.1): `/jugadores/[slug]` da 404 y ningún nombre lleva a él. Se
+> prende cuando Nico haya revisado los datos (13.1). Cómo: `operacion.md`, "Perfil de jugador". Faltan la página del cara a
+> cara (14.2), las imágenes para compartir y el sitemap (14.3), y las cuentas (15.x).
 >
 > Cada regla cita su decisión. Lo que no está decidido vive en `open-questions.md`, no acá.
 > Las reglas deportivas de cada competencia siguen en sus propios documentos (`reglas-*.md`).
 
 ---
+
+## Quién tiene perfil
+
+- **Todos los jugadores**, también quienes solo jugaron la Liga o Interparque (Nico, 2026-12-30).
+- Una ficha unida con otra lleva al perfil de la vigente.
 
 ## Qué entra al historial
 
@@ -22,14 +30,15 @@
 
 - El **repechaje cuenta igual** que cualquier partido en el récord y en el cara a cara (D5).
 - En el historial se aclara el torneo y que el partido fue de repechaje (D5).
-- Los **WO no figuran** en el historial ni cuentan en el récord (D6).
+- Los **WO no figuran** en el historial ni cuentan en el récord (D6). En Interparque, los marcados en el panel (migración 039).
+- Un partido con **retiro cuenta** como jugado y se muestra "Ret." (Nico, 2026-12-30).
 - Los WO importados de Challonge (guardados como partido jugado "6-0 6-0" sin marca) hay que identificarlos y marcarlos antes de publicar (D6).
 
 ## Fechas y orden
 
 - En el Circuito, **cada partido lleva día, hora y sede**, que carga el admin en el panel (D47). Reemplaza a D11, que
-  mostraba solo el mes y el año del torneo y ordenaba por ronda. Mientras D47 no esté implementada, el código sigue
-  aplicando D11. Qué se muestra en los partidos viejos, que no tienen día cargado, está abierto (OQ-67).
+  mostraba solo el mes y el año del torneo y ordenaba por ronda.
+- Los partidos viejos sin día cargado muestran el **mes y el año** del torneo (H10, 2026-12-30).
 - Liga e Interparque muestran el día del partido.
 
 ## Cara a cara
@@ -44,7 +53,10 @@
 ## Palmarés y mejores resultados
 
 - El bloque de mejores resultados muestra **títulos y finales**, con año, torneo y categoría (D10).
-- Si el jugador no tiene ni títulos ni finales, se muestra su **mejor ronda alcanzada** (D10).
+- Si el jugador no tiene ni títulos ni finales, se muestra su **mejor ronda alcanzada** (D10). Si tampoco la tiene, la sección no va.
+- Ganar el **repechaje no es un título**: va aparte, como "Ganador del repechaje" (Nico, 2026-12-30).
+- En un todos contra todos de 5, sin final, el segundo figura como **subcampeón** (Nico, 2026-12-30).
+- Los campeones de la Liga cargados como texto no dan título a nadie, por ahora (Nico, 2026-12-30).
 - Una **final ganada por WO cuenta como título** en el palmarés, aunque el partido no figure en el historial (D35, D6).
 
 ## Visibilidad
@@ -63,7 +75,8 @@ El perfil tiene una parte pública y una parte privada (D8). En la parte públic
 | Mail, teléfono, DNI, fecha de nacimiento | Privado, nunca se muestra (D9) |
 | Pagos | Privado (D9) |
 
-- Hasta que existan las cuentas de jugador, lo opcional arranca visible y el club puede ocultarlo a pedido (D9).
+- Hasta que existan las cuentas de jugador, lo opcional arranca visible y el club puede ocultarlo a pedido (D9): hoy, con la
+  tabla `player_profile_visibility` (migración 040). Lo oculto no llega ni al HTML.
 - No juegan menores, así que no hace falta un tratamiento especial (D12).
 
 ## Compartir a Instagram
@@ -76,6 +89,7 @@ El perfil tiene una parte pública y una parte privada (D8). En la parte públic
 
 - Los huecos de datos se **completan antes de lanzar** (D13).
 - Primero una auditoría mide qué falta; después se reimporta o se carga a mano (D13).
+- **Los perfiles no se prenden hasta que Nico haya revisado esos datos** (J7, J8, 2026-12-31).
 - "+50 Halle" (dos torneos mezclados) se separa con ayuda del dueño (D13).
 
 ## Documentos relacionados
