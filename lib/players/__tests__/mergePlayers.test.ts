@@ -251,3 +251,19 @@ describe("mergePlayers: sorteos del Circuito", () => {
     expect(writes.filter((w) => w === "update circuito_draw_rankings")).toHaveLength(1)
   })
 })
+
+describe("mergePlayers: Parque Coin", () => {
+  // El libro es solo-agregar: los movimientos siguen en su ficha y cuentan para la vigente por
+  // la redirección (lib/data/parque-coin). Las dos pueden tener la racha del mismo mes.
+  const streak = (id: number, player_id: string) => ({ id, player_id, amount: 1, reason: "streak", reference: "circuito-mes:2027-03", revision: 1 })
+
+  it("no toca el libro ni lo lee: tampoco falla sin la migración 038", async () => {
+    const from = vi.fn(table)
+    data.parque_coin_movements = [streak(1, KEEP), streak(2, DROP)]
+    const before = structuredClone(data.parque_coin_movements)
+    for (let run = 0; run < 2; run++) await mergePlayers({ from } as unknown as SupabaseClient, KEEP, DROP)
+    expect(data.parque_coin_movements).toEqual(before)
+    expect(from.mock.calls.filter(([name]) => name.startsWith("parque_coin"))).toEqual([])
+    expect(data.player_redirects).toContainEqual({ old_player_id: DROP, new_player_id: KEEP, old_slug: "juan-perez" })
+  })
+})
