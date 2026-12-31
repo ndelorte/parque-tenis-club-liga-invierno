@@ -142,7 +142,7 @@ export default async function PanelInterparqueEditionPage({
         </p>
         {withoutProfile > 0 && (
           <Notice variant="error" title={`${plural(withoutProfile, "jugador sin ficha", "jugadores sin ficha")} en esta edición`} className="mb-3">
-            No cobran Parque Coin hasta que elijas su ficha. Al elegirla se les acredita lo que ya ganaron.
+            No cobran Parque Coin hasta que elijas su ficha. Lo que ya ganaron se acredita al elegirla o, si Parque Coin todavía no empezó, cuando empiece.
           </Notice>
         )}
         {players.length === 0 ? (

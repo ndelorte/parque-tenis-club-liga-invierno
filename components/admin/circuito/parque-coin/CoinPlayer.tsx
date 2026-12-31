@@ -40,11 +40,8 @@ export function CoinPlayer({ playerId, balance: { available, lots }, rows }: Coi
       </CoinSection>
 
       <CoinSection id="canjear" title="Canjear">
-        {available > 0 ? (
-          <CoinForm kind="redeem" playerId={playerId} available={available} />
-        ) : (
-          <p className="text-muted-foreground">No tiene monedas para canjear.</p>
-        )}
+        {/* Siempre montado: con saldo 0 tiene que quedar el "Canje guardado". */}
+        <CoinForm kind="redeem" playerId={playerId} available={available} />
       </CoinSection>
 
       <CoinSection id="ajuste" title="Ajuste a mano">
@@ -72,7 +69,9 @@ export function CoinPlayer({ playerId, balance: { available, lots }, rows }: Coi
                   </div>
                   <p className={cn("shrink-0 text-lg font-bold tabular-nums", row.coins > 0 ? "text-win" : "text-foreground")}>{signedCoins(row.coins)}</p>
                 </div>
-                {row.redemption === "active" && <AnnulRedemption playerId={playerId} movementId={row.id} coins={-row.coins} date={row.date} />}
+                {row.redemption && (
+                  <AnnulRedemption playerId={playerId} movementId={row.id} coins={-row.coins} date={row.date} annulled={row.redemption === "annulled"} />
+                )}
               </li>
             ))}
           </ul>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { annulRedemptionAction } from "@/app/actions/parque-coin"
 import { FOCUS } from "@/components/admin/focus"
 import { InlineError } from "@/components/admin/states"
@@ -12,14 +12,41 @@ import { coinsText, MAX_COIN_DETAIL } from "@/lib/parque-coin/statement"
 
 const BUTTON = `press h-auto min-h-11 px-4 text-[15px] font-bold ${FOCUS}`
 
-/** Anular un canje, con su motivo. Las monedas vuelven con el vencimiento que tenían. */
-export function AnnulRedemption({ playerId, movementId, coins, date }: { playerId: string; movementId: number; coins: number; date: string }) {
+/**
+ * Anular un canje, con su motivo. Las monedas vuelven con el vencimiento que tenían. Sigue montado
+ * con el canje ya anulado (`annulled`), para dejar el aviso de lo que se acaba de hacer.
+ */
+export function AnnulRedemption({
+  playerId,
+  movementId,
+  coins,
+  date,
+  annulled = false,
+}: {
+  playerId: string
+  movementId: number
+  coins: number
+  date: string
+  annulled?: boolean
+}) {
   const id = useId()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [done, setDone] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const doneRef = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    if (done) doneRef.current?.focus()
+  }, [done])
+
+  function cancel() {
+    setOpen(false)
+    requestAnimationFrame(() => triggerRef.current?.focus())
+  }
 
   async function annul() {
     if (busy) return
@@ -31,13 +58,24 @@ export function AnnulRedemption({ playerId, movementId, coins, date }: { playerI
       error: "No se pudo guardar el cambio. Probá de nuevo.",
     }))
     setBusy(false)
-    if (result.ok) router.refresh() // el movimiento pasa a figurar anulado, sin este botón
-    else setError(result.error)
+    if (result.ok) {
+      setDone(true)
+      router.refresh() // el movimiento pasa a figurar anulado
+    } else setError(result.error)
   }
+
+  if (done) {
+    return (
+      <p ref={doneRef} tabIndex={-1} role="status" className={`rounded text-sm font-semibold ${FOCUS}`}>
+        Canje anulado: {coins === 1 ? "vuelve" : "vuelven"} {coinsText(coins)}.
+      </p>
+    )
+  }
+  if (annulled) return null
 
   if (!open) {
     return (
-      <Button type="button" variant="outline" onClick={() => setOpen(true)} className={`justify-self-start ${BUTTON}`}>
+      <Button ref={triggerRef} type="button" variant="outline" onClick={() => setOpen(true)} className={`justify-self-start ${BUTTON}`}>
         Anular canje<span className="sr-only"> de {coinsText(coins)} del {date}</span>
       </Button>
     )
@@ -74,7 +112,7 @@ export function AnnulRedemption({ playerId, movementId, coins, date }: { playerI
         <Button type="submit" aria-disabled={busy} className={`aria-disabled:opacity-50 ${BUTTON}`}>
           {busy ? "Anulando..." : "Sí, anular canje"}
         </Button>
-        <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy} className={BUTTON}>
+        <Button type="button" variant="outline" onClick={cancel} disabled={busy} className={BUTTON}>
           Cancelar
         </Button>
       </div>

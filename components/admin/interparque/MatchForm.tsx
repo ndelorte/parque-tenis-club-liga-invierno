@@ -74,7 +74,6 @@ export function MatchForm({ match, players }: Props) {
             {isCompleted ? (
               <span className="shrink-0 font-mono text-xs font-semibold text-foreground">
                 {match.score}
-                {match.is_walkover && " W.O."}
               </span>
             ) : (
               <span className="shrink-0 text-xs text-muted-foreground">vs</span>
@@ -89,6 +88,7 @@ export function MatchForm({ match, players }: Props) {
             <p className="mt-0.5 text-xs text-muted-foreground">
               {match.points_a} — {match.points_b} pts
               {match.match_date && ` · ${fmtDate(match.match_date)}`}
+              {match.is_walkover && " · W.O."}
             </p>
           )}
           {!isCompleted && match.match_date && (

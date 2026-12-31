@@ -1,8 +1,9 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { adjustCoinsAction, redeemCoinsAction } from "@/app/actions/parque-coin"
 import { ActionButton } from "@/components/admin/action-button"
+import { FOCUS } from "@/components/admin/focus"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { redemptionProblem } from "@/lib/parque-coin/balance"
@@ -17,7 +18,13 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
   const [amount, setAmount] = useState("")
   const [adds, setAdds] = useState(true)
   const [detail, setDetail] = useState("")
-  const [saved, setSaved] = useState("")
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const feedbackRef = useRef<HTMLParagraphElement>(null)
+
+  // Después de guardar (o de un error) el foco va al mensaje, cuando ya está en la página.
+  useEffect(() => {
+    if (feedback) feedbackRef.current?.focus()
+  }, [feedback])
 
   const coins = /^\d+$/.test(amount.trim()) ? Number(amount.trim()) : NaN
   const subtracts = isRedemption || !adds
@@ -32,7 +39,7 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
       ? await redeemCoinsAction({ ...input, coins })
       : await adjustCoinsAction({ ...input, coins: adds ? coins : -coins })
     if (result.ok) {
-      setSaved(isRedemption ? `Canje guardado: ${coinsText(coins)}.` : `Ajuste guardado: ${adds ? (coins === 1 ? "se sumó" : "se sumaron") : coins === 1 ? "se restó" : "se restaron"} ${coinsText(coins)}.`)
+      setFeedback({ ok: true, text: isRedemption ? `Canje guardado: ${coinsText(coins)}.` : `Ajuste guardado: ${adds ? (coins === 1 ? "se sumó" : "se sumaron") : coins === 1 ? "se restó" : "se restaron"} ${coinsText(coins)}.` })
       setRequestId(crypto.randomUUID())
       setAmount("")
       setDetail("")
@@ -42,7 +49,7 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
 
   const change = (set: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     set(e.target.value)
-    setSaved("")
+    setFeedback(null)
   }
 
   return (
@@ -59,7 +66,7 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
                   checked={adds === value}
                   onChange={() => {
                     setAdds(value)
-                    setSaved("")
+                    setFeedback(null)
                   }}
                   className="size-4 accent-[var(--color-accent)]"
                 />
@@ -95,12 +102,14 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
           />
         </div>
         <p id={`${id}-ayuda`} role="status" className={`text-sm sm:col-span-2 ${shownProblem ? "font-semibold text-loss" : "text-muted-foreground"}`}>
-          {shownProblem ??
-            (coins > 0
-              ? `${coinsText(coins)} = ${coinsInPesos(coins)}`
-              : isRedemption
-                ? "1 moneda = $1.000. En el detalle, por qué se canjea."
-                : "El motivo es obligatorio y queda en el historial. Las monedas que se suman vencen a los 12 meses.")}
+          {isRedemption && available <= 0
+            ? "No tiene monedas para canjear."
+            : (shownProblem ??
+              (coins > 0
+                ? `${coinsText(coins)} = ${coinsInPesos(coins)}`
+                : isRedemption
+                  ? "1 moneda = $1.000. En el detalle, por qué se canjea."
+                  : "El motivo es obligatorio y queda en el historial. Las monedas que se suman vencen a los 12 meses."))}
         </p>
       </div>
       <div className="flex">
@@ -114,10 +123,19 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
               : "Completá los datos."
           }
           run={save}
+          onResult={(result) => {
+            // El mensaje de "guardado" ya lo dejó save().
+            if (!result.ok) setFeedback({ ok: false, text: result.error })
+          }}
         />
       </div>
-      <p role="status" className="text-sm font-semibold empty:hidden">
-        {saved}
+      <p
+        ref={feedbackRef}
+        tabIndex={-1}
+        role="status"
+        className={`rounded text-sm font-semibold empty:hidden ${FOCUS} ${feedback?.ok === false ? "text-loss" : ""}`}
+      >
+        {feedback?.text}
       </p>
     </div>
   )

@@ -1,8 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { setInterparqueProfile } from "@/app/actions/interparque"
 import { ActionButton } from "@/components/admin/action-button"
+import { FOCUS } from "@/components/admin/focus"
+import { Notice } from "@/components/admin/states"
 import { PlayerCombobox, type ComboboxPlayer } from "@/components/admin/PlayerCombobox"
 import type { InterparquePlayerRow } from "@/lib/data/interparque"
 
@@ -13,24 +15,51 @@ import type { InterparquePlayerRow } from "@/lib/data/interparque"
 export function ProfilesForm({ players, profiles }: { players: InterparquePlayerRow[]; profiles: ComboboxPlayer[] }) {
   const names = new Map(profiles.map((p) => [p.id, p.displayName]))
   const used = players.flatMap((p) => (p.player_id ? [p.player_id] : []))
+  // El aviso vive acá: al guardar o quitar, la fila se vuelve a armar y cambia de lugar.
+  const [feedback, setFeedback] = useState<{ ok: boolean; title: string } | null>(null)
+  const feedbackRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (feedback) feedbackRef.current?.focus()
+  }, [feedback])
+
   return (
-    <ul role="list" className="divide-y divide-border rounded-lg border border-border bg-card">
-      {[...players].sort((a, b) => Number(!!a.player_id) - Number(!!b.player_id)).map((player) => (
-        <ProfileRow
-          key={`${player.id}-${player.player_id ?? ""}`}
-          player={player}
-          profiles={profiles}
-          used={used}
-          current={player.player_id ? (names.get(player.player_id) ?? "una que ya no está activa") : null}
-        />
-      ))}
-    </ul>
+    <div className="grid gap-3">
+      <div ref={feedbackRef} tabIndex={-1} className={`scroll-mt-36 rounded-lg empty:hidden ${FOCUS}`}>
+        {feedback && <Notice variant={feedback.ok ? "ok" : "error"} title={feedback.title} />}
+      </div>
+      <ul role="list" className="divide-y divide-border rounded-lg border border-border bg-card">
+        {[...players].sort((a, b) => Number(!!a.player_id) - Number(!!b.player_id)).map((player) => (
+          <ProfileRow
+            key={`${player.id}-${player.player_id ?? ""}`}
+            player={player}
+            profiles={profiles}
+            used={used}
+            current={player.player_id ? (names.get(player.player_id) ?? "una que ya no está activa") : null}
+            onSaved={setFeedback}
+          />
+        ))}
+      </ul>
+    </div>
   )
 }
 
-function ProfileRow({ player, profiles, used, current }: { player: InterparquePlayerRow; profiles: ComboboxPlayer[]; used: string[]; current: string | null }) {
+function ProfileRow({
+  player,
+  profiles,
+  used,
+  current,
+  onSaved,
+}: {
+  player: InterparquePlayerRow
+  profiles: ComboboxPlayer[]
+  used: string[]
+  current: string | null
+  onSaved: (feedback: { ok: boolean; title: string }) => void
+}) {
   const [selected, setSelected] = useState("")
   const name = `${player.first_name} ${player.last_name}`
+  const report = (done: string) => (result: { ok: true } | { ok: false; error: string }) =>
+    onSaved({ ok: result.ok, title: `${name}: ${result.ok ? done : result.error}` })
   return (
     <li className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] sm:items-start sm:gap-4">
       <div className="min-w-0 sm:pt-2.5">
@@ -49,6 +78,7 @@ function ProfileRow({ player, profiles, used, current }: { player: InterparquePl
             variant="outline"
             confirmText="Lo que ganó en esta edición deja de contar para esa ficha hasta que elijas otra."
             run={() => setInterparqueProfile(player.id, null)}
+            onResult={report("se quitó la ficha.")}
           />
         </div>
       ) : (
@@ -68,6 +98,7 @@ function ProfileRow({ player, profiles, used, current }: { player: InterparquePl
             pendingLabel="Guardando..."
             disabled={!selected}
             run={() => setInterparqueProfile(player.id, selected)}
+            onResult={report("ficha guardada.")}
           />
         </div>
       )}

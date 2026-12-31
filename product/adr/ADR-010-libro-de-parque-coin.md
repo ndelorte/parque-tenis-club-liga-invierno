@@ -62,6 +62,10 @@ como proyecto aparte y este ADR se revisa antes de empezarlo.
 - **El reporte del club sale del mismo recorrido que el saldo** (`coinReport`): emitidas - canjeadas - vencidas - descontadas =
   disponibles. Lo que el club absorbió va aparte, porque no cambia el saldo de nadie.
 
+**Límite conocido:** el ajuste que resta se valida contra el saldo en el servidor, sin bloqueo en la base (a diferencia del
+canje). Si entre la lectura y la escritura entra un canje, el ajuste puede restar más de lo disponible: el saldo no baja de 0 y
+la diferencia figura en el reporte como absorbida por el club.
+
 ## Alternativas descartadas
 
 - **Libro en `organizador-turnos`** (junto a los pagos, con la web leyendo el saldo por API). Era la

@@ -50,7 +50,7 @@ export function CoinReportTable({ report: { months, total, available } }: { repo
         {total.absorbed > 0 && (
           <p>
             Además, el club absorbió <strong className="text-foreground">{coinsText(total.absorbed)}</strong>: ya {total.absorbed === 1 ? "estaba gastada" : "estaban gastadas"} cuando se corrigió el
-            premio y no se le {total.absorbed === 1 ? "descontó" : "descontaron"} a nadie.
+            premio o se restó con un ajuste, y no se le {total.absorbed === 1 ? "descontó" : "descontaron"} a nadie.
           </p>
         )}
       </div>

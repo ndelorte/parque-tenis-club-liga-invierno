@@ -1,7 +1,11 @@
+"use client"
+
 import Link from "next/link"
+import { useEffect, useRef, useState } from "react"
 import { creditCoinsAction, startCoinsAction } from "@/app/actions/parque-coin"
 import { ActionButton } from "@/components/admin/action-button"
-import { EmptyState, Notice } from "@/components/admin/states"
+import { FOCUS } from "@/components/admin/focus"
+import { EmptyState, InlineError, Notice } from "@/components/admin/states"
 import { plural } from "@/lib/circuito/tournamentLanding"
 import type { CoinReport } from "@/lib/parque-coin/balance"
 import { coinNumber, coinsInPesos, coinsText } from "@/lib/parque-coin/statement"
@@ -19,21 +23,37 @@ export interface CoinHomeProps {
   report: CoinReport
 }
 
+type StartResult = { ok: true } | { ok: false; error: string }
+
 /** La sección Parque Coin del panel. Recibe todo leído: no consulta la base. */
 export function CoinHome({ start, pending, withoutProfile, players, report }: CoinHomeProps) {
   const notices = <WithoutProfile editions={withoutProfile} />
+  // Al empezar, el botón desaparece: el resultado queda acá y el foco va al aviso de estado.
+  const [startResult, setStartResult] = useState<StartResult | null>(null)
+  const statusRef = useRef<HTMLDivElement>(null)
+  const started = !!start // no el objeto: cambia en cada actualización y volvería a robar el foco
+  useEffect(() => {
+    if (startResult) statusRef.current?.focus()
+  }, [startResult, started])
+  const startError = startResult && !startResult.ok ? startResult.error : null
   if (!start) {
     return (
       <>
         {notices}
-        <StartCoins {...pending} />
+        <div ref={statusRef} tabIndex={-1} className={`mb-3 rounded-lg empty:hidden ${FOCUS}`}>
+          {startError && <InlineError>{startError}</InlineError>}
+        </div>
+        <StartCoins {...pending} onResult={setStartResult} />
       </>
     )
   }
   return (
     <>
       <div className="mb-8 grid gap-3">
-        <PendingCoins {...pending} />
+        <div ref={statusRef} tabIndex={-1} className={`grid scroll-mt-36 gap-3 rounded-lg ${FOCUS}`}>
+          {startError && <InlineError>{startError}</InlineError>}
+          <PendingCoins {...pending} />
+        </div>
         {notices}
         <p className="text-sm text-muted-foreground">
           Se acredita solo desde el {start.day}. Lo empezó {start.by}.
@@ -55,7 +75,7 @@ export function CoinHome({ start, pending, withoutProfile, players, report }: Co
 
 const couldNotRead = (unread: string[]) => `No se pudo leer: ${unread.join(", ")}.`
 
-function StartCoins({ players, coins, unread }: CoinHomeProps["pending"]) {
+function StartCoins({ players, coins, unread, onResult }: CoinHomeProps["pending"] & { onResult: (result: StartResult) => void }) {
   return (
     <CoinSection id="empezar" title="Todavía no empezó">
       <div className="grid justify-items-start gap-4 rounded-lg border border-border bg-card p-4 sm:p-5">
@@ -89,6 +109,7 @@ function StartCoins({ players, coins, unread }: CoinHomeProps["pending"]) {
                 : "Las monedas se acreditan solas desde hoy. No se puede deshacer."
             }
             run={startCoinsAction}
+            onResult={onResult}
           />
         )}
       </div>
@@ -124,7 +145,7 @@ function WithoutProfile({ editions }: { editions: CoinHomeProps["withoutProfile"
       <ul className="flex flex-wrap gap-x-4">
         {editions.map(({ label, href, players }) => (
           <li key={href}>
-            <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">
+            <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-accent-dark underline underline-offset-2">
               Elegir en la {label} ({coinNumber(players)})
             </Link>
           </li>
