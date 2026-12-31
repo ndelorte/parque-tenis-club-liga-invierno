@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import {
   americanoDateText,
   americanoEntrants,
-  americanoList,
   americanoTitle,
   categoryOptions,
   championWarning,
@@ -17,6 +16,7 @@ import {
   toResults,
   withDraft,
 } from "../americanoPanel"
+import { americanoList } from "../americanoSeason"
 import { AMERICANOS_CALENDAR_2027 } from "../calendar2027"
 
 const player = (id: string, displayName = id.toUpperCase()) => ({ id, displayName })

@@ -48,7 +48,9 @@ export default async function CircuitoInscripcionPage({ params }: Props) {
   return (
     <main className="cdp-torneo cdp-i">
       <PaginaInscripcion
-        edition={{ slug: edition.slug, name: edition.name, year: edition.year }}
+        target={{ type: "monthly", slug: edition.slug }}
+        name={edition.name}
+        year={edition.year}
         facts={[
           `${MONTH_NAMES[edition.month - 1]} ${edition.year}`,
           tournamentOfYear(edition),

@@ -5,6 +5,7 @@
 import { orderRankedCategories, type RankedCategory } from "../fixedCategories"
 import { categoryFullName } from "../tournamentLanding"
 import { buildCircuitoRegistrationSchema, type RegistrationCategoryOption } from "./schema"
+import type { RegistrationTarget } from "./types"
 
 export interface CategoryOption {
   id: string
@@ -38,6 +39,23 @@ export function groupCategories(
     groups.set(title, options)
   }
   return [...groups].map(([title, options]) => ({ title, options }))
+}
+
+/** Títulos y ayudas de las categorías, según a qué se inscribe. */
+export function categoryTexts(
+  { type }: Pick<RegistrationTarget, "type">,
+  categories: readonly Pick<RankedCategory, "type">[],
+): { legend: string; intro: string | null; pairs: string | null } {
+  const intro = categories.length > 1 ? "Podés anotarte en todas las que quieras." : null
+  if (type === "monthly") return { legend: "Categorías", intro, pairs: "En dobles alcanza con que se anote uno de los dos." }
+  if (categories.every((c) => c.type === "dobles")) {
+    return {
+      legend: "Categoría y pareja",
+      intro,
+      pairs: "El americano se juega siempre en pareja: alcanza con que se anote uno de los dos.",
+    }
+  }
+  return { legend: categories.length > 1 ? "Categorías" : "Categoría", intro, pairs: null }
 }
 
 export interface RegistrationFormValues {

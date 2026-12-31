@@ -9,7 +9,7 @@ import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { AMERICANO_KIND_NAMES } from "@/lib/circuito/americanoPanel"
+import { AMERICANO_KIND_NAMES } from "@/lib/circuito/americanoSeason"
 import { AMERICANO_KINDS, type AmericanoKind } from "@/lib/circuito/americanos"
 import { cn } from "@/lib/utils"
 

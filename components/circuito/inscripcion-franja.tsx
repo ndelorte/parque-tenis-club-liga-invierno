@@ -1,11 +1,11 @@
 import Link from "next/link"
 import type { RegistrationStrip } from "@/lib/circuito/openRegistrations"
 
-// Inscripción abierta de un torneo que no es el que se está viendo.
+// Inscripción abierta de un torneo o un americano que no es el que se está viendo.
 export function InscripcionFranja({ registration }: { registration: RegistrationStrip | null }) {
   if (!registration) return null
   return (
-    <aside className="cdp-inscripcion" aria-label="Inscripción al próximo torneo">
+    <aside className="cdp-inscripcion" aria-label="Inscripción abierta">
       <p>
         <span>Inscripción abierta:</span> <span>{registration.name}</span>
       </p>

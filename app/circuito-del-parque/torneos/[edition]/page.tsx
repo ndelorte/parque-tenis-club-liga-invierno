@@ -9,17 +9,18 @@ import { TorneoCampeones, TorneoDestacados } from "@/components/circuito/torneo-
 import { TorneoHero } from "@/components/circuito/torneo-hero"
 import "@/components/circuito/torneo.css"
 import { menuMidMaster } from "@/lib/circuito/navigation"
+import { openRegistration } from "@/lib/circuito/openRegistrations"
 import { rankingHref } from "@/lib/circuito/rankingYear"
 import {
   aboutLinks,
   aboutText,
   buildSeasonLine,
   buildTournamentLanding,
-  openRegistration,
   rankingAccessText,
   seasonSummary,
 } from "@/lib/circuito/tournamentLanding"
 import { footerVenues } from "@/lib/circuito/venues"
+import { getAmericanosOrNone } from "@/lib/data/circuito/americanos"
 import { getCircuitoEditionBySlug, getCircuitoEditions, withLandingStatus } from "@/lib/data/circuito/editions"
 import { getLandingCategories } from "@/lib/data/circuito/landing"
 import { getRankingCategoryCount } from "@/lib/data/circuito/rankingPage"
@@ -67,13 +68,14 @@ export default async function CircuitoTorneoPage({
   const currentYear = getArgentinaYear()
   // El ranking de un año que todavía no empezó no existe: va el del actual.
   const rankingYear = Math.min(edition.year, currentYear)
-  const [categories, allEditions, rankedCount, midMasters, finalMaster, venues] = await Promise.all([
+  const [categories, allEditions, rankedCount, midMasters, finalMaster, venues, americanos] = await Promise.all([
     getLandingCategories(edition),
     getCircuitoEditions().then(withLandingStatus),
     getRankingCategoryCount(rankingYear, currentYear),
     getMmEditions(),
     getCurrentFinalMasterEdition(),
     getPublicVenues(),
+    getAmericanosOrNone(),
   ])
 
   const landing = buildTournamentLanding(edition, categories, venues)
@@ -85,7 +87,7 @@ export default async function CircuitoTorneoPage({
   return (
     <main className="cdp-torneo">
       <TorneoHero name={edition.name} landing={landing} />
-      <InscripcionFranja registration={openRegistration(edition, landing.status, editions)} />
+      <InscripcionFranja registration={openRegistration(edition, landing.status, editions, americanos)} />
       <TorneoDestacados matches={landing.featured} base={base} />
       <TorneoCampeones champions={landing.champions} base={base} />
       <TorneoCuadros rows={landing.rows} compact={landing.compact} summary={landing.summary} base={base} />

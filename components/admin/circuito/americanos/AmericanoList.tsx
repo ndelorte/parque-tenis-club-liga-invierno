@@ -4,9 +4,8 @@ import {
   AMERICANO_STATE_NAMES,
   americanoDateText,
   americanoTitle,
-  type AmericanoListRow,
-  type AmericanoState,
 } from "@/lib/circuito/americanoPanel"
+import type { AmericanoListRow, AmericanoState } from "@/lib/circuito/americanoSeason"
 import { cn } from "@/lib/utils"
 import { CreateAmericanoButton } from "./CreateAmericano"
 

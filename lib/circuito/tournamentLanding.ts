@@ -21,7 +21,6 @@ import { selectDrawRule } from "./generateBracket"
 import { matchEndingMark, winnerSideOf } from "./matchTally"
 import { categoryWhen, type MatchWhen } from "./matchWhen"
 import { circuitoNavLinks } from "./navigation"
-import { openRegistrations, registrationStrip, type RegistrationStrip } from "./openRegistrations"
 import { scoreFromWinnerSide } from "./scoreFromWinnerSide"
 import { usesRules2027 } from "./season"
 import { buildSeasonCalendar, MONTH_NAMES } from "./seasonCalendar"
@@ -102,9 +101,9 @@ export const STATUS_TEXT: Record<EditionStatus, string> = {
   upcoming: "Por jugarse",
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-function joinList(parts: string[]): string {
+export function joinList(parts: string[]): string {
   return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`
 }
 
@@ -347,20 +346,6 @@ export function buildTournamentLanding(
     compact,
     summary,
   }
-}
-
-// ── Franja de inscripción ────────────────────────────────────────────────────
-
-// Con el torneo en juego, el próximo que tenga la inscripción abierta. Si hay
-// más de uno anuncia el más cercano, y el botón lleva a la página con todos (I9).
-export function openRegistration(
-  viewed: Pick<LandingEditionInput, "id">,
-  status: EditionStatus,
-  editions: readonly LandingEditionInput[],
-): RegistrationStrip | null {
-  if (status !== "active") return null
-  const open = openRegistrations(editions)
-  return registrationStrip(open.filter((e) => e.id !== viewed.id), open)
 }
 
 // ── Temporada ────────────────────────────────────────────────────────────────

@@ -75,7 +75,69 @@ beforeEach(() => {
   logged.mockClear()
 })
 
-const send = (input: unknown = valid) => createCircuitoRegistration("argentina-open-2027", input)
+const send = (input: unknown = valid) => createCircuitoRegistration({ type: "monthly", slug: "argentina-open-2027" }, input)
+
+describe("createCircuitoRegistration a un americano", () => {
+  const SLUG = "doble-24-marzo-2027"
+  const toAmericano = (input: unknown, slug = SLUG) => createCircuitoRegistration({ type: "americano", slug }, input)
+  const pair = { playerName: "Salas Martín", contactPhone: PHONE, entries: [{ categoryId: "am-segunda", partnerName: "Rivas Juan" }] }
+  function setAmericano(over: Record<string, unknown> = {}) {
+    db.tables.circuito_americanos = [
+      { id: "am1", date: "2027-03-24", kind: "doble", awards_points: true, status: "upcoming", registration_open: true, registration_closes_on: null, ...over },
+    ]
+    db.tables.circuito_americano_categories = [
+      { id: "am-segunda", americano_id: "am1", category_slug: "caballeros-segunda-dobles" },
+      { id: "am-tercera-ajena", americano_id: "am2", category_slug: "damas-segunda-dobles" },
+    ]
+  }
+  beforeEach(() => setAmericano())
+
+  it("se guarda con el vínculo al americano y a su categoría, sin los de un torneo mensual", async () => {
+    expect(await toAmericano(pair)).toEqual({ ok: true })
+    expect(db.calls.map((c) => c.payload)).toEqual([
+      { americano_id: "am1", player_name: "Salas Martín", contact_phone: PHONE },
+      [{ registration_id: "r1", americano_category_id: "am-segunda", partner_name: "Rivas Juan" }],
+    ])
+  })
+
+  it("el compañero es obligatorio y las categorías son solo las suyas", async () => {
+    const wrong = { ...pair, entries: [{ categoryId: "am-segunda" }, { categoryId: "am-tercera-ajena" }, { categoryId: "dobles" }] }
+    expect(await toAmericano(wrong)).toEqual({
+      ok: false,
+      error: "Revisá los datos marcados en el formulario.",
+      fieldErrors: {
+        "entries.0.partnerName": "Escribí el nombre de tu pareja en Doble Caballeros Segunda.",
+        "entries.1.categoryId": "Elegí una categoría de este torneo.",
+        "entries.2.categoryId": "Elegí una categoría de este torneo.",
+      },
+    })
+    expect(db.calls).toEqual([])
+  })
+
+  it.each([
+    ["cerrada", { registration_open: false }],
+    ["de uno ya publicado", { status: "finished" }],
+    ["del Aniversario, que no lleva", { kind: "aniversario" }],
+    ["de uno que no existe", { date: "2027-03-25" }],
+  ])("inscripción %s: no guarda nada", async (_, over) => {
+    setAmericano(over)
+    expect(await toAmericano(pair)).toEqual({ ok: false, error: "La inscripción está cerrada." })
+    expect(await toAmericano(pair, "aniversario-24-marzo-2027")).toMatchObject({ ok: false })
+    expect(db.calls).toEqual([])
+  })
+
+  it("si no se puede leer dice que no se pudo enviar, y no registra los datos", async () => {
+    db.failRead = "circuito_americanos"
+    expect(await toAmericano(pair)).toMatchObject({ ok: false, error: expect.stringContaining("No pudimos enviar") })
+    expect(JSON.stringify(logged.mock.calls)).not.toMatch(/Salas|5555/)
+    expect(db.calls).toEqual([])
+  })
+
+  it("un torneo mensual no depende de los americanos", async () => {
+    db.failRead = "circuito_americanos"
+    expect(await send()).toEqual({ ok: true })
+  })
+})
 
 describe("createCircuitoRegistration", () => {
   it("guarda el envío y sus categorías; el estado y el pago los pone la base", async () => {

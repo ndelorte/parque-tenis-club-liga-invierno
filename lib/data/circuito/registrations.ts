@@ -3,6 +3,7 @@
 // Lo que devuelven getCircuitoRegistrations y getAmericanoRegistrations es para el
 // panel; una página pública nunca puede usarlo.
 
+import { americanoCategoryRows } from "@/lib/circuito/americanoPages"
 import type { AmericanoKind } from "@/lib/circuito/americanos"
 import { SeedTieError, type SeedChoice, type SeedTie } from "@/lib/circuito/drawSeeding"
 import { LostScheduleError } from "@/lib/circuito/matchSchedule"
@@ -13,14 +14,15 @@ import {
   REGISTRATION_CLOSED,
   REGISTRATION_NOT_SENT,
 } from "@/lib/circuito/registration/messages"
-import { buildCircuitoRegistrationSchema } from "@/lib/circuito/registration/schema"
-import type { RegistrationStatus } from "@/lib/circuito/registration/types"
+import { buildCircuitoRegistrationSchema, type RegistrationCategoryOption } from "@/lib/circuito/registration/schema"
+import type { RegistrationStatus, RegistrationTarget } from "@/lib/circuito/registration/types"
 import { acceptsRegistration } from "@/lib/circuito/registrationOpen"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
+import { getPublicAmericanoBySlug } from "./americanos"
 import { getCircuitoCategoriesForEdition } from "./categories"
 import { getEditionForRegistration } from "./editions"
 import { addCircuitoParticipant } from "./participants"
@@ -29,24 +31,55 @@ export type CreateRegistrationResult =
   | { ok: true }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
+interface OpenEvent {
+  open: boolean
+  categories: RegistrationCategoryOption[]
+  // Los vínculos con los que se guarda: a una edición mensual o a un americano, nunca a los dos.
+  owner: { edition_id: string } | { americano_id: string }
+  entryLink: (categoryId: string) => { category_id: string } | { americano_category_id: string }
+}
+
+// A qué se inscribe, leído con la clave pública. null: no existe.
+async function readEvent({ type, slug }: RegistrationTarget): Promise<OpenEvent | null> {
+  if (type === "americano") {
+    const americano = await getPublicAmericanoBySlug(slug)
+    return (
+      americano && {
+        open: acceptsRegistration(americano),
+        categories: americanoCategoryRows(americano),
+        owner: { americano_id: americano.id },
+        entryLink: (id) => ({ americano_category_id: id }),
+      }
+    )
+  }
+  const edition = await getEditionForRegistration(slug)
+  if (!edition) return null
+  const open = acceptsRegistration(edition)
+  return {
+    open,
+    categories: open ? await getCircuitoCategoriesForEdition(edition.id) : [],
+    owner: { edition_id: edition.id },
+    entryLink: (id) => ({ category_id: id }),
+  }
+}
+
 /**
- * Alta de una inscripción pendiente. Revalida todo contra la base: que la edición
- * tenga la inscripción abierta, que las categorías sean suyas y los datos. El
+ * Alta de una inscripción pendiente, a un torneo mensual o a un americano. Revalida todo contra
+ * la base: que tenga la inscripción abierta, que las categorías sean suyas y los datos. El
  * estado y la marca de "pagó" no se pueden mandar: los pone la base.
  *
  * Es para la action pública del formulario, que suma el freno de envíos (X3).
  */
-export async function createCircuitoRegistration(editionSlug: string, input: unknown): Promise<CreateRegistrationResult> {
-  let edition: Awaited<ReturnType<typeof getEditionForRegistration>>
+export async function createCircuitoRegistration(target: RegistrationTarget, input: unknown): Promise<CreateRegistrationResult> {
+  let event: OpenEvent | null
   try {
-    edition = await getEditionForRegistration(editionSlug)
+    event = await readEvent(target)
   } catch {
-    console.error("No se guardó una inscripción del Circuito: no se pudo leer la edición")
+    console.error("No se guardó una inscripción del Circuito: no se pudo leer el torneo")
     return { ok: false, error: REGISTRATION_NOT_SENT }
   }
-  if (!edition || !acceptsRegistration(edition)) return { ok: false, error: REGISTRATION_CLOSED }
-
-  const categories = await getCircuitoCategoriesForEdition(edition.id)
+  if (!event?.open) return { ok: false, error: REGISTRATION_CLOSED }
+  const { categories, owner, entryLink } = event
   if (categories.length === 0) return { ok: false, error: REGISTRATION_NOT_SENT }
 
   const parsed = buildCircuitoRegistrationSchema(categories).safeParse(input)
@@ -58,7 +91,7 @@ export async function createCircuitoRegistration(editionSlug: string, input: unk
   const supabase = createAdminClient()
   const { data: registration, error } = await supabase
     .from("circuito_registrations")
-    .insert({ edition_id: edition.id, player_name: playerName, contact_phone: contactPhone })
+    .insert({ ...owner, player_name: playerName, contact_phone: contactPhone })
     .select("id")
     .single()
   if (error || !registration) return notSent(error)
@@ -66,7 +99,7 @@ export async function createCircuitoRegistration(editionSlug: string, input: unk
   const { error: entriesError } = await supabase.from("circuito_registration_categories").insert(
     entries.map((entry) => ({
       registration_id: registration.id,
-      category_id: entry.categoryId,
+      ...entryLink(entry.categoryId),
       partner_name: entry.partnerName,
     })),
   )

@@ -100,7 +100,7 @@ export function RegistrationSettings({ event, open, closesOn, finished, problem 
             </Button>
             {accepting && event.type === "monthly" && (
               <Link
-                href={registrationFormHref(event.slug)}
+                href={registrationFormHref(event)}
                 className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
               >
                 Ver el formulario

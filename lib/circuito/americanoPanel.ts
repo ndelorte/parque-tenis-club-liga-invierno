@@ -1,9 +1,10 @@
-// Modelo del panel de los americanos (/panel-circuito/americanos): la lista del año, qué
-// categorías se pueden cambiar y la carga de resultados. Las reglas de qué se puede guardar
-// están en americanos.ts; acá, cómo se muestra.
+// Modelo del panel de los americanos (/panel-circuito/americanos): qué categorías se pueden
+// cambiar y la carga de resultados. Las reglas de qué se puede guardar están en americanos.ts;
+// la lista del año, en americanoSeason.ts; acá, cómo se muestra.
 
 import { dateParts } from "@/lib/dates/dateOnly"
 import type { NamedPlayer } from "@/lib/players/similarNames"
+import { AMERICANO_KIND_NAMES, type AmericanoState } from "./americanoSeason"
 import {
   americanoCategories,
   AMERICANO_STEPS,
@@ -11,17 +12,10 @@ import {
   type AmericanoResult,
   type AmericanoStep,
 } from "./americanos"
-import type { SeasonAmericano } from "./calendar2027"
 import { categoryFullName } from "./tournamentLanding"
 
 // ── Lista del año ─────────────────────────────────────────────
 
-export const AMERICANO_KIND_NAMES: Record<AmericanoKind, string> = {
-  single: "Single",
-  doble: "Doble",
-  mixto: "Mixto",
-  aniversario: "Aniversario",
-}
 export const americanoTitle = (kind: AmericanoKind) =>
   kind === "aniversario" ? "Americano Aniversario" : `Americano de ${AMERICANO_KIND_NAMES[kind]}`
 
@@ -31,40 +25,11 @@ export function americanoDateText(date: string): string {
   return `${weekday} ${day} de ${month} de ${year}`
 }
 
-export type AmericanoState = "not_created" | "upcoming" | "registration_open" | "finished"
-
 export const AMERICANO_STATE_NAMES: Record<AmericanoState, string> = {
   not_created: "Sin crear",
   upcoming: "Próximo",
   registration_open: "Inscripción abierta",
   finished: "Finalizado",
-}
-
-interface CreatedAmericano {
-  id: string
-  date: string
-  kind: AmericanoKind
-  status: "upcoming" | "finished"
-  registration_open: boolean
-}
-
-export function americanoState({ status, registration_open }: Pick<CreatedAmericano, "status" | "registration_open">): AmericanoState {
-  if (status === "finished") return "finished"
-  return registration_open ? "registration_open" : "upcoming"
-}
-
-export interface AmericanoListRow extends SeasonAmericano {
-  id: string | null // null: es del calendario y todavía no se creó
-  state: AmericanoState
-}
-
-/** Las fechas del calendario y los que se crearon a mano, por fecha. */
-export function americanoList(calendar: readonly SeasonAmericano[], created: readonly CreatedAmericano[]): AmericanoListRow[] {
-  const missing = calendar.filter((c) => !created.some((a) => a.date === c.date && a.kind === c.kind))
-  return [
-    ...created.map((a): AmericanoListRow => ({ id: a.id, date: a.date, kind: a.kind, state: americanoState(a) })),
-    ...missing.map(({ date, kind }): AmericanoListRow => ({ id: null, date, kind, state: "not_created" })),
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind))
 }
 
 // ── Categorías ────────────────────────────────────────────────

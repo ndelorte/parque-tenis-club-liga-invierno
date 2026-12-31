@@ -10,7 +10,7 @@ vi.mock("@/lib/data/circuito/monthlyTitles", () => ({}))
 vi.mock("@/lib/data/circuito/participants", () => ({}))
 vi.mock("@/lib/data/circuito/registrations", () => ({}))
 
-import { americanoList } from "@/lib/circuito/americanoPanel"
+import { americanoList } from "@/lib/circuito/americanoSeason"
 import { AMERICANOS_CALENDAR_2027 } from "@/lib/circuito/calendar2027"
 import { MIGRATION_036_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { buildAmericanoPanelExamples, EXAMPLE_AMERICANOS } from "@/lib/fixtures/americanoPanel"

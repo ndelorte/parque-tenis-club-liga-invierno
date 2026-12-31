@@ -7,6 +7,9 @@
 export type FixtureRow = Record<string, unknown>
 export type FixtureTables = Record<string, FixtureRow[]>
 
+// En lugar de las filas de una tabla: no existe, como con una migración sin correr.
+export const MISSING_TABLE: FixtureRow[] = []
+
 interface QueryError {
   code: string
   message: string
@@ -39,6 +42,7 @@ interface Selection {
 }
 
 class MissingColumn extends Error {}
+class MissingTable extends Error {}
 
 // Corta por comas que no estén dentro de paréntesis.
 function splitTopLevel(text: string): string[] {
@@ -277,6 +281,7 @@ class FixtureQuery implements PromiseLike<QueryResult> {
 
   private run(): QueryResult {
     try {
+      if (this.tables[this.table] === MISSING_TABLE) throw new MissingTable(`Could not find the table ${this.table}`)
       const found = (this.tables[this.table] ?? []).filter((row) => this.predicates.every((p) => p(row)))
       const rows = this.sort(found)
         .map((row) => this.project(this.table, row, this.selection))
@@ -294,6 +299,7 @@ class FixtureQuery implements PromiseLike<QueryResult> {
       // Mismo código que Postgres: lo que tolera migraciones sin correr se
       // comporta igual que con la base.
       if (error instanceof MissingColumn) return { data: null, error: { code: "42703", message: error.message }, count: null }
+      if (error instanceof MissingTable) return { data: null, error: { code: "PGRST205", message: error.message }, count: null }
       throw error
     }
   }

@@ -16,13 +16,15 @@ interface AmericanoPlan {
   kind: AmericanoKind
   categories: string[]
   state: "published" | "loading" | "registration_open" | "upcoming"
+  withoutWinner?: boolean // Aniversario publicado sin el equipo ganador
+  withoutClosingDate?: boolean
 }
 
 const SINGLE = "caballeros-segunda-single"
 
 // Cinco publicados de la misma categoría: uno ya venció en el Ranking de 12 meses y, de los
 // otros cuatro, a quien los jugó todos no le cuenta uno.
-const PLANS: AmericanoPlan[] = [
+const EVERY_STATE: AmericanoPlan[] = [
   { days: -380, kind: "single", categories: [SINGLE], state: "published" },
   { days: -300, kind: "single", categories: [SINGLE, "damas-segunda-single"], state: "published" },
   { days: -200, kind: "single", categories: [SINGLE], state: "published" },
@@ -36,18 +38,39 @@ const PLANS: AmericanoPlan[] = [
   { days: 60, kind: "mixto", categories: [], state: "upcoming" },
 ]
 
+// Tres abiertos a la vez, dos el mismo día, en las tres modalidades.
+const SEVERAL_OPEN: AmericanoPlan[] = [
+  { days: -40, kind: "mixto", categories: ["mixto-primera-dobles", "mixto-segunda-dobles"], state: "published" },
+  { days: -20, kind: "aniversario", categories: [], state: "published", withoutWinner: true },
+  { days: 10, kind: "doble", categories: ["caballeros-segunda-dobles"], state: "registration_open" },
+  {
+    days: 10,
+    kind: "single",
+    categories: [SINGLE, "caballeros-mas50-primera-single", "damas-segunda-single"],
+    state: "registration_open",
+    withoutClosingDate: true,
+  },
+  { days: 25, kind: "mixto", categories: ["mixto-intermedia-dobles", "mixto-segunda-dobles"], state: "registration_open" },
+  { days: 60, kind: "doble", categories: ["damas-primera-dobles"], state: "upcoming" },
+]
+
+const PLANS = { americanos: EVERY_STATE, "americanos-abiertos": SEVERAL_OPEN }
+export const hasAmericanos = (scenario: string): scenario is keyof typeof PLANS => Object.hasOwn(PLANS, scenario)
+
 // Un cuadro de 16: un campeón, un subcampeón, dos semifinalistas...
 const STEP_OF_PLACE: AmericanoStep[] = [1, 1, 2, 4, 4, 4].flatMap((count, i) => Array(count).fill(AMERICANO_STEPS[i].id))
 
 /** Americanos con fechas relativas a hoy. `addDays` suma días a una fecha "AAAA-MM-DD". */
 export function buildAmericanos(
+  scenario: keyof typeof PLANS,
   today: string,
   playerIds: readonly string[],
   nextId: IdFactory,
   addDays: (date: string, days: number) => string,
 ): AmericanoTables {
   const tables: AmericanoTables = { americanos: [], categories: [], results: [] }
-  for (const [turn, { days, kind, categories, state }] of PLANS.entries()) {
+  for (const [turn, plan] of PLANS[scenario].entries()) {
+    const { days, kind, categories, state } = plan
     const date = addDays(today, days)
     const created_at = `${date}T12:00:00.000Z`
     const americano_id = nextId("circuito_americanos")
@@ -58,8 +81,8 @@ export function buildAmericanos(
       awards_points: awardsPoints(kind),
       status: state === "published" ? "finished" : "upcoming",
       registration_open: state === "registration_open",
-      registration_closes_on: state === "registration_open" ? addDays(date, -3) : null,
-      winner_team: kind === "aniversario" && state === "published" ? "Los Lapachos del Fondo" : null,
+      registration_closes_on: state === "registration_open" && !plan.withoutClosingDate ? addDays(date, -3) : null,
+      winner_team: kind === "aniversario" && state === "published" && !plan.withoutWinner ? "Los Lapachos del Fondo" : null,
       created_at,
     })
     for (const slug of categories) {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from
 import { submitCircuitoRegistration } from "@/app/actions/circuito-registration-public"
 import type { RankedCategory } from "@/lib/circuito/fixedCategories"
 import {
+  categoryTexts,
   selectedOptions,
   toFormErrors,
   toRegistrationInput,
@@ -14,21 +15,28 @@ import {
 } from "@/lib/circuito/registration/form"
 import { REGISTRATION_NOT_SENT } from "@/lib/circuito/registration/messages"
 import { REGISTRATION_LIMITS } from "@/lib/circuito/registration/schema"
+import type { RegistrationTarget } from "@/lib/circuito/registration/types"
 import { ClubConfirma } from "./inscripcion-confirma"
 
 interface Props {
-  editionSlug: string
+  target: RegistrationTarget
   categories: (RankedCategory & { id: string })[]
   groups: CategoryGroup[]
 }
 
-const EMPTY: RegistrationFormValues = { playerName: "", contactPhone: "", selected: [], partners: {} }
+// Con una sola categoría (pasa en los americanos) ya viene elegida.
+const emptyValues = (categories: Props["categories"]): RegistrationFormValues => ({
+  playerName: "",
+  contactPhone: "",
+  selected: categories.length === 1 ? [categories[0].id] : [],
+  partners: {},
+})
 
 const partnerField = (categoryId: string) => `partner:${categoryId}` as const
 
 /** Formulario y, después de enviarlo, la confirmación en su lugar. */
-export function InscripcionForm({ editionSlug, categories, groups }: Props) {
-  const [values, setValues] = useState(EMPTY)
+export function InscripcionForm({ target, categories, groups }: Props) {
+  const [values, setValues] = useState(() => emptyValues(categories))
   const [errors, setErrors] = useState<FormError[]>([])
   const [failure, setFailure] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
@@ -63,7 +71,7 @@ export function InscripcionForm({ editionSlug, categories, groups }: Props) {
 
     setSending(true)
     try {
-      const result = await submitCircuitoRegistration(editionSlug, { ...input, website: website.current?.value ?? "" })
+      const result = await submitCircuitoRegistration(target, { ...input, website: website.current?.value ?? "" })
       if (result.ok) return setSent(true)
       const rejected = toFormErrors(result.fieldErrors ?? {}, input.entries)
       if (rejected.length > 0) setErrors(rejected)
@@ -95,7 +103,7 @@ export function InscripcionForm({ editionSlug, categories, groups }: Props) {
           type="button"
           className="cdp-enlace"
           onClick={() => {
-            setValues(EMPTY)
+            setValues(emptyValues(categories))
             setSent(false)
             requestAnimationFrame(() => first.current?.focus())
           }}
@@ -107,6 +115,8 @@ export function InscripcionForm({ editionSlug, categories, groups }: Props) {
   }
 
   const categoriesError = messageOf("categories")
+  const texts = categoryTexts(target, categories)
+  const describedBy = [texts.intro && "a-categorias", categoriesError && "e-categorias"].filter(Boolean).join(" ")
   return (
     // method="post": si se envía antes de que cargue el JavaScript, los datos no
     // terminan en la dirección de la página.
@@ -170,11 +180,13 @@ export function InscripcionForm({ editionSlug, categories, groups }: Props) {
         </div>
       </fieldset>
 
-      <fieldset aria-describedby={categoriesError ? "a-categorias e-categorias" : "a-categorias"}>
-        <legend>Categorías</legend>
-        <p className="cdp-i-ayuda" id="a-categorias">
-          Podés anotarte en todas las que quieras.
-        </p>
+      <fieldset aria-describedby={describedBy || undefined}>
+        <legend>{texts.legend}</legend>
+        {texts.intro && (
+          <p className="cdp-i-ayuda" id="a-categorias">
+            {texts.intro}
+          </p>
+        )}
         <ErrorDeCampo id="e-categorias" message={categoriesError} />
         {groups.map((group, i) => (
           <div key={group.title} className="cdp-i-modalidad" role="group" aria-labelledby={`g-${i}`}>
@@ -220,7 +232,7 @@ export function InscripcionForm({ editionSlug, categories, groups }: Props) {
             </ul>
           </div>
         ))}
-        <p className="cdp-i-ayuda">En dobles alcanza con que se anote uno de los dos.</p>
+        {texts.pairs && <p className="cdp-i-ayuda">{texts.pairs}</p>}
       </fieldset>
 
       {failure && (
