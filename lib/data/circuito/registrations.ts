@@ -230,11 +230,14 @@ export async function confirmCircuitoRegistrationEntry(input: {
   if (!data) return { ok: false, error: "No se encontró la inscripción." }
   const entry = data as unknown as {
     status: RegistrationStatus
-    category_id: string
+    category_id: string | null
     circuito_categories: { type: "single" | "dobles" } | null
   }
   if (entry.status === "confirmed") return { ok: true, notice: "Ya estaba confirmada." }
   if (entry.status === "rejected") return { ok: false, error: "Esta inscripción ya fue rechazada." }
+  // Un americano no tiene cuadro ni inscriptos en circuito_participants.
+  const categoryId = entry.category_id
+  if (!categoryId) return { ok: false, error: "Esta inscripción es de un americano: no se confirma desde un torneo mensual." }
 
   const isDoubles = entry.circuito_categories?.type === "dobles"
   if (isDoubles && (!input.player2Id || input.player2Id === input.playerId)) {
@@ -250,7 +253,7 @@ export async function confirmCircuitoRegistrationEntry(input: {
   let participantId: string | null
   let notice: string | undefined
   try {
-    participantId = await findParticipant(supabase, entry.category_id, playerIds)
+    participantId = await findParticipant(supabase, categoryId, playerIds)
   } catch (e) {
     return releaseEntry(supabase, input.entryId, e)
   }
@@ -260,7 +263,7 @@ export async function confirmCircuitoRegistrationEntry(input: {
   } else {
     try {
       const { id } = await addCircuitoParticipant({
-        categoryId: entry.category_id,
+        categoryId,
         playerId: input.playerId,
         player2Id,
         seedChoices: input.seedChoices,
@@ -269,7 +272,7 @@ export async function confirmCircuitoRegistrationEntry(input: {
       participantId = id
     } catch (e) {
       // Puede haber quedado inscripto y haber fallado recién el sorteo nuevo.
-      participantId = await findParticipant(supabase, entry.category_id, playerIds).catch(() => null)
+      participantId = await findParticipant(supabase, categoryId, playerIds).catch(() => null)
       if (!participantId) return releaseEntry(supabase, input.entryId, e)
       notice = `Quedó entre los inscriptos, pero no se pudo rehacer el cuadro: revisá la categoría. ${reasonOf(e)}`
     }
