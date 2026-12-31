@@ -32,13 +32,17 @@ export function revalidateCategory(editionSlug: string, categorySlug: string) {
 }
 
 /**
- * Cualquier cambio en un americano: sus puntos cuentan en el Ranking, la Carrera y la
+ * Cualquier cambio en un americano: cambian la página de la temporada, la suya y su
+ * formulario, y la franja que anuncia las inscripciones abiertas. Además, sus puntos cuentan en el Ranking, la Carrera y la
  * clasificación provisoria del Final Master, y la landing de cada torneo dice cuántas
  * categorías tiene el Ranking.
  */
 export function revalidateAmericanos() {
   revalidatePath("/panel-circuito/americanos")
   revalidatePath("/panel-circuito/americanos/[id]", "page")
+  revalidatePath("/circuito-del-parque/americanos")
+  revalidatePath("/circuito-del-parque/americanos/[slug]", "page")
+  revalidatePath("/circuito-del-parque/inscripcion/americano/[slug]", "page")
   revalidatePath("/circuito-del-parque/torneos/[edition]", "page")
   revalidateTournamentPages()
 }

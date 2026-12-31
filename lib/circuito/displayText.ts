@@ -24,12 +24,18 @@ export function displayWidthEm(text: string): number {
  * en em: el mejor corte entre palabras, que no siempre cae cerca de la mitad.
  */
 export function twoLinesWidthEm(text: string): number {
+  return Math.max(...balancedLines(text).map(displayWidthEm))
+}
+
+/** Los dos renglones más parejos: "Americano de dobles" → ["Americano", "de dobles"]. */
+export function balancedLines(text: string): [string] | [string, string] {
   const words = text.trim().split(/\s+/)
-  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1), words.slice(i + 1)])
-  return Math.min(
-    displayWidthEm(words.join(" ")),
-    ...cuts.map((lines) => Math.max(...lines.map((line) => displayWidthEm(line.join(" "))))),
-  )
+  if (words.length === 1) return [words[0]]
+  const cuts = words
+    .slice(1)
+    .map((_, i): [string, string] => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")])
+  const width = (lines: string[]) => Math.max(...lines.map(displayWidthEm))
+  return cuts.reduce((best, lines) => (width(lines) < width(best) ? lines : best))
 }
 
 // "Belgrado Open" → ["Belgrado", "Open"]: la última palabra va en el segundo

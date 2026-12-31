@@ -338,6 +338,64 @@
     color: #fff;
   }
 
+  /* ── Americanos, debajo de los torneos ── */
+  .cdp-k-torneos + .cdp-k-americanos {
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .cdp-k-americanos p {
+    margin-bottom: 14px;
+    font: 800 25px/1 var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+    color: var(--cdp-tinta);
+  }
+  .cdp-k-americanos p span {
+    margin-left: 12px;
+    font: 400 0.9375rem/1 var(--font-sofia-sans), sans-serif;
+    text-transform: none;
+    color: var(--muted-foreground);
+  }
+  .cdp-k-americanos ol {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 22px;
+  }
+  .cdp-k-americanos li {
+    display: grid;
+    grid-template-rows: 50px 38px auto;
+    padding-right: 14px;
+  }
+  .cdp-k-etiqueta {
+    overflow: hidden;
+    padding: 2px 0 0 10px;
+    background: var(--brand);
+    color: #fff;
+    font: 700 18px/36px var(--font-sofia-condensed), sans-serif;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  .cdp-k-cuando {
+    padding-top: 9px;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .cdp-k-cuando b {
+    display: block;
+    font-weight: 700;
+  }
+  [data-no-cuenta] > :is(.cdp-k-pts, .cdp-k-etiqueta, .cdp-k-cuando) {
+    color: var(--muted-foreground);
+  }
+  [data-no-cuenta] s {
+    text-decoration-thickness: 2px;
+  }
+  [data-no-cuenta] .cdp-k-etiqueta {
+    background: none;
+    box-shadow: inset 0 0 0 2px var(--muted-foreground);
+    clip-path: none;
+  }
+
   /* ── Sin puntos y notas ── */
   .cdp-k-vacio {
     padding: 64px var(--cdp-margen) 8px;
@@ -394,6 +452,9 @@
     }
     .cdp-k-tabla {
       --alto-grande: max(60px, 6.6vw);
+    }
+    .cdp-k-americanos ol {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   @media (max-width: 760px) {
@@ -529,6 +590,35 @@
       padding-top: 3px;
       font-size: 27px;
       text-align: right;
+    }
+    /* Un renglón por americano, como los torneos. */
+    .cdp-k-americanos ol {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0;
+    }
+    .cdp-k-americanos li {
+      grid-template-rows: none;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 12px;
+      min-height: 46px;
+      padding: 0;
+      border-top: 1px solid var(--border);
+    }
+    .cdp-k-americanos li > * {
+      grid-row: 1;
+    }
+    .cdp-k-etiqueta {
+      padding: 1px 18px 0 8px;
+      font-size: 16px;
+      line-height: 30px;
+    }
+    .cdp-k-cuando {
+      padding-block: 6px;
+    }
+    .cdp-k-americanos .cdp-k-pts {
+      grid-column: 3;
+      padding-top: 3px;
     }
     .cdp-k-vacio {
       padding-top: 36px;

@@ -1,6 +1,9 @@
 import type { MetadataRoute } from "next"
 import { CLUB } from "@/lib/site"
+import { americanoHref, hasOwnPage } from "@/lib/circuito/americanoPages"
+import { AMERICANOS_PATH, MASTER_PATH } from "@/lib/circuito/navigation"
 import { getAllTournaments } from "@/lib/data/tournaments"
+import { getAmericanosOrNone } from "@/lib/data/circuito/americanos"
 import { getCircuitoEditions } from "@/lib/data/circuito/editions"
 import { getInterparqueEditions } from "@/lib/data/interparque"
 import { getMmEditions } from "@/lib/data/mid-master"
@@ -8,11 +11,12 @@ import { getMmEditions } from "@/lib/data/mid-master"
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [tournaments, circuito, interparque, especiales] = await Promise.all([
+  const [tournaments, circuito, interparque, especiales, americanos] = await Promise.all([
     getAllTournaments(),
     getCircuitoEditions(),
     getInterparqueEditions(),
     getMmEditions(),
+    getAmericanosOrNone(),
   ])
   const url = (path: string) => `${CLUB.url}${path}`
 
@@ -27,6 +31,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url("/circuito-del-parque/torneos"), changeFrequency: "daily", priority: 0.8 },
     { url: url("/circuito-del-parque/ranking"), changeFrequency: "daily", priority: 0.8 },
     { url: url("/circuito-del-parque/reglamento"), changeFrequency: "monthly", priority: 0.5 },
+    { url: url(AMERICANOS_PATH), changeFrequency: "daily", priority: 0.8 },
+    ...americanos
+      .filter(hasOwnPage)
+      .map((a) => ({ url: url(americanoHref(a)), changeFrequency: "daily" as const, priority: 0.7 })),
+    { url: url(MASTER_PATH), changeFrequency: "weekly", priority: 0.7 },
     ...circuito.map((e) => ({ url: url(`/circuito-del-parque/torneos/${e.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
     ...especiales
       .filter((e) => e.status !== "upcoming")

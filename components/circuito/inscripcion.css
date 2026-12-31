@@ -32,6 +32,12 @@
     white-space: nowrap;
     color: var(--cdp-tinta);
   }
+  h1[data-largo] {
+    font-size: min(14.6vw, 210px, 100cqi / var(--ancho-celular));
+  }
+  h1[data-largo] span {
+    display: block;
+  }
   /* La barra va a la izquierda de cada dato; la del primero de cada renglón queda
      recortada. */
   .cdp-i-datos {
@@ -460,7 +466,8 @@
       font-size: 25px;
       clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
     }
-    h1 {
+    h1,
+    h1[data-largo] {
       margin: 22px 0 0 -2px;
       font-size: min(22vw, 100cqi / var(--ancho-celular));
     }

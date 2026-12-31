@@ -14,7 +14,7 @@ interface CircuitoNavProps {
 
 function NavAnchor({ link }: { link: CircuitoNavLink }) {
   return (
-    <Link href={link.href} aria-current={link.current}>
+    <Link href={link.href} aria-current={link.current} data-solo={link.only}>
       <span>{link.label}</span>
     </Link>
   )

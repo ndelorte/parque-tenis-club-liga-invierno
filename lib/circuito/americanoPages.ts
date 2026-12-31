@@ -3,7 +3,7 @@
 // Los inscriptos no se publican, ni cuántos son (I6). El que no abrió la inscripción muestra
 // solo la fecha y la modalidad.
 
-import { dateParts } from "@/lib/dates/dateOnly"
+import { dateParts, isDateOnly } from "@/lib/dates/dateOnly"
 import {
   americanoCategories,
   AMERICANO_STEPS,
@@ -14,12 +14,11 @@ import {
 import { AMERICANO_KIND_NAMES, americanoList, type AmericanoListRow } from "./americanoSeason"
 import { AMERICANOS_CALENDAR_2027, type SeasonAmericano } from "./calendar2027"
 import type { RankedCategory } from "./fixedCategories"
+import { AMERICANOS_PATH } from "./navigation"
 import { groupCategories } from "./registration/form"
 import { acceptsRegistration, registrationClosesText } from "./registrationOpen"
 import { RULES_2027_FROM_YEAR } from "./season"
 import { joinList, plural } from "./tournamentLanding"
-
-export const AMERICANOS_PATH = "/circuito-del-parque/americanos"
 
 /** Un americano como lo puede leer el sitio. */
 export interface PublicAmericano extends SeasonAmericano {
@@ -63,7 +62,8 @@ export function parseAmericanoSlug(slug: string): SeasonAmericano | null {
   for (let m = 1; m <= 12; m++) {
     const date = `${year}-${String(m).padStart(2, "0")}-${day.padStart(2, "0")}`
     const americano = { date, kind: kind as AmericanoKind }
-    if (dateParts(date).month === month) return americanoSlug(americano) === slug ? americano : null
+    // "31-febrero" no es una fecha: la base la rechazaría.
+    if (dateParts(date).month === month) return isDateOnly(date) && americanoSlug(americano) === slug ? americano : null
   }
   return null
 }

@@ -1,50 +1,15 @@
 import type { CSSProperties } from "react"
 import Link from "next/link"
-import { AMERICANOS_PATH } from "@/lib/circuito/americanoPages"
-import { displayWidthEm, titleLines } from "@/lib/circuito/displayText"
+import { displayWidthEm } from "@/lib/circuito/displayText"
 import type { RankedCategory } from "@/lib/circuito/fixedCategories"
-import { TORNEOS_PATH } from "@/lib/circuito/navigation"
+import { AMERICANOS_PATH, TORNEOS_PATH } from "@/lib/circuito/navigation"
 import type { OpenRegistrationRow } from "@/lib/circuito/openRegistrations"
 import { groupCategories } from "@/lib/circuito/registration/form"
 import { REGISTRATION_CLOSED } from "@/lib/circuito/registration/messages"
 import type { RegistrationTarget } from "@/lib/circuito/registration/types"
+import { Cabecera } from "./cabecera"
 import { ClubConfirma } from "./inscripcion-confirma"
 import { InscripcionForm } from "./inscripcion-form"
-
-// Encabezado: bandera, título de un renglón (dos en celular) y datos. El tamaño lo
-// calcula inscripcion.css con el ancho estimado del texto: entra siempre.
-function Cabecera({ flag, title, facts }: { flag?: string; title: string; facts: string[] }) {
-  const lines = titleLines(title)
-  const style = {
-    "--ancho": displayWidthEm(title),
-    "--ancho-celular": Math.max(...lines.map(displayWidthEm)),
-  } as CSSProperties
-  return (
-    <div className="cdp-i-cabecera" style={style}>
-      {flag && (
-        <p className="cdp-i-bandera">
-          <span>{flag}</span>
-        </p>
-      )}
-      <h1 id="titulo">
-        <span>{lines[0]}</span>
-        {lines[1] && (
-          <>
-            {" "}
-            <span>{lines[1]}</span>
-          </>
-        )}
-      </h1>
-      {facts.length > 0 && (
-        <ul className="cdp-i-datos">
-          {facts.map((fact) => (
-            <li key={fact}>{fact}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
 
 function Cierre({ text, type = "monthly" }: { text: string; type?: RegistrationTarget["type"] }) {
   return (

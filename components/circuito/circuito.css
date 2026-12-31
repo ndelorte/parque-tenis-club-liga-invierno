@@ -314,6 +314,9 @@
   .cdp-links span {
     padding-block: 6px;
   }
+  .cdp-links [data-solo="narrow"] {
+    display: none;
+  }
   .cdp-links a:hover span,
   .cdp-links a[aria-current] span {
     box-shadow: 0 3px 0 var(--clay);
@@ -465,6 +468,12 @@
     .cdp-links a {
       font-size: 1.1875rem;
       letter-spacing: 0.03em;
+    }
+    .cdp-links [data-solo="wide"] {
+      display: none;
+    }
+    .cdp-links [data-solo="narrow"] {
+      display: flex;
     }
   }
   @media (max-width: 350px) {

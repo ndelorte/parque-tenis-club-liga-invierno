@@ -1,0 +1,113 @@
+/*
+ * Página "Master": elegir entre el Mid Master y el Final Master ("Noche de finales",
+ * product/circuito-2027-diseno.md). Dos paneles oscuros en los dos modos, sin foto. Los
+ * nombres son fijos: entran con las medidas en vw.
+ */
+
+.circuito[data-identity="circuito"] .cdp-torneo.cdp-ma {
+  h1 {
+    padding: 44px var(--cdp-margen) 30px;
+    font: 900 min(14.6vw, 210px) / 0.8 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: -0.012em;
+    text-indent: -0.02em;
+    text-transform: uppercase;
+    color: var(--cdp-tinta);
+  }
+  .cdp-ma-lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cdp-ma-uno {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    height: 100%;
+    min-height: 620px;
+    padding: 0 var(--cdp-margen) 40px;
+    overflow: hidden;
+    background: #1c3a2a; /* tablero */
+    color: #fff;
+  }
+  /* La raya diagonal del tablero; en el Final Master, invertida: los dos se distinguen. */
+  .cdp-ma-uno::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--cdp-noche);
+    clip-path: polygon(0 100%, 100% 56%, 100% 100%);
+  }
+  .cdp-ma-uno[data-master="final"]::before {
+    clip-path: polygon(0 0, 100% 0, 100% 56%, 0 100%);
+  }
+  .cdp-ma-uno > * {
+    position: relative;
+  }
+  .cdp-ma-uno:focus-visible {
+    outline-offset: -6px;
+  }
+  .cdp-ma-cuando {
+    margin-left: calc(var(--cdp-margen) * -1);
+    padding: 13px 62px 9px var(--cdp-margen);
+    background: var(--clay);
+    color: var(--cdp-noche);
+    font: 900 34px/1 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 30px) 100%, 0 100%);
+  }
+  .cdp-ma-nombre {
+    margin: auto 0 18px -3px;
+    padding-top: 60px;
+    font: 900 min(150px, 14.5vw) / 0.8 var(--font-sofia-condensed), sans-serif;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .cdp-ma-nombre span {
+    display: block;
+  }
+  .cdp-ma-que {
+    max-width: 34ch;
+    font-size: 1.1875rem;
+    line-height: 1.4;
+  }
+  .cdp-ma-ir {
+    margin-top: 18px;
+    font-size: 1.1875rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: var(--clay);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  .cdp-ma-uno:hover .cdp-ma-ir {
+    text-decoration-thickness: 4px;
+  }
+
+  @media (max-width: 760px) {
+    h1 {
+      padding-block: 26px 20px;
+      font-size: 22vw;
+    }
+    .cdp-ma-lista {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .cdp-ma-uno {
+      min-height: 0;
+      padding-bottom: 28px;
+    }
+    .cdp-ma-cuando {
+      padding: 11px 40px 7px var(--cdp-margen);
+      font-size: 25px;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+    }
+    .cdp-ma-nombre {
+      margin-bottom: 14px;
+      padding-top: 28px;
+      font-size: 25vw;
+    }
+    .cdp-ma-que {
+      font-size: 1.0625rem;
+    }
+  }
+}

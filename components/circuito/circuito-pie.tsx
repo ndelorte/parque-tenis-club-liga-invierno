@@ -7,7 +7,7 @@ import "./pie.css"
 const REGLAMENTO = "/circuito-del-parque/reglamento"
 
 // Pie propio del Circuito, arriba del pie del sitio. El reglamento va acá y no
-// en el menú, que tiene cuatro entradas (product/circuito-2027-diseno.md).
+// en el menú, que no tiene lugar para más (product/circuito-2027-diseno.md).
 export function CircuitoPie() {
   const pathname = usePathname()
   return (

@@ -144,7 +144,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
     ],
   },
   {
-    // "Puntos y ranking"; el torneo en juego, de "Ranking y Carrera"
+    // "Puntos y ranking"; el torneo en juego, de "Ranking y Carrera"; "Americanos"
     id: "puntos",
     title: "Puntos",
     table: {
@@ -168,6 +168,10 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
         term: "Torneo en juego",
         text: "En los cuadros de eliminación, un jugador empieza a sumar cuando juega su primer partido. Quien juega la primera ronda suma los puntos de esa ronda si pierde y los de la segunda si gana, y así con cada partido que gana. Quien pasa la primera ronda sin jugar y pierde su primer partido suma los de la ronda a la que llegó. En las zonas se suma desde las semifinales o la final; con 5 inscriptos, al terminar.",
       },
+      {
+        term: "Americanos",
+        text: "El campeón suma 250; el subcampeón, 160; semifinal, 100; cuartos, 50; octavos, 25, y participar, 10. En dobles y mixto los puntos van a cada jugador. En cada categoría cuentan los 3 mejores. El Americano Aniversario no suma puntos.",
+      },
     ],
   },
   {
@@ -185,7 +189,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
       },
       {
         term: "Empate en puntos",
-        text: "Queda arriba quien jugó menos torneos y, si sigue el empate, quien ganó más torneos. En el Ranking, si todavía están iguales, comparten el puesto.",
+        text: "Queda arriba quien jugó menos torneos y, si sigue el empate, quien ganó más torneos. Los americanos no cuentan como torneos: quien solo tiene puntos de americanos va después de quienes jugaron alguno. En el Ranking, si todavía están iguales, comparten el puesto.",
       },
       {
         term: "+50",

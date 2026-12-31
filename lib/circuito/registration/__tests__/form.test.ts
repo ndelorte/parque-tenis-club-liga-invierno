@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { CIRCUITO_CATEGORIES_2027, CIRCUITO_FIXED_CATEGORIES } from "../../fixedCategories"
-import { groupCategories, toFormErrors, toRegistrationInput, validateRegistration } from "../form"
+import { categoryTexts, groupCategories, toFormErrors, toRegistrationInput, validateRegistration } from "../form"
 
 const withIds = (list: typeof CIRCUITO_CATEGORIES_2027) => list.map((c) => ({ ...c, id: c.slug }))
 const categories = withIds(CIRCUITO_CATEGORIES_2027)
@@ -34,6 +34,25 @@ describe("groupCategories", () => {
     expect(shown.flatMap((g) => g.options)).toHaveLength(15)
     expect(shape(shown)).toContainEqual(["Single", "Caballeros +50", "Juveniles"])
     expect(shape(shown)).toContainEqual(["Doble", "Libre"])
+  })
+})
+
+describe("categoryTexts", () => {
+  const single = { type: "single" } as const
+  const pair = { type: "dobles" } as const
+
+  it("según a qué se inscribe: en un americano de parejas dice que se juega de a dos", () => {
+    expect(categoryTexts({ type: "monthly" }, [single, pair])).toEqual({
+      legend: "Categorías",
+      intro: "Podés anotarte en todas las que quieras.",
+      pairs: "En dobles alcanza con que se anote uno de los dos.",
+    })
+    expect(categoryTexts({ type: "americano" }, [pair, pair])).toMatchObject({
+      legend: "Categoría y pareja",
+      pairs: "El americano se juega siempre en pareja: alcanza con que se anote uno de los dos.",
+    })
+    expect(categoryTexts({ type: "americano" }, [single])).toEqual({ legend: "Categoría", intro: null, pairs: null })
+    expect(categoryTexts({ type: "americano" }, [single, single]).legend).toBe("Categorías")
   })
 })
 

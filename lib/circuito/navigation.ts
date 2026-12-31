@@ -13,12 +13,18 @@ export interface CircuitoNavLink {
   current: NavCurrent
   // Solo el ranking: deja de ser la página actual si se ve el de otro año (?anio=).
   rankingYear?: boolean
+  // En celular no entran las cinco: "Final Master" y "Mid Master" ("wide") se juntan en
+  // "Master" ("narrow"). La que no corresponde al ancho no se muestra ni se lee (circuito.css).
+  only?: "wide" | "narrow"
 }
 
 const BASE = "/circuito-del-parque"
 // Página de torneos. Tiene dirección propia porque BASE, con un solo torneo en
 // juego, entra directo a ese torneo.
 export const TORNEOS_PATH = `${BASE}/torneos`
+export const AMERICANOS_PATH = `${BASE}/americanos`
+/** Para elegir entre Final Master y Mid Master: es la entrada "Master" del menú en celular. */
+export const MASTER_PATH = `${BASE}/master`
 const ESPECIALES = `${BASE}/especiales/`
 
 function currentFor(pathname: string, href: string, inSection: boolean): NavCurrent {
@@ -47,8 +53,9 @@ export function menuMidMaster<T extends { slug: string; year: number; status: st
 }
 
 /**
- * Menú del Circuito: Torneos, Ranking, Final Master y Mid Master. El Mid Master
- * falta solo si nunca se publicó una edición: no hay página a la cual ir (OQ-71).
+ * Menú del Circuito: Torneos, Ranking, Americanos, Final Master y Mid Master. El Mid Master
+ * falta solo si nunca se publicó una edición: no hay página a la cual ir (OQ-71). En celular,
+ * en lugar de los dos últimos, "Master".
  */
 export function circuitoNavLinks({
   pathname,
@@ -72,13 +79,29 @@ export function circuitoNavLinks({
       current: currentFor(pathname, `${BASE}/ranking`, false),
       rankingYear: true,
     },
-    { label: "Final Master", href: finalMasterHref, current: currentFor(pathname, finalMasterHref, inFinalMaster) },
+    {
+      label: "Americanos",
+      href: AMERICANOS_PATH,
+      current: currentFor(pathname, AMERICANOS_PATH, pathname.startsWith(`${AMERICANOS_PATH}/`)),
+    },
+    {
+      label: "Final Master",
+      href: finalMasterHref,
+      current: currentFor(pathname, finalMasterHref, inFinalMaster),
+      only: "wide",
+    },
   ]
 
   if (midMasterSlug) {
     const href = `${ESPECIALES}${midMasterSlug}`
-    links.push({ label: "Mid Master", href, current: currentFor(pathname, href, especial === midMasterSlug) })
+    links.push({ label: "Mid Master", href, current: currentFor(pathname, href, especial === midMasterSlug), only: "wide" })
   }
+  links.push({
+    label: "Master",
+    href: MASTER_PATH,
+    current: currentFor(pathname, MASTER_PATH, inFinalMaster || especial !== null),
+    only: "narrow",
+  })
 
   return links
 }

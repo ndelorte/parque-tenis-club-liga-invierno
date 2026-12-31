@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import { AMERICANOS_THAT_COUNT } from "../americanoPoints"
+import { AMERICANO_STEPS } from "../americanos"
 import { CIRCUITO_CALENDAR_2027 } from "../calendar2027"
 import { CIRCUITO_CATEGORIES_2027 } from "../fixedCategories"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
@@ -41,6 +43,12 @@ describe("reglamento: coincide con las reglas del código", () => {
     )
   })
 
+  it("puntos de los americanos y cuántos cuentan", () => {
+    const text = section("puntos").rules.find((r) => r.term === "Americanos")!.text
+    const numbers = [...text.matchAll(/\d+/g)].map(Number)
+    expect(numbers).toEqual([...AMERICANO_STEPS.map((s) => s.points), AMERICANOS_THAT_COUNT])
+  })
+
   it("un formato por cada tramo de inscriptos", () => {
     const label = ({ minN, maxN }: { minN: number; maxN: number | null }) =>
       maxN === null ? `${minN} o más` : minN === maxN ? `${minN}` : `${minN} o ${maxN}`
@@ -50,7 +58,7 @@ describe("reglamento: coincide con las reglas del código", () => {
 
 describe("reglamento: lo que no se publica", () => {
   it("sin notas internas, temas abiertos ni temas fuera de la web", () => {
-    const banned = /\bOQ-|\bD\d{2}\b|a definir|pendiente|parque coin|sponsor|premio|americano|ascen|online|panel|\.ts\b/i
+    const banned = /\bOQ-|\bD\d{2}\b|a definir|pendiente|parque coin|sponsor|premio|ascen|online|panel|\.ts\b/i
     expect(allText.match(banned)).toBeNull()
   })
 
