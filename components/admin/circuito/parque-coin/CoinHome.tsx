@@ -63,7 +63,7 @@ function StartCoins({ players, coins, unread }: CoinHomeProps["pending"]) {
           Al empezar se acredita todo lo jugado desde enero de 2027
           {coins > 0 ? (
             <>
-              : hoy son <strong>{coinsText(coins)}</strong> ({coinsInPesos(coins)}) para <strong>{plural(players, "jugador", "jugadores")}</strong>.
+              : hoy {coins === 1 ? "es" : "son"} <strong>{coinsText(coins)}</strong> ({coinsInPesos(coins)}) para <strong>{plural(players, "jugador", "jugadores")}</strong>.
             </>
           ) : (
             ". Hoy no hay ninguna moneda para acreditar."
@@ -85,7 +85,7 @@ function StartCoins({ players, coins, unread }: CoinHomeProps["pending"]) {
             pendingLabel="Acreditando..."
             confirmText={
               coins > 0
-                ? `Se acreditan ${coinsText(coins)} a ${plural(players, "jugador", "jugadores")} y los 12 meses corren desde hoy. No se puede deshacer.`
+                ? `Se ${coins === 1 ? "acredita" : "acreditan"} ${coinsText(coins)} a ${plural(players, "jugador", "jugadores")} y los 12 meses corren desde hoy. No se puede deshacer.`
                 : "Las monedas se acreditan solas desde hoy. No se puede deshacer."
             }
             run={startCoinsAction}

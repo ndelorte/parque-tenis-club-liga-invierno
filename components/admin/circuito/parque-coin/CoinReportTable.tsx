@@ -49,8 +49,8 @@ export function CoinReportTable({ report: { months, total, available } }: { repo
         <p>Descontadas: lo que se corrigió después de acreditarlo y los ajustes que restan. Un canje anulado no cuenta como canjeado.</p>
         {total.absorbed > 0 && (
           <p>
-            Además, el club absorbió <strong className="text-foreground">{coinsText(total.absorbed)}</strong>: ya estaban gastadas cuando se corrigió el
-            premio y no se le descontaron a nadie.
+            Además, el club absorbió <strong className="text-foreground">{coinsText(total.absorbed)}</strong>: ya {total.absorbed === 1 ? "estaba gastada" : "estaban gastadas"} cuando se corrigió el
+            premio y no se le {total.absorbed === 1 ? "descontó" : "descontaron"} a nadie.
           </p>
         )}
       </div>

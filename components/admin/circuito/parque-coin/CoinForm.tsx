@@ -32,7 +32,7 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
       ? await redeemCoinsAction({ ...input, coins })
       : await adjustCoinsAction({ ...input, coins: adds ? coins : -coins })
     if (result.ok) {
-      setSaved(isRedemption ? `Canje guardado: ${coinsText(coins)}.` : `Ajuste guardado: ${adds ? "se sumaron" : "se restaron"} ${coinsText(coins)}.`)
+      setSaved(isRedemption ? `Canje guardado: ${coinsText(coins)}.` : `Ajuste guardado: ${adds ? (coins === 1 ? "se sumó" : "se sumaron") : coins === 1 ? "se restó" : "se restaron"} ${coinsText(coins)}.`)
       setRequestId(crypto.randomUUID())
       setAmount("")
       setDetail("")
@@ -110,7 +110,7 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
           disabled={!ready}
           confirmText={
             ready
-              ? `${isRedemption ? "Se descuentan" : adds ? "Se suman" : "Se restan"} ${coinsText(coins)} (${coinsInPesos(coins)}). El saldo queda en ${coinsText(available + (subtracts ? -coins : coins))}.`
+              ? `Se ${isRedemption ? "descuenta" : adds ? "suma" : "resta"}${coins === 1 ? "" : "n"} ${coinsText(coins)} (${coinsInPesos(coins)}). El saldo queda en ${coinsText(available + (subtracts ? -coins : coins))}.`
               : "Completá los datos."
           }
           run={save}

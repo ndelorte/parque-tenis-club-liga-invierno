@@ -54,7 +54,7 @@ export function AnnulRedemption({ playerId, movementId, coins, date }: { playerI
       <p id={`${id}-titulo`} className="font-bold">
         ¿Anular este canje?
       </p>
-      <p className="text-sm text-muted-foreground">Vuelven {coinsText(coins)}, con el vencimiento que tenían.</p>
+      <p className="text-sm text-muted-foreground">{coins === 1 ? "Vuelve" : "Vuelven"} {coinsText(coins)}, con el vencimiento que {coins === 1 ? "tenía" : "tenían"}.</p>
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-motivo`}>Motivo</Label>
         <Input
