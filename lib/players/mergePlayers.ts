@@ -23,6 +23,7 @@ export interface MergeSummary {
   ligaRegistrationPlayers: number
   interparquePlayers: number
   raceExclusions: number // Carreras del Circuito de las que estaba afuera
+  americanoResults: number // resultados de americanos del Circuito
   // false: falta la migración 024 y la redirección de la ficha no quedó guardada.
   redirectRecorded: boolean
   redirectsRepointed: number // redirecciones previas hacia dropId
@@ -110,7 +111,7 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
   assertUuids("mergePlayers", keepId, dropId) // se interpolan en filtros .or()
   const summary: MergeSummary = {
     keepId, dropId, circuitoParticipants: 0, rankingRows: 0, teamPlayers: 0, courtMatches: 0, finalMasterParticipants: 0,
-    playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0, raceExclusions: 0, redirectRecorded: false, redirectsRepointed: 0,
+    playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0, raceExclusions: 0, americanoResults: 0, redirectRecorded: false, redirectsRepointed: 0,
   }
 
   // La ficha que queda tiene que ser la vigente: ni inactiva ni ya unida a otra
@@ -148,6 +149,23 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
         "Las dos fichas están inscriptas en la misma categoría del Final Master: quitá una inscripción antes de unificar.",
       )
     }
+  }
+
+  // Americanos (migración 035, se corre a mano): unique (category_id, player_id). Con las dos
+  // fichas en la misma categoría no se sabe cuál resultado vale: también se falla antes.
+  const americanos = await db
+    .from("circuito_americano_results")
+    .select("id, category_id, player_id")
+    .in("player_id", [keepId, dropId])
+  if (americanos.error && !isMissingTableError(americanos.error)) {
+    throw new Error(`Leyendo los americanos: ${americanos.error.message}`)
+  }
+  const americanoRows = (americanos.data ?? []) as Array<{ id: string; category_id: string; player_id: string }>
+  const dropAmericanos = americanoRows.filter((r) => r.player_id === dropId)
+  if (dropAmericanos.some((d) => americanoRows.some((r) => r.player_id === keepId && r.category_id === d.category_id))) {
+    throw new Error(
+      "Las dos fichas tienen un resultado en la misma categoría de un americano: quitá uno antes de unificar.",
+    )
   }
 
   // DNI (dato privado, único): dos DNI distintos son dos personas distintas.
@@ -233,6 +251,13 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
   summary.interparquePlayers = interparque.data?.length ?? 0
 
   summary.raceExclusions = await moveRaceExclusions(db, keepId, dropId)
+  if (dropAmericanos.length > 0) {
+    const moved = await must<Array<{ id: string }>>(
+      db.from("circuito_americano_results").update({ player_id: keepId }).eq("player_id", dropId).select("id"),
+      "Moviendo los americanos",
+    )
+    summary.americanoResults = moved.length
+  }
   await moveInDrawRankings(db, keepId, dropId)
 
   const parts = finalName ? finalName.trim().replace(/\s+/g, " ") : null

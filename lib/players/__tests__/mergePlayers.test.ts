@@ -16,6 +16,7 @@ const OLD = "33333333-3333-4333-8333-333333333333"
 let data: Record<string, Row[]>
 let writes: string[]
 let missing024: boolean
+let missing035: boolean
 
 // Supabase en memoria mínimo: select / update / delete / upsert con eq, in y or (sin páginas ni orden).
 function table(name: string) {
@@ -31,6 +32,7 @@ function table(name: string) {
         return { data: null, error: { code: "42703", message: "no column" } }
       }
     }
+    if (missing035 && name.startsWith("circuito_americano")) return { data: null, error: { code: "PGRST205", message: "no table" } }
     const rows = (data[name] ??= [])
     const hit = rows.filter((r) => filters.every((f) => f(r)))
     if (op !== "select") writes.push(`${op} ${name}`)
@@ -70,6 +72,7 @@ const merge = () => mergePlayers(db, KEEP, DROP)
 beforeEach(() => {
   writes = []
   missing024 = false
+  missing035 = false
   vi.mocked(mergeRankingPoints).mockClear()
   data = {
     players: [
@@ -175,6 +178,30 @@ describe("mergePlayers: fuera de una Carrera del Circuito", () => {
     data.circuito_race_exclusions = [exclusion("x1", DROP), exclusion("x2", KEEP), exclusion("x3", DROP, "tercera")]
     await merge()
     expect(left().sort()).toEqual([[KEEP, "segunda"], [KEEP, "tercera"]])
+  })
+})
+
+describe("mergePlayers: americanos del Circuito", () => {
+  const result = (id: string, player_id: string, category_id = "c1") => ({ id, player_id, category_id, step: "champion" })
+
+  it("los resultados pasan a la ficha que queda", async () => {
+    data.circuito_americano_results = [result("a1", DROP), result("a2", OLD), result("a3", KEEP, "c2")]
+    expect((await merge()).americanoResults).toBe(1)
+    expect(data.circuito_americano_results.map((r) => r.player_id)).toEqual([KEEP, OLD, KEEP])
+    expect((await merge()).americanoResults).toBe(0)
+  })
+
+  it("si las dos fichas están en la misma categoría, rechaza antes de escribir nada", async () => {
+    data.circuito_americano_results = [result("a1", DROP), result("a2", KEEP)]
+    await expect(merge()).rejects.toThrow(/misma categoría de un americano/)
+    expect(writes).toEqual([])
+    expect(mergeRankingPoints).not.toHaveBeenCalled()
+  })
+
+  it("sin la migración 035 unifica igual", async () => {
+    missing035 = true
+    expect((await merge()).americanoResults).toBe(0)
+    expect(data.players[1].active).toBe(false)
   })
 })
 
