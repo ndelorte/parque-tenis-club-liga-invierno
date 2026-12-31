@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight, Trophy } from "lucide-react"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
+import { VenueCounts } from "@/components/admin/circuito/VenueCounts"
 import { EmptyState } from "@/components/admin/states"
 import { CreateMasterBox, MasterHome } from "@/components/admin/final-master/MasterHome"
 import { usesRules2027 } from "@/lib/circuito/season"
@@ -111,6 +112,8 @@ export default async function PanelMasterPage() {
               </ul>
             </section>
           )}
+
+          <VenueCounts tournament="master" categoryIds={categories.map((c) => c.id)} />
         </>
       )}
     </AdminShell>

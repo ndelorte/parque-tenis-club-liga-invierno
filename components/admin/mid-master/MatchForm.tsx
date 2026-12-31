@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { startTransition, useState } from "react"
 import { Calendar, Trophy, Trash2, ChevronDown, ChevronUp, Users } from "lucide-react"
 import {
   updateMmMatchSchedule,
@@ -9,12 +9,18 @@ import {
   assignMmMatchParticipants,
 } from "@/app/actions/mid-master"
 import { LostResultsWarning } from "@/components/admin/circuito/LostResultsWarning"
+import { ScheduleFields } from "@/components/admin/circuito/ScheduleFields"
+import { useUnsavedWarning } from "@/components/admin/circuito/useUnsavedWarning"
+import { readSchedule } from "@/lib/circuito/matchSchedule"
+import { isTimeWithoutDay, sameFields, SAVE_FAILED, toFields, toInput, type ScheduleFields as Fields } from "@/lib/circuito/scheduleEditor"
+import type { VenuesRead } from "@/lib/data/circuito/venues"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 
 interface Props {
   match: DbMmMatch
   participants: DbMmParticipant[]
   isFinal?: boolean
+  venues: VenuesRead | null // null: no se pudieron leer
 }
 
 function participantName(participants: DbMmParticipant[], id: string | null) {
@@ -30,7 +36,7 @@ function fmtDate(d: string) {
   return `${DAYS[dt.getDay()]} ${dt.getDate()} ${MONTHS[dt.getMonth()]}`
 }
 
-export function MatchForm({ match, participants, isFinal = false }: Props) {
+export function MatchForm({ match, participants, isFinal = false, venues }: Props) {
   const isKnockout = match.group_id === null
   const needsParticipants = isKnockout && (!match.participant_1_id || !match.participant_2_id)
 
@@ -38,8 +44,12 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
   const [activeTab, setActiveTab] = useState<"schedule" | "result" | "players">(
     needsParticipants ? "players" : "schedule"
   )
-  const [date, setDate] = useState(match.scheduled_date ?? "")
-  const [time, setTime] = useState(match.scheduled_time ?? "")
+  const saved = toFields(readSchedule(match))
+  // Lo que se está editando del día, la hora y la sede; null: nada distinto de lo guardado.
+  const [edited, setEdited] = useState<Fields | null>(null)
+  const schedule = edited ?? saved
+  const unsaved = !sameFields(schedule, saved)
+  useUnsavedWarning(unsaved)
   const [score, setScore] = useState(match.score ?? "")
   const [isWalkover, setIsWalkover] = useState(match.is_walkover === true)
   const [woWinnerId, setWoWinnerId] = useState(match.winner_participant_id ?? "")
@@ -62,9 +72,9 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
 
   async function handleSchedule() {
     setLoading(true); setError(""); setSuccess("")
-    const result = await updateMmMatchSchedule(match.id, date, time)
+    const result = await updateMmMatchSchedule(toInput(match.id, schedule)).catch(() => ({ ok: false as const, error: SAVE_FAILED }))
     setLoading(false)
-    if (result.ok) setSuccess("Fecha guardada.")
+    if (result.ok) { setSuccess("Fecha guardada."); startTransition(() => setEdited(null)) }
     else setError(result.error)
   }
 
@@ -110,7 +120,7 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
         {/* Status indicator */}
         <span className={`size-2 shrink-0 rounded-full ${
           isCompleted ? "bg-win-soft0" :
-          match.status === "scheduled" ? "bg-accent" :
+          match.scheduled_date ? "bg-accent" :
           "bg-muted-foreground/30"
         }`} />
 
@@ -131,12 +141,16 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
               {nameB}
             </span>
           </div>
-          {match.scheduled_date && !isCompleted && (
+          {(match.scheduled_date || match.venue_id) && (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {fmtDate(match.scheduled_date)}
-              {match.scheduled_time && ` · ${match.scheduled_time}`}
+              {[
+                match.scheduled_date && fmtDate(match.scheduled_date),
+                saved.time,
+                venues?.venues.find((v) => v.id === saved.venueId)?.name,
+              ].filter(Boolean).join(" · ")}
             </p>
           )}
+          {unsaved && <p className="mt-0.5 text-xs font-semibold text-foreground">Día, hora o sede sin guardar</p>}
         </div>
 
         {/* Actions */}
@@ -154,7 +168,7 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
           <button
             data-testid="match-toggle"
             onClick={() => { setOpen(!open); setError(""); setSuccess("") }}
-            className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex size-11 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
           </button>
@@ -180,7 +194,7 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
             {isKnockout && (
               <button
                 onClick={() => setActiveTab("players")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-colors ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md min-h-11 text-xs font-medium transition-colors ${
                   activeTab === "players" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -190,16 +204,16 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
             )}
             <button
               onClick={() => setActiveTab("schedule")}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-colors ${
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md min-h-11 text-xs font-medium transition-colors ${
                 activeTab === "schedule" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Calendar className="size-3.5" />
-              Fecha y hora
+              Fecha y sede
             </button>
             <button
               onClick={() => setActiveTab("result")}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-colors ${
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md min-h-11 text-xs font-medium transition-colors ${
                 activeTab === "result" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -252,33 +266,26 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
 
           {activeTab === "schedule" && (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Fecha</label>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full rounded border border-border-strong bg-card px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+              {venues ? (
+                <>
+                  <ScheduleFields
+                    matchTitle={`${nameA} vs ${nameB}`}
+                    value={schedule}
+                    venues={venues.venues}
+                    onChange={(next) => { setEdited(next); setSuccess("") }}
+                    disabled={loading}
                   />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Hora</label>
-                  <input
-                    type="time"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    className="w-full rounded border border-border-strong bg-card px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  />
-                </div>
-              </div>
-              <button
-                onClick={handleSchedule}
-                disabled={loading}
-                className="w-full rounded bg-primary py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              >
-                {loading ? "Guardando..." : "Guardar fecha"}
-              </button>
+                  <button
+                    onClick={handleSchedule}
+                    disabled={loading || !unsaved || isTimeWithoutDay(schedule)}
+                    className="min-h-11 w-full rounded bg-primary py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    {loading ? "Guardando..." : "Guardar fecha"}
+                  </button>
+                </>
+              ) : (
+                <p className="text-xs text-loss">No se pudieron leer las sedes. Actualizá la página para cargar el día y la hora.</p>
+              )}
             </div>
           )}
 

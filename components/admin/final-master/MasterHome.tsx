@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowRight, Crown } from "lucide-react"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
+import { VenueCounts } from "@/components/admin/circuito/VenueCounts"
 import { EmptyState, Notice } from "@/components/admin/states"
 import { usesRules2027 } from "@/lib/circuito/season"
 import {
@@ -211,6 +212,7 @@ export async function MasterHome({
 
           <Section kind={kind} title="Singles" items={singles} />
           <Section kind={kind} title="Dobles" items={doubles} />
+          {summaries.length > 0 && <VenueCounts tournament="master" categoryIds={summaries.map((s) => s.category.id)} />}
         </>
       )}
       {children}

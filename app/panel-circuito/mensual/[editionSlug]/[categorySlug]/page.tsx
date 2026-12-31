@@ -12,6 +12,7 @@ import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
 import { MIGRATION_033_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { categoryZones, zoneScoreProblems, zoneTies } from "@/lib/circuito/zoneTies"
+import { scheduleGroups } from "@/lib/circuito/scheduleEditor"
 import { buildRaceControl } from "@/lib/circuito/raceExclusions"
 import { buildRace, rankingCategorySlug } from "@/lib/circuito/ranking12Months"
 import { playersToPromote } from "@/lib/circuito/registration/promotion"
@@ -22,10 +23,12 @@ import { getMonthlyTitles } from "@/lib/data/circuito/monthlyTitles"
 import { getRaceExclusions } from "@/lib/data/circuito/raceExclusions"
 import { getCategoryTournaments } from "@/lib/data/circuito/ranking12Months"
 import type { CircuitoEditionRow } from "@/lib/data/circuito/types"
+import { getVenues } from "@/lib/data/circuito/venues"
 import { isTieMigrationMissing, mayHaveTies, readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
 import { RaceControl } from "@/components/admin/circuito/RaceControl"
 import { ParticipantsPanel } from "@/components/admin/circuito/ParticipantsPanel"
 import { MatchesList } from "@/components/admin/circuito/MatchesList"
+import { ScheduleSection } from "@/components/admin/circuito/ScheduleSection"
 import { ZoneScoreNotices } from "@/components/admin/circuito/ZoneScoreNotices"
 import { MonthlyZoneTies } from "@/components/admin/circuito/ZoneTiePicker"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
@@ -72,6 +75,7 @@ export default async function CircuitoCategoryPage({
   const matches = hasBracket ? await getCircuitoMatches(category.id) : []
   const ranking = hasBracket ? await getCircuitRanking(edition.id, category.id) : []
   const players = await getPlayersForSelect()
+  const venues = hasBracket ? await getVenues().catch(() => null) : null
 
   // Aviso de ascenso y Carrera de la categoría (D46, desde 2027). Si no se pueden
   // leer se avisa, y el resto del panel sigue andando.
@@ -180,6 +184,13 @@ export default async function CircuitoCategoryPage({
             exportTitle={edition.name}
             exportSubtitle={category.name}
             format={format}
+          />
+
+          <ScheduleSection
+            groups={scheduleGroups(matches, format, participantNames)}
+            venues={venues}
+            editionSlug={editionSlug}
+            categorySlug={categorySlug}
           />
 
           {ranking.length > 0 && (

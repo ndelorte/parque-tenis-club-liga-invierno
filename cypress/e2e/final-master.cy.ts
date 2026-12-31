@@ -156,7 +156,7 @@ describe("Final Master", () => {
     cy.contains("p", "Semifinales").should("exist")
     cy.contains("p", /^Final$/).should("exist")
 
-    // Primer partido de zona: abrir el formulario (pestaña "Fecha y hora" por defecto).
+    // Primer partido de zona: abrir el formulario (pestaña "Fecha y sede" por defecto).
     cy.get('[data-testid="match-row"]').first().find('[data-testid="match-toggle"]').click()
     cy.get('input[type="date"]').first().type("2099-03-15")
     cy.get('input[type="time"]').first().type("18:30")

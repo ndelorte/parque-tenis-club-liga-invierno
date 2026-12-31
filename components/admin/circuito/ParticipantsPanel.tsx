@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
 import { PromotionNotice } from "@/components/admin/circuito/registrations/PromotionNotice"
 import { SeedSelects, SeedTiePicker } from "@/components/admin/circuito/SeedPicker"
+import { askBeforeLosingSchedule } from "@/components/admin/circuito/scheduleLoss"
 import { Notice } from "@/components/admin/states"
 import type { SeedChoice, SeedTie } from "@/lib/circuito/drawSeeding"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
@@ -125,8 +126,9 @@ export function ParticipantsPanel({
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar y rehacer el cuadro?`)) return
     void draw(
       ADD_WITH_ORDER,
-      (choices) =>
-        addCircuitoParticipantAction(categoryId, playerId, isDobles ? player2Id : null, editionSlug, categorySlug, choices),
+      askBeforeLosingSchedule((confirmed, choices) =>
+        addCircuitoParticipantAction(categoryId, playerId, isDobles ? player2Id : null, editionSlug, categorySlug, choices, confirmed),
+      ),
       () => {
         setPlayerId("")
         setPlayer2Id("")
@@ -137,7 +139,12 @@ export function ParticipantsPanel({
 
   function handleAddToConfirm() {
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Agregar un lugar «A confirmar» y rehacer el cuadro?`)) return
-    void draw(ADD_WITH_ORDER, (choices) => addCircuitoToConfirmAction(categoryId, editionSlug, categorySlug, choices))
+    void draw(
+      ADD_WITH_ORDER,
+      askBeforeLosingSchedule((confirmed, choices) =>
+        addCircuitoToConfirmAction(categoryId, editionSlug, categorySlug, choices, confirmed),
+      ),
+    )
   }
 
   // Confirmar quién ocupa un lugar "A confirmar" (también con el cuadro armado).
@@ -158,13 +165,16 @@ export function ParticipantsPanel({
     if (!confirmingId) return
     setLoading(true)
     setError("")
-    const result = await confirmCircuitoParticipantAction(
-      confirmingId,
-      confirmPlayerId,
-      isDobles ? confirmPlayer2Id : null,
-      editionSlug,
-      categorySlug,
-    )
+    const result = await askBeforeLosingSchedule((confirmed) =>
+      confirmCircuitoParticipantAction(
+        confirmingId,
+        confirmPlayerId,
+        isDobles ? confirmPlayer2Id : null,
+        editionSlug,
+        categorySlug,
+        confirmed,
+      ),
+    )()
     setLoading(false)
     if (result.ok) setConfirmingId(null)
     else setError(result.error)
@@ -222,8 +232,11 @@ export function ParticipantsPanel({
 
   function handleRemove(participantId: string) {
     if (hasBracket && !confirm(`${REDRAW_WARNING}\n\n¿Quitar y rehacer el cuadro?`)) return
-    void draw("Quitar con este orden", (choices) =>
-      removeCircuitoParticipantAction(participantId, editionSlug, categorySlug, choices),
+    void draw(
+      "Quitar con este orden",
+      askBeforeLosingSchedule((confirmed, choices) =>
+        removeCircuitoParticipantAction(participantId, editionSlug, categorySlug, choices, confirmed),
+      ),
     )
   }
 

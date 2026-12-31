@@ -6,6 +6,7 @@ import { giveWinOverToConfirmAction, rebuildCircuitoRepechajeAction, refreshCirc
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { buildBracketTree } from "@/lib/circuito/bracketTree"
+import { roundLabel } from "@/lib/circuito/roundLabel"
 import type { DrawFormatKind } from "@/lib/circuito/types"
 import type { ZoneRules } from "@/lib/circuito/zoneTable"
 import { winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
@@ -14,6 +15,7 @@ import { ExportBracketButton } from "./ExportBracketButton"
 import { renderBracketJpeg, renderGroupStageJpeg } from "./exportBracketImage"
 import { buildGroupStageExport, isGroupFormat, UNDEFINED_TIE } from "./groupStageExport"
 import { LostResultsWarning } from "./LostResultsWarning"
+import { askBeforeLosingSchedule } from "./scheduleLoss"
 
 export interface CircuitoMatchView {
   id: string
@@ -55,29 +57,6 @@ interface Props {
   zoneRules?: ZoneRules | null
 }
 
-function roundLabel(
-  bracket: "main" | "repechaje",
-  roundNumber: number,
-  totalRounds: number,
-  format: DrawFormatKind | null,
-  zone: "A" | "B" | null,
-) {
-  if (bracket === "main") {
-    if (format === "round_robin_pure") return "Todos contra todos"
-    if (format === "round_robin_with_final") return roundNumber === 1 ? "Todos contra todos" : "Final"
-    if (format === "groups_then_knockout") {
-      if (roundNumber === 1) return zone ? `Zona ${zone}` : "Fase de zonas"
-      return roundNumber === totalRounds ? "Final" : "Semifinal"
-    }
-  }
-  const prefix = bracket === "repechaje" ? "Repechaje — " : ""
-  if (roundNumber === totalRounds) return `${prefix}Final`
-  if (roundNumber === totalRounds - 1) return `${prefix}Semifinal`
-  if (roundNumber === totalRounds - 2) return `${prefix}Cuartos de final`
-  if (roundNumber === totalRounds - 3) return `${prefix}Octavos de final`
-  return `${prefix}Ronda ${roundNumber}`
-}
-
 // Formulario de resultado, compartido por la fila de la lista y el diálogo
 // que se abre desde el cuadro horizontal.
 // Rival de un lugar "A confirmar" en este partido, si lo hay: se le puede dar
@@ -110,7 +89,9 @@ function ResultForm({
   async function handleGiveWin() {
     setLoading(true)
     setError("")
-    const result = await giveWinOverToConfirmAction(match.id, editionSlug, categorySlug)
+    const result = await askBeforeLosingSchedule((confirmed) =>
+      giveWinOverToConfirmAction(match.id, editionSlug, categorySlug, confirmed),
+    )()
     setLoading(false)
     if (result.ok) onDone()
     else setError(result.error)
@@ -143,7 +124,9 @@ function ResultForm({
     }
     setLoading(true)
     setError("")
-    const result = await submitCircuitoMatchResultAction(match.id, score, isWalkover, editionSlug, categorySlug, confirmedLoss)
+    const result = await askBeforeLosingSchedule((confirmed) =>
+      submitCircuitoMatchResultAction(match.id, score, isWalkover, editionSlug, categorySlug, confirmedLoss || confirmed),
+    )()
     setLoading(false)
     setLostResults(null)
     if (result.ok) onDone()
@@ -513,7 +496,9 @@ export function MatchesList({
               onClick={async () => {
                 setBusy(true)
                 setReorderError("")
-                const result = await refreshCircuitoRepechajeAction(categoryId, editionSlug, categorySlug)
+                const result = await askBeforeLosingSchedule((confirmed) =>
+                  refreshCircuitoRepechajeAction(categoryId, editionSlug, categorySlug, confirmed),
+                )()
                 setBusy(false)
                 if (!result.ok) setReorderError(result.error)
               }}
@@ -528,7 +513,9 @@ export function MatchesList({
                 if (!confirm("¿Rehacer el repechaje desde cero? Se borran los resultados que ya cargaste en él (no suma puntos).")) return
                 setBusy(true)
                 setReorderError("")
-                const result = await rebuildCircuitoRepechajeAction(categoryId, editionSlug, categorySlug)
+                const result = await askBeforeLosingSchedule((confirmed) =>
+                  rebuildCircuitoRepechajeAction(categoryId, editionSlug, categorySlug, confirmed),
+                )()
                 setBusy(false)
                 if (!result.ok) setReorderError(result.error)
               }}
