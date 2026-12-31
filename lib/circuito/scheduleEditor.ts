@@ -47,6 +47,16 @@ export function fieldsError({ date, time, incomplete }: ScheduleFields): string 
   return time && !date ? TIME_WITHOUT_DAY : null
 }
 
+/** Lo que se está cambiando de un partido. */
+export type ScheduleEdit = ScheduleFields & { freePass: boolean }
+
+/**
+ * Cambios de partidos que ya no existen, porque el cuadro o el repechaje se volvió a armar.
+ * Un pase libre vaciado también deja la lista (scheduleGroups), pero no se perdió nada.
+ */
+export const lostEdits = (edits: Readonly<Record<string, ScheduleEdit>>, matchIds: readonly string[]): number =>
+  Object.entries(edits).filter(([id, edit]) => !matchIds.includes(id) && !(edit.freePass && sameFields(edit, EMPTY_FIELDS))).length
+
 export function pendingLabel(count: number): string {
   if (count === 0) return "Sin cambios pendientes"
   return count === 1 ? "1 partido con cambios sin guardar" : `${count} partidos con cambios sin guardar`

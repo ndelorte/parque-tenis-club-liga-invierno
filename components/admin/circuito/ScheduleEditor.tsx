@@ -7,11 +7,12 @@ import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 import {
   fieldsError,
+  lostEdits,
   pendingLabel,
   sameFields,
   SAVE_FAILED,
   toInput,
-  type ScheduleFields as Fields,
+  type ScheduleEdit,
   type ScheduleGroup,
 } from "@/lib/circuito/scheduleEditor"
 import type { Venue } from "@/lib/circuito/venues"
@@ -33,18 +34,17 @@ export function ScheduleEditor({
 }) {
   // Solo lo que se tocó. Un cambio está pendiente mientras difiera de lo guardado: si un
   // guardado falla a medias, quedan pendientes los que faltan.
-  const [edits, setEdits] = useState<Record<string, Fields>>({})
+  const [edits, setEdits] = useState<Record<string, ScheduleEdit>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [done, setDone] = useState(false)
 
   const matches = groups.flatMap((g) => g.matches)
   const pending = matches.filter((m) => edits[m.id] && !sameFields(edits[m.id], m.saved))
-  // Con el cuadro o el repechaje rehecho, los partidos son otros.
-  const orphans = Object.keys(edits).filter((id) => !matches.some((m) => m.id === id)).length
+  const orphans = lostEdits(edits, matches.map((m) => m.id))
   useUnsavedWarning(pending.length > 0)
 
-  function edit(id: string, next: Fields) {
+  function edit(id: string, next: ScheduleEdit) {
     setEdits((prev) => ({ ...prev, [id]: next }))
     setDone(false)
     setError("")
@@ -111,7 +111,7 @@ export function ScheduleEditor({
                     value={edits[match.id] ?? match.saved}
                     venues={venues}
                     disabled={saving}
-                    onChange={(next) => edit(match.id, next)}
+                    onChange={(next) => edit(match.id, { ...next, freePass: match.freePass })}
                   />
                 </li>
               ))}
