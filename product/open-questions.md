@@ -155,9 +155,10 @@ de Interparque ganado por W.O. cuenta como ganado (relacionada: OQ-56).
 
 ### OQ-71: Circuito 2027 — ¿a dónde lleva "Mid Master" en el menú si nunca se publicó una edición?
 
-El menú aprobado tiene cuatro entradas fijas (Torneos, Ranking, Final Master, Mid Master). "Mid Master" lleva a la edición
-en juego o, si no hay, a la última terminada. Sin ninguna edición publicada no hay página a la cual ir. **Mientras tanto**:
-en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
+El menú tiene cinco entradas (Torneos, Ranking, Americanos, Final Master, Mid Master); en celular las dos últimas se juntan
+en "Master". "Mid Master" lleva a la edición en juego o, si no hay, a la última terminada. Sin ninguna edición publicada no
+hay página a la cual ir. **Mientras tanto**: en ese caso la entrada no aparece y, en la página "Master", el panel del Mid
+Master se ve sin enlace. Se resuelve con la página del Mid Master.
 
 ---
 
@@ -192,15 +193,14 @@ en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
 - **Formato del número de contacto**: **mientras tanto**, 8 dígitos como mínimo (lo que valida el boceto) y solo números,
   espacios, `+`, paréntesis y guiones (lo mismo que la Liga).
 - **Americanos**: la migración 035 crea sus tablas y permite que una inscripción sea de una edición mensual o de un
-  americano, exactamente uno de los dos (no hay nada para decidir). El panel ya las resuelve (OQ-89); el formulario
-  público todavía no existe. Confirmar una de esas inscripciones desde un torneo mensual se rechaza.
+  americano, exactamente uno de los dos (no hay nada para decidir). El formulario es el mismo en los dos casos. Confirmar una de esas inscripciones desde un torneo mensual se rechaza.
 - **Cuánto tiempo se guarda el número de contacto**: sin límite, no se borra (Nico, 2026-12-30).
 - **Límite de envíos por origen**: los números no están decididos. **Mientras tanto**, 10 envíos cada 10 minutos
   (`lib/data/circuito/submissionLimit.ts`), para no frenar a varios socios anotándose desde el wifi del club. Al que lo
   pasa se le muestra el mismo aviso que en cualquier falla ("No pudimos enviar la inscripción. Probá de nuevo en unos
   minutos."). Sin la migración 030 no hay límite.
 - **Textos sin aprobar**: el formulario de un torneo cerrado dice "La inscripción está cerrada." y la página sin ninguna
-  abierta, "No hay inscripciones abiertas.". El link "escribinos" abre WhatsApp con el mensaje que ya usa "Torneos y
+  abierta, "No hay inscripciones abiertas.". En un americano, lo mismo. El link "escribinos" abre WhatsApp con el mensaje que ya usa "Torneos y
   competencia" en la home.
 
 ---
@@ -257,10 +257,13 @@ con 4 o más inscriptos y sin partidos, "Sin sortear"; con menos, no aparece ni 
 ### OQ-77: Circuito 2027 — la franja de inscripción: ¿adónde lleva "Inscribirme" y qué torneo se anuncia?
 
 **Resuelta** (Nico, 2026-12-30): el botón "Inscribirme" lleva al formulario de inscripción si hay una sola abierta; si hay
-más de una, a `/circuito-del-parque/inscripcion`, con todas para elegir. Los americanos se suman a esa página cuando
-existan.
+más de una, a `/circuito-del-parque/inscripcion`, con todas para elegir. Los americanos cuentan igual que los torneos
+mensuales en la franja, en el botón y en esa página (I9, `lib/circuito/openRegistrations.ts`).
 
-**Sin definir**: qué torneo nombra la franja con más de una abierta. **Mientras tanto** nombra el más próximo. Sin torneo
+**Sin definir**: el orden entre un torneo mensual, que tiene mes pero no día, y los americanos de ese mes. **Mientras
+tanto** el mensual va antes que los americanos de su mes; con la misma fecha, por nombre.
+
+**Sin definir**: qué torneo nombra la franja con más de una abierta. **Mientras tanto** nombra el primero en ese orden. Sin torneo
 en juego, si el próximo no tiene la inscripción abierta pero otro sí (en julio, el próximo es el Mid Master y Wimbledon
 puede estar abierto), la entrada muestra la franja con ese otro.
 
@@ -375,7 +378,7 @@ Como decisión provisoria a confirmar por Nico, **mientras tanto**:
   una categoría; publicado, se pueden corregir y el cambio vale enseguida.
 - **Categoría que no se jugó** (por ejemplo, con menos de 4 confirmados): si tiene inscripciones, aunque sean rechazadas, no
   se puede sacar del americano. Queda sin resultados y no impide publicar las demás: el panel lo avisa en la confirmación, y
-  en esa categoría no suma nadie. En la página pública (12.3) no va a figurar entre los resultados, y no se explica por qué:
+  en esa categoría no suma nadie. En su página no figura entre los resultados, y no se explica por qué:
   el mínimo de inscriptos no se comunica (I8). ¿Está bien así, o tiene que decir que no se jugó?
 - **Categoría con puntos solo de americanos**: aparece en el selector del Ranking y de la Carrera, y en la cantidad de
   categorías que anuncian otras páginas. No es una "categoría jugada" para los Master.
@@ -394,6 +397,23 @@ Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 - **Jugado y sin publicar**: en el panel sigue como "Próximo" hasta que se publican los resultados.
 - **Ganador del Aniversario**: se carga desde el día de su fecha y se puede publicar sin él. Está en una tabla de lectura
   pública: con la clave pública se podría leer antes de publicarlo.
+
+En la sección pública (`/circuito-del-parque/americanos`), también provisorio:
+
+- **El que no abrió la inscripción, o la cerró y no publicó resultados**, no tiene página: su dirección lleva a la de la
+  temporada. Lo mismo una fecha del calendario sin crear. El Aniversario no tiene dirección.
+- **Fecha que ya pasó sin resultados publicados**: el renglón dice "Sin resultados" en lugar de "Próximamente". El boceto no
+  tiene ese caso y el texto no está aprobado.
+- **Fecha corregida**: si se movió una del calendario, en la web se ven las dos, la nueva y la original, y el encabezado
+  cuenta las dos: nada las relaciona. ¿Hace falta poder cancelar o mover una fecha del calendario?
+- **Temporada**: se muestra la del año en curso si tiene fechas; si no, la última que las tenga. Hoy solo está cargado el
+  calendario 2027, que se ve desde antes de que empiece.
+- **Aniversario publicado**: debajo del nombre, "Equipo ganador: ...". Sin ganador cargado, el renglón no cambia.
+- **Nombres de los escalones**: en las categorías de damas, "Campeona", "Subcampeonas", etc. En el desglose del Ranking van
+  como en la tabla de puntos ("Campeón").
+- **Categorías por envío**: el boceto del formulario muestra una sola; se dejan elegir varias, como en los torneos (I3).
+- **Página "Master"**: primero el que está en juego (los dos a la vez: el Mid Master); si no, el Mid Master hasta julio y el
+  Final Master después, salvo que el del año ya haya terminado (`lib/circuito/masterPage.ts`).
 
 ---
 

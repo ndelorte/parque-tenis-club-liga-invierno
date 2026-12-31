@@ -365,7 +365,7 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
   2026-12-30).
 - La lista de inscriptos **no se publica**, tampoco en americanos: solo la ve el panel (Nico, 2026-12-30; reemplaza la
   lista pública de confirmados).
-- Con más de una inscripción abierta, el jugador elige en una página con todas. Después de enviar se le avisa que el club
+- Con más de una inscripción abierta, de torneos o de americanos, el jugador elige en una página con todas. Después de enviar se le avisa que el club
   la tiene que confirmar, con el link al WhatsApp del Circuito.
 - El pago es en el club.
 - **Hecho en el panel** para los torneos mensuales y los americanos. En un americano, confirmar guarda las fichas en la
@@ -483,9 +483,12 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - No cuentan para el aviso de ascenso ni para las categorías jugadas de los Master.
 - **Aniversario** (Nico, 2026-12-31): lleva solo la fecha y, una vez jugado, el nombre del equipo ganador, que escribe el
   organizador. Sin inscripción, categorías ni resultados por jugador, y no suma puntos.
-- **Hecho: los datos, el cálculo** (`lib/circuito/americanos.ts` y `americanoPoints.ts`) **y el panel**
-  (`/panel-circuito/americanos`; migración 036, a mano, `operacion.md`). Faltan la sección pública, el formulario de
-  inscripción y el desglose en el ranking. Los criterios provisorios del panel están en OQ-89.
+- **En la web**: la página de la temporada muestra todas las fechas; el que no abrió la inscripción muestra solo fecha y
+  modalidad. Los resultados y el equipo ganador se ven recién al publicarlos.
+- **Hecho**: los datos y el cálculo (`lib/circuito/americanos.ts` y `americanoPoints.ts`), el panel
+  (`/panel-circuito/americanos`; migraciones 035 y 036, a mano, `operacion.md`), la sección pública
+  (`lib/circuito/americanoPages.ts`), la inscripción, que es la de los torneos mensuales, y el desglose en el ranking. Los
+  criterios provisorios están en OQ-89.
 
 ---
 
