@@ -1154,6 +1154,26 @@ export type Database = {
         Insert: { started_by: string }
         Update: Record<string, never>
       }
+      // Migración 040: qué oculta cada jugador de su perfil. Sin fila, nada.
+      player_profile_visibility: {
+        Row: {
+          player_id: string
+          show_record: boolean
+          show_titles: boolean
+          updated_at: string
+        }
+        Insert: {
+          player_id: string
+          show_record?: boolean
+          show_titles?: boolean
+          updated_at?: string
+        }
+        Update: {
+          show_record?: boolean
+          show_titles?: boolean
+          updated_at?: string
+        }
+      }
     }
     Views: { [_ in never]: never }
     Functions: {
