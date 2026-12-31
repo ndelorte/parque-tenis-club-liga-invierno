@@ -358,7 +358,7 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
   conserva los suyos), aunque cambien los jugadores. Los de la ronda que desaparece se pierden, con aviso previo.
 - **Destacados de los torneos mensuales**: ya tenían en cuenta el día y la hora para elegir qué partido mostrar primero, así
   que cargarlos puede cambiar el orden.
-- **Direcciones de las sedes al pie**: la regla dice "la de cada sede" y no aclara si van también cuando el torneo no juega
+- **Direcciones de las sedes al pie**: la regla dice "la dirección completa de cada una" y no aclara si van también cuando el torneo no juega
   en las dos. **Mientras tanto** van todas las sedes cargadas, también antes de programar partidos. En los torneos y
   Master de 2026 ya finalizados no van, para que se vean igual que siempre.
 
