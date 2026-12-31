@@ -4,8 +4,9 @@
 // semifinal a la primera semifinal). Solo se pierden los de las rondas que desaparecen, y
 // eso el panel lo avisa antes.
 
-import { hasSchedule, type MatchSchedule } from "./matchSchedule"
+import { hasSchedule, scheduleLabel, type MatchSchedule } from "./matchSchedule"
 import { desiredRepechajeLineCount, repechajeShape } from "./repechajePlan"
+import { roundLabel } from "./roundLabel"
 import { computeSlotUpdates, type BracketSlotMatch } from "./syncBracketSlots"
 import type { CircuitoParticipant } from "./types"
 
@@ -47,6 +48,18 @@ export function planRepechajeReshape(
     }),
   )
   return { rows, lost: existing.filter((m) => !kept.has(m) && hasSchedule(m)) }
+}
+
+/** Lo programado en el repechaje, partido por partido, para poder cargarlo de nuevo. */
+export function scheduledRepechaje(matches: readonly ScheduledSlotMatch[]): string[] {
+  const rounds = Math.max(...matches.map((m) => m.round))
+  return matches
+    .filter(hasSchedule)
+    .toSorted((a, b) => a.round - b.round || a.position - b.position)
+    .map((m) => {
+      const match = `${roundLabel("repechaje", m.round, rounds, null, null)}, partido ${m.position + 1}`
+      return `${match}: ${scheduleLabel(m)}${m.venueId ? ` (${m.venueId})` : ""}`
+    })
 }
 
 /**

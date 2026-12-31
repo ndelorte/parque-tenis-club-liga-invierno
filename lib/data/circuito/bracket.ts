@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { generateBracket, selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { assertNoSchedules, readSchedule } from "@/lib/circuito/matchSchedule"
-import { lostRepechajeSchedules, planRepechajeReshape, type ScheduledSlotMatch } from "@/lib/circuito/repechajeSchedule"
+import { lostRepechajeSchedules, planRepechajeReshape, scheduledRepechaje, type ScheduledSlotMatch } from "@/lib/circuito/repechajeSchedule"
 import { computeSlotUpdates, type BracketSlotMatch } from "@/lib/circuito/syncBracketSlots"
 import type { CircuitoBracket, CircuitoParticipant, DrawFormatKind } from "@/lib/circuito/types"
 import { assignSeedsFromRanking } from "@/lib/circuito/assignSeedsFromRanking"
@@ -96,7 +96,8 @@ export async function ensureRepechajeStructure(supabase: AdminClient, categoryId
   const plan = planRepechajeReshape(rows.map(toScheduledMatch), toConfirmIds(participantRows ?? []))
   if (!plan) return false
 
-  const hadRepechaje = rows.some((r) => r.bracket === "repechaje")
+  const previous = rows.filter((r) => r.bracket === "repechaje")
+  const hadRepechaje = previous.length > 0
   if (hadRepechaje) {
     const { error: deleteError } = await supabase
       .from("circuito_matches")
@@ -123,7 +124,18 @@ export async function ensureRepechajeStructure(supabase: AdminClient, categoryId
   }))
   if (empty.length === 0) return hadRepechaje
   const { error: insertError } = await supabase.from("circuito_matches").insert(empty)
-  if (insertError) throw new Error(`Error al armar el repechaje: ${insertError.message}`)
+  if (insertError) {
+    const problem = `Error al armar el repechaje: ${insertError.message}.`
+    if (!hadRepechaje) throw new Error(problem)
+    // Sin transacciones: lo borrado se vuelve a poner como estaba, con lo ya programado.
+    const { error: restoreError } = await supabase.from("circuito_matches").insert(previous)
+    if (!restoreError) throw new Error(`${problem} El repechaje quedó como estaba.`)
+    const lost = scheduledRepechaje(previous.map(toScheduledMatch))
+    throw new Error(
+      `${problem} El repechaje se borró: tocá «Actualizar repechaje» para rehacerlo.` +
+        (lost.length > 0 ? ` Anotá lo que estaba programado, porque hay que volver a cargarlo: ${lost.join("; ")}.` : ""),
+    )
+  }
   return true
 }
 
