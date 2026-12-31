@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SeedTieError } from "@/lib/circuito/drawSeeding"
+import { LostScheduleError } from "@/lib/circuito/matchSchedule"
 
 // Confirmar, rechazar y marcar el pago de una inscripción, sobre tablas en memoria.
 
@@ -114,6 +115,14 @@ describe("confirmar", () => {
     add.mockRejectedValue(new Error("Ya hay resultados cargados: no se puede modificar."))
     expect(await confirm()).toEqual({ ok: false, error: "Ya hay resultados cargados: no se puede modificar." })
     expect(entry()).toMatchObject({ status: "pending", participant_id: null })
+  })
+
+  it("si borraría partidos ya programados sigue pendiente y devuelve cuáles; confirmado, se inscribe", async () => {
+    add.mockRejectedValueOnce(new LostScheduleError(["Viernes 5 de febrero, 18:00 h"]))
+    expect(await confirm()).toMatchObject({ ok: false, lostSchedule: ["Viernes 5 de febrero, 18:00 h"] })
+    expect(entry()).toMatchObject({ status: "pending", participant_id: null })
+    expect(await confirm({ confirmedLoss: true })).toEqual({ ok: true })
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ confirmedLoss: true }))
   })
 
   it("con un empate en el Ranking sigue pendiente y devuelve entre quiénes elegir; con la elección se inscribe", async () => {

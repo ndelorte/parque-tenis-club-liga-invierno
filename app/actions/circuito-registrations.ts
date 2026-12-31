@@ -70,6 +70,7 @@ const confirmSchema = z.object({
         playerId: uuid,
         player2Id: uuid.nullable(),
         seedChoices: seedChoicesSchema.optional(), // al reintentar después de un empate
+        confirmedLoss: z.boolean().optional(), // ya se avisó que se borran días y horas
       }),
     )
     .min(1)
@@ -82,7 +83,8 @@ export type EntryResult = RegistrationWriteResult & { entryId: string }
 /**
  * Confirma una categoría o todas las de un envío (I7). Van de a una y cada una con
  * su resultado: si una falla, las demás se confirman igual. La que encuentra un empate
- * en el Ranking sigue pendiente y devuelve `ties` para que el panel pregunte (S2).
+ * en el Ranking sigue pendiente y devuelve `ties` para que el panel pregunte (S2), igual
+ * que la que borraría partidos ya programados (`lostSchedule`).
  */
 export async function confirmRegistrationEntriesAction(
   input: ConfirmEntriesInput,
@@ -93,9 +95,9 @@ export async function confirmRegistrationEntriesAction(
   const { editionSlug, entries } = parsed.data
 
   const results: EntryResult[] = []
-  for (const { entryId, categorySlug, playerId, player2Id, seedChoices } of entries) {
+  for (const { entryId, categorySlug, playerId, player2Id, seedChoices, confirmedLoss } of entries) {
     const result = await guarded("Confirmar una inscripción", () =>
-      confirmCircuitoRegistrationEntry({ entryId, playerId, player2Id, seedChoices }),
+      confirmCircuitoRegistrationEntry({ entryId, playerId, player2Id, seedChoices, confirmedLoss }),
     )
     results.push({ ...result, entryId })
     // También si falló: puede haber cambiado el cuadro.

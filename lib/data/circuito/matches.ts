@@ -1,5 +1,6 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { assertNoSchedules, LostScheduleError, readSchedule } from "@/lib/circuito/matchSchedule"
 import { calculateCircuitoMatchResult } from "@/lib/circuito/calculateCircuitoMatchResult"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
@@ -11,7 +12,7 @@ import { toConfirmIds, walkoverScoreFor, winnerSideOverToConfirm } from "@/lib/c
 import type { ZoneRules, ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import { categoryZones, checkTieChoice, LostResultsError, lostResults, withTieChoice, zoneTies } from "@/lib/circuito/zoneTies"
 import { usesRules2027 } from "@/lib/circuito/season"
-import { readZoneRules, syncCircuitoBracketSlots, syncSingleEliminationBracket, toBracketSlotMatch } from "./bracket"
+import { assertNoRepechajeScheduleLoss, readZoneRules, syncCircuitoBracketSlots, syncSingleEliminationBracket, toBracketSlotMatch } from "./bracket"
 import { recalculateAndPersistCircuitRanking } from "./ranking"
 import type { CircuitoMatchRow } from "./types"
 import { saveTieChoice } from "./zoneTies"
@@ -60,7 +61,8 @@ function isFinalRound(format: DrawFormatKind, bracket: "main" | "repechaje", rou
 
 /**
  * Desde 2027, si el resultado de una zona cambia quién pasa y ya hay semifinales o final
- * cargadas, lanza LostResultsError sin guardar nada, salvo con `confirmedLoss`.
+ * cargadas, lanza LostResultsError sin guardar nada, salvo con `confirmedLoss`. Lo mismo
+ * (LostScheduleError) si el repechaje se achica y se irían partidos ya programados.
  */
 export async function submitCircuitoMatchResult(
   matchId: string,
@@ -74,11 +76,11 @@ export async function submitCircuitoMatchResult(
 // El rival de un inscripto "A confirmar" que al final no se pudo confirmar:
 // se le da el partido por ganado (walkover) y avanza. El lugar "A confirmar"
 // no tiene jugador: no suma puntos ni entra al repechaje.
-export async function giveWinOverToConfirm(matchId: string): Promise<void> {
+export async function giveWinOverToConfirm(matchId: string, confirmedLoss = false): Promise<void> {
   await saveCircuitoMatchResult(matchId, (winnerSide) => {
     if (!winnerSide) throw new Error("Este partido no tiene un rival «A confirmar» (o los dos lo son).")
     return { score: walkoverScoreFor(winnerSide), isWalkover: true }
-  })
+  }, confirmedLoss)
 }
 
 // `resolve` recibe el lado que gana si el partido es contra un "A confirmar"
@@ -143,6 +145,9 @@ async function saveCircuitoMatchResult(
       winner_id: winnerId,
       is_walkover: isWalkover,
     })
+  }
+  if (rule.format === "single_elimination" && !confirmedLoss) {
+    await assertNoRepechajeScheduleLoss(supabase, match.category_id, { result: { matchId, winnerId, score } })
   }
 
   const { error: updateError } = await supabase
@@ -302,8 +307,10 @@ export async function swapCircuitoParticipants(
 // nunca al renderizar una página
 // (lib/data/__tests__/circuito-render-write-boundary.test.ts).
 // `failed` distingue un error real de un import histórico (que no se recalcula).
+// Si se irían partidos ya programados lanza LostScheduleError, salvo con `confirmedLoss`.
 export async function refreshRepechajeStructure(
   categoryId: string,
+  confirmedLoss = false,
 ): Promise<{ ok: boolean; failed: boolean; message: string | null }> {
   try {
     const supabase = createAdminClient()
@@ -314,27 +321,45 @@ export async function refreshRepechajeStructure(
 
     // import histórico: no se recalcula nada
     if (!(await isPanelBracket(supabase, categoryId))) return { ok: false, failed: false, message: HISTORICAL_REPECHAJE_NOTE }
+    if (!confirmedLoss) await assertNoRepechajeScheduleLoss(supabase, categoryId)
     // Siempre se recalculan los lugares: aunque la forma sea la misma, el
     // acomodo puede haber quedado de una versión anterior (idempotente: solo
     // escribe si algo cambia).
     await syncSingleEliminationBracket(supabase, categoryId)
     return { ok: true, failed: false, message: null }
   } catch (e) {
+    if (e instanceof LostScheduleError) throw e
     console.error("[circuito] no se pudo actualizar el repechaje", e)
     return { ok: false, failed: true, message: `No se pudo actualizar el repechaje: ${e instanceof Error ? e.message : String(e)}` }
   }
 }
 
+// Antes de completar un lugar "A confirmar": lanza LostScheduleError si al poner al día el
+// repechaje (lo que hace refreshRepechajeStructure después) se irían partidos ya programados.
+export async function assertConfirmingKeepsSchedules(categoryId: string, participantId: string): Promise<void> {
+  const supabase = createAdminClient()
+  const { data: category, error } = await supabase.from("circuito_categories").select("draw_size").eq("id", categoryId).maybeSingle()
+  if (error) throw new Error("No se pudo leer la categoría. No se cambió nada: probá de nuevo.")
+  const rule = category?.draw_size ? selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC) : null
+  if (rule?.format !== "single_elimination" || !(await isPanelBracket(supabase, categoryId))) return
+  await assertNoRepechajeScheduleLoss(supabase, categoryId, { confirmingId: participantId })
+}
+
 // Vuelve a armar el repechaje desde cero (borra sus partidos y resultados: no
 // da puntos) con los que perdieron su primer partido. Para repechajes que
 // quedaron con el armado viejo y ya tienen resultados, que «Actualizar» no
-// rehace. Solo cuadros de eliminación armados por el panel.
-export async function rebuildCircuitoRepechaje(categoryId: string): Promise<void> {
+// rehace. Solo cuadros de eliminación armados por el panel. Con partidos ya
+// programados lanza LostScheduleError, salvo con `confirmedLoss`.
+export async function rebuildCircuitoRepechaje(categoryId: string, confirmedLoss = false): Promise<void> {
   const supabase = createAdminClient()
   const { data: category } = await supabase.from("circuito_categories").select("draw_size").eq("id", categoryId).maybeSingle()
   const rule = category?.draw_size ? selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC) : null
   if (rule?.format !== "single_elimination") throw new Error("Esta categoría no tiene repechaje.")
   await assertPanelGeneratedBracket(supabase, categoryId)
+  if (!confirmedLoss) {
+    const { matches } = await readCategoryRows(supabase, categoryId)
+    assertNoSchedules(matches.filter((m) => m.bracket === "repechaje").map(readSchedule))
+  }
 
   const { error } = await supabase.from("circuito_matches").delete().eq("category_id", categoryId).eq("bracket", "repechaje")
   if (error) throw new Error(`Error al borrar el repechaje: ${error.message}`)

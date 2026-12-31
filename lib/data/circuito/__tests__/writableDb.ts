@@ -57,7 +57,16 @@ export function writableClient(db: Db) {
           ? where((r) => !String(v).slice(1, -1).split(",").includes(String(r[k])))
           : where((r) => (r[k] ?? null) !== v),
       like: (k: string, v: string) => where((r) => String(r[k]).startsWith(v.replace(/%$/, ""))),
-      or: () => q, // no filtra: solo para tablas sin filas
+      // "a.not.is.null,b.in.(x,y)"; cualquier otra condición cuenta como que se cumple.
+      or: (conditions: string) =>
+        where((r) =>
+          (conditions.match(/[^,(]+(\([^)]*\))?/g) ?? []).some((condition) => {
+            const [, notNull] = /^(\w+)\.not\.is\.null$/.exec(condition) ?? []
+            const [, column, values] = /^(\w+)\.in\.\(([^)]*)\)$/.exec(condition) ?? []
+            if (notNull) return (r[notNull] ?? null) !== null
+            return column ? values.split(",").includes(String(r[column])) : true
+          }),
+        ),
       range: () => q,
       order: () => q,
       limit: () => q,

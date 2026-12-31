@@ -188,7 +188,7 @@ describe("render de las páginas del Circuito", () => {
 
   it("ninguna página ni layout del Circuito (público o panel) usa funciones que escriben el cuadro", () => {
     const WRITERS =
-      /\b(createAdminClient|refreshRepechajeStructure|rebuildCircuitoRepechaje|ensureRepechajeStructure|syncCircuitoBracketSlots|syncSingleEliminationBracket|insertCircuitoBracket|generateAndPersistCircuitoBracket|regenerateCircuitoBracket|recalculateAndPersistCircuitRanking)\b/
+      /\b(createAdminClient|refreshRepechajeStructure|rebuildCircuitoRepechaje|ensureRepechajeStructure|syncCircuitoBracketSlots|syncSingleEliminationBracket|insertCircuitoBracket|generateAndPersistCircuitoBracket|regenerateCircuitoBracket|recalculateAndPersistCircuitRanking|saveMatchSchedules)\b/
     const files = ["app/circuito-del-parque", "app/panel-circuito"].flatMap((dir) =>
       readdirSync(join(process.cwd(), dir), { recursive: true, encoding: "utf-8" })
         .filter((f) => /\.tsx?$/.test(f))
@@ -200,13 +200,21 @@ describe("render de las páginas del Circuito", () => {
 })
 
 describe("confirmar un «A confirmar» cuando falla el repechaje", () => {
+  it("si no puede leer los partidos para saber qué se borraría, no cambia nada", async () => {
+    const pending = state.tables.circuito_participants[7]
+    Object.assign(pending, { player_id: null, display_name: "A confirmar" })
+    state.failMatches = true
+    expect(await confirmCircuitoParticipantAction("p8", "nuevo", null, "marzo", "a")).toMatchObject({ ok: false })
+    expect(pending.player_id).toBeNull()
+  })
+
   it("avisa que el jugador quedó confirmado, recalcula el ranking y revalida igual", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const pending = state.tables.circuito_participants[7]
     Object.assign(pending, { player_id: null, display_name: "A confirmar" })
     state.failMatches = true
 
-    const result = await confirmCircuitoParticipantAction("p8", "nuevo", null, "marzo", "a")
+    const result = await confirmCircuitoParticipantAction("p8", "nuevo", null, "marzo", "a", true)
 
     expect(result).toEqual({ ok: false, error: expect.stringContaining("quedó confirmado") })
     expect(pending.player_id).toBe("nuevo")

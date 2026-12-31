@@ -4,6 +4,7 @@
 // nunca puede usarlo.
 
 import { SeedTieError, type SeedChoice, type SeedTie } from "@/lib/circuito/drawSeeding"
+import { LostScheduleError } from "@/lib/circuito/matchSchedule"
 import { issuesByField } from "@/lib/circuito/registration/form"
 import {
   REGISTRATION_CHECK_FIELDS,
@@ -154,7 +155,7 @@ export async function getCircuitoRegistrations(editionId: string): Promise<Circu
 // Cada fila es una categoría de un envío: se resuelven por separado (I7).
 
 // `ties`: no se confirmó porque hay que elegir quién va antes en el sorteo (S2).
-export type RegistrationWriteResult = { ok: true; notice?: string } | { ok: false; error: string; ties?: SeedTie[] }
+export type RegistrationWriteResult = { ok: true; notice?: string } | { ok: false; error: string; ties?: SeedTie[]; lostSchedule?: string[] }
 
 const WRITE_FAILED: RegistrationWriteResult = { ok: false, error: "No se pudo guardar el cambio. Probá de nuevo." }
 
@@ -215,6 +216,7 @@ export async function confirmCircuitoRegistrationEntry(input: {
   playerId: string
   player2Id: string | null
   seedChoices?: SeedChoice[]
+  confirmedLoss?: boolean
 }): Promise<RegistrationWriteResult> {
   const supabase = createAdminClient()
   const { data, error } = await entriesTable(supabase)
@@ -262,6 +264,7 @@ export async function confirmCircuitoRegistrationEntry(input: {
         playerId: input.playerId,
         player2Id,
         seedChoices: input.seedChoices,
+        confirmedLoss: input.confirmedLoss,
       })
       participantId = id
     } catch (e) {
@@ -288,6 +291,7 @@ const reasonOf = (e: unknown) => (e instanceof Error ? e.message : "No se pudo i
 async function releaseEntry(supabase: AdminClient, entryId: string, cause: unknown): Promise<RegistrationWriteResult> {
   const released = await changeStatus(supabase, entryId, "confirmed", "pending").catch(() => false)
   if (released && cause instanceof SeedTieError) return { ok: false, error: cause.message, ties: cause.ties }
+  if (released && cause instanceof LostScheduleError) return { ok: false, error: cause.message, lostSchedule: cause.matches }
   return {
     ok: false,
     error: released

@@ -12,7 +12,7 @@ import { prepareDrawSeeding } from "./drawSeeding"
 import { pairDisplayName } from "@/lib/circuito/pairDisplayName"
 import { assertUuids } from "@/lib/uuid"
 import { isToConfirmParticipant, TO_CONFIRM_NAME } from "@/lib/circuito/toConfirm"
-import { refreshRepechajeStructure } from "./matches"
+import { assertConfirmingKeepsSchedules, refreshRepechajeStructure } from "./matches"
 import type { CircuitoParticipantRow } from "./types"
 
 type PlayerRow = Database["public"]["Tables"]["players"]["Row"]
@@ -151,12 +151,13 @@ export async function addCircuitoParticipant(input: {
   player2Id?: string | null
   seed?: number | null
   seedChoices?: SeedChoice[]
+  confirmedLoss?: boolean // ya se avisó que se borran días y horas cargados
 }): Promise<CircuitoParticipantRow> {
   const supabase = createAdminClient()
 
   // Con el cuadro ya armado (y sin resultados) se rehace el sorteo después de
   // inscribir; con resultados cargados no se puede.
-  const hadBracket = await assertBracketResettable(supabase, input.categoryId)
+  const hadBracket = await assertBracketResettable(supabase, input.categoryId, input.confirmedLoss === true)
 
   const playerIds = input.player2Id ? [input.playerId, input.player2Id] : [input.playerId]
 
@@ -211,9 +212,10 @@ export async function addCircuitoParticipant(input: {
 export async function addCircuitoToConfirmParticipant(
   categoryId: string,
   seedChoices?: SeedChoice[],
+  confirmedLoss = false,
 ): Promise<CircuitoParticipantRow> {
   const supabase = createAdminClient()
-  const hadBracket = await assertBracketResettable(supabase, categoryId)
+  const hadBracket = await assertBracketResettable(supabase, categoryId, confirmedLoss)
   const seeding = hadBracket
     ? await prepareDrawSeeding(supabase, categoryId, {
         redraw: true,
@@ -239,6 +241,7 @@ export async function confirmCircuitoParticipant(input: {
   participantId: string
   playerId: string
   player2Id?: string | null
+  confirmedLoss?: boolean
 }): Promise<void> {
   const supabase = createAdminClient()
   const { data: participant } = await supabase
@@ -274,6 +277,9 @@ export async function confirmCircuitoParticipant(input: {
   if (playersError || players?.length !== playerIds.length) throw new Error("No se encontró el jugador seleccionado.")
   const nameOf = (id: string) => players.find((p) => p.id === id)?.display_name ?? "?"
 
+  // Con un jugador real puede cambiar la forma del repechaje: se avisa antes de escribir.
+  if (!input.confirmedLoss) await assertConfirmingKeepsSchedules(participant.category_id, input.participantId)
+
   const { error } = await supabase
     .from("circuito_participants")
     .update({
@@ -286,7 +292,7 @@ export async function confirmCircuitoParticipant(input: {
 
   // Si ya tenía un partido dado por perdido, ahora es un jugador real: le
   // corresponden su lugar en el repechaje y sus puntos.
-  const repechaje = await refreshRepechajeStructure(participant.category_id)
+  const repechaje = await refreshRepechajeStructure(participant.category_id, true)
   await recalculateAndPersistCircuitRanking(participant.category_id)
   // Ninguna página lo corrige después al abrirse: si falló, hay que decirlo.
   if (repechaje.failed) {
@@ -294,7 +300,11 @@ export async function confirmCircuitoParticipant(input: {
   }
 }
 
-export async function removeCircuitoParticipant(participantId: string, seedChoices?: SeedChoice[]): Promise<void> {
+export async function removeCircuitoParticipant(
+  participantId: string,
+  seedChoices?: SeedChoice[],
+  confirmedLoss = false,
+): Promise<void> {
   const supabase = createAdminClient()
   const { data: participant } = await supabase
     .from("circuito_participants")
@@ -303,7 +313,7 @@ export async function removeCircuitoParticipant(participantId: string, seedChoic
     .maybeSingle()
   if (!participant) throw new Error("No se encontró el participante.")
 
-  const hadBracket = await assertBracketResettable(supabase, participant.category_id)
+  const hadBracket = await assertBracketResettable(supabase, participant.category_id, confirmedLoss)
   const seeding = hadBracket
     ? await prepareDrawSeeding(supabase, participant.category_id, {
         redraw: true,

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { LOST_SCHEDULE_ERROR, readSchedule, scheduledLabels } from "@/lib/circuito/matchSchedule"
 import { usesRules2027 } from "@/lib/circuito/season"
 import { clearTieChoices } from "@/lib/data/circuito/zoneTies"
 import { MASTER_KINDS, masterSlug, panelMasterKind, type MasterKind } from "@/lib/final-master/kinds"
@@ -19,7 +20,7 @@ import {
 import { rankFinalMasterEntries, getFinalMasterCategorySummaries, getPlayedMasterCategories } from "@/lib/data/final-master"
 import { FINAL_MASTER_FINISHED_LOCK_MESSAGE } from "@/lib/final-master/finish"
 import { normalizeType } from "@/lib/data/mid-master/types"
-import type { DbMmCategory, DbMmEdition, DbMmGroup, DbMmParticipant } from "@/lib/data/mid-master/types"
+import type { DbMmCategory, DbMmEdition, DbMmGroup, DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -357,7 +358,19 @@ async function hasPlayedMatches(categoryId: string): Promise<boolean | null> {
   return (data?.length ?? 0) > 0
 }
 
-export async function drawFinalMasterCategoryAction(categoryId: string): Promise<ActionResult> {
+// `lostSchedule`: se borrarían partidos con día, hora o sede ya cargados (H2); el panel lo
+// avisa y repite la acción con `confirmedLoss`.
+type DrawResult = { ok: true } | { ok: false; error: string; lostSchedule?: string[] }
+
+async function lostScheduleWarning(categoryId: string): Promise<DrawResult | null> {
+  // select("*"): la sede no existe sin la migración 034.
+  const { data, error } = await db().from("mid_master_matches").select("*").eq("category_id", categoryId)
+  if (error || !data) return { ok: false, error: READ_ERROR }
+  const lostSchedule = scheduledLabels((data as DbMmMatch[]).map(readSchedule))
+  return lostSchedule.length > 0 ? { ok: false, error: LOST_SCHEDULE_ERROR, lostSchedule } : null
+}
+
+export async function drawFinalMasterCategoryAction(categoryId: string, confirmedLoss = false): Promise<DrawResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   const sb = db()
   const loaded = await loadCategory(categoryId)
@@ -368,6 +381,8 @@ export async function drawFinalMasterCategoryAction(categoryId: string): Promise
   const played = await hasPlayedMatches(categoryId)
   if (played === null) return { ok: false, error: READ_ERROR }
   if (played) return { ok: false, error: "Ya hay partidos jugados: no se pueden rearmar los cuadros." }
+  const blocked = confirmedLoss === true ? null : await lostScheduleWarning(categoryId)
+  if (blocked) return blocked
 
   const { data: parts, error: partsError } = await sb
     .from("mid_master_participants")
@@ -466,7 +481,7 @@ export async function drawFinalMasterCategoryAction(categoryId: string): Promise
   return { ok: true }
 }
 
-export async function undoFinalMasterDrawAction(categoryId: string): Promise<ActionResult> {
+export async function undoFinalMasterDrawAction(categoryId: string, confirmedLoss = false): Promise<DrawResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   const sb = db()
   const loaded = await loadCategory(categoryId)
@@ -475,6 +490,8 @@ export async function undoFinalMasterDrawAction(categoryId: string): Promise<Act
   const played = await hasPlayedMatches(categoryId)
   if (played === null) return { ok: false, error: READ_ERROR }
   if (played) return { ok: false, error: "Ya hay partidos jugados: no se pueden deshacer los cuadros." }
+  const blocked = confirmedLoss === true ? null : await lostScheduleWarning(categoryId)
+  if (blocked) return blocked
   try {
     if (usesRules2027(loaded.edition.year)) await clearTieChoices("master_category_id", categoryId)
   } catch (e) {

@@ -15,6 +15,8 @@ import type { KnockoutUpdate } from "@/lib/mid-master/semifinalSlots"
 import { tieChoiceSchema } from "@/lib/circuito/zoneTieSchema"
 import { checkTieChoice, withTieChoice } from "@/lib/circuito/zoneTies"
 import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { matchScheduleSchema, type MatchScheduleInput } from "@/lib/circuito/matchScheduleSchema"
+import { saveMatchSchedules } from "@/lib/data/circuito/matchSchedule"
 import { saveTieChoice } from "@/lib/data/circuito/zoneTies"
 import { bracketZones, loadMasterBracket, planKnockout, zoneBlocker, type MasterBracket } from "@/lib/data/mid-master/zoneChanges"
 import type { DbMmMatch } from "@/lib/data/mid-master/types"
@@ -176,31 +178,18 @@ export async function signOutMaster() {
 
 // ── Match: schedule ───────────────────────────────────────────
 
-export async function updateMmMatchSchedule(
-  matchId: string,
-  scheduledDate: string,
-  scheduledTime: string,
-): Promise<ActionResult> {
+/** Día, hora y sede de un partido (H2). No toca participantes, resultado ni el cuadro. */
+export async function updateMmMatchSchedule(input: MatchScheduleInput): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
-  const { data: current, error: readError } = await db()
-    .from("mid_master_matches")
-    .select("status, winner_participant_id, score")
-    .eq("id", matchId)
-    .maybeSingle()
-  if (readError) return { ok: false, error: "No se pudo leer el partido; probá de nuevo." }
-  if (!current) return { ok: false, error: "No se encontró el partido." }
-  // Un partido jugado (o por walkover) conserva su estado: solo cambia la fecha/hora.
-  const keepsStatus = isPlayedMatch(current)
-  const update: Record<string, unknown> = {
-    scheduled_date: scheduledDate || null,
-    scheduled_time: scheduledTime || null,
+  const parsed = matchScheduleSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  try {
+    const result = await saveMatchSchedules("master", [parsed.data])
+    if (result.ok) revalidateMm()
+    return result
+  } catch (e) {
+    return { ok: false, error: message(e, "No se pudo guardar. Probá de nuevo.") }
   }
-  if (!keepsStatus) update.status = scheduledDate ? "scheduled" : "pending"
-  const { error } = await db().from("mid_master_matches").update(update).eq("id", matchId)
-
-  if (error) return { ok: false, error: "Error al guardar la fecha." }
-  revalidateMm()
-  return { ok: true }
 }
 
 // ── Match: result ─────────────────────────────────────────────

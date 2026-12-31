@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }))
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => writableClient(state.db) }))
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => writableClient(state.db) }))
 
-import { createMasterEditionAction, undoFinalMasterDrawAction } from "../final-master"
+import { createMasterEditionAction, drawFinalMasterCategoryAction, undoFinalMasterDrawAction } from "../final-master"
 import {
   assignMmMatchParticipants,
   clearMmMatchResult,
@@ -206,6 +206,18 @@ it("deshacer los cuadros borra lo elegido en los empates", async () => {
   state.db.mid_master_matches = []
   expect(await undoFinalMasterDrawAction(CATEGORY)).toEqual({ ok: true })
   expect(state.db.circuito_zone_tie_choices.map((r) => r.id)).toEqual(["u"])
+})
+
+it("deshacer o volver a armar los cuadros avisa antes de borrar partidos programados (H2)", async () => {
+  load()
+  state.db.mid_master_matches = [{ ...match("f", null, null, null), scheduled_date: "2027-12-04", scheduled_time: "16:00:00" }]
+  const before = structuredClone(state.db)
+  for (const action of [undoFinalMasterDrawAction, drawFinalMasterCategoryAction]) {
+    expect(await action(CATEGORY)).toMatchObject({ ok: false, lostSchedule: ["Sábado 4 de diciembre, 16:00 h"] })
+    expect(state.db).toEqual(before)
+  }
+  expect(await undoFinalMasterDrawAction(CATEGORY, true)).toEqual({ ok: true })
+  expect(state.db.mid_master_matches).toEqual([])
 })
 
 describe("crear los Master de 2027 (S8)", () => {

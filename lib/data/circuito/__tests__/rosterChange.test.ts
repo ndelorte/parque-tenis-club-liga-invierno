@@ -44,7 +44,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: table
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: table }) }))
 vi.mock("../ranking", () => ({ getAnnualCircuitRanking: async () => ({ entries: [] }) }))
 
-import { addCircuitoParticipant, removeCircuitoParticipant } from "../participants"
+import { addCircuitoParticipant, addCircuitoToConfirmParticipant, removeCircuitoParticipant } from "../participants"
 import { generateAndPersistCircuitoBracket } from "../bracket"
 
 const CAT = "cat1"
@@ -115,5 +115,24 @@ describe("cambiar inscriptos con el cuadro armado", () => {
     expect(matches()).toHaveLength(0)
     await removeCircuitoParticipant("pa0")
     expect(db.circuito_participants).toHaveLength(3)
+  })
+
+  it("con partidos ya programados avisa antes de borrarlos (H2)", async () => {
+    seed(8)
+    await generateAndPersistCircuitoBracket(CAT)
+    Object.assign(matches()[0], { scheduled_date: "2027-02-05", scheduled_time: "18:00:00" })
+    const before = structuredClone(db)
+    const changes = [
+      (confirmed?: boolean) => addCircuitoParticipant({ categoryId: CAT, playerId: "pl10", confirmedLoss: confirmed }),
+      (confirmed?: boolean) => addCircuitoToConfirmParticipant(CAT, [], confirmed),
+      (confirmed?: boolean) => removeCircuitoParticipant("pa1", [], confirmed),
+    ]
+    for (const change of changes) {
+      await expect(change()).rejects.toMatchObject({ name: "LostScheduleError", matches: ["Viernes 5 de febrero, 18:00 h"] })
+      expect(db).toEqual(before)
+    }
+    await changes[0](true)
+    expect(db.circuito_participants).toHaveLength(9)
+    expect(matches().filter((m) => m.scheduled_date)).toHaveLength(0)
   })
 })
