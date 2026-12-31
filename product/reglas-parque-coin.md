@@ -29,7 +29,7 @@
 - **Interparque**: cuentan solo las ediciones que **empiezan** en 2027 o después, para los partidos ganados y para el campeón.
   Una que empezó en 2026 no da monedas aunque termine en 2027 (M13).
 
-## Cuándo se acredita (M6, M13)
+## Cuándo se acredita (M6, M13, M14)
 
 | Qué | Cuándo |
 |---|---|
@@ -37,7 +37,7 @@
 | Racha del mes | Al terminar la primera categoría de ese mes que jugó |
 | Americano | Al publicar los resultados |
 | Interparque, partido ganado | Al cargar el resultado, sin esperar a que termine la edición. También si no tiene fecha |
-| Interparque, campeón | Al marcarlo en el panel (provisorio, OQ-90) |
+| Interparque, campeón | Al marcarlo en el panel, sin esperar al último domingo (M14). Si se desmarca, se revierte |
 
 ## Cómo se gana
 
@@ -57,7 +57,7 @@
   americano, 12 y 7. El repechaje también se suma.
 - **Con 5 inscriptos** no hay final: el segundo de la tabla es subcampeón y cobra como finalista.
 - **El podio se cobra con la final definida.** Con un empate de zona a definir, todavía no.
-- **Podio sin haber jugado, en un torneo mensual** (M13): quien no entró a la cancha en toda la categoría, final incluida, no
+- **Podio sin haber jugado** (M13 en el torneo mensual, M14 en Mid Master y Final Master): quien no entró a la cancha en toda la categoría, final incluida, no
   cobra nada, tampoco el podio. Si juega la final cobra las de jugar y el podio, aunque haya llegado solo por W.O. Quien jugó
   algún partido cobra el podio aunque la final sea por W.O.
 - **Jugar un Master** (M13): las 5 son de quien jugó al menos un partido de la categoría, aunque haya faltado a otro.

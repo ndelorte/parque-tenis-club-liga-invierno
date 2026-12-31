@@ -595,12 +595,9 @@ general.
 
 El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
-- **Campeón de Interparque**: cobra al marcarlo en el panel, sin esperar al último domingo. Si se desmarca, se revierte.
 - **Categoría ya acreditada que deja de estar terminada** (se borra un resultado o se deshace el cuadro): queda como estaba, sin
   sumar ni descontar, también en la racha. Al terminar de nuevo se concilia con el resultado nuevo. Si no se vuelve a jugar, o si
   la categoría se borra, las monedas quedan: se descuentan con un ajuste a mano.
-- **Podio de un Master sin haber jugado ningún partido** (todo por W.O.): M13 lo define solo para los torneos mensuales. Cobra el
-  podio y no cobra por jugar.
 - **Fecha de un partido de Interparque**: sin fecha, o con una anterior al inicio de la edición, usa los valores vigentes el día en que
   empieza la edición.
 - **Jugador de Interparque sin ficha**: no cobra. Al elegir su ficha en el panel se le acredita lo que ya ganó; al quitarla se revierte.
@@ -634,6 +631,11 @@ El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar p
 - **Jugar un Master**: cobra quien jugó al menos un partido de la categoría.
 - **Interparque**: solo las ediciones que empiezan en 2027 o después. El partido ganado se acredita al cargar el resultado.
 - **Arranque**: nada se acredita hasta que el organizador toque "Empezar a acreditar".
+
+**Respuesta** (Nico, 2026-12-31, M14), hecho en la 14.1:
+
+- **Podio de un Master sin haber jugado ningún partido**: igual que en el torneo mensual, no cobra nada.
+- **Campeón de Interparque**: cobra las 25 al marcarlo en el panel; si se desmarca, se revierten.
 
 Lo que sigue provisorio está en OQ-90.
 

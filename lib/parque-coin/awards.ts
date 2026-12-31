@@ -207,7 +207,7 @@ const masterDay = (kind: MasterKind, year: number) => {
 }
 
 /**
- * Mid Master y Final Master (M2, M11, M13): por categoría jugada, sin racha, más el podio. Se
+ * Mid Master y Final Master (M2, M11, M13, M14): por categoría jugada, sin racha, más el podio. Se
  * acredita con la final jugada: una categoría sin terminar no se toca. En borrador no da nada.
  */
 export function masterAwards(categories: readonly MasterCategory[], rules: readonly CoinRule[]): CoinAwards {
@@ -230,12 +230,14 @@ export function masterAwards(categories: readonly MasterCategory[], rules: reado
     const final = decided.find((m) => m.isFinal)
     if (!final) continue
     evaluated.push(reference)
-    // Juega quien jugó al menos un partido, aunque haya faltado a otro (M13).
-    const played = decided.filter((m) => !m.walkover).flatMap((m) => [m.winner, m.loser])
-    const champion = playersOf(participants, new Set([final.winner]))
-    give(playersOf(participants, new Set(played)), "play", "master_play", reference, day)
+    // Juega quien jugó al menos un partido, aunque haya faltado a otro (M13). Quien no jugó
+    // ninguno no cobra nada, tampoco el podio (M14).
+    const played = new Set(decided.filter((m) => !m.walkover).flatMap((m) => [m.winner, m.loser]))
+    const ifPlayed = (participantId: string) => playersOf(participants, new Set(played.has(participantId) ? [participantId] : []))
+    const champion = ifPlayed(final.winner)
+    give(playersOf(participants, played), "play", "master_play", reference, day)
     give(champion, "podium", "master_champion", reference, day)
-    give(without(playersOf(participants, new Set([final.loser])), champion), "podium", "master_runner_up", reference, day)
+    give(without(ifPlayed(final.loser), champion), "podium", "master_runner_up", reference, day)
   }
   return { awards, evaluated }
 }
@@ -289,7 +291,7 @@ const MATCH_REFERENCE = "interparque-partido:"
 /**
  * Interparque (M2, M11, M13): por partido ganado, no por W.O., y al campeón. Solo las ediciones
  * que empiezan en 2027 o después: una de 2026 no da nada aunque termine en 2027. El partido se
- * acredita al cargar el resultado y el campeón al marcarlo (provisorio, OQ-90).
+ * acredita al cargar el resultado y el campeón al marcarlo (M14).
  *
  * El panel borra partidos. Uno que ya no existe no aparece en la lectura, así que se busca en el
  * libro: si está acreditado y no está entre los partidos, se evalúa y no le corresponde nada.

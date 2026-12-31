@@ -48,13 +48,15 @@ export interface MidMasterCategory {
 
 export interface InterparqueRow {
   id: string
+  edition_id: string
   name: string
   label: string
   player_id: string | null
 }
 
-// Candidato a escribir: `scope` es la categoría donde el jugador no puede repetirse.
-type Proposal = LinkChange & { scope: string | null }
+// Candidato a escribir: `scope` es dónde el jugador no puede repetirse (la categoría del
+// Master o la edición de Interparque).
+type Proposal = LinkChange & { scope: string }
 
 function autoMatch(
   name: string,
@@ -82,7 +84,7 @@ interface Slot {
 
 function proposeSlot(
   slot: Slot,
-  row: { rowId: string; label: string; scope: string | null },
+  row: { rowId: string; label: string; scope: string },
   players: readonly NamedPlayer[],
   byId: ReadonlyMap<string, NamedPlayer>,
   proposals: Proposal[],
@@ -109,15 +111,14 @@ function proposeSlot(
   else issue(found.kind, found.detail)
 }
 
-// Un jugador no puede quedar dos veces en la misma categoría. Las decisiones
-// manuales tienen prioridad; si aun así compiten dos, no se vincula ninguna.
-function dropDuplicates(proposals: Proposal[], used: ReadonlySet<string>, issues: LinkIssue[]): LinkChange[] {
+// Un jugador no puede quedar dos veces en la misma categoría o edición (`where`: cómo se
+// nombra en el aviso). Las decisiones manuales tienen prioridad; si aun así compiten dos, no se vincula ninguna.
+function dropDuplicates(proposals: Proposal[], used: ReadonlySet<string>, issues: LinkIssue[], where: string): LinkChange[] {
   const keyOf = (p: Proposal) => `${p.scope}|${p.playerId}`
   const groups = new Map<string, Proposal[]>()
-  for (const p of proposals) if (p.scope) groups.set(keyOf(p), [...(groups.get(keyOf(p)) ?? []), p])
+  for (const p of proposals) groups.set(keyOf(p), [...(groups.get(keyOf(p)) ?? []), p])
 
   return proposals.flatMap(({ scope, ...change }) => {
-    if (!scope) return [change]
     const key = `${scope}|${change.playerId}`
     const group = groups.get(key)!
     const decided = group.filter((p) => p.source === "decisión")
@@ -128,7 +129,7 @@ function dropDuplicates(proposals: Proposal[], used: ReadonlySet<string>, issues
       kind: "conflict",
       rowId: change.rowId,
       label: change.label,
-      detail: `${change.column}: ${change.playerName} [${change.playerId}] quedaría repetido en la categoría`,
+      detail: `${change.column}: ${change.playerName} [${change.playerId}] quedaría repetido en ${where}`,
     })
     return []
   })
@@ -191,7 +192,7 @@ export function planMidMasterLinks(input: {
   for (const id of decisions.keys()) {
     issues.push({ kind: "decision", rowId: id, label: id, detail: "no existe ese participante" })
   }
-  return { changes: dropDuplicates(proposals, used, issues), issues, excluded }
+  return { changes: dropDuplicates(proposals, used, issues, "la categoría"), issues, excluded }
 }
 
 export function planInterparqueLinks(input: {
@@ -203,6 +204,7 @@ export function planInterparqueLinks(input: {
   const decisions = new Map((input.decisions ?? []).map((d) => [d.targetId, d]))
   const issues: LinkIssue[] = []
   const proposals: Proposal[] = []
+  const used = new Set(input.rows.filter((r) => r.player_id).map((r) => `${r.edition_id}|${r.player_id}`))
   let excluded = 0
 
   for (const row of input.rows) {
@@ -214,7 +216,7 @@ export function planInterparqueLinks(input: {
     }
     proposeSlot(
       { column: "player_id", name: row.name, current: row.player_id, decided: decision?.playerId ?? null },
-      { rowId: row.id, label: `${row.label} · ${row.name} (${row.id})`, scope: null },
+      { rowId: row.id, label: `${row.label} · ${row.name} (${row.id})`, scope: row.edition_id },
       input.players,
       byId,
       proposals,
@@ -225,5 +227,5 @@ export function planInterparqueLinks(input: {
   for (const id of decisions.keys()) {
     issues.push({ kind: "decision", rowId: id, label: id, detail: "no existe ese jugador de Interparque" })
   }
-  return { changes: dropDuplicates(proposals, new Set(), issues), issues, excluded }
+  return { changes: dropDuplicates(proposals, used, issues, "la edición"), issues, excluded }
 }
