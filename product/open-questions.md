@@ -347,6 +347,18 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 
 ---
 
+### OQ-87: Circuito 2027 — día, hora y sede: lo que la regla no dice
+
+- **Qué es "un partido" en la cuenta por sede**: no está definido. **Mientras tanto** cuenta todo lo que figura en el cuadro,
+  las zonas y el repechaje de todas las categorías, también sin día o sin rivales, y contra un "A confirmar"; los pases
+  libres no. Los que no tienen sede elegida cuentan en Parque Tenis. El panel lo dice al lado de la cuenta. El repechaje
+  tiene lugares de más hasta que se juegan todos los primeros partidos, así que hasta entonces la cuenta puede dar de más.
+- **Hora sin día**: el panel no la acepta. Un día sin hora y una sede sin día, sí.
+- **Repechaje que cambia de tamaño**: el día, la hora y la sede siguen al mismo lugar contado desde la final (la final
+  conserva los suyos), aunque cambien los jugadores. Los de la ronda que desaparece se pierden, con aviso previo.
+- **Destacados de los torneos mensuales**: ya tenían en cuenta el día y la hora para elegir qué partido mostrar primero, así
+  que cargarlos puede cambiar el orden aunque todavía no se muestren.
+
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
 Desde que el servidor valida el score contra el ganador de cada cancha (COR-03), un score con un set para cada lado y sin

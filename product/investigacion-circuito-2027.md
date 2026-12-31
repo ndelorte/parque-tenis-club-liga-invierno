@@ -319,7 +319,7 @@ Auditoría de datos ──► Limpieza de identidad ──► Perfil público + 
 - **D44 — Zonas y resultados.** Desempate por partidos ganados, diferencia de sets y diferencia de games; con empate en el primer puesto, "Empate, a definir" y no pasa nadie. W.O. como 6-0 6-0; súper tie-break como un set 7-6; reglas del retiro.
 - **D45 — Inscripción online** de torneos mensuales y americanos, pendiente hasta que un admin la confirma.
 - **D46 — Ascensos a mano**, con aviso en el panel.
-- **D47 — Día, hora y sede por partido.** Los carga el admin en el panel y se muestran en la web pública, con la sede siempre visible (diseño en `circuito-2027-diseno.md`). **Reemplaza D11.** La sede es un dato del partido: el Parque por defecto; semifinales, finales y Final Master, siempre en el Parque.
+- **D47 — Día, hora y sede por partido.** Los carga el admin en el panel y se muestran en la web pública, con la sede siempre visible (diseño en `circuito-2027-diseno.md`). **Reemplaza D11.** La sede es un dato del partido: el Parque por defecto, y cualquier partido puede ir en cualquier sede (Nico, 2026-12-30; antes, semifinales, finales y Final Master iban siempre en el Parque).
 - **D48 — Cronograma diario para Instagram** a partir de los datos de la web. Nunca se publica sin el OK del dueño.
 - **D49 — Americanos**: sección propia, resultados por escalón y puntos para las dos tablas.
 - **D50 — Compartir a Instagram** resultado, título o final, resumen del perfil y cara a cara. Solo el jugador con su cuenta. El nombre del rival aparece.

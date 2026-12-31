@@ -37,7 +37,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `023`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `034`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
@@ -178,6 +178,21 @@ El validador reporta:
 - Series que referencian equipos fuera de la categoría
 - Series duplicadas en el mismo round
 - Series sin horario definido
+
+---
+
+## Agregar una sede del Circuito
+
+No hay pantalla. Con la migración 034 aplicada, en el editor SQL de Supabase:
+
+```sql
+insert into public.circuito_venues (id, name, address, map_url, display_order)
+values ('nombre-corto', 'Nombre', 'Dirección, Localidad', 'https://...', 3);
+```
+
+El `id` va en minúsculas y con guiones, y no se cambia después: es lo que guardan los partidos. La sede aparece enseguida en
+los selectores del panel. Una sede con partidos no se puede borrar. Los datos de Parque Tenis salen de `lib/site.ts` y
+`lib/circuito/venues.ts`.
 
 ---
 

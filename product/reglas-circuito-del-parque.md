@@ -406,8 +406,16 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 ### Día, hora y sede por partido (D47)
 
 - Los carga el admin en el panel, por partido: día, hora y sede. Sin número de cancha.
-- La sede es el Parque por defecto. Semifinales, finales y Final Master se juegan siempre en el Parque.
-- Se muestran en la web pública en cuadro, zonas y destacados. La sede se muestra **siempre**. Un partido sin programar
+- La sede es el Parque por defecto. Cualquier partido puede jugarse en cualquier sede, también semifinales, finales,
+  repechaje, Mid Master y Final Master (Nico, 2026-12-30; reemplaza "siempre en el Parque").
+- Sedes: Parque Tenis y Ducilo (calle 151 esquina 5, Berazategui). Se agrega otra por SQL (`operacion.md`).
+- Se cargan también antes de saber quiénes juegan, y se pueden corregir o borrar. Una hora necesita el día. Un partido
+  jugado conserva lo cargado; el que no tiene sede cuenta como Parque.
+- Cargarlos no cambia participantes, resultados, puntos ni el cuadro, y cargar un resultado no los borra. Si rehacer el
+  cuadro o el repechaje, deshacer los cuadros de un Master o un resultado que achica el repechaje borra partidos ya
+  programados, el panel avisa antes.
+- El panel muestra cuántos partidos hay en cada sede por torneo y por Master (qué cuenta: OQ-87).
+- Se van a mostrar en la web pública en cuadro, zonas y destacados. La sede se muestra **siempre**. Un partido sin programar
   no muestra nada. Diseño en `circuito-2027-diseno.md`, "Día, hora y sede".
 
 ### Cronograma diario para Instagram (D48)
