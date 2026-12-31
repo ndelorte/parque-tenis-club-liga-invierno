@@ -24,7 +24,7 @@ describe("inscripción del Circuito: lo que no es público", () => {
   })
 
   it("la lectura con el contacto solo la puede usar el panel", () => {
-    const readers = using(/\bgetCircuitoRegistrations\b/).filter((f) => f !== "lib/data/circuito/registrations.ts")
+    const readers = using(/\bget(Circuito|Americano)Registrations\b/).filter((f) => f !== "lib/data/circuito/registrations.ts")
     expect(readers.filter((f) => !isPanel(f))).toEqual([])
   })
 

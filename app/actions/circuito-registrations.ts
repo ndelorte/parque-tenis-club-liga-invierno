@@ -1,6 +1,6 @@
 "use server"
 
-// Panel de inscripciones del Circuito mensual. Ninguna acción registra ni devuelve
+// Panel de inscripciones del Circuito mensual y de los americanos. Ninguna acción registra ni devuelve
 // datos de quien se anotó: solo mensajes y códigos de error.
 
 import { revalidatePath } from "next/cache"
@@ -11,6 +11,7 @@ import { seedChoicesSchema } from "@/lib/circuito/seedChoiceSchema"
 import { setRegistrationClosesOn, setRegistrationOpen } from "@/lib/data/circuito/editions"
 import { setRaceExclusion } from "@/lib/data/circuito/raceExclusions"
 import {
+  confirmAmericanoRegistrationEntry,
   confirmCircuitoRegistrationEntry,
   rejectCircuitoRegistrationEntry,
   setCircuitoRegistrationPaid,
@@ -128,6 +129,56 @@ export async function setRegistrationPaidAction(
   if (result.ok) revalidatePath(`/panel-circuito/mensual/${input.data.editionSlug}`)
   return result
 }
+
+// ── Americanos ───────────────────────────────────────────────────────────────
+// Confirmar no crea inscriptos ni toca un cuadro: solo cambia la página del panel.
+
+const americanoPanel = (id: string) => `/panel-circuito/americanos/${id}`
+
+const confirmAmericanoSchema = z.object({
+  americanoId: uuid,
+  entries: z.array(z.object({ entryId: uuid, playerId: uuid, player2Id: uuid.nullable() })).min(1).max(100),
+})
+
+/** Confirma una categoría o todas las de un envío, cada una con su resultado (I7). */
+export async function confirmAmericanoEntriesAction(
+  input: z.infer<typeof confirmAmericanoSchema>,
+): Promise<{ ok: true; results: EntryResult[] } | { ok: false; error: string }> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const parsed = confirmAmericanoSchema.safeParse(input)
+  if (!parsed.success) return INVALID
+  const results: EntryResult[] = []
+  for (const entry of parsed.data.entries) {
+    const result = await guarded("Confirmar una inscripción a un americano", () => confirmAmericanoRegistrationEntry(entry))
+    results.push({ ...result, entryId: entry.entryId })
+  }
+  revalidatePath(americanoPanel(parsed.data.americanoId))
+  return { ok: true, results }
+}
+
+export async function rejectAmericanoEntryAction(entryId: string, americanoId: string): Promise<RegistrationWriteResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const input = z.object({ entryId: uuid, americanoId: uuid }).safeParse({ entryId, americanoId })
+  if (!input.success) return INVALID
+  const result = await guarded("Rechazar una inscripción", () => rejectCircuitoRegistrationEntry(input.data.entryId))
+  revalidatePath(americanoPanel(input.data.americanoId))
+  return result
+}
+
+export async function setAmericanoEntryPaidAction(
+  entryId: string,
+  americanoId: string,
+  paid: boolean,
+): Promise<RegistrationWriteResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const input = z.object({ entryId: uuid, americanoId: uuid, paid: z.boolean() }).safeParse({ entryId, americanoId, paid })
+  if (!input.success) return INVALID
+  const result = await guarded("Marcar un pago", () => setCircuitoRegistrationPaid(input.data.entryId, input.data.paid))
+  if (result.ok) revalidatePath(americanoPanel(input.data.americanoId))
+  return result
+}
+
+// ── Carrera ──────────────────────────────────────────────────────────────────
 
 const raceSchema = z.object({
   playerId: uuid,

@@ -164,16 +164,26 @@ async function saveCircuitoMatchResult(
   // Todo lo que depende de este resultado se recalcula desde cero (no se
   // "avanza" solo este ganador): si se corrigió un resultado ya cargado, el
   // cambio se propaga en cascada — ver lib/circuito/syncBracketSlots.ts.
-  if (rule.format === "single_elimination") await syncSingleEliminationBracket(supabase, match.category_id)
-  else await syncCircuitoBracketSlots(supabase, match.category_id, rule.format)
-
-  // El resultado ya quedó guardado: si falla el ranking hay que decirlo así,
-  // para que el organizador no crea que se perdió la carga.
+  //
+  // El resultado ya quedó guardado: una falla en lo que sigue se informa diciéndolo, para que
+  // el organizador no crea que se perdió la carga. Si falla el cuadro, el ranking se recalcula igual.
+  const problems: string[] = []
+  try {
+    if (rule.format === "single_elimination") await syncSingleEliminationBracket(supabase, match.category_id)
+    else await syncCircuitoBracketSlots(supabase, match.category_id, rule.format)
+  } catch (e) {
+    console.error("[circuito] falló el cuadro tras guardar un resultado", e)
+    // El motivo puede decir qué horarios del repechaje hay que volver a cargar.
+    problems.push(`Falló la actualización del cuadro. ${e instanceof Error ? e.message.replace(/\.?$/, ".") : ""}`.trim())
+  }
   try {
     await recalculateAndPersistCircuitRanking(match.category_id)
   } catch (e) {
     console.error("[circuito] falló el recálculo del ranking tras guardar un resultado", e)
-    throw new Error("El resultado quedó guardado, pero falló el recálculo del ranking. Volvé a guardarlo para reintentar.")
+    problems.push("Falló el recálculo del ranking.")
+  }
+  if (problems.length > 0) {
+    throw new Error(`El resultado quedó guardado. ${problems.join(" ")} Volvé a guardarlo para reintentar.`)
   }
 }
 

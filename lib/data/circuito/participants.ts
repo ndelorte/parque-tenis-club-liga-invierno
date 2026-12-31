@@ -111,7 +111,8 @@ export async function getParticipantsOfCategories(categoryIds: string[]): Promis
 
 // Nombre a mostrar de cada participante, por id. En dobles es solo la pareja de
 // apellidos ("Michel / Toro", ver pairDisplayName); en single, el display_name
-// completo tal cual. Es solo de presentación: no toca el display_name guardado.
+// completo tal cual. Es solo de presentación: no toca el display_name guardado. Una falla se
+// lanza: sin las fichas, una pareja mal separada no se distingue de una correcta.
 export async function getParticipantShownNames(
   participants: CircuitoParticipantRow[],
   categoryType: string,
@@ -122,8 +123,9 @@ export async function getParticipantShownNames(
   const byId = new Map<string, string>()
   if (playerIds.length > 0) {
     const supabase = createPublicClient()
-    const { data } = await supabase.from("players").select("*").in("id", playerIds)
-    for (const pl of (data ?? []) as PlayerRow[]) byId.set(pl.id, pl.display_name)
+    const { data, error } = await supabase.from("players").select("*").in("id", playerIds)
+    if (error || !data) throw new Error(`No se pudieron leer los nombres de las parejas (${error?.code || "sin datos"}).`)
+    for (const pl of data as PlayerRow[]) byId.set(pl.id, pl.display_name)
   }
   return Object.fromEntries(
     participants.map((p) => [

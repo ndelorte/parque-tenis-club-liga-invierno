@@ -1,9 +1,12 @@
 import { useEffect, useId } from "react"
 
-const LEAVE = "Hay cambios de día, hora o sede sin guardar. Si salís de la página se pierden. ¿Salir igual?"
+const SCHEDULE = "Hay cambios de día, hora o sede sin guardar."
 
-// Un solo aviso aunque haya varios formularios sin guardar en la página.
-const unsaved = new Set<string>()
+// Un solo aviso aunque haya varios formularios sin guardar en la página: qué dice cada uno.
+const unsaved = new Map<string, string>()
+
+const confirmLeaving = () =>
+  window.confirm(`${[...new Set(unsaved.values())].join(" ")} Si salís de la página se pierden. ¿Salir igual?`)
 
 function onBeforeUnload(e: BeforeUnloadEvent) {
   if (leaving) return // ya se confirmó al volver atrás
@@ -12,7 +15,7 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
 }
 
 function askBeforeLeaving(e: Event) {
-  if (window.confirm(LEAVE)) return
+  if (confirmLeaving()) return
   e.preventDefault()
   e.stopPropagation()
 }
@@ -53,7 +56,7 @@ function onPopState(e: PopStateEvent) {
     leaving = false
     return
   }
-  if (!leaving && unsaved.size > 0 && !window.confirm(LEAVE)) {
+  if (!leaving && unsaved.size > 0 && !confirmLeaving()) {
     history.forward()
     return
   }
@@ -75,8 +78,11 @@ function addGuard() {
   history.pushState(null, "")
 }
 
-/** Avisa antes de cerrar, recargar o salir (por un link, con Atrás o al cerrar sesión) con cambios sin guardar. */
-export function useUnsavedWarning(isUnsaved: boolean) {
+/**
+ * Avisa antes de cerrar, recargar o salir (por un link, con Atrás o al cerrar sesión) con cambios
+ * sin guardar. `what`: qué se perdería, en una frase.
+ */
+export function useUnsavedWarning(isUnsaved: boolean, what: string = SCHEDULE) {
   const id = useId()
 
   useEffect(() => {
@@ -99,7 +105,7 @@ export function useUnsavedWarning(isUnsaved: boolean) {
       document.addEventListener("submit", onSubmit, true)
       addGuard()
     }
-    unsaved.add(id)
+    unsaved.set(id, what)
     return () => {
       unsaved.delete(id)
       if (unsaved.size > 0) return
@@ -107,5 +113,5 @@ export function useUnsavedWarning(isUnsaved: boolean) {
       document.removeEventListener("click", onClick, true)
       document.removeEventListener("submit", onSubmit, true)
     }
-  }, [id, isUnsaved])
+  }, [id, isUnsaved, what])
 }

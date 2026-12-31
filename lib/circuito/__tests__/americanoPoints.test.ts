@@ -144,6 +144,28 @@ describe("no cuentan como torneo (A5)", () => {
     }
   })
 
+  it("a igual puntaje, quien no jugó ningún torneo mensual va después de quien sí, y no comparten puesto", () => {
+    // Ana y Bea, 250 solo con el americano; Caro, 250 en un torneo; Dana, 250 en dos.
+    const tournaments = [tournament(2027, 2, { caro: 250, dana: 200 }), tournament(2027, 4, { dana: 50 })]
+    const list = [americano("2027-03-24", { ana: "champion", bea: "champion" })]
+    for (const entries of [rankingAt("2027-06-01", list, tournaments), race(2027, list, tournaments)]) {
+      expect(entries.map((e) => [e.playerId, e.tournamentsPlayed])).toEqual([["caro", 1], ["dana", 2], ["ana", 0], ["bea", 0]])
+    }
+    expect(rankingAt("2027-06-01", list, tournaments).map((e) => e.position)).toEqual([1, 2, 3, 3])
+  })
+
+  it("con más puntos sigue arriba, aunque no haya jugado torneos", () => {
+    const entries = race(2027, [americano("2027-03-24", { ana: "champion" })], [tournament(2027, 2, { bea: 200 })])
+    expect(entries.map((e) => e.playerId)).toEqual(["ana", "bea"])
+  })
+
+  it("en el corte del Master, a igual puntaje entra quien jugó torneos: no es un empate", () => {
+    const seven = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`p${i}`, 1000 - i]))
+    const entries = race(2027, [americano("2027-03-24", { ana: "champion" })], [tournament(2027, 2, { ...seven, zoe: 250 })])
+    const { qualified, tiedAtCut } = masterQualifiers(entries)
+    expect([qualified.at(-1)?.playerId, tiedAtCut]).toEqual(["zoe", []])
+  })
+
   it("si con americanos empatan en todo, comparten puesto igual que siempre", () => {
     const tournaments = [tournament(2027, 2, { ana: 200, bea: 200 })]
     const list = [americano("2027-03-24", { ana: "semifinal", bea: "semifinal" })]

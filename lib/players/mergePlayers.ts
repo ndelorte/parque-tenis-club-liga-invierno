@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { mergeInDrawRanking, type DrawRanking } from "@/lib/circuito/drawSeeding"
+import { REGISTRATION_ENTRIES_TABLE } from "@/lib/circuito/registration/types"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { pairName } from "@/lib/final-master/partner"
 import { mergeRankingPoints } from "@/lib/data/circuito/ranking"
@@ -24,6 +25,7 @@ export interface MergeSummary {
   interparquePlayers: number
   raceExclusions: number // Carreras del Circuito de las que estaba afuera
   americanoResults: number // resultados de americanos del Circuito
+  americanoRegistrations: number // inscripciones a americanos confirmadas con la ficha
   // false: falta la migración 024 y la redirección de la ficha no quedó guardada.
   redirectRecorded: boolean
   redirectsRepointed: number // redirecciones previas hacia dropId
@@ -100,7 +102,7 @@ async function moveInDrawRankings(db: Db, keepId: string, dropId: string): Promi
 
 // Unifica dos fichas de la misma persona: todo lo que apuntaba a `dropId`
 // pasa a `keepId` (inscripciones y puntos del Circuito, equipos, canchas e
-// inscripciones online de la Liga, DNI, vínculo de Interparque), se registra la
+// inscripciones online de la Liga y de los americanos, DNI, vínculo de Interparque), se registra la
 // redirección y la ficha sobrante se desactiva (no se borra, por si hay que
 // deshacer). Si `finalName` viene, `keepId` queda con ese nombre.
 //
@@ -111,7 +113,8 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
   assertUuids("mergePlayers", keepId, dropId) // se interpolan en filtros .or()
   const summary: MergeSummary = {
     keepId, dropId, circuitoParticipants: 0, rankingRows: 0, teamPlayers: 0, courtMatches: 0, finalMasterParticipants: 0,
-    playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0, raceExclusions: 0, americanoResults: 0, redirectRecorded: false, redirectsRepointed: 0,
+    playerPrivate: 0, ligaRegistrationPlayers: 0, interparquePlayers: 0, raceExclusions: 0, americanoResults: 0, americanoRegistrations: 0,
+    redirectRecorded: false, redirectsRepointed: 0,
   }
 
   // La ficha que queda tiene que ser la vigente: ni inactiva ni ya unida a otra
@@ -166,6 +169,20 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
     throw new Error(
       "Las dos fichas tienen un resultado en la misma categoría de un americano: quitá uno antes de unificar.",
     )
+  }
+
+  // Fichas de las inscripciones a americanos (migración 036, se corre a mano). Una pareja no
+  // puede quedar con la misma persona dos veces.
+  const pairs = await db
+    .from(REGISTRATION_ENTRIES_TABLE)
+    .select("id, player_id, player_2_id")
+    .or(`player_id.eq.${dropId},player_2_id.eq.${dropId}`)
+  if (pairs.error && !isMissingTableError(pairs.error) && !isMissingColumnError(pairs.error)) {
+    throw new Error(`Leyendo las inscripciones a americanos: ${pairs.error.message}`)
+  }
+  const dropPairs = (pairs.data ?? []) as Array<{ id: string; player_id: string | null; player_2_id: string | null }>
+  if (dropPairs.some((p) => [p.player_id, p.player_2_id].includes(keepId))) {
+    throw new Error("Las dos fichas están inscriptas como pareja en un americano: corregí esa inscripción antes de unificar.")
   }
 
   // DNI (dato privado, único): dos DNI distintos son dos personas distintas.
@@ -257,6 +274,14 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
       "Moviendo los americanos",
     )
     summary.americanoResults = moved.length
+  }
+  for (const pair of dropPairs) {
+    const column = pair.player_id === dropId ? "player_id" : "player_2_id"
+    await must(
+      db.from(REGISTRATION_ENTRIES_TABLE).update({ [column]: keepId }).eq("id", pair.id).select("id"),
+      "Moviendo las inscripciones a americanos",
+    )
+    summary.americanoRegistrations++
   }
   await moveInDrawRankings(db, keepId, dropId)
 

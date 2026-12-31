@@ -48,7 +48,8 @@ export interface AnnualRanking {
 // ese torneo no aparece.
 //
 // Los americanos (D49) solo suman puntos: no son torneos jugados ni ganados, ni
-// columnas. Quien nada más tiene puntos de americanos figura con 0 torneos.
+// columnas. Quien nada más tiene puntos de americanos figura con 0 torneos y, a igual
+// puntaje, va después de todos los que jugaron alguno (Nico, 2026-12-31).
 export function buildAnnualRanking(
   rows: AnnualRankingRow[],
   americanos: readonly AmericanoTotal[] = [],
@@ -82,6 +83,7 @@ export function buildAnnualRanking(
     .sort(
       (a, b) =>
         b.points - a.points ||
+        Number(a.tournamentsPlayed === 0) - Number(b.tournamentsPlayed === 0) ||
         a.tournamentsPlayed - b.tournamentsPlayed ||
         b.tournamentsWon - a.tournamentsWon ||
         a.playerName.localeCompare(b.playerName, "es"),

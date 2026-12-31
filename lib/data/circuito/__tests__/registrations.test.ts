@@ -43,7 +43,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }))
 
-import { createCircuitoRegistration, getCircuitoRegistrations } from "../registrations"
+import { createCircuitoRegistration, getAmericanoRegistrations, getCircuitoRegistrations } from "../registrations"
 
 const MISSING_TABLE: DbError = { code: "PGRST205", message: "Could not find the table" }
 const PHONE = "11 5555 0142"
@@ -189,5 +189,35 @@ describe("getCircuitoRegistrations", () => {
     expect(await getCircuitoRegistrations("e2")).toEqual([])
     db.errors["select circuito_registrations"] = { code: "57014", message: "timeout" }
     await expect(getCircuitoRegistrations("e2")).rejects.toThrow("No se pudieron leer las inscripciones.")
+  })
+})
+
+describe("getAmericanoRegistrations", () => {
+  it("da la categoría del americano y las fichas con las que se confirmó", async () => {
+    const entry = { category_id: null, americano_category_id: "am-dobles", partner_name: "Rivas Juan", paid: false }
+    db.rows = [
+      {
+        id: "r1", player_name: "Salas Martín", contact_phone: PHONE, created_at: "2027-03-20T12:00:00Z",
+        circuito_registration_categories: [
+          { ...entry, id: "x", status: "confirmed", player_id: "ana", player_2_id: "bea" },
+          { ...entry, id: "y", status: "pending" }, // sin la migración 036
+        ],
+      },
+    ]
+    const [registration] = await getAmericanoRegistrations("am")
+    expect(registration).toMatchObject({ playerName: "Salas Martín", contactPhone: PHONE })
+    expect(registration.entries.map((e) => [e.categoryId, e.status, e.playerIds])).toEqual([
+      ["am-dobles", "confirmed", ["ana", "bea"]],
+      ["am-dobles", "pending", []],
+    ])
+  })
+
+  it("sin la tabla (029) o la columna (035) no hay ninguna; otro error se lanza", async () => {
+    for (const code of ["PGRST205", "42703"]) {
+      db.errors["select circuito_registrations"] = { code, message: "falta" }
+      expect(await getAmericanoRegistrations("am")).toEqual([])
+    }
+    db.errors["select circuito_registrations"] = { code: "57014", message: "timeout" }
+    await expect(getAmericanoRegistrations("am")).rejects.toThrow("No se pudieron leer las inscripciones.")
   })
 })

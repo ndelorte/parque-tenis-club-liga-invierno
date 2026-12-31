@@ -4,11 +4,6 @@ import Link from "next/link"
 import { useRef, useState } from "react"
 import { ChevronDown, Loader2 } from "lucide-react"
 import { createCircuitoPlayerAction } from "@/app/actions/circuito"
-import {
-  confirmRegistrationEntriesAction,
-  rejectRegistrationEntryAction,
-  setRegistrationPaidAction,
-} from "@/app/actions/circuito-registrations"
 import { REDRAW_WARNING } from "@/components/admin/circuito/ParticipantsPanel"
 import { SeedTiePicker } from "@/components/admin/circuito/SeedPicker"
 import { EmptyState, InlineError, Notice } from "@/components/admin/states"
@@ -23,6 +18,7 @@ import type { NamedPlayer } from "@/lib/players/similarNames"
 import { cn } from "@/lib/utils"
 import { PlayerPick } from "./PlayerPick"
 import { Mark, PromotionNotice } from "./PromotionNotice"
+import { registrationActions, type RegistrationEvent } from "./registrationEvent"
 
 const STATUSES: { key: RegistrationStatus; tab: string; one: string; badge: string }[] = [
   { key: "pending", tab: "Pendientes", one: "Pendiente", badge: "bg-pending-soft text-foreground" },
@@ -60,13 +56,14 @@ interface TiedEntry {
 }
 
 interface Props {
-  editionSlug: string
+  event: RegistrationEvent
   model: RegistrationsPanelModel
   players: NamedPlayer[]
 }
 
-/** Inscripciones de un torneo, por estado y por categoría. */
-export function RegistrationsList({ editionSlug, model, players: initialPlayers }: Props) {
+/** Inscripciones de un torneo mensual o de un americano, por estado y por categoría. */
+export function RegistrationsList({ event, model, players: initialPlayers }: Props) {
+  const actions = registrationActions(event)
   const { categories, registrations, counts } = model
   const [status, setStatus] = useState<RegistrationStatus>("pending")
   const [openId, setOpenId] = useState<string | null>(null)
@@ -119,9 +116,8 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
     const drawn = entries.map((e) => categoryById.get(e.categoryId)!).filter((c) => c.hasBracket)
     if (!seedChoices && drawn.length > 0 && !confirm(`${drawn.map((c) => c.name).join(", ")}. ${REDRAW_WARNING}\n\n¿Confirmar y rehacer el cuadro?`)) return
     const send = (toSend: PanelEntry[]) =>
-      confirmRegistrationEntriesAction({
-        editionSlug,
-        entries: toSend.map((e) => ({
+      actions.confirm(
+        toSend.map((e) => ({
           entryId: e.id,
           categorySlug: categoryById.get(e.categoryId)!.slug,
           playerId: player.id,
@@ -129,7 +125,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
           seedChoices,
           confirmedLoss: lossConfirmed.current.has(e.id),
         })),
-      })
+      )
     void run(async () => {
       const response = await send(entries)
       if (!response.ok) return { ok: false, title: response.error, lines: [] }
@@ -172,7 +168,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
     const name = categoryById.get(entry.categoryId)!.name
     if (!confirm(`¿Rechazar la inscripción de ${entry.names} en ${name}? No se puede deshacer desde el panel.`)) return
     void run(async () => {
-      const result = await rejectRegistrationEntryAction(entry.id, editionSlug)
+      const result = await actions.reject(entry.id)
       return result.ok
         ? { ok: true, title: `${entry.names}: inscripción rechazada`, lines: [name] }
         : { ok: false, title: result.error, lines: [] }
@@ -181,7 +177,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
 
   function setPaid(entry: PanelEntry, paid: boolean) {
     void run(async () => {
-      const result = await setRegistrationPaidAction(entry.id, editionSlug, paid)
+      const result = await actions.setPaid(entry.id, paid)
       return result.ok ? null : { ok: false, title: result.error, lines: [] }
     })
   }
@@ -223,7 +219,7 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
               setStatus(key)
               setOpenId(null)
             }}
-            className="press min-h-11 rounded-md border-[1.5px] border-border-strong bg-card px-2 py-1 text-[15px] font-bold leading-tight focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-brand-foreground sm:px-4"
+            className="press min-h-11 rounded-md border-[1.5px] border-border-strong bg-card px-0.5 py-1 text-sm font-bold leading-tight min-[360px]:px-2 min-[360px]:text-[15px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-brand-foreground sm:px-4"
           >
             {tab} <span className="tabular-nums">({counts[key]})</span>
           </button>
@@ -241,13 +237,17 @@ export function RegistrationsList({ editionSlug, model, players: initialPlayers 
               <h3 id={`insc-${category.id}`} className="font-heading text-xl font-extrabold uppercase leading-tight">
                 {category.name}
               </h3>
-              <Link
-                href={`/panel-circuito/mensual/${editionSlug}/${category.slug}`}
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4"
-              >
-                {category.participants} {category.participants === 1 ? "inscripto" : "inscriptos"}
-                <span className="sr-only"> en {category.name}: ver la categoría</span>
-              </Link>
+              {event.type === "monthly" ? (
+                <Link
+                  href={`/panel-circuito/mensual/${event.slug}/${category.slug}`}
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4"
+                >
+                  {category.participants} {category.participants === 1 ? "inscripto" : "inscriptos"}
+                  <span className="sr-only"> en {category.name}: ver la categoría</span>
+                </Link>
+              ) : (
+                <p className="text-sm text-muted-foreground">Confirmados: {category.participants}</p>
+              )}
             </div>
             <ul role="list" className="grid gap-2">
               {rows.map(({ registration, entry }) => (

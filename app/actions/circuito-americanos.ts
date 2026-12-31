@@ -5,14 +5,16 @@
 
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
-import { AMERICANO_KINDS, AMERICANO_STEPS, type AmericanoResult } from "@/lib/circuito/americanos"
+import { AMERICANO_KINDS, AMERICANO_STEPS, WINNER_TEAM_MAX, type AmericanoResult } from "@/lib/circuito/americanos"
 import {
   createAmericano,
   saveAmericanoResults,
   setAmericanoCategories,
+  setAmericanoDate,
   setAmericanoPublished,
   setAmericanoRegistrationClosesOn,
   setAmericanoRegistrationOpen,
+  setAmericanoWinner,
   type AmericanoWriteResult,
 } from "@/lib/data/circuito/americanos"
 import { revalidateAmericanos } from "@/lib/data/circuito/revalidate"
@@ -52,6 +54,13 @@ export async function createAmericanoAction(
   return save(createSchema, input, createAmericano)
 }
 
+const dateSchema = z.object({ americanoId: uuid, date })
+
+export async function setAmericanoDateAction(americanoId: string, date: string): Promise<AmericanoWriteResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  return save(dateSchema, { americanoId, date }, (i) => setAmericanoDate(i.americanoId, i.date))
+}
+
 const categoriesSchema = z.object({ americanoId: uuid, slugs: z.array(z.string().max(100)).max(50) })
 
 export async function setAmericanoCategoriesAction(americanoId: string, slugs: string[]): Promise<AmericanoWriteResult> {
@@ -79,6 +88,14 @@ const publishedSchema = z.object({ americanoId: uuid, published: z.boolean() })
 export async function setAmericanoPublishedAction(americanoId: string, published: boolean): Promise<AmericanoWriteResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   return save(publishedSchema, { americanoId, published }, (i) => setAmericanoPublished(i.americanoId, i.published))
+}
+
+const winnerSchema = z.object({ americanoId: uuid, name: z.string().trim().max(WINNER_TEAM_MAX).nullable() })
+
+/** Equipo ganador del Aniversario; vacío, sin ganador. */
+export async function setAmericanoWinnerAction(americanoId: string, name: string | null): Promise<AmericanoWriteResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  return save(winnerSchema, { americanoId, name }, (i) => setAmericanoWinner(i.americanoId, i.name))
 }
 
 const openSchema = z.object({ americanoId: uuid, open: z.boolean() })

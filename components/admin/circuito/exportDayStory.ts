@@ -6,7 +6,7 @@
 // lib/circuito/dayStory.ts y los tamaños de lib/circuito/dayStoryLayout.ts.
 
 import { storyDayLabel, type StoryMatch } from "@/lib/circuito/dayStory"
-import { fitSize, layoutStory, LIST, NAME_LINE, VENUE, type StoryFont, type StoryRow } from "@/lib/circuito/dayStoryLayout"
+import { fitSize, layoutStory, LIST, NAME_LINE, ROW_LINE, VENUE, type StoryFont, type StoryRow } from "@/lib/circuito/dayStoryLayout"
 import { CLUB } from "@/lib/site"
 import { IG_FORMATS, loadImage, toJpeg } from "./exportBracketImage"
 
@@ -150,10 +150,10 @@ function drawHeader(pen: Pen, logo: HTMLImageElement, { tournament, date, page, 
   }
 }
 
-function drawRow(pen: Pen, { top, height, hour, names, gap, detail }: StoryRow, W: number) {
+function drawRow(pen: Pen, { top, height, hour, names, drop, gap, detail }: StoryRow, W: number) {
   pen.ctx.fillStyle = C.raya
-  pen.ctx.fillRect(0, Math.round(top), W, 2)
-  const middle = top + 2 + (height - 2) / 2
+  pen.ctx.fillRect(0, Math.round(top), W, ROW_LINE)
+  const middle = top + ROW_LINE + (height - ROW_LINE) / 2
 
   if (hour) {
     const { lines, size } = hour
@@ -167,7 +167,7 @@ function drawRow(pen: Pen, { top, height, hour, names, gap, detail }: StoryRow, 
 
   let y = middle - (names.reduce((sum, l) => sum + l.size * NAME_LINE, 0) + gap + detail.height) / 2
   for (const { runs, size } of names) {
-    const base = pen.baseline(ROW_STYLES.name, size, y, size * NAME_LINE)
+    const base = pen.baseline(ROW_STYLES.name, size, y + drop, size * NAME_LINE)
     let x: number = LIST.x
     for (const { text, font, scale, before } of runs) {
       x = pen.write(text, ROW_STYLES[font], size * scale, font === "name" ? C.cal : C.gris, x + before * size, base)
@@ -226,7 +226,7 @@ export async function renderDayStoryJpeg({ matches, fonts, ...header }: DayStory
   rows.forEach((row) => drawRow(pen, row, W))
   const last = rows[rows.length - 1]
   ctx.fillStyle = C.raya
-  ctx.fillRect(0, Math.round(last.top + last.height) - 2, W, 2)
+  ctx.fillRect(0, Math.round(last.top + last.height) - ROW_LINE, W, ROW_LINE)
 
   const footer = pen.baseline(LABEL(0.04), 34, 1690, 34)
   pen.write(site, LABEL(0.04), 34, C.cal, LEFT, footer)

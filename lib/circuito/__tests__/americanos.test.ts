@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { AMERICANO_STEPS, americanoCategories, americanoResultsProblem, awardsPoints, pointsForStep } from "../americanos"
+import {
+  AMERICANO_STEPS,
+  americanoCategories,
+  americanoResultsProblem,
+  awardsPoints,
+  openRegistrationProblem,
+  pointsForStep,
+  publishProblem,
+} from "../americanos"
 import { CIRCUITO_CATEGORIES_2027 } from "../fixedCategories"
 
 describe("escalones y puntos (A3 y A4)", () => {
@@ -52,5 +60,28 @@ describe("validación de los resultados", () => {
 
   it("el Aniversario no acepta resultados hasta que se defina cómo se cargan", () => {
     expect(americanoResultsProblem("aniversario", [champion("a")])).toMatch(/Aniversario/)
+  })
+})
+
+describe("abrir la inscripción y publicar", () => {
+  it("la inscripción pide categorías, y no va en el Aniversario ni publicado", () => {
+    const open = (kind: "single" | "aniversario", status: "upcoming" | "finished", categories: number) =>
+      openRegistrationProblem({ kind, status, categories })
+    expect(open("single", "upcoming", 1)).toBeNull()
+    expect(open("single", "upcoming", 0)).toContain("Faltan las categorías")
+    expect(open("single", "finished", 1)).toContain("ya está publicado")
+    expect(open("aniversario", "upcoming", 0)).toContain("no lleva inscripción")
+  })
+
+  it("se publica jugado y con resultados en alguna categoría; el Aniversario, solo jugado", () => {
+    const publish = (kind: "single" | "aniversario", categories: number, withResults: number, today = "2027-03-26") =>
+      publishProblem({ kind, date: "2027-03-26", categories, withResults }, today)
+    expect(publish("single", 2, 2)).toBeNull()
+    expect(publish("single", 2, 1)).toBeNull()
+    expect(publish("single", 2, 0)).toContain("Faltan resultados")
+    expect(publish("single", 0, 0)).toContain("Faltan las categorías")
+    expect(publish("aniversario", 0, 0)).toBeNull()
+    for (const kind of ["single", "aniversario"] as const)
+      expect(publish(kind, 1, 1, "2027-03-25")).toContain("Todavía no se jugó")
   })
 })

@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { useState } from "react"
 import { Loader2 } from "lucide-react"
-import { setRegistrationClosesOnAction, setRegistrationOpenAction } from "@/app/actions/circuito-registrations"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -12,25 +11,43 @@ import { Label } from "@/components/ui/label"
 import { registrationFormHref } from "@/lib/circuito/openRegistrations"
 import { MIGRATION_028_MESSAGE, MIGRATION_031_DATE_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { cn } from "@/lib/utils"
+import { registrationActions, type RegistrationEvent } from "./registrationEvent"
 
 interface Props {
-  editionId: string
-  editionSlug: string
+  event: RegistrationEvent
   // undefined: falta la migración que crea la columna.
   open: boolean | undefined
   closesOn: string | null | undefined
   finished: boolean
+  problem?: string | null // por qué no se puede abrir, además de que haya terminado
+}
+
+const COPY = {
+  monthly: {
+    finished: "El torneo terminó: la web no recibe inscripciones.",
+    open: "La web la anuncia y recibe inscripciones hasta que la cierres acá.",
+    closed: "Abrila para que la web la anuncie y reciba inscripciones.",
+    closesOn: "Solo informa: se muestra en la web y no cierra nada sola. Sin fecha no se muestra nada.",
+  },
+  americano: {
+    finished: "El americano ya está publicado: no recibe inscripciones.",
+    open: "Recibe inscripciones hasta que la cierres acá.",
+    closed: "Está cerrada: no recibe inscripciones.",
+    closesOn: "Solo informa: la inscripción se cierra a mano. Sin fecha no se informa ninguna.",
+  },
 }
 
 /** Abrir y cerrar la inscripción a mano, y la fecha de cierre, que solo informa. */
-export function RegistrationSettings({ editionId, editionSlug, open, closesOn, finished }: Props) {
+export function RegistrationSettings({ event, open, closesOn, finished, problem = null }: Props) {
+  const actions = registrationActions(event)
+  const copy = COPY[event.type]
   const [date, setDate] = useState(closesOn ?? "")
   const [busy, setBusy] = useState<"open" | "date" | null>(null)
   const [error, setError] = useState<{ about: "open" | "date"; text: string } | null>(null)
   const [saved, setSaved] = useState(false)
 
   // Los botones usan `aria-disabled` y no `disabled`: si no, al guardar pierden el foco.
-  async function run(about: "open" | "date", action: () => ReturnType<typeof setRegistrationOpenAction>) {
+  async function run(about: "open" | "date", action: () => ReturnType<typeof actions.setOpen>) {
     if (busy) return
     setBusy(about)
     setError(null)
@@ -43,7 +60,7 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
 
   const isOpen = open === true
   const accepting = isOpen && !finished
-  const canToggle = isOpen || !finished
+  const canToggle = isOpen || (!finished && !problem)
   const dateChanged = date !== (closesOn ?? "")
   return (
     <Card>
@@ -64,10 +81,10 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
         <div className="grid content-start gap-2">
           <p className="text-sm text-muted-foreground">
             {finished
-              ? "El torneo terminó: la web no recibe inscripciones."
+              ? copy.finished
               : isOpen
-                ? "La web la anuncia y recibe inscripciones hasta que la cierres acá."
-                : "Abrila para que la web la anuncie y reciba inscripciones."}
+                ? copy.open
+                : (problem ?? copy.closed)}
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
@@ -75,15 +92,15 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
               variant={isOpen ? "outline" : "default"}
               disabled={open === undefined}
               aria-disabled={busy !== null || !canToggle}
-              onClick={() => canToggle && void run("open", () => setRegistrationOpenAction(editionId, editionSlug, !isOpen))}
+              onClick={() => canToggle && void run("open", () => actions.setOpen(!isOpen))}
               className="min-h-11 px-5 font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             >
               {busy === "open" && <Loader2 className="animate-spin" size={16} aria-hidden />}
               {isOpen ? "Cerrar la inscripción" : "Abrir la inscripción"}
             </Button>
-            {accepting && (
+            {accepting && event.type === "monthly" && (
               <Link
-                href={registrationFormHref(editionSlug)}
+                href={registrationFormHref(event.slug)}
                 className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
               >
                 Ver el formulario
@@ -99,7 +116,7 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
           className="grid content-start gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            if (dateChanged) void run("date", () => setRegistrationClosesOnAction(editionId, editionSlug, date || null))
+            if (dateChanged) void run("date", () => actions.setClosesOn(date || null))
           }}
         >
           <Label htmlFor="circuito-registration-closes">Fecha de cierre (opcional)</Label>
@@ -131,7 +148,7 @@ export function RegistrationSettings({ editionId, editionSlug, open, closesOn, f
             </p>
           </div>
           <p id="circuito-registration-closes-hint" className="text-sm text-muted-foreground">
-            Solo informa: se muestra en la web y no cierra nada sola. Sin fecha no se muestra nada.
+            {copy.closesOn}
           </p>
           {closesOn === undefined && <InlineError>{MIGRATION_031_DATE_MESSAGE}</InlineError>}
           {error?.about === "date" && <InlineError>{error.text}</InlineError>}

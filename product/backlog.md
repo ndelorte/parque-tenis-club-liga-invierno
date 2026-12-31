@@ -340,7 +340,7 @@ Rediseño del Circuito, inscripción, horarios y sede, americanos, perfil, cuent
 - [ ] Rediseño "Noche de finales" (reemplaza la Etapa 3, `circuito-2027-diseno.md`)
 - [ ] Inscripción online y aviso de ascenso
 - [x] Día, hora y sede por partido; cronograma diario (se descarga del panel; publicarlo solo: OQ-68)
-- [ ] Americanos (hecho: datos, puntos y cálculo en el Ranking y la Carrera; faltan el panel y la sección pública)
+- [ ] Americanos (hecho: datos, puntos, cálculo en el Ranking y la Carrera, y panel; falta la parte pública: sección, inscripción y desglose)
 - [ ] Etapa 4 — Perfil y cara a cara
 - [ ] Etapa 5 — Cuentas de jugador
 - [ ] Etapa 6 — Parque Coin

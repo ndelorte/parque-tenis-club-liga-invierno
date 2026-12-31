@@ -192,8 +192,8 @@ en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
 - **Formato del número de contacto**: **mientras tanto**, 8 dígitos como mínimo (lo que valida el boceto) y solo números,
   espacios, `+`, paréntesis y guiones (lo mismo que la Liga).
 - **Americanos**: la migración 035 crea sus tablas y permite que una inscripción sea de una edición mensual o de un
-  americano, exactamente uno de los dos (no hay nada para decidir). El formulario y el panel de los americanos todavía no
-  existen, y confirmar una de esas inscripciones desde un torneo mensual se rechaza.
+  americano, exactamente uno de los dos (no hay nada para decidir). El panel ya las resuelve (OQ-89); el formulario
+  público todavía no existe. Confirmar una de esas inscripciones desde un torneo mensual se rechaza.
 - **Cuánto tiempo se guarda el número de contacto**: sin límite, no se borra (Nico, 2026-12-30).
 - **Límite de envíos por origen**: los números no están decididos. **Mientras tanto**, 10 envíos cada 10 minutos
   (`lib/data/circuito/submissionLimit.ts`), para no frenar a varios socios anotándose desde el wifi del club. Al que lo
@@ -361,25 +361,39 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 
 ### OQ-89: Circuito 2027 — americanos: lo que la regla no dice
 
+**Respondido** (Nico, 2026-12-31):
+
+- **Aniversario por equipos**: lleva solo la fecha y, una vez jugado, el nombre del equipo ganador. Sin inscripción,
+  categorías ni resultados por jugador. No suma puntos.
+- **Desempate de quien solo tiene puntos de americanos**: a igualdad de puntos va **después** de los que jugaron algún torneo
+  mensual. Reemplaza lo provisorio, que lo dejaba antes por tener "menos torneos jugados".
+
 Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
 - **¿Desde cuándo suman?** Desde que el organizador publica los resultados (el americano queda terminado). Mientras se
-  cargan no suman ni se pueden leer desde la web. Se publica desde el día de su fecha y con resultados en todas sus
-  categorías; publicado, se pueden corregir y el cambio vale enseguida.
+  cargan no suman ni se pueden leer desde la web. Se publica desde el día de su fecha y con resultados en al menos
+  una categoría; publicado, se pueden corregir y el cambio vale enseguida.
+- **Categoría que no se jugó** (por ejemplo, con menos de 4 confirmados): si tiene inscripciones, aunque sean rechazadas, no
+  se puede sacar del americano. Queda sin resultados y no impide publicar las demás: el panel lo avisa en la confirmación, y
+  en esa categoría no suma nadie. En la página pública (12.3) no va a figurar entre los resultados, y no se explica por qué:
+  el mínimo de inscriptos no se comunica (I8). ¿Está bien así, o tiene que decir que no se jugó?
 - **Categoría con puntos solo de americanos**: aparece en el selector del Ranking y de la Carrera, y en la cantidad de
   categorías que anuncian otras páginas. No es una "categoría jugada" para los Master.
-- **Jugador con puntos solo de americanos**: figura con 0 torneos. Como el desempate es "menos torneos jugados", a igualdad
-  de puntos queda **antes** que alguien que jugó torneos mensuales. Es la regla tal como está escrita; falta confirmar que
-  sea lo buscado.
+- **Jugador con puntos solo de americanos**: figura con 0 torneos.
 - **Puntos iguales en el corte de los 3**: cuenta el jugado más recientemente y, si son del mismo día, uno fijo por su
   identificador. No cambia el total de nadie: solo cuál se muestra como "No cuenta".
 - **Americano jugado un 29 de febrero**: suma hasta el 28 de febrero del año siguiente. En 2027 no hay ninguno.
 - **Dos americanos de la misma modalidad el mismo día**: la base no lo permite.
-
-**Falta definir**, y no se hizo:
-
-- **Aniversario por equipos**: con qué categorías se juega y cómo se cargan sus resultados. Hoy se puede crear, abrir su
-  inscripción y dar por terminado, sin categorías ni resultados. No suma puntos.
+- **Corregir la fecha**: solo sin publicar; de uno publicado, primero se vuelve atrás la publicación. Si se corrige la de uno
+  del calendario, la fecha original vuelve a figurar "Sin crear" en el panel.
+- **Categorías**: no se puede dejar un americano sin ninguna mientras la inscripción está abierta.
+- **Menos de 4 inscriptos**: cuentan solo las inscripciones confirmadas (parejas en doble y mixto), porque un americano no
+  tiene inscriptos cargados a mano. Es un aviso y solo del panel.
+- **Un jugador en dos parejas de la misma categoría**: no se puede confirmar la segunda, porque nadie figura dos veces. La
+  misma pareja anotada dos veces sí se confirma, con aviso, y aparece una sola vez en los resultados.
+- **Jugado y sin publicar**: en el panel sigue como "Próximo" hasta que se publican los resultados.
+- **Ganador del Aniversario**: se carga desde el día de su fecha y se puede publicar sin él. Está en una tabla de lectura
+  pública: con la clave pública se podría leer antes de publicarlo.
 
 ---
 
@@ -572,14 +586,15 @@ documentado en `reglas-circuito-del-parque.md`, "Americanos". Lo que la regla no
 
 ### ~~OQ-88~~: Circuito 2027 — historia del día: lo que la regla no dice
 
-**Respuesta** (Nico, 2026-12-31): se confirman los criterios con los que está hecha.
+**Respuesta** (Nico, 2026-12-31): se confirman los criterios con los que está hecha, salvo el del rival sin definir.
 
-- **Rival sin definir**: el partido sale, con el mismo texto que la web ("Por definir", "1.º de la Zona A", "Ganador de la
-  semifinal 1").
+- **Rival sin definir o compañero "A confirmar"**: el partido **no sale**. Van solo los que tienen los dos jugadores, o las
+  dos parejas completas. El panel dice cuántos quedaron afuera y por qué, aparte de los jugados y los W.O. Un día sin ningún
+  partido confirmado no se ofrece, y si no queda ninguno el panel lo explica.
 - **Partido con día y sin hora**: va al final de la lista, con "Hora a confirmar".
 - **Partido ya jugado o con W.O.**: no sale, y el panel dice cuántos quedaron afuera.
 
-Cómo quedó el resto: se ofrecen los días con algún partido por jugar, también si ya pasaron, y viene elegido hoy o el
+Cómo quedó el resto: se ofrecen los días con algún partido confirmado por jugar, también si ya pasaron, y viene elegido hoy o el
 próximo; a la misma hora, el orden es el de las categorías en la web y, dentro de cada una, el del cuadro; la ronda del
 repechaje se escribe "Repechaje, semifinal"; un cruce que no entra en un renglón ni con la letra más chica (40 px) va en
 dos, con los nombres enteros; y la historia de un Master se puede descargar antes de publicarlo.

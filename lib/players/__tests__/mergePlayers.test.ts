@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 vi.mock("@/lib/data/circuito/ranking", () => ({ mergeRankingPoints: vi.fn(async () => 0) }))
 
+import { REGISTRATION_ENTRIES_TABLE } from "@/lib/circuito/registration/types"
 import { mergeRankingPoints } from "@/lib/data/circuito/ranking"
 import { mergePlayers } from "../mergePlayers"
 
@@ -17,6 +18,7 @@ let data: Record<string, Row[]>
 let writes: string[]
 let missing024: boolean
 let missing035: boolean
+let missing036: boolean
 
 // Supabase en memoria mínimo: select / update / delete / upsert con eq, in y or (sin páginas ni orden).
 function table(name: string) {
@@ -33,6 +35,7 @@ function table(name: string) {
       }
     }
     if (missing035 && name.startsWith("circuito_americano")) return { data: null, error: { code: "PGRST205", message: "no table" } }
+    if (missing036 && name === REGISTRATION_ENTRIES_TABLE) return { data: null, error: { code: "42703", message: "no column" } }
     const rows = (data[name] ??= [])
     const hit = rows.filter((r) => filters.every((f) => f(r)))
     if (op !== "select") writes.push(`${op} ${name}`)
@@ -73,6 +76,7 @@ beforeEach(() => {
   writes = []
   missing024 = false
   missing035 = false
+  missing036 = false
   vi.mocked(mergeRankingPoints).mockClear()
   data = {
     players: [
@@ -201,6 +205,34 @@ describe("mergePlayers: americanos del Circuito", () => {
   it("sin la migración 035 unifica igual", async () => {
     missing035 = true
     expect((await merge()).americanoResults).toBe(0)
+    expect(data.players[1].active).toBe(false)
+  })
+})
+
+describe("mergePlayers: inscripciones a americanos", () => {
+  it("mueve las dos columnas de fichas, sin tocar las inscripciones ajenas", async () => {
+    data[REGISTRATION_ENTRIES_TABLE] = [
+      { id: "a", player_id: DROP, player_2_id: OLD },
+      { id: "b", player_id: OLD, player_2_id: DROP },
+      { id: "c", player_id: KEEP, player_2_id: null },
+      { id: "d", player_id: null, player_2_id: null },
+    ]
+    await expect(merge()).resolves.toMatchObject({ americanoRegistrations: 2 })
+    expect(data[REGISTRATION_ENTRIES_TABLE].map((r) => [r.player_id, r.player_2_id])).toEqual([
+      [KEEP, OLD], [OLD, KEEP], [KEEP, null], [null, null],
+    ])
+  })
+
+  it("si las dos fichas son una pareja, rechaza antes de escribir nada", async () => {
+    data[REGISTRATION_ENTRIES_TABLE] = [{ id: "a", player_id: KEEP, player_2_id: DROP }]
+    await expect(merge()).rejects.toThrow(/inscriptas como pareja en un americano/)
+    expect(writes).toEqual([])
+    expect(mergeRankingPoints).not.toHaveBeenCalled()
+  })
+
+  it("sin la migración 036 unifica igual", async () => {
+    missing036 = true
+    expect((await merge()).americanoRegistrations).toBe(0)
     expect(data.players[1].active).toBe(false)
   })
 })

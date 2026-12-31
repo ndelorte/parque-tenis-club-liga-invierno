@@ -9,11 +9,13 @@ const mocks = vi.hoisted(() => ({
   reject: vi.fn(),
   paid: vi.fn(),
   race: vi.fn(),
+  confirmAmericano: vi.fn(),
 }))
 vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: mocks.isAdmin }))
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock("@/lib/data/circuito/editions", () => ({ setRegistrationOpen: mocks.open, setRegistrationClosesOn: mocks.closesOn }))
 vi.mock("@/lib/data/circuito/registrations", () => ({
+  confirmAmericanoRegistrationEntry: mocks.confirmAmericano,
   confirmCircuitoRegistrationEntry: mocks.confirm,
   rejectCircuitoRegistrationEntry: mocks.reject,
   setCircuitoRegistrationPaid: mocks.paid,
@@ -21,8 +23,11 @@ vi.mock("@/lib/data/circuito/registrations", () => ({
 vi.mock("@/lib/data/circuito/raceExclusions", () => ({ setRaceExclusion: mocks.race }))
 
 import {
+  confirmAmericanoEntriesAction,
   confirmRegistrationEntriesAction,
+  rejectAmericanoEntryAction,
   rejectRegistrationEntryAction,
+  setAmericanoEntryPaidAction,
   setRaceExclusionAction,
   setRegistrationClosesOnAction,
   setRegistrationOpenAction,
@@ -32,9 +37,10 @@ import {
 const id = (n: number) => `${n}1111111-1111-4111-8111-111111111111`
 const EDITION = "argentina-open-2027"
 const entry = (n: number) => ({ entryId: id(n), categorySlug: `cat-${n}`, playerId: id(8), player2Id: null })
+const americanoEntry = (n: number) => ({ entryId: id(n), playerId: id(8), player2Id: id(9) })
 const race = { playerId: id(8), raceSlug: "segunda", year: 2027, excluded: true, editionSlug: EDITION, categorySlug: "segunda" }
 const revalidated = () => mocks.revalidatePath.mock.calls.map(([path]) => path)
-const writers = [mocks.open, mocks.closesOn, mocks.confirm, mocks.reject, mocks.paid, mocks.race]
+const writers = [mocks.open, mocks.closesOn, mocks.confirm, mocks.reject, mocks.paid, mocks.race, mocks.confirmAmericano]
 
 let logged: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -51,6 +57,9 @@ const all = {
   rechazar: () => rejectRegistrationEntryAction(id(1), EDITION),
   pago: () => setRegistrationPaidAction(id(1), EDITION, true),
   carrera: () => setRaceExclusionAction(race),
+  "confirmar en un americano": () => confirmAmericanoEntriesAction({ americanoId: id(7), entries: [americanoEntry(1)] }),
+  "rechazar en un americano": () => rejectAmericanoEntryAction(id(1), id(7)),
+  "pago en un americano": () => setAmericanoEntryPaidAction(id(1), id(7), true),
 }
 
 describe.each(Object.entries(all))("%s", (_, run) => {
@@ -131,6 +140,31 @@ describe("confirmar todo el envío", () => {
     const entries = [{ ...entry(1), playerId: "" }]
     expect(await confirmRegistrationEntriesAction({ editionSlug: EDITION, entries })).toMatchObject({ ok: false })
     expect(mocks.confirm).not.toHaveBeenCalled()
+  })
+})
+
+describe("americanos", () => {
+  it("confirma cada categoría por separado y rearma solo la página del panel", async () => {
+    mocks.confirmAmericano.mockResolvedValueOnce({ ok: false, error: "x" }).mockResolvedValueOnce({ ok: true })
+    const response = await confirmAmericanoEntriesAction({ americanoId: id(7), entries: [americanoEntry(1), americanoEntry(2)] })
+    expect(response).toEqual({ ok: true, results: [{ ok: false, error: "x", entryId: id(1) }, { ok: true, entryId: id(2) }] })
+    expect(mocks.confirmAmericano).toHaveBeenCalledWith(americanoEntry(1))
+    await rejectAmericanoEntryAction(id(1), id(7))
+    await setAmericanoEntryPaidAction(id(1), id(7), false)
+    expect(mocks.paid).toHaveBeenCalledWith(id(1), false)
+    expect(new Set(revalidated())).toEqual(new Set([`/panel-circuito/americanos/${id(7)}`]))
+    expect(mocks.confirm).not.toHaveBeenCalled()
+  })
+
+  it("con datos inválidos no escribe nada", async () => {
+    const invalid = [
+      confirmAmericanoEntriesAction({ americanoId: "x", entries: [americanoEntry(1)] }),
+      confirmAmericanoEntriesAction({ americanoId: id(7), entries: [{ ...americanoEntry(1), playerId: "" }] }),
+      rejectAmericanoEntryAction(id(1), "x"),
+      setAmericanoEntryPaidAction("x", id(7), true),
+    ]
+    for (const result of await Promise.all(invalid)) expect(result).toMatchObject({ ok: false })
+    for (const write of writers) expect(write).not.toHaveBeenCalled()
   })
 })
 

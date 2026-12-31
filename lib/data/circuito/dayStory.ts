@@ -16,7 +16,7 @@ import { mayHaveTies, readTieChoices } from "./zoneTies"
 // sin ellas, como la web. Al navegador va StoryDay, que de cada persona solo tiene el nombre.
 
 export interface DayStoryRead {
-  days: StoryDay[]
+  days: StoryDay[] // también los que no tienen ninguno confirmado
   venuesKnown: boolean
 }
 
