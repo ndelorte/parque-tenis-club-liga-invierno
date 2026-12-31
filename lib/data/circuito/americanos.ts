@@ -3,15 +3,19 @@ import {
   americanoCategories,
   americanoResultsProblem,
   awardsPoints,
+  openRegistrationProblem,
+  publishProblem,
+  WINNER_TEAM_MAX,
   type AmericanoKind,
   type AmericanoResult,
   type AmericanoStep,
 } from "@/lib/circuito/americanos"
-import { MIGRATION_035_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { MIGRATION_035_MESSAGE, MIGRATION_036_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { usesRules2027 } from "@/lib/circuito/season"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { getArgentinaDateKey } from "@/lib/dates/argentina"
 import { isDateOnly } from "@/lib/dates/dateOnly"
+import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createPublicClient } from "@/lib/supabase/public"
@@ -98,6 +102,93 @@ export async function getAmericanoCategorySlugs(from: number, to: number): Promi
   return [...new Set(rows.map((r) => r.circuito_americano_categories.category_slug))]
 }
 
+// ── Lecturas del panel ───────────────────────────────────────────────────────
+// Con la service role: incluyen los resultados sin publicar. Solo para /panel-circuito.
+
+/** Todos, por fecha; null si falta la migración 035. */
+export async function getAmericanosForPanel(): Promise<
+  Pick<AmericanoRow, "id" | "date" | "kind" | "status" | "registration_open">[] | null
+> {
+  const { data, error } = await createAdminClient()
+    .from("circuito_americanos")
+    .select("id, date, kind, status, registration_open")
+    .order("date")
+    .order("kind")
+  if (isMissingTableError(error)) return null
+  if (error || !data) throw new Error("No se pudieron leer los americanos.")
+  return data
+}
+
+export interface AmericanoPanelResult {
+  step: AmericanoStep
+  players: { id: string; displayName: string }[] // en dobles y mixto, en el orden de la pareja
+}
+
+export interface AmericanoPanelDetail {
+  id: string
+  date: string
+  kind: AmericanoKind
+  status: "upcoming" | "finished"
+  registrationOpen: boolean
+  closesOn: string | null
+  winnerTeam: string | null | undefined // undefined: falta la migración 036
+  categories: { id: string; slug: string; results: AmericanoPanelResult[] }[]
+}
+
+/** Un americano con sus categorías y resultados, o null si no existe (o falta la 035). */
+export async function getAmericanoForPanel(id: string): Promise<AmericanoPanelDetail | null> {
+  const supabase = createAdminClient()
+  const failed = () => new Error("No se pudo leer el americano.")
+  const [americano, categories] = await Promise.all([
+    // Con `*`, winner_team llega solo si se corrió la migración 036.
+    supabase.from("circuito_americanos").select("*").eq("id", id).maybeSingle(),
+    supabase.from("circuito_americano_categories").select("id, category_slug").eq("americano_id", id),
+  ])
+  if (isMissingTableError(americano.error)) return null
+  if (americano.error || categories.error) throw failed()
+  if (!americano.data) return null
+
+  const rows = categories.data
+  const { data: results, error } = await fetchAllRows<{
+    category_id: string
+    player_id: string
+    step: AmericanoStep
+    pair_id: string | null
+    pair_order: number | null
+    players: { display_name: string } | null
+  }>((from, to) =>
+    supabase
+      .from("circuito_americano_results")
+      .select("category_id, player_id, step, pair_id, pair_order, players(display_name)")
+      .in("category_id", rows.map((c) => c.id))
+      .order("id")
+      .range(from, to),
+  )
+  if (error || !results) throw failed()
+
+  const resultsOf = (categoryId: string): AmericanoPanelResult[] => {
+    const own = results.filter((r) => r.category_id === categoryId)
+    const groups = Map.groupBy(own, (r) => r.pair_id ?? r.player_id)
+    return [...groups.values()].map((group) => ({
+      step: group[0].step,
+      players: group
+        .toSorted((a, b) => (a.pair_order ?? 0) - (b.pair_order ?? 0))
+        .map((r) => ({ id: r.player_id, displayName: r.players?.display_name ?? "Ficha sin nombre" })),
+    }))
+  }
+  const { date, kind, status, registration_open, registration_closes_on, winner_team } = americano.data
+  return {
+    id,
+    date,
+    kind,
+    status,
+    registrationOpen: registration_open,
+    closesOn: registration_closes_on,
+    winnerTeam: winner_team,
+    categories: rows.map((c) => ({ id: c.id, slug: c.category_slug, results: resultsOf(c.id) })),
+  }
+}
+
 // ── Escrituras del panel ─────────────────────────────────────────────────────
 // Solo desde el servidor, con la service role (app/actions/circuito-americanos.ts).
 
@@ -119,28 +210,55 @@ const isForeignKeyViolation = (error: { code?: string }) => error.code === "2350
 type AdminClient = ReturnType<typeof createAdminClient>
 
 const readAmericano = (supabase: AdminClient, id: string) =>
-  supabase.from("circuito_americanos").select("id, date, kind, status").eq("id", id).maybeSingle()
+  supabase.from("circuito_americanos").select("id, date, kind, status, registration_open").eq("id", id).maybeSingle()
+
+const INVALID_DATE = "Elegí una fecha válida, desde 2027."
+const REPEATED = "Ya hay un americano de esa modalidad en esa fecha."
+const isAmericanoDate = (date: string) => isDateOnly(date) && usesRules2027(Number(date.slice(0, 4)))
 
 /** Crea un americano sin categorías y con la inscripción cerrada. */
 export async function createAmericano(input: {
   date: string
   kind: AmericanoKind
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  if (!isDateOnly(input.date) || !usesRules2027(Number(input.date.slice(0, 4)))) return fail("Elegí una fecha válida, desde 2027.")
+  if (!isAmericanoDate(input.date)) return fail(INVALID_DATE)
   const { data, error } = await createAdminClient()
     .from("circuito_americanos")
     .insert({ date: input.date, kind: input.kind, awards_points: awardsPoints(input.kind) })
     .select("id")
     .single()
-  if (error && isUniqueViolation(error)) return fail("Ya hay un americano de esa modalidad en esa fecha.")
+  if (error && isUniqueViolation(error)) return fail(REPEATED)
   if (error) return writeFailed("No se creó un americano", error)
   return { ok: true, id: data.id }
 }
 
 /**
+ * Corrige la fecha, con las mismas reglas que al crearlo. Publicado no se puede: cambiaría
+ * desde cuándo y hasta cuándo suman sus puntos.
+ */
+export async function setAmericanoDate(americanoId: string, date: string): Promise<AmericanoWriteResult> {
+  if (!isAmericanoDate(date)) return fail(INVALID_DATE)
+  const supabase = createAdminClient()
+  const what = "No se cambió la fecha de un americano"
+  const { data, error } = await supabase
+    .from("circuito_americanos")
+    .update({ date })
+    .eq("id", americanoId)
+    .eq("status", "upcoming")
+    .select("id")
+  if (error && isUniqueViolation(error)) return fail(REPEATED)
+  if (error) return writeFailed(what, error)
+  if (data.length > 0) return { ok: true }
+  const { data: americano, error: readError } = await readAmericano(supabase, americanoId)
+  if (readError) return writeFailed(what, readError)
+  return americano ? fail("Este americano ya está publicado: volvé atrás la publicación para corregir la fecha.") : NOT_FOUND
+}
+
+/**
  * Deja al americano con exactamente esas categorías, elegidas entre las de su modalidad.
  * Las que ya estaban conservan sus inscripciones y resultados; una que los tenga no se
- * puede quitar (lo impide la base).
+ * puede quitar (lo impide la base). A uno publicado no se le agregan: quedarían terminadas
+ * sin resultados.
  */
 export async function setAmericanoCategories(americanoId: string, slugs: readonly string[]): Promise<AmericanoWriteResult> {
   const supabase = createAdminClient()
@@ -149,12 +267,20 @@ export async function setAmericanoCategories(americanoId: string, slugs: readonl
   if (error) return writeFailed(what, error)
   if (!americano) return NOT_FOUND
 
+  if (!awardsPoints(americano.kind)) return fail("El Aniversario es por equipos: no lleva categorías.")
+  if (slugs.length === 0 && americano.registration_open)
+    return fail("La inscripción está abierta: cerrala antes de sacar todas las categorías.")
+
   const allowed = americanoCategories(americano.kind, Number(americano.date.slice(0, 4))).map((c) => c.slug)
   if (slugs.some((slug) => !allowed.includes(slug))) return fail("Hay una categoría que no es de la modalidad de este americano.")
 
   const categories = () => supabase.from("circuito_americano_categories")
   const { data: current, error: readError } = await categories().select("id, category_slug").eq("americano_id", americanoId)
   if (readError) return writeFailed(what, readError)
+
+  const added = [...new Set(slugs)].filter((slug) => !current.some((c) => c.category_slug === slug))
+  if (added.length > 0 && americano.status === "finished")
+    return fail("Este americano ya está publicado: no se le pueden agregar categorías. Volvé atrás la publicación primero.")
 
   // Primero se quitan: si no se puede, no cambió nada.
   const removed = current.filter((c) => !slugs.includes(c.category_slug)).map((c) => c.id)
@@ -164,7 +290,6 @@ export async function setAmericanoCategories(americanoId: string, slugs: readonl
       return fail("No se cambió nada: una de las categorías que quitaste ya tiene resultados o inscripciones.")
     if (removeError) return writeFailed(what, removeError)
   }
-  const added = [...new Set(slugs)].filter((slug) => !current.some((c) => c.category_slug === slug))
   if (added.length > 0) {
     const { error: addError } = await categories().upsert(
       added.map((category_slug) => ({ americano_id: americanoId, category_slug })),
@@ -233,8 +358,8 @@ export async function saveAmericanoResults(
 
 /**
  * Publica los resultados: el americano queda terminado y desde ahí suma. Hace falta que ya
- * se haya jugado y que todas sus categorías tengan resultados (el Aniversario no los
- * tiene). `published: false` lo vuelve a dejar sin publicar.
+ * se haya jugado y que todas sus categorías tengan resultados (el Aniversario no las tiene,
+ * y se publica con o sin ganador). `published: false` lo vuelve a dejar sin publicar.
  */
 export async function setAmericanoPublished(americanoId: string, published: boolean): Promise<AmericanoWriteResult> {
   const supabase = createAdminClient()
@@ -243,35 +368,69 @@ export async function setAmericanoPublished(americanoId: string, published: bool
     const { data: americano, error } = await readAmericano(supabase, americanoId)
     if (error) return writeFailed(what, error)
     if (!americano) return NOT_FOUND
-    if (americano.date > getArgentinaDateKey()) return fail("Todavía no se jugó: se publica desde el día de su fecha.")
-
-    if (awardsPoints(americano.kind)) {
-      const { data: categories, error: categoriesError } = await supabase
-        .from("circuito_americano_categories")
-        .select("id")
-        .eq("americano_id", americanoId)
-      if (categoriesError) return writeFailed(what, categoriesError)
-      const { data: results, error: resultsError } = await supabase
-        .from("circuito_americano_results")
-        .select("category_id")
-        .in("category_id", categories.map((c) => c.id))
-      if (resultsError) return writeFailed(what, resultsError)
-      const loaded = new Set(results.map((r) => r.category_id))
-      if (categories.length === 0 || categories.some((c) => !loaded.has(c.id)))
-        return fail("Faltan resultados: cargá los de todas las categorías antes de publicar.")
-    }
+    const { data: categories, error: categoriesError } = await supabase
+      .from("circuito_americano_categories")
+      .select("id")
+      .eq("americano_id", americanoId)
+    if (categoriesError) return writeFailed(what, categoriesError)
+    const { data: results, error: resultsError } = await supabase
+      .from("circuito_americano_results")
+      .select("category_id")
+      .in("category_id", categories.map((c) => c.id))
+    if (resultsError) return writeFailed(what, resultsError)
+    const withResults = new Set(results.map((r) => r.category_id)).size
+    const { kind, date } = americano
+    const problem = publishProblem({ kind, date, categories: categories.length, withResults }, getArgentinaDateKey())
+    if (problem) return fail(problem)
   }
   return updateAmericano(americanoId, { status: published ? "finished" : "upcoming" }, what)
 }
 
+/**
+ * Equipo ganador del Aniversario, o null para borrarlo. Desde el día en que se juega, y
+ * también con el Aniversario publicado. No suma puntos.
+ */
+export async function setAmericanoWinner(americanoId: string, name: string | null): Promise<AmericanoWriteResult> {
+  const winner_team = name?.trim().replace(/\s+/g, " ") || null
+  if (winner_team && winner_team.length > WINNER_TEAM_MAX)
+    return fail(`El nombre del equipo puede tener hasta ${WINNER_TEAM_MAX} letras.`)
+  const what = "No se guardó el ganador de un Aniversario"
+  const { data: americano, error } = await readAmericano(createAdminClient(), americanoId)
+  if (error) return writeFailed(what, error)
+  if (!americano) return NOT_FOUND
+  if (awardsPoints(americano.kind)) return fail("El equipo ganador se carga solo en el Aniversario.")
+  if (winner_team && americano.date > getArgentinaDateKey())
+    return fail("Todavía no se jugó: el equipo ganador se carga desde el día de su fecha.")
+  return updateAmericano(americanoId, { winner_team }, what)
+}
+
 /** Abre o cierra la inscripción. Se hace siempre a mano, como en los torneos mensuales. */
-export function setAmericanoRegistrationOpen(americanoId: string, open: boolean): Promise<AmericanoWriteResult> {
-  return updateAmericano(americanoId, { registration_open: open }, "No se guardó la inscripción de un americano")
+export async function setAmericanoRegistrationOpen(americanoId: string, open: boolean): Promise<AmericanoWriteResult> {
+  const what = "No se guardó la inscripción de un americano"
+  if (open) {
+    const supabase = createAdminClient()
+    const { data: americano, error } = await readAmericano(supabase, americanoId)
+    if (error) return writeFailed(what, error)
+    if (!americano) return NOT_FOUND
+    const { data: categories, error: categoriesError } = await supabase
+      .from("circuito_americano_categories")
+      .select("id")
+      .eq("americano_id", americanoId)
+    if (categoriesError) return writeFailed(what, categoriesError)
+    const problem = openRegistrationProblem({ kind: americano.kind, status: americano.status, categories: categories.length })
+    if (problem) return fail(problem)
+  }
+  return updateAmericano(americanoId, { registration_open: open }, what)
 }
 
 /** Fecha de cierre "AAAA-MM-DD", o null para no mostrar ninguna. Solo informa. */
-export function setAmericanoRegistrationClosesOn(americanoId: string, date: string | null): Promise<AmericanoWriteResult> {
-  return updateAmericano(americanoId, { registration_closes_on: date }, "No se guardó el cierre de un americano")
+export async function setAmericanoRegistrationClosesOn(americanoId: string, date: string | null): Promise<AmericanoWriteResult> {
+  const what = "No se guardó el cierre de un americano"
+  const { data: americano, error } = await readAmericano(createAdminClient(), americanoId)
+  if (error) return writeFailed(what, error)
+  if (!americano) return NOT_FOUND
+  if (!awardsPoints(americano.kind)) return fail("El Aniversario no lleva inscripción.")
+  return updateAmericano(americanoId, { registration_closes_on: date }, what)
 }
 
 async function updateAmericano(
@@ -280,6 +439,7 @@ async function updateAmericano(
   what: string,
 ): Promise<AmericanoWriteResult> {
   const { data, error } = await createAdminClient().from("circuito_americanos").update(values).eq("id", id).select("id")
+  if (isMissingColumnError(error)) return fail(MIGRATION_036_MESSAGE)
   if (error) return writeFailed(what, error)
   return data.length > 0 ? { ok: true } : NOT_FOUND
 }

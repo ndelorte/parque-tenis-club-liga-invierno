@@ -4,6 +4,8 @@ const { isAdmin, revalidatePath } = vi.hoisted(() => ({ isAdmin: vi.fn(), revali
 const writers = vi.hoisted(() => ({
   createAmericano: vi.fn(),
   setAmericanoCategories: vi.fn(),
+  setAmericanoDate: vi.fn(),
+  setAmericanoWinner: vi.fn(),
   saveAmericanoResults: vi.fn(),
   setAmericanoPublished: vi.fn(),
   setAmericanoRegistrationOpen: vi.fn(),
@@ -17,9 +19,11 @@ import {
   createAmericanoAction,
   saveAmericanoResultsAction,
   setAmericanoCategoriesAction,
+  setAmericanoDateAction,
   setAmericanoPublishedAction,
   setAmericanoRegistrationClosesOnAction,
   setAmericanoRegistrationOpenAction,
+  setAmericanoWinnerAction,
 } from "../circuito-americanos"
 
 const id = (n: number) => `${n}1111111-1111-4111-8111-111111111111`
@@ -35,6 +39,8 @@ beforeEach(() => {
 
 const all = {
   crear: () => createAmericanoAction({ date: "2027-03-24", kind: "doble" }),
+  fecha: () => setAmericanoDateAction(id(1), "2027-03-25"),
+  ganador: () => setAmericanoWinnerAction(id(1), " Los Lapachos "),
   categorías: () => setAmericanoCategoriesAction(id(1), ["caballeros-segunda-dobles"]),
   resultados: () => saveAmericanoResultsAction(id(1), results),
   publicar: () => setAmericanoPublishedAction(id(1), true),
@@ -55,6 +61,8 @@ describe.each(Object.entries(all))("%s", (_, run) => {
     const paths = revalidatePath.mock.calls.map(([path]) => path)
     expect(paths).toEqual(
       expect.arrayContaining([
+        "/panel-circuito/americanos",
+        "/panel-circuito/americanos/[id]",
         "/circuito-del-parque/ranking",
         "/circuito-del-parque/final-master",
         "/circuito-del-parque",
@@ -74,6 +82,8 @@ describe.each(Object.entries(all))("%s", (_, run) => {
 it("manda lo validado a cada función", async () => {
   for (const run of Object.values(all)) await run()
   expect(writers.createAmericano).toHaveBeenCalledWith({ date: "2027-03-24", kind: "doble" })
+  expect(writers.setAmericanoDate).toHaveBeenCalledWith(id(1), "2027-03-25")
+  expect(writers.setAmericanoWinner).toHaveBeenCalledWith(id(1), "Los Lapachos")
   expect(writers.setAmericanoCategories).toHaveBeenCalledWith(id(1), ["caballeros-segunda-dobles"])
   expect(writers.saveAmericanoResults).toHaveBeenCalledWith(id(1), results)
   expect(writers.setAmericanoPublished).toHaveBeenCalledWith(id(1), true)
@@ -87,6 +97,8 @@ it("con datos inválidos no escribe nada", async () => {
   const invalid = [
     createAmericanoAction({ date: "2027-02-30", kind: "doble" }),
     createAmericanoAction({ date: "2027-03-24", kind: "triple" as never }),
+    setAmericanoDateAction(id(1), "2027-02-30"),
+    setAmericanoWinnerAction(id(1), "x".repeat(81)),
     setAmericanoCategoriesAction("x", []),
     saveAmericanoResultsAction(id(1), [{ step: "winner" as never, playerIds: [id(2)] }]),
     saveAmericanoResultsAction(id(1), [{ step: "champion", playerIds: ["ana"] }]),

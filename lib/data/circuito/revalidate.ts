@@ -37,6 +37,8 @@ export function revalidateCategory(editionSlug: string, categorySlug: string) {
  * categorías tiene el Ranking.
  */
 export function revalidateAmericanos() {
+  revalidatePath("/panel-circuito/americanos")
+  revalidatePath("/panel-circuito/americanos/[id]", "page")
   revalidatePath("/circuito-del-parque/torneos/[edition]", "page")
   revalidateTournamentPages()
 }
