@@ -31,6 +31,7 @@ export interface DrawSide {
   known: boolean // false: "Por definir" o "A confirmar"
   result: "won" | "lost" | null
   longestWordEm: number // para que la palabra más larga entre en su caja
+  widthEm: number // el nombre entero, con su número de preclasificado
 }
 
 export interface DrawCell {
@@ -122,12 +123,14 @@ export type Participants = ReadonlyMap<string, DrawParticipantInput & { shownNam
 function toSide(id: string | null, participants: Participants, result: DrawSide["result"]): DrawSide {
   const participant = id ? participants.get(id) : undefined
   const name = participant?.shownName ?? "Por definir"
+  const seed = participant ? shownSeed(participant.seed) : null
   return {
     name,
-    seed: participant ? shownSeed(participant.seed) : null,
+    seed,
     known: !!participant && !isToConfirmParticipant(participant),
     result,
     longestWordEm: Math.max(...name.split(/\s+/).map(displayWidthEm)),
+    widthEm: displayWidthEm(seed ? `${name} (${seed})` : name),
   }
 }
 

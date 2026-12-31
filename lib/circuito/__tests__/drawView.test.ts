@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { CategoryMatchRow } from "../categoryRound"
+import { displayWidthEm } from "../displayText"
 import { buildDrawPage, categoryOptions, type DrawBody, type DrawMatch, type DrawParticipantInput } from "../drawView"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
 import { generateBracket } from "../generateBracket"
@@ -185,6 +186,13 @@ describe("día, hora y sede", () => {
     const played = firstMatch({ ...when, winner_id: "p1", score: "6-0 6-0" })
     expect(played.schedule).toBeNull()
     expect(played.story).not.toContain("Sábado")
+  })
+
+  it("el ancho del nombre cuenta el número de preclasificado: con él, el CSS sabe si entra al lado del horario", () => {
+    const [seeded] = firstMatch(when).sides
+    expect(seeded).toMatchObject({ seed: 1, widthEm: displayWidthEm("Jugador 1 (1)") })
+    const [unseeded] = matchesOf(page([row("x", 1, 0, "p9", "p10"), ...drawn(16).slice(1)], { size: 16 }).main, 0)[0].sides
+    expect(unseeded).toMatchObject({ seed: null, widthEm: displayWidthEm("Jugador 9") })
   })
 
   it("sin día no muestra nada, tampoco la sede elegida", () => {

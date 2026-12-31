@@ -102,8 +102,8 @@ describe("un partido programado", () => {
     id: "m",
     label: null,
     sides: [
-      { name: "Tala Ana", seed: null, known: true, result: null, longestWordEm: 1 },
-      { name: "Ceibo Eva", seed: null, known: true, result: null, longestWordEm: 1 },
+      { name: "Tala Ana", seed: null, known: true, result: null, longestWordEm: 1, widthEm: 2 },
+      { name: "Ceibo Eva", seed: null, known: true, result: null, longestWordEm: 1, widthEm: 2 },
     ],
     state: "ready",
     cells: [],

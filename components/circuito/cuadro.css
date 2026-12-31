@@ -172,13 +172,19 @@
     color: var(--cdp-tinta);
   }
   /* Día, hora y sede: una columna que ocupa los dos renglones, en el lugar de los
-     casilleros. Entra en el alto mínimo de la caja: no cambia el del cuadro. */
+     casilleros. No cambia el alto del cuadro: entra en el mínimo de la caja, y el
+     nombre que no entra en un renglón se achica hasta el tamaño en que dos entran
+     en la fila, y recién ahí baja al segundo. */
   .cdp-q-caja[data-programado] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .cdp-q-caja[data-programado] > .cdp-q-lado {
     grid-column: 1;
+  }
+  .cdp-q-caja[data-programado] .cdp-q-lado:not([data-falta]) .cdp-q-nombre > span {
+    --dos: max(98cqi / var(--ancho), (var(--fila) - 4px) / 1.9);
+    font-size: max(14px, min(var(--letra), 98cqi / var(--palabra), var(--dos)));
   }
   .cdp-q-cuando {
     display: flex;

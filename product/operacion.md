@@ -191,7 +191,7 @@ values ('nombre-corto', 'Nombre', 'Dirección, Localidad', 'https://...', 3);
 ```
 
 El `id` va en minúsculas y con guiones, y no se cambia después: es lo que guardan los partidos. La sede aparece enseguida en
-los selectores del panel. Una sede con partidos no se puede borrar. Los datos de Parque Tenis salen de `lib/site.ts` y
+los selectores del panel; en el pie de las páginas públicas, hasta una hora después. Una sede con partidos no se puede borrar. Los datos de Parque Tenis salen de `lib/site.ts` y
 `lib/circuito/venues.ts`.
 
 ---
