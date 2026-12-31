@@ -368,6 +368,8 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
 - Con más de una inscripción abierta, el jugador elige en una página con todas. Después de enviar se le avisa que el club
   la tiene que confirmar, con el link al WhatsApp del Circuito.
 - El pago es en el club.
+- **Hecho en el panel** para los torneos mensuales y los americanos. En un americano, confirmar guarda las fichas en la
+  misma inscripción y no crea ningún inscripto: los confirmados aparecen en la carga de resultados. Sin aviso de ascenso.
 - Con menos de 4 inscriptos (cuentan todos, también los cargados a mano) la categoría no se juega; el panel lo avisa al cerrar la inscripción y no cierra ni borra
   nada solo. El mínimo es **solo para el panel**: ninguna página, formulario ni mensaje público lo menciona (Nico,
   2026-12-30).
@@ -432,6 +434,9 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
   renglón.
 - Cada partido lleva hora, sede, categoría, ronda, jugadores (en dobles, solo apellidos) y preclasificado, con los mismos
   textos que la web. Ningún otro dato personal, tampoco en el nombre del archivo.
+- **Solo salen los partidos confirmados**: los dos jugadores, o las dos parejas completas (Nico, 2026-12-31). Con un rival
+  por definir o un compañero "A confirmar" no sale, y el panel dice cuántos quedaron afuera y por qué, aparte de los ya
+  jugados o con W.O. Un día sin ningún partido confirmado no se ofrece.
 - No salen los pases libres ni los partidos sin día. Los criterios están en OQ-88 (resuelta).
 
 ### Americanos (D49)
@@ -449,7 +454,7 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 | 20/6 | Single |
 | 9/7 | Mixto |
 | 16/8 | Doble |
-| 3/10 | Aniversario, por equipos (no suma puntos) |
+| 3/10 | Aniversario, por equipos (no suma puntos; solo fecha y equipo ganador) |
 | 11/10 | Single |
 | 20/11 | Mixto |
 
@@ -465,6 +470,9 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - Suman cuando los resultados están publicados; mientras se cargan, no (provisorio, OQ-89).
 - **No cuentan como torneo** (Nico, 2026-12-31): la columna "Torneos" y el desempate (menos torneos jugados, después más
   torneos ganados) siguen contando solo los torneos mensuales. Quien solo tiene puntos de americanos figura con 0 torneos.
+- **Desempate con 0 torneos** (Nico, 2026-12-31): a igualdad de puntos, quien no jugó ningún torneo mensual va **después** de
+  los que jugaron alguno. Entre los que jugaron, el desempate no cambia. Vale para el Ranking, la Carrera y lo que sale de
+  ellos (`lib/circuito/buildAnnualRanking.ts`).
 - **Tope**: cuentan los **3 mejores por categoría**. En la Carrera, del año calendario; en el Ranking de 12 meses, los 3
   mejores entre los vigentes ese día: al vencer uno entra el siguiente (Nico, 2026-12-30).
 - **Vencimiento en el Ranking de 12 meses** (Nico, 2026-12-31): cada americano suma hasta el día en que cumple 12 meses de
@@ -472,9 +480,11 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - En el ranking figuran dentro del desglose por torneo, marcados "Americano"; los que no cuentan por el tope se ven en
   gris.
 - No cuentan para el aviso de ascenso ni para las categorías jugadas de los Master.
-- El Aniversario no suma puntos. Con qué categorías se juega y cómo se cargan sus resultados está sin definir (OQ-89).
-- **Hecho: los datos y el cálculo** (`lib/circuito/americanos.ts` y `americanoPoints.ts`). Faltan el panel, la sección pública
-  y el desglose en el ranking.
+- **Aniversario** (Nico, 2026-12-31): lleva solo la fecha y, una vez jugado, el nombre del equipo ganador, que escribe el
+  organizador. Sin inscripción, categorías ni resultados por jugador, y no suma puntos.
+- **Hecho: los datos, el cálculo** (`lib/circuito/americanos.ts` y `americanoPoints.ts`) **y el panel**
+  (`/panel-circuito/americanos`; migración 036, a mano, `operacion.md`). Faltan la sección pública, el formulario de
+  inscripción y el desglose en el ranking. Los criterios provisorios del panel están en OQ-89.
 
 ---
 

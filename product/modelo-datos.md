@@ -777,11 +777,12 @@ de inscriptos, solo para el panel (`minimum.ts`), aviso de ascenso (`promotion.t
 | id | uuid PK | |
 | registration_id | uuid FK → circuito_registrations (cascade) | |
 | category_id | uuid FK → circuito_categories (cascade), nullable | Única por envío. Que sea de la misma edición lo valida el servidor. Va esta o la siguiente, exactamente una (migración 035) |
-| americano_category_id | uuid FK → circuito_americano_categories, nullable | Única por envío (migración 035). Que sea del mismo americano que el envío lo tiene que validar el servidor |
+| americano_category_id | uuid FK → circuito_americano_categories, nullable | Única por envío (migración 035). Que sea del mismo americano que el envío lo valida el servidor |
 | partner_name | text nullable | Compañero, obligatorio en `dobles` (lo valida el servidor); `null` en `single`. Máx. 80 |
 | status | text | `pending` (default), `confirmed`, `rejected` |
 | paid | boolean | Default `false`. "Pagó", en el club. No es público ni condiciona nada |
-| participant_id | uuid FK → circuito_participants (set null) | El inscripto que quedó al confirmar (migración 031). `null` en una confirmada: se lo quitó de la categoría, se confirmó antes de la 031 o no se pudo guardar |
+| participant_id | uuid FK → circuito_participants (set null) | El inscripto que quedó al confirmar (migración 031). `null` en una confirmada: se lo quitó de la categoría, se confirmó antes de la 031 o no se pudo guardar. En un americano, siempre `null` |
+| player_id / player_2_id | uuid FK → players, nullable | Las fichas de una inscripción confirmada a un americano; la segunda, en doble y mixto (migración 036). `null` en las mensuales. Una ficha con inscripciones no se puede borrar; al unificar dos fichas pasan a la que queda (`lib/players/mergePlayers.ts`) |
 | created_at / updated_at | timestamptz | |
 
 ### Fuera de la Carrera (migración 031, a mano)
@@ -869,6 +870,7 @@ pueden leer con la clave pública recién con el americano terminado. Los puntos
 | status | text | `upcoming` (default) o `finished`: terminado, con los resultados publicados |
 | registration_open | boolean | Inscripción abierta. Se abre y se cierra a mano |
 | registration_closes_on | date nullable | Fecha de cierre. Solo informa |
+| winner_team | text nullable | Equipo ganador del Aniversario, escrito por el organizador (migración 036). Máx. 80; `null` en los demás |
 | created_at | timestamptz | |
 
 **circuito_americano_categories**

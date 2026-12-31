@@ -37,7 +37,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `035`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `036`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
@@ -206,7 +206,23 @@ los selectores del panel; en el pie de las páginas públicas, hasta una hora de
 3. Revisar que el panel de una edición mensual siga mostrando sus inscripciones.
 
 No crea ningún americano ni cambia las inscripciones que ya hay. Sin ella el sitio y el panel andan igual que antes; cargar
-un americano avisa que falta. Todavía no hay pantalla para cargarlos.
+un americano avisa que falta.
+
+### Panel de los americanos (migración 036)
+
+`036_circuito_americanos_panel.sql` se corre a mano, después de la 035 y antes de recibir inscripciones de un americano:
+
+1. Pegar el archivo entero y ejecutarlo. Va en una sola transacción y se puede correr más de una vez.
+2. Correr la consulta de verificación del encabezado. Tiene que devolver una fila: `3, 3, 2, false, false`.
+3. Abrir `/panel-circuito/americanos` y revisar que un americano ya no avise que falta la 036.
+
+No cambia ninguna fila. Sin ella se pueden crear americanos, elegir sus categorías, abrir la inscripción, rechazar, marcar
+"pagó" y cargar y publicar resultados; no se puede confirmar una inscripción ni guardar el ganador del Aniversario, y el panel
+lo avisa. Si también falta la 035, el panel avisa esa primero.
+
+Cada americano, en orden: crearlo desde la lista (están las fechas del calendario), elegir sus categorías, abrir la
+inscripción, confirmar o rechazar, cerrarla, cargar hasta dónde llegó cada uno y publicar. Los puntos suman recién al publicar.
+El formulario público de los americanos todavía no existe.
 
 ---
 
@@ -214,12 +230,14 @@ un americano avisa que falta. Todavía no hay pantalla para cargarlos.
 
 Imagen para Instagram (1080×1920) con los partidos de un día. No se publica sola: se descarga y se sube a mano.
 
-1. Cargar el día, la hora y la sede de los partidos en cada categoría. Solo se ofrecen los días con partidos por jugar.
+1. Cargar el día, la hora y la sede de los partidos en cada categoría. Solo se ofrecen los días con algún partido por jugar
+   que tenga definidos a los dos jugadores, o a las dos parejas completas.
 2. En el panel del Circuito, abrir la edición mensual, el Mid Master o el Final Master e ir a "Historia del día".
-3. Elegir el día. El panel dice cuántos partidos e imágenes salen y cuántos quedaron afuera por estar jugados o tener W.O.
+3. Elegir el día. El panel dice cuántos partidos e imágenes salen y cuántos quedaron afuera: por un lado los jugados o
+   con W.O., por otro los que tienen un rival por definir o un compañero "A confirmar".
 4. Descargar. Con más de 8 partidos hay un botón por imagen: subirlas en orden.
 
-Si después cambia un horario o se define un rival, hay que descargarla de nuevo. Si avisa que no se pudieron leer las sedes,
+Si después cambia un horario o se confirma otro partido, hay que descargarla de nuevo. Si avisa que no se pudieron leer las sedes,
 la historia sale sin la sede: conviene actualizar la página antes de descargarla.
 
 ---
