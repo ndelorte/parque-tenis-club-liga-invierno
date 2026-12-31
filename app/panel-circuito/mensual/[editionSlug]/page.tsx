@@ -4,7 +4,9 @@ import { notFound } from "next/navigation"
 import { ArrowRight } from "lucide-react"
 import { getEditionForRegistration } from "@/lib/data/circuito/editions"
 import { getCircuitoCategoriesForEdition } from "@/lib/data/circuito/categories"
+import { getMonthlyDayStory } from "@/lib/data/circuito/dayStory"
 import { AddCategoryForm } from "@/components/admin/circuito/AddCategoryForm"
+import { DayStorySection } from "@/components/admin/circuito/DayStorySection"
 import { VenueCounts } from "@/components/admin/circuito/VenueCounts"
 import { RegistrationsSection } from "@/components/admin/circuito/registrations/RegistrationsSection"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
@@ -56,7 +58,12 @@ export default async function CircuitoEditionPage({
       <CategoryGroup title="Single" categories={singles} editionSlug={editionSlug} />
       <CategoryGroup title="Dobles" categories={dobles} editionSlug={editionSlug} />
 
-      {categories.length > 0 && <VenueCounts tournament="monthly" categoryIds={categories.map((c) => c.id)} />}
+      {categories.length > 0 && (
+        <>
+          <DayStorySection edition={edition} load={() => getMonthlyDayStory(edition, categories)} />
+          <VenueCounts tournament="monthly" categoryIds={categories.map((c) => c.id)} />
+        </>
+      )}
 
       <AddCategoryForm editionId={edition.id} editionSlug={editionSlug} />
     </AdminShell>

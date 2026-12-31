@@ -95,6 +95,9 @@ const ROUND_NAMES: RoundNames[] = [
   { short: "16avos", tiny: "16avos", match: "16avos", next: "16avos" },
 ]
 
+/** Ronda de un partido: "Cuartos", "Semifinal". Antes de los 16avos no tiene nombre corto. */
+export const matchRoundName = (roundsToFinal: number, label = ""): string => ROUND_NAMES[roundsToFinal]?.match ?? label
+
 // ── Un partido ───────────────────────────────────────────────────────────────
 
 // "7-6(4)" es un set con el detalle del tie-break; "[10-8]", un súper tie-break.

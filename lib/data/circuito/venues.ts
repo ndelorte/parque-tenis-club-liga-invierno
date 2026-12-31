@@ -48,7 +48,8 @@ export async function getPublicVenues(): Promise<Venue[] | null> {
 // Los ids van en la dirección de la consulta: de a pocos, para no pasar el largo máximo.
 const CHUNK = 40
 
-async function readMatches<Row>(table: "circuito_matches" | "mid_master_matches", categoryIds: readonly string[]): Promise<Row[]> {
+/** Los partidos de esas categorías, tal como están en la base. Una falla se lanza. */
+export async function readMatches<Row>(table: "circuito_matches" | "mid_master_matches", categoryIds: readonly string[]): Promise<Row[]> {
   const supabase = createPublicClient()
   const chunks: string[][] = []
   for (let i = 0; i < categoryIds.length; i += CHUNK) chunks.push(categoryIds.slice(i, i + CHUNK))
