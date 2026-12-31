@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { PaginaInscripcion } from "@/components/circuito/pagina-inscripcion"
 import "@/components/circuito/torneo.css"
 import "@/components/circuito/inscripcion.css"
@@ -8,7 +8,10 @@ import {
   americanoName,
   americanoRegistrationFacts,
   americanoShortDay,
+  isPlannedAmericano,
+  parseAmericanoSlug,
 } from "@/lib/circuito/americanoPages"
+import { AMERICANOS_PATH } from "@/lib/circuito/navigation"
 import { acceptsRegistration } from "@/lib/circuito/registrationOpen"
 import { getPublicAmericanoBySlug } from "@/lib/data/circuito/americanos"
 import { pageMetadata } from "@/lib/seo/metadata"
@@ -39,7 +42,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function InscripcionAmericanoPage({ params }: Props) {
   const { slug } = await params
   const americano = await getPublicAmericanoBySlug(slug)
-  if (!americano) notFound()
+  if (!americano) {
+    // Una fecha del calendario sin crear, o que se pasó a otro día: a la lista, como la página
+    // del americano.
+    const planned = parseAmericanoSlug(slug)
+    if (planned && isPlannedAmericano(planned)) redirect(AMERICANOS_PATH)
+    notFound()
+  }
 
   const categories = acceptsRegistration(americano) ? americanoCategoryRows(americano) : null
   // No se abre sin categorías: si no llegan, falló la lectura. Se lanza para no dejar guardado

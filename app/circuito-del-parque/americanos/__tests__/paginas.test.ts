@@ -97,6 +97,7 @@ describe("la temporada", () => {
     expect(html).toContain("9 ago")
     expect(html).not.toContain("9 jul")
     await expect(one("mixto-9-julio-2027")).rejects.toMatchObject(redirectsToList)
+    await expect(form("mixto-9-julio-2027")).rejects.toMatchObject(redirectsToList) // y la de su formulario
   })
 
   it("con varios abiertos están todos arriba, por fecha", async () => {
@@ -154,13 +155,14 @@ describe("su formulario", () => {
     }
   })
 
-  it("cerrada lo dice, y uno que no existe da 404", async () => {
+  it("cerrada lo dice; del calendario sin crear, a la lista; uno que no existe, 404", async () => {
     use("americanos")
     const [finished] = await slugsWhere((a) => a.status === "finished" && a.kind === "single")
     const html = await form(finished)
     expect(html).toContain("La inscripción está cerrada.")
     expect(html).not.toContain("<form")
-    await expect(form(americanoSlug(AMERICANOS_CALENDAR_2027[0]))).rejects.toMatchObject(notFound)
+    await expect(form(americanoSlug(AMERICANOS_CALENDAR_2027[0]))).rejects.toMatchObject(redirectsToList)
+    await expect(form("doble-25-marzo-2027")).rejects.toMatchObject(notFound)
   })
 })
 
