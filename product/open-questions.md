@@ -370,16 +370,24 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
   categorías ni resultados por jugador. No suma puntos.
 - **Desempate de quien solo tiene puntos de americanos**: a igualdad de puntos va **después** de los que jugaron algún torneo
   mensual. Reemplaza lo provisorio, que lo dejaba antes por tener "menos torneos jugados".
+- **Categoría que no se jugó**: no aparece en la página del americano y no se explica por qué.
+- **Americano que cambia de fecha**: se ve solo la fecha nueva. La original del calendario desaparece y el total de fechas no
+  cambia (migración 037).
+- **Fecha que ya pasó sin resultados publicados**: el renglón muestra solo la fecha y la modalidad, sin ningún texto de estado.
+- **Deshacer una confirmación**: en el panel, una inscripción confirmada de un americano se puede volver a pendiente. Se borran
+  las fichas vinculadas y se eligen de nuevo.
 
 Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
 - **¿Desde cuándo suman?** Desde que el organizador publica los resultados (el americano queda terminado). Mientras se
   cargan no suman ni se pueden leer desde la web. Se publica desde el día de su fecha y con resultados en al menos
   una categoría; publicado, se pueden corregir y el cambio vale enseguida.
-- **Categoría que no se jugó** (por ejemplo, con menos de 4 confirmados): si tiene inscripciones, aunque sean rechazadas, no
-  se puede sacar del americano. Queda sin resultados y no impide publicar las demás: el panel lo avisa en la confirmación, y
-  en esa categoría no suma nadie. En su página no figura entre los resultados, y no se explica por qué:
-  el mínimo de inscriptos no se comunica (I8). ¿Está bien así, o tiene que decir que no se jugó?
+- **Publicar con una categoría sin resultados** (por ejemplo, una que no se jugó): alcanza con que haya resultados en una. Si
+  tiene inscripciones, aunque sean rechazadas, no se puede sacar del americano: queda sin resultados, el panel lo avisa en la
+  confirmación y en ella no suma nadie.
+- **Volver a pendiente en un americano ya publicado**: no se puede; primero hay que volver atrás la publicación.
+- **Volver a pendiente a quien ya tiene un resultado en esa categoría**: se puede. El resultado no se borra: el panel avisa que
+  sigue cargado y que hay que corregirlo en Resultados.
 - **Categoría con puntos solo de americanos**: aparece en el selector del Ranking y de la Carrera, y en la cantidad de
   categorías que anuncian otras páginas. No es una "categoría jugada" para los Master.
 - **Jugador con puntos solo de americanos**: figura con 0 torneos.
@@ -387,8 +395,12 @@ Como decisión provisoria a confirmar por Nico, **mientras tanto**:
   identificador. No cambia el total de nadie: solo cuál se muestra como "No cuenta".
 - **Americano jugado un 29 de febrero**: suma hasta el 28 de febrero del año siguiente. En 2027 no hay ninguno.
 - **Dos americanos de la misma modalidad el mismo día**: la base no lo permite.
-- **Corregir la fecha**: solo sin publicar; de uno publicado, primero se vuelve atrás la publicación. Si se corrige la de uno
-  del calendario, la fecha original vuelve a figurar "Sin crear" en el panel.
+- **Corregir la fecha**: solo sin publicar; de uno publicado, primero se vuelve atrás la publicación.
+- **Mover un americano del calendario a la fecha de otro de la misma modalidad que todavía no se creó**: no se puede, y el panel lo
+  dice. Serían dos el mismo día, o uno ocuparía dos lugares y el total cambiaría. Se puede después de crear ese otro y pasarlo a otra fecha.
+- **Cargar uno a mano en la fecha que dejó libre uno que se movió**: es un americano más, y el total suma uno.
+- **Pasar uno cargado a mano a una fecha y modalidad del calendario sin crear**: pasa a ser el de esa fecha, igual que si se
+  hubiera creado ahí.
 - **Categorías**: no se puede dejar un americano sin ninguna mientras la inscripción está abierta.
 - **Menos de 4 inscriptos**: cuentan solo las inscripciones confirmadas (parejas en doble y mixto), porque un americano no
   tiene inscriptos cargados a mano. Es un aviso y solo del panel.
@@ -402,10 +414,8 @@ En la sección pública (`/circuito-del-parque/americanos`), también provisorio
 
 - **El que no abrió la inscripción, o la cerró y no publicó resultados**, no tiene página: su dirección lleva a la de la
   temporada. Lo mismo una fecha del calendario sin crear. El Aniversario no tiene dirección.
-- **Fecha que ya pasó sin resultados publicados**: el renglón dice "Sin resultados" en lugar de "Próximamente". El boceto no
-  tiene ese caso y el texto no está aprobado.
-- **Fecha corregida**: si se movió una del calendario, en la web se ven las dos, la nueva y la original, y el encabezado
-  cuenta las dos: nada las relaciona. ¿Hace falta poder cancelar o mover una fecha del calendario?
+- **Dirección vieja de un americano que cambió de fecha**: si era la del calendario, lleva a la lista. Una fecha intermedia, o la de
+  uno cargado a mano, no se guarda: da 404. También la dirección vieja de su formulario.
 - **Temporada**: se muestra la del año en curso si tiene fechas; si no, la última que las tenga. Hoy solo está cargado el
   calendario 2027, que se ve desde antes de que empiece.
 - **Aniversario publicado**: debajo del nombre, "Equipo ganador: ...". Sin ganador cargado, el renglón no cambia.

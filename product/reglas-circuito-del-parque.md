@@ -467,8 +467,10 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 
 - Los puntos suman a **las dos tablas**, en la categoría del americano. En dobles, a cada jugador. Valen también para todo lo
   que sale de ellas: preclasificados del sorteo y clasificados a los Master.
-- Suman cuando los resultados están publicados; mientras se cargan, no. Una categoría que no se jugó queda sin resultados y no
-  impide publicar las demás (provisorio, OQ-89).
+- Suman cuando los resultados están publicados; mientras se cargan, no. Una categoría que no se jugó no aparece en la web y no se
+  explica por qué (Nico, 2026-12-31). No impide publicar las demás (provisorio, OQ-89).
+- **Cambio de fecha** (Nico, 2026-12-31): se ve solo la fecha nueva. La original del calendario desaparece y el total de fechas no
+  cambia. Una fecha que ya pasó sin resultados publicados muestra solo la fecha y la modalidad.
 - **No cuentan como torneo** (Nico, 2026-12-31): la columna "Torneos" y el desempate (menos torneos jugados, después más
   torneos ganados) siguen contando solo los torneos mensuales. Quien solo tiene puntos de americanos figura con 0 torneos.
 - **Desempate con 0 torneos** (Nico, 2026-12-31): a igualdad de puntos, quien no jugó ningún torneo mensual va **después** de
@@ -486,7 +488,7 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - **En la web**: la página de la temporada muestra todas las fechas; el que no abrió la inscripción muestra solo fecha y
   modalidad. Los resultados y el equipo ganador se ven recién al publicarlos.
 - **Hecho**: los datos y el cálculo (`lib/circuito/americanos.ts` y `americanoPoints.ts`), el panel
-  (`/panel-circuito/americanos`; migraciones 035 y 036, a mano, `operacion.md`), la sección pública
+  (`/panel-circuito/americanos`; migraciones 035 a 037, a mano, `operacion.md`), la sección pública
   (`lib/circuito/americanoPages.ts`), la inscripción, que es la de los torneos mensuales, y el desglose en el ranking. Los
   criterios provisorios están en OQ-89.
 

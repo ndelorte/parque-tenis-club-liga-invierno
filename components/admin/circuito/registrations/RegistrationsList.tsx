@@ -278,7 +278,7 @@ export function RegistrationsList({ event, model, players: initialPlayers }: Pro
                           about={`la inscripción de ${entry.names} en ${category.name}`}
                           pendingLabel="Guardando..."
                           variant="outline"
-                          confirmText={`${entry.names}, ${category.name}. Se borra con qué ficha se confirmó y hay que elegirla de nuevo en Pendientes. El contacto, «Pagó» y los resultados no cambian.`}
+                          confirmText={`${entry.names}, ${category.name}. Se borran las fichas vinculadas y hay que elegirlas de nuevo en Pendientes. El contacto, «Pagó» y los resultados no cambian.`}
                           run={() => {
                             setFeedback(null)
                             return actions.reopen!(entry.id)
