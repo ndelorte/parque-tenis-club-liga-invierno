@@ -425,6 +425,13 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - Historia con los partidos del día, con la identidad del Circuito, a partir de los datos de la web.
 - Preferencia: publicación automática con el OK previo del dueño. Si no se puede, un botón del panel genera la imagen y
   el dueño la sube (OQ-68). **Nunca se publica sin su OK.**
+- **Hecho: el botón.** "Historia del día" está en la página de cada edición mensual, del Mid Master y del Final Master. Se
+  elige el día y se descarga; cada imagen es de un solo torneo.
+- Hasta 8 partidos por historia. Con más, varias numeradas y repartidas parejo (13 = 7 + 6). Con 4 o menos, un nombre por
+  renglón.
+- Cada partido lleva hora, sede, categoría, ronda, jugadores (en dobles, solo apellidos) y preclasificado, con los mismos
+  textos que la web. Ningún otro dato personal, tampoco en el nombre del archivo.
+- No salen los pases libres ni los partidos sin día. Lo provisorio está en OQ-88.
 
 ### Americanos (D49)
 

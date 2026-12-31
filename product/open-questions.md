@@ -140,7 +140,8 @@ mes y año del torneo, como hoy. El historial (`lib/players/history/adapters/cir
 
 ### OQ-68: Circuito 2027 — ¿se puede publicar sola la historia diaria en Instagram?
 
-Hay que verificar si la cuenta y los permisos de Meta lo permiten. Si no, un botón del panel genera la imagen (D48).
+Hay que verificar si la cuenta y los permisos de Meta lo permiten. **Mientras tanto** un botón del panel genera la imagen y
+se sube a mano (D48, `operacion.md`, "Historia del día del Circuito").
 
 ---
 
@@ -361,6 +362,21 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 - **Direcciones de las sedes al pie**: la regla dice "la dirección completa de cada una" y no aclara si van también cuando el torneo no juega
   en las dos. **Mientras tanto** van todas las sedes cargadas, también antes de programar partidos. En los torneos y
   Master de 2026 ya finalizados no van, para que se vean igual que siempre.
+
+### OQ-88: Circuito 2027 — historia del día: lo que la regla no dice
+
+Como decisión provisoria a confirmar por Nico, **mientras tanto**:
+
+- **Partido con día y sin hora**: va al final de la lista, con "Hora a confirmar". No se inventa una hora.
+- **Rival sin definir**: el mismo texto que la web ("Por definir", "1.º de la Zona A", "Ganador de la semifinal 1").
+- **Partido ya jugado o con W.O.**: no sale, y el panel dice cuántos quedaron afuera.
+- **Días**: se ofrecen los que tienen algún partido por jugar, también si ya pasaron. Viene elegido hoy o el próximo.
+- **Misma hora**: los partidos van en el orden de las categorías en la web y, dentro de cada una, en el del cuadro.
+- **Repechaje**: la ronda se escribe "Repechaje, semifinal", para que no se confunda con la del cuadro principal.
+- **Cruce que no entra en un renglón** ni con la letra más chica (40 px): va en dos renglones, con los nombres enteros.
+- **Master en borrador**: la historia se puede descargar antes de publicar el torneo.
+
+---
 
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 

@@ -196,6 +196,20 @@ los selectores del panel; en el pie de las páginas públicas, hasta una hora de
 
 ---
 
+## Historia del día del Circuito
+
+Imagen para Instagram (1080×1920) con los partidos de un día. No se publica sola: se descarga y se sube a mano.
+
+1. Cargar el día, la hora y la sede de los partidos en cada categoría. Solo se ofrecen los días con partidos por jugar.
+2. En el panel del Circuito, abrir la edición mensual, el Mid Master o el Final Master e ir a "Historia del día".
+3. Elegir el día. El panel dice cuántos partidos e imágenes salen y cuántos quedaron afuera por estar jugados o tener W.O.
+4. Descargar. Con más de 8 partidos hay un botón por imagen: subirlas en orden.
+
+Si después cambia un horario o se define un rival, hay que descargarla de nuevo. Si avisa que no se pudieron leer las sedes,
+la historia sale sin la sede: conviene actualizar la página antes de descargarla.
+
+---
+
 ## Deploy
 
 El proyecto se despliega en [Vercel](https://vercel.com). Agregar las variables de entorno en el panel de Vercel antes del primer deploy.
