@@ -11,6 +11,7 @@ import {
   Swords,
   Trophy,
   Users,
+  Zap,
   type LucideIcon,
 } from "lucide-react"
 
@@ -81,6 +82,7 @@ export const PANEL_SECTIONS: Record<PanelKey, PanelSection[]> = {
   circuito: [
     { key: "mid-master", label: "Mid Master", href: "/panel-circuito", icon: Trophy },
     { key: "mensual", label: "Circuito mensual", href: "/panel-circuito/mensual", icon: CalendarDays },
+    { key: "americanos", label: "Americanos", href: "/panel-circuito/americanos", icon: Zap },
     { key: "final-master", label: "Final Master", href: "/panel-circuito/final-master", icon: Crown },
   ],
   interparque: [EDICIONES_SECTION],

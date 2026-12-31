@@ -59,6 +59,7 @@ export function buildAmericanos(
       status: state === "published" ? "finished" : "upcoming",
       registration_open: state === "registration_open",
       registration_closes_on: state === "registration_open" ? addDays(date, -3) : null,
+      winner_team: kind === "aniversario" && state === "published" ? "Los Lapachos del Fondo" : null,
       created_at,
     })
     for (const slug of categories) {

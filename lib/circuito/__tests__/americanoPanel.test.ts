@@ -71,8 +71,8 @@ describe("categoryOptions", () => {
     expect(categoryOptions(single, new Map())[0].name).toMatch(/^Single /)
   })
 
-  it("publicado, no se agregan", () => {
-    expect(locks({ ...single, status: "finished" })["caballeros-tercera-single"]).toEqual([false, expect.stringContaining("Ya está publicado")])
+  it("publicado, solo las suyas: no se agregan", () => {
+    expect(Object.keys(locks({ ...single, status: "finished" }))).toEqual([SEGUNDA, DAMAS])
   })
 })
 

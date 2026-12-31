@@ -73,14 +73,14 @@ export interface AmericanoCategoryOption {
   slug: string
   name: string // "Single Caballeros Segunda"
   selected: boolean
-  locked: string | null // por qué no se puede poner o sacar
+  locked: string | null // por qué no se puede sacar
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
- * Las del Circuito de esa modalidad. `registrations`: inscripciones por categoría (id),
- * también las rechazadas, que impiden sacarla igual que las demás.
+ * Las del Circuito de esa modalidad; de uno publicado, solo las suyas, porque no se le agregan.
+ * `registrations`: inscripciones por categoría (id), también las rechazadas, que impiden sacarla igual.
  */
 export function categoryOptions(
   americano: {
@@ -91,21 +91,16 @@ export function categoryOptions(
   },
   registrations: ReadonlyMap<string, number>,
 ): AmericanoCategoryOption[] {
-  return americanoCategories(americano.kind, Number(americano.date.slice(0, 4))).map((category) => {
+  return americanoCategories(americano.kind, Number(americano.date.slice(0, 4))).flatMap((category) => {
     const own = americano.categories.find((c) => c.slug === category.slug)
+    if (!own && americano.status === "finished") return []
     const entries = own ? (registrations.get(own.id) ?? 0) : 0
     const used = [
       ...(entries > 0 ? [count(entries, "inscripción", "inscripciones")] : []),
       ...(own && own.results.length > 0 ? ["resultados"] : []),
     ]
-    const locked = own
-      ? used.length > 0
-        ? `Tiene ${used.join(" y ")}: no se puede sacar.`
-        : null
-      : americano.status === "finished"
-        ? "Ya está publicado: no se le agregan categorías."
-        : null
-    return { slug: category.slug, name: categoryFullName(category), selected: !!own, locked }
+    const locked = used.length > 0 ? `Tiene ${used.join(" y ")}: no se puede sacar.` : null
+    return [{ slug: category.slug, name: categoryFullName(category), selected: !!own, locked }]
   })
 }
 
