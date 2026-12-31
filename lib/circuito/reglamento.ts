@@ -123,7 +123,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
       },
       {
         term: "W.O.",
-        text: "Cuenta como 6-0 6-0. Quien lo gana en su primer partido empieza a sumar cuando juega uno; al terminar, recibe los puntos de la ronda a la que llegó. Quien no se presenta a su primer partido no suma puntos. Tampoco quien no jugó ningún partido.",
+        text: "Cuenta como 6-0 6-0. Quien lo gana en su primer partido empieza a sumar cuando juega uno; al terminar, recibe los puntos de la ronda a la que llegó. Quien no se presenta a su primer partido no suma puntos; en las zonas, alcanza con jugar uno. Tampoco quien no jugó ningún partido.",
       },
     ],
   },
