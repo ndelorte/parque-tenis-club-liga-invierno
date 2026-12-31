@@ -958,7 +958,7 @@ Las toca solo `lib/data/parque-coin/index.ts`. **El saldo no se guarda**: sale d
 | reference | text | El hecho: `circuito-categoria:<id>`, `circuito-mes:AAAA-MM`, `master-categoria:<id>`, `americano-categoria:<id>`, `interparque-partido:<id>` o `interparque-edicion:<id>`. En una corrección, el id que revierte |
 | revision | integer | 1; sube cuando el mismo hecho se corrigió y se vuelve a acreditar |
 | rule_id | bigint FK → parque_coin_rules | La regla aplicada. Solo en lo ganado |
-| reverses_id | bigint FK → parque_coin_movements | Único. Solo en una corrección, que es la inversa exacta |
+| reverses_id | bigint FK → parque_coin_movements | Único. Solo en una corrección, que es la inversa exacta y va en la misma ficha (`player_id`) que ese movimiento |
 | credited_at | timestamptz | |
 | expires_on | date | Último día en que valen, inclusive. Solo en los ingresos |
 | detail | text | Obligatorio en un ajuste |

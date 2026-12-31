@@ -67,9 +67,9 @@ describe("libro", () => {
     expect(table).toContain(`(rule_id is not null) = (reason not in (${list(notAwards)}))`)
   })
 
-  it("al agregar comprueba que una corrección sea la inversa exacta y que un canje entre por su función", () => {
+  it("al agregar comprueba que una corrección sea la inversa exacta, en la misma ficha, y que un canje entre por su función", () => {
     const check = functionBody("parque_coin_check_insert")
-    expect(check).toContain("m.id = new.reverses_id and m.amount = -new.amount and m.reason <> 'correction'")
+    expect(check).toContain("m.id = new.reverses_id and m.player_id = new.player_id and m.amount = -new.amount and m.reason <> 'correction'")
     expect(check).toContain("new.reason = 'redemption' and current_user = 'service_role'")
     expect(sql).toContain("before insert on public.parque_coin_movements for each row execute function public.parque_coin_check_insert()")
   })

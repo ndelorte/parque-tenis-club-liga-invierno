@@ -54,6 +54,7 @@ export interface CoinRule {
 export interface CoinMovement {
   id: number // orden en que entró: con él se recorre el libro
   playerId: string // la ficha vigente, aunque se haya anotado en una que después se unió a ella
+  recordedPlayerId: string // la ficha en la que está anotado
   amount: number // con signo
   reason: CoinReason
   reference: string // el hecho: una categoría, un mes, un partido... En una corrección, el id que revierte
@@ -66,8 +67,11 @@ export interface CoinMovement {
   createdBy: string | null // quién lo hizo, en los manuales
 }
 
-/** Lo que se agrega al libro. Un canje no: entra por redeemCoins (lib/data/parque-coin). */
-export type NewCoinMovement = Omit<CoinMovement, "id" | "reason"> & { reason: Exclude<CoinReason, "redemption"> }
+/**
+ * Lo que se agrega al libro, anotado en la ficha `playerId`. Un canje no: entra por redeemCoins
+ * (lib/data/parque-coin).
+ */
+export type NewCoinMovement = Omit<CoinMovement, "id" | "reason" | "recordedPlayerId"> & { reason: Exclude<CoinReason, "redemption"> }
 
 /** Monedas que le corresponden a un jugador por un hecho. */
 export interface CoinAward {

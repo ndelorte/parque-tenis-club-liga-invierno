@@ -90,7 +90,7 @@ describe("libro", () => {
   it("lo de una ficha unida sale a nombre de la vigente, en el libro entero y en el de un jugador", async () => {
     await addCoinMovements([credit("drop", 25, "a"), credit("keep", 10, "b"), credit("otro", 5, "a")])
     db.tables.player_redirects = [{ old_player_id: "drop", new_player_id: "keep" }]
-    expect((await getCoinLedger()).map((m) => m.playerId)).toEqual(["keep", "keep", "otro"])
+    expect((await getCoinLedger()).map((m) => [m.playerId, m.recordedPlayerId])).toEqual([["keep", "drop"], ["keep", "keep"], ["otro", "otro"]])
     expect((await getCoinLedger("keep")).map((m) => m.amount)).toEqual([25, 10])
   })
 

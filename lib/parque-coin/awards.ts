@@ -3,7 +3,7 @@
 // acreditar o corregir lo dice reconcile.ts.
 //
 // Quien llama pasa solo lo que leyó completo. Si no pudo leer algo, no lo pasa (y en un torneo
-// mensual lo avisa): así nadie pierde monedas por una lectura que falló.
+// mensual o en los partidos de Interparque lo avisa): así nadie pierde monedas por una lectura que falló.
 //
 // Vale la regla vigente el día del hecho: el 1 del mes en los torneos (provisorio, OQ-90).
 
@@ -17,7 +17,7 @@ import { buildZoneTable, decidedPlaces, type ZoneRules, type ZoneTieChoice } fro
 import type { MasterKind } from "@/lib/final-master/kinds"
 import { editionLastSunday, type EditionDates } from "@/lib/interparque/editions"
 import { circuitoRondas, type CircuitoMatchInput, type CircuitoParticipantInput } from "@/lib/players/history/adapters/circuito"
-import type { AwardReason, CoinAward, CoinAwards, CoinConcept, CoinRule } from "./types"
+import type { AwardReason, CoinAward, CoinAwards, CoinConcept, CoinMovement, CoinRule } from "./types"
 
 /** Cuenta lo jugado desde el Australia Open 2027 (M6). */
 export const COINS_FROM = "2027-01-01"
@@ -254,18 +254,39 @@ export interface InterparqueResults {
     winner_player_id: string | null
     isWalkover: boolean // la marca va en el panel (16.2): del marcador no se puede deducir (OQ-56)
   }[]
+  // `matches` no trae todos los partidos de todas las ediciones: no se sabe si uno que falta se borró.
+  hasUnreadMatches: boolean
 }
 
-/** Interparque (M2, M11): por partido ganado, no por W.O., y al campeón de la edición. */
-export function interparqueAwards({ editions, players, matches }: InterparqueResults, rules: readonly CoinRule[]): CoinAwards {
+const MATCH_REFERENCE = "interparque-partido:"
+
+/**
+ * Interparque (M2, M11): por partido ganado, no por W.O., y al campeón de la edición.
+ *
+ * El panel borra partidos. Uno que ya no existe no aparece en la lectura, así que se busca en el
+ * libro: si está acreditado y no está entre los partidos, se evalúa y no le corresponde nada.
+ * `ledger` es el libro entero, leído antes que los partidos: al revés, uno cargado y acreditado
+ * entre las dos lecturas parecería borrado.
+ */
+export function interparqueAwards(
+  { editions, players, matches, hasUnreadMatches }: InterparqueResults,
+  rules: readonly CoinRule[],
+  ledger: readonly CoinMovement[],
+): CoinAwards {
   const { awards, give } = awardsWith(rules)
   const evaluated: string[] = []
+
+  if (!hasUnreadMatches) {
+    const existing = new Set(matches.map((m) => MATCH_REFERENCE + m.id))
+    const credited = new Set(ledger.map((m) => m.reference).filter((r) => r.startsWith(MATCH_REFERENCE)))
+    evaluated.push(...[...credited].filter((r) => !existing.has(r)))
+  }
 
   for (const m of matches) {
     const won = m.status === "completed" && (m.winner_player_id === m.player_a_id || m.winner_player_id === m.player_b_id)
     // Sin fecha no se sabe si es de 2027: no se acredita ni se corrige (OQ-90).
     if (won && !m.match_date) continue
-    const reference = `interparque-partido:${m.id}`
+    const reference = MATCH_REFERENCE + m.id
     evaluated.push(reference)
     if (!won || m.isWalkover || m.match_date! < COINS_FROM) continue
     give(playersOf(players, new Set([m.winner_player_id])), "interparque_win", "interparque_win", reference, m.match_date!)

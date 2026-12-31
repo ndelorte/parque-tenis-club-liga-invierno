@@ -10,7 +10,8 @@
 --      movimientos en orden de id (lib/parque-coin/balance.ts).
 --      - Clave única por jugador + motivo + referencia + revisión: el mismo hecho no se acredita
 --        dos veces. La revisión sube solo cuando un hecho se corrigió y se vuelve a acreditar.
---      - Una corrección es la inversa exacta de un movimiento, y cada uno se corrige una vez.
+--      - Una corrección es la inversa exacta de un movimiento, en la misma ficha, y cada uno se
+--        corrige una vez.
 --   3. Las dos tablas son solo-agregar: un disparador rechaza editar, borrar y vaciar, también
 --      con la service role. Solo el dueño de la base puede sacar el disparador.
 --   4. parque_coin_redeem: la única entrada de un canje. Bloquea al jugador, comprueba que el
@@ -160,9 +161,10 @@ begin
   end if;
   if new.reason = 'correction' and not exists (
     select 1 from public.parque_coin_movements m
-     where m.id = new.reverses_id and m.amount = -new.amount and m.reason <> 'correction'
+     where m.id = new.reverses_id and m.player_id = new.player_id
+       and m.amount = -new.amount and m.reason <> 'correction'
   ) then
-    raise exception 'Una corrección es la inversa exacta de un movimiento que no sea otra corrección.';
+    raise exception 'Una corrección es la inversa exacta de un movimiento de la misma ficha que no sea otra corrección.';
   end if;
   return new;
 end;

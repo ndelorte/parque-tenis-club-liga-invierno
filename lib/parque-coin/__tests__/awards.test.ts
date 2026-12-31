@@ -10,8 +10,10 @@ import {
   type InterparqueResults,
   type MasterCategory,
 } from "../awards"
+import { coinBalance } from "../balance"
+import { missingMovements } from "../reconcile"
 import type { CoinRule } from "../types"
-import { Draw, RULES, totals, tournament } from "./helpers"
+import { Draw, Ledger, RULES, totals, tournament } from "./helpers"
 
 const monthly = (...tournaments: ReturnType<typeof tournament>[]) => monthlyAwards(tournaments, RULES)
 
@@ -216,23 +218,54 @@ describe("Interparque (M2, M6, M11)", () => {
       { id: "z", edition_id: "e", player_id: null, is_champion: true },
     ],
     matches,
+    hasUnreadMatches: false,
   })
+  const awardsOf = (results: InterparqueResults, ledger = new Ledger()) => interparqueAwards(results, RULES, ledger.movements)
 
   it("2 por partido ganado, 0 por W.O. y 25 al campeón", () => {
-    const result = interparqueAwards(data([match("1"), match("2", { isWalkover: true }), match("3", { winner_player_id: "y" })]), RULES)
+    const result = awardsOf(data([match("1"), match("2", { isWalkover: true }), match("3", { winner_player_id: "y" })]))
     expect(totals(result)).toEqual({ j1: 27, j2: 2 })
     expect(result.evaluated).toContain("interparque-partido:2")
   })
 
   it("cuenta desde el 2027-01-01: el partido por su fecha y el campeón por el último domingo", () => {
-    const result = interparqueAwards(data([match("1", { match_date: "2026-12-27" }), match("2", { match_date: "2027-01-03" })], "2026-12-27"), RULES)
+    const result = awardsOf(data([match("1", { match_date: "2026-12-27" }), match("2", { match_date: "2027-01-03" })], "2026-12-27"))
     expect(totals(result)).toEqual({ j1: 27 })
-    expect(totals(interparqueAwards(data([], "2026-12-20"), RULES))).toEqual({})
+    expect(totals(awardsOf(data([], "2026-12-20")))).toEqual({})
   })
 
-  it("un partido ganado sin fecha queda sin evaluar; uno sin resultado, no", () => {
-    const result = interparqueAwards(data([match("1", { match_date: null }), match("2", { match_date: null, status: "scheduled", winner_player_id: null })]), RULES)
+  it("un partido ganado sin fecha queda sin evaluar, aunque ya esté en el libro; uno sin resultado, no", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-03-08", 2, "interparque_win", "interparque-partido:1")
+    const result = awardsOf(data([match("1", { match_date: null }), match("2", { match_date: null, status: "scheduled", winner_player_id: null })]), ledger)
     expect(result.evaluated).toEqual(["interparque-partido:2", "interparque-edicion:e"])
+  })
+
+  describe("un partido acreditado que después se borra", () => {
+    const now = new Date("2027-03-10T15:00:00Z")
+    const reconcile = (ledger: Ledger, results: InterparqueResults) => {
+      const missing = missingMovements(awardsOf(results, ledger), ledger.movements, now)
+      ledger.add(missing)
+      return missing.map((m) => [m.playerId, m.reason, m.amount])
+    }
+    const credited = () => {
+      const ledger = new Ledger()
+      reconcile(ledger, data([match("1"), match("2")]))
+      return ledger
+    }
+
+    it("se revierte una sola vez, y vuelto a cargar se paga una vez", () => {
+      const ledger = credited()
+      expect(reconcile(ledger, data([match("2")]))).toEqual([["j1", "correction", -2]])
+      expect(reconcile(ledger, data([match("2")]))).toEqual([])
+      expect(reconcile(ledger, data([match("2"), match("3")]))).toEqual([["j1", "interparque_win", 2]])
+      expect(coinBalance(ledger.movements, "2027-03-10").available).toBe(29) // 25 de campeón y dos partidos
+    })
+
+    it("si no se leyeron todos los partidos no se toca nada", () => {
+      expect(reconcile(credited(), { ...data([match("2")]), hasUnreadMatches: true })).toEqual([])
+      expect(reconcile(credited(), { ...data([]), hasUnreadMatches: true })).toEqual([])
+    })
   })
 })
 

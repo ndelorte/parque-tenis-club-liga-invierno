@@ -7,14 +7,18 @@ import { getArgentinaDateKey } from "@/lib/dates/argentina"
 import { lastValidDay } from "./balance"
 import { AWARD_REASONS, type CoinAward, type CoinAwards, type CoinMovement, type NewCoinMovement } from "./types"
 
-/** La inversa exacta de un movimiento: un ingreso que no corresponde o un canje que se anula. */
+/**
+ * La inversa exacta de un movimiento: un ingreso que no corresponde o un canje que se anula. Va
+ * en la misma ficha que el movimiento, aunque después se haya unido a otra: si la unión se
+ * deshace, cada ficha se queda con sus movimientos y sus correcciones.
+ */
 export function reversalOf(
   movement: CoinMovement,
   now: Date,
   by: { detail: string; createdBy: string } | null = null, // null: automática
 ): NewCoinMovement {
   return {
-    playerId: movement.playerId,
+    playerId: movement.recordedPlayerId,
     amount: -movement.amount,
     reason: "correction",
     reference: String(movement.id),

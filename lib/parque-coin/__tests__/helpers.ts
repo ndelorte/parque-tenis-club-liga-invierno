@@ -99,22 +99,37 @@ export const tournament = (month: number, draws: Draw[], over: Partial<MonthlyTo
   ...over,
 })
 
-/** Un libro en memoria que respeta lo mismo que la base: clave única y una sola corrección. */
-export class Ledger {
-  movements: CoinMovement[] = []
+type Row = Omit<CoinMovement, "recordedPlayerId">
 
-  add(rows: (NewCoinMovement | Omit<CoinMovement, "id">)[]): this {
+/**
+ * Un libro en memoria que respeta lo mismo que la base: clave única, y una sola corrección por
+ * movimiento y en su misma ficha.
+ */
+export class Ledger {
+  private readonly rows: Row[] = []
+  /** Fichas unidas, de la vieja a la vigente. */
+  readonly redirects = new Map<string, string>()
+
+  /** Como lo lee lib/data/parque-coin: a nombre de la ficha vigente. */
+  get movements(): CoinMovement[] {
+    return this.rows.map((r) => ({ ...r, playerId: this.redirects.get(r.playerId) ?? r.playerId, recordedPlayerId: r.playerId }))
+  }
+
+  add(rows: (NewCoinMovement | Omit<Row, "id">)[]): this {
     for (const row of rows) {
-      const key = (m: Omit<CoinMovement, "id">) => [m.playerId, m.reason, m.reference, m.revision].join("|")
-      if (this.movements.some((m) => key(m) === key(row))) throw new Error(`Repetido: ${key(row)}`)
-      if (row.reversesId !== null && this.movements.some((m) => m.reversesId === row.reversesId)) throw new Error("Corregido dos veces")
-      this.movements.push({ ...row, id: this.movements.length + 1 })
+      const key = (m: Omit<Row, "id">) => [m.playerId, m.reason, m.reference, m.revision].join("|")
+      if (this.rows.some((m) => key(m) === key(row))) throw new Error(`Repetido: ${key(row)}`)
+      if (row.reversesId !== null) {
+        if (this.rows.some((m) => m.reversesId === row.reversesId)) throw new Error("Corregido dos veces")
+        if (this.rows.find((m) => m.id === row.reversesId)?.playerId !== row.playerId) throw new Error("Corregido en otra ficha")
+      }
+      this.rows.push({ ...row, id: this.rows.length + 1 })
     }
     return this
   }
 
   /** Un ingreso a mano o ganado, un canje (en negativo) o un ajuste. */
-  put(day: string, amount: number, reason: CoinMovement["reason"], reference: string, over: Partial<CoinMovement> = {}): CoinMovement {
+  put(day: string, amount: number, reason: CoinMovement["reason"], reference: string, over: Partial<Row> = {}): CoinMovement {
     this.add([{
       playerId: "j1", amount, reason, reference, revision: 1, ruleId: null, reversesId: null,
       creditedAt: `${day}T15:00:00Z`, expiresOn: amount > 0 ? `${Number(day.slice(0, 4)) + 1}${day.slice(4)}` : null, detail: null, createdBy: null,

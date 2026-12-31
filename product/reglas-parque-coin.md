@@ -83,6 +83,7 @@
 ## Resultado corregido
 
 - El libro no se edita: queda la inversa de lo acreditado y, si corresponde otra cantidad, un ingreso nuevo (ADR-010).
+  Un partido de Interparque borrado del panel también se revierte.
 - Si el jugador ya gastó esas monedas, se descuenta **lo que todavía tenga** y el saldo queda en 0 como mínimo: nunca queda
   debiendo y el club absorbe la diferencia (M12). Se descuenta primero de ese mismo premio y después de lo más viejo; un
   ingreso posterior no la paga.

@@ -59,6 +59,7 @@ async function readLedger(db: Admin, playerId?: string): Promise<CoinMovement[] 
   return data.map((row) => ({
     id: row.id,
     playerId: current.get(row.player_id) ?? row.player_id,
+    recordedPlayerId: row.player_id,
     amount: row.amount,
     reason: row.reason,
     reference: row.reference,

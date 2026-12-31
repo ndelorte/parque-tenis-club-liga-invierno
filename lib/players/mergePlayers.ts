@@ -110,7 +110,8 @@ async function moveInDrawRankings(db: Db, keepId: string, dropId: string): Promi
 // quedan en la ficha que se va y cuentan para la que queda por la redirección que se
 // guarda acá: así los leen lib/data/parque-coin y la función del canje. Si las dos
 // tenían acreditado el mismo hecho (la racha de un mes), la próxima conciliación
-// revierte el que sobra. Por eso la 038 exige la 024.
+// revierte el que sobra, en la ficha donde está anotado: así se puede deshacer la
+// unión. Por eso la 038 exige la 024.
 //
 // Sin transacciones en el cliente de Supabase: cada paso es idempotente (se
 // puede volver a correr si algo falla a mitad).

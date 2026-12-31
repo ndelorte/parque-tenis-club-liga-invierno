@@ -78,22 +78,36 @@ describe("conciliación (M1, M6)", () => {
 
 describe("dos fichas unidas", () => {
   // El libro llega con todo a nombre de la ficha vigente (lib/data/parque-coin).
-  it("la racha del mismo mes en las dos queda una sola vez", () => {
-    const month = "circuito-mes:2027-03"
-    const streak = (amount: number): CoinAwards => ({ awards: [{ playerId: "j1", amount, reason: "streak", reference: month, ruleId: 2 }], evaluated: [month] })
-    const merged = (amounts: number[]) => {
-      const ledger = new Ledger()
-      ledger.movements = amounts.map((amount, i) => ({
-        ...new Ledger().put("2027-03-10", amount, "streak", month), id: i + 1,
-      }))
-      return ledger
-    }
-    const same = merged([1, 1])
-    expect(reconcile(same, streak(1))).toEqual([["j1", "correction", -1, 1]])
-    expect([available(same, "j1"), reconcile(same, streak(1))]).toEqual([1, []])
+  const month = "circuito-mes:2027-03"
+  const streak = (amount: number, ...players: string[]): CoinAwards => ({
+    awards: players.map((playerId) => ({ playerId, amount, reason: "streak", reference: month, ruleId: 2 })),
+    evaluated: [month],
+  })
+  const merged = (current: number, old: number) => {
+    const ledger = new Ledger()
+    ledger.put("2027-03-10", current, "streak", month)
+    ledger.put("2027-03-10", old, "streak", month, { playerId: "vieja" })
+    ledger.redirects.set("vieja", "j1")
+    return ledger
+  }
 
-    const higher = merged([1, 2])
-    expect(reconcile(higher, streak(3))).toEqual([["j1", "correction", -1, 1], ["j1", "correction", -2, 1], ["j1", "streak", 3, 2]])
+  it("la racha del mismo mes en las dos queda una sola vez, y cada corrección en la ficha de su movimiento", () => {
+    const same = merged(1, 1)
+    expect(reconcile(same, streak(1, "j1"))).toEqual([["vieja", "correction", -1, 1]])
+    expect([available(same, "j1"), reconcile(same, streak(1, "j1"))]).toEqual([1, []])
+
+    const higher = merged(1, 2)
+    expect(reconcile(higher, streak(3, "j1"))).toEqual([["j1", "correction", -1, 1], ["vieja", "correction", -2, 1], ["j1", "streak", 3, 2]])
     expect(available(higher, "j1")).toBe(3)
+  })
+
+  it("unir, conciliar y deshacer la unión: cada ficha conserva un saldo que se puede calcular", () => {
+    const ledger = merged(1, 1)
+    reconcile(ledger, streak(1, "j1"))
+    ledger.redirects.clear()
+    expect([available(ledger, "j1"), available(ledger, "vieja")]).toEqual([1, 0])
+    // Si a las dos les corresponde, la siguiente conciliación le devuelve la suya a la vieja.
+    expect(reconcile(ledger, streak(1, "j1", "vieja"))).toEqual([["vieja", "streak", 1, 2]])
+    expect([available(ledger, "j1"), available(ledger, "vieja")]).toEqual([1, 1])
   })
 })
