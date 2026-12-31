@@ -123,7 +123,7 @@ describe("sin torneo en juego (R9)", () => {
   it("«Inscribirme» sin torneo en juego: al formulario del próximo, a la página con todas, o en la franja si la abierta es otra", () => {
     const open = { registration_open: true }
     const registration = (editions: ReturnType<typeof edition>[], now = JUNE) =>
-      entryRegistration(nextTournament(buildCircuitTournaments(editions, [], now), now), editions)
+      entryRegistration(nextTournament(buildCircuitTournaments(editions, [], now), now), editions, [])
     const june = edition(2027, 6, "upcoming", open)
     const july = edition(2027, 7, "upcoming", open)
     expect(registration([june])).toEqual({ heroHref: `/circuito-del-parque/inscripcion/${june.slug}`, strip: null })

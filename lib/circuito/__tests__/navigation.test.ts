@@ -10,22 +10,29 @@ function currents(pathname: string, over: Partial<Slugs> = {}) {
   return Object.fromEntries(links.filter((l) => l.current).map((l) => [l.label, l.current]))
 }
 
+const labels = (links: ReturnType<typeof circuitoNavLinks>, width: "wide" | "narrow") =>
+  links.filter((l) => !l.only || l.only === width).map((l) => l.label)
+
 describe("circuitoNavLinks", () => {
-  it("lista Torneos, Ranking, Final Master y Mid Master, en ese orden", () => {
+  it("Americanos va entre Ranking y Final Master; en celular los dos Master se juntan en uno", () => {
     const links = circuitoNavLinks({ pathname: "/circuito-del-parque", ...slugs })
-    expect(links.map((l) => l.label)).toEqual(["Torneos", "Ranking", "Final Master", "Mid Master"])
+    expect(labels(links, "wide")).toEqual(["Torneos", "Ranking", "Americanos", "Final Master", "Mid Master"])
+    expect(labels(links, "narrow")).toEqual(["Torneos", "Ranking", "Americanos", "Master"])
     expect(links.map((l) => l.href)).toEqual([
       "/circuito-del-parque/torneos",
       "/circuito-del-parque/ranking",
+      "/circuito-del-parque/americanos",
       "/circuito-del-parque/especiales/final-master-2027",
       "/circuito-del-parque/especiales/mid-master-2027",
+      "/circuito-del-parque/master",
     ])
   })
 
   it("sin edición de Mid Master no hay link (no hay página a la cual ir)", () => {
     const links = circuitoNavLinks({ pathname: "/circuito-del-parque", midMasterSlug: null, finalMasterSlug: null })
-    expect(links.map((l) => l.label)).toEqual(["Torneos", "Ranking", "Final Master"])
-    expect(links[2].href).toBe("/circuito-del-parque/final-master")
+    expect(labels(links, "wide")).toEqual(["Torneos", "Ranking", "Americanos", "Final Master"])
+    expect(labels(links, "narrow")).toEqual(["Torneos", "Ranking", "Americanos", "Master"])
+    expect(links[3].href).toBe("/circuito-del-parque/final-master")
   })
 
   it("marca una sola sección, y distingue la página de lo que contiene", () => {
@@ -34,17 +41,24 @@ describe("circuitoNavLinks", () => {
     expect(currents("/circuito-del-parque/torneos/us-open-2026")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/torneos/us-open-2026/primera")).toEqual({ Torneos: "true" })
     expect(currents("/circuito-del-parque/ranking")).toEqual({ Ranking: "page" })
+    expect(currents("/circuito-del-parque/americanos")).toEqual({ Americanos: "page" })
+    expect(currents("/circuito-del-parque/americanos/doble-24-marzo-2027")).toEqual({ Americanos: "true" })
     expect(currents("/circuito-del-parque/reglamento")).toEqual({}) // va en el pie, no en el menú
-    expect(currents("/circuito-del-parque/final-master")).toEqual({ "Final Master": "true" })
-    expect(currents("/circuito-del-parque/final-master", { finalMasterSlug: null })).toEqual({ "Final Master": "page" })
   })
 
-  it("marca los especiales, también una edición anterior del Final Master", () => {
-    expect(currents("/circuito-del-parque/especiales/final-master-2027")).toEqual({ "Final Master": "page" })
-    expect(currents("/circuito-del-parque/especiales/final-master-2026/categorias/primera")).toEqual({ "Final Master": "true" })
-    expect(currents("/circuito-del-parque/especiales/mid-master-2027")).toEqual({ "Mid Master": "page" })
-    expect(currents("/circuito-del-parque/especiales/mid-master-2027/categorias/primera")).toEqual({ "Mid Master": "true" })
-    expect(currents("/circuito-del-parque/especiales/mid-master-2026")).toEqual({})
+  // Cada ancho muestra uno solo: el del Master que se está viendo, o "Master".
+  it("en las páginas de un Master marca también la entrada de celular", () => {
+    const master = { Master: "true" }
+    expect(currents("/circuito-del-parque/master")).toEqual({ Master: "page" })
+    expect(currents("/circuito-del-parque/final-master")).toEqual({ "Final Master": "true", ...master })
+    expect(currents("/circuito-del-parque/final-master", { finalMasterSlug: null })).toEqual({ "Final Master": "page", ...master })
+    const at = (slug: string) => currents(`/circuito-del-parque/especiales/${slug}`)
+    expect(at("final-master-2027")).toEqual({ "Final Master": "page", ...master })
+    // También una edición anterior del Final Master.
+    expect(at("final-master-2026/categorias/primera")).toEqual({ "Final Master": "true", ...master })
+    expect(at("mid-master-2027")).toEqual({ "Mid Master": "page", ...master })
+    expect(at("mid-master-2027/categorias/primera")).toEqual({ "Mid Master": "true", ...master })
+    expect(at("mid-master-2026")).toEqual(master)
   })
 })
 

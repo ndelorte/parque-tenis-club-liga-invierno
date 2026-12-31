@@ -4,6 +4,7 @@ import { displayWidthEm } from "@/lib/circuito/displayText"
 import type { RankedCategory } from "@/lib/circuito/fixedCategories"
 import { rankingHref, rankingNeighborYears, type RankingTab } from "@/lib/circuito/rankingYear"
 import type { RankingTable } from "@/lib/circuito/rankingView"
+import { usesRules2027 } from "@/lib/circuito/season"
 import { categoryFullName } from "@/lib/circuito/tournamentLanding"
 import { CuadroSelector } from "./cuadro-selector"
 import { TituloAnual } from "./pagina-torneos"
@@ -87,7 +88,11 @@ export function PaginaRanking({ tab, year, currentYear, categories, category, ta
               : "Puntos desde enero: arranca de cero cada año. "}
             Mid Master y Final Master no suman puntos.
           </p>
-          <p>Desempate: menos torneos jugados, después más torneos ganados.</p>
+          <p>
+            Desempate: menos torneos jugados, después más torneos ganados.
+            {usesRules2027(year) &&
+              " A igual puntaje, quien solo tiene puntos de americanos va después de quienes jugaron torneos."}
+          </p>
           {tab === "carrera" && (previous !== null || next !== null) && (
             <nav aria-label="Carrera de otros años">
               {previous !== null && (

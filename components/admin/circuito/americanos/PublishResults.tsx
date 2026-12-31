@@ -1,7 +1,9 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import { setAmericanoPublishedAction } from "@/app/actions/circuito-americanos"
 import { ActionButton } from "@/components/admin/action-button"
+import { FOCUS } from "@/components/admin/focus"
 import { awardsPoints, type AmericanoKind } from "@/lib/circuito/americanos"
 
 /** Publicar los resultados o volver atrás. `problem`: por qué todavía no se puede. */
@@ -19,13 +21,25 @@ export function PublishResults({
   warnings?: string[] // no impiden publicar
 }) {
   const points = awardsPoints(kind)
-  const publish = (value: boolean) => setAmericanoPublishedAction(americanoId, value)
+  const statusRef = useRef<HTMLParagraphElement>(null)
+  const changedHere = useRef(false)
+  async function publish(value: boolean) {
+    const result = await setAmericanoPublishedAction(americanoId, value)
+    changedHere.current = result.ok
+    return result
+  }
+  // El botón usado se reemplaza por el contrario: el foco pasa a cómo quedó.
+  useEffect(() => {
+    if (!changedHere.current) return
+    changedHere.current = false
+    statusRef.current?.focus()
+  }, [published])
   return (
     <section aria-labelledby="publicar" className="grid justify-items-start gap-3 rounded-lg border border-border bg-card p-4 sm:p-5">
       <h3 id="publicar" className="font-heading text-xl font-extrabold uppercase">
         Publicación
       </h3>
-      <p role="status" className="text-sm text-muted-foreground">
+      <p ref={statusRef} tabIndex={-1} role="status" className={`rounded-sm text-sm text-muted-foreground ${FOCUS}`}>
         {published
           ? points
             ? "Publicado: los puntos suman en el Ranking y en la Carrera de cada categoría."

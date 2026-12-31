@@ -1,87 +1,54 @@
 import type { CSSProperties } from "react"
 import Link from "next/link"
-import { displayWidthEm, titleLines } from "@/lib/circuito/displayText"
+import { displayWidthEm } from "@/lib/circuito/displayText"
 import type { RankedCategory } from "@/lib/circuito/fixedCategories"
-import { TORNEOS_PATH } from "@/lib/circuito/navigation"
+import { AMERICANOS_PATH, TORNEOS_PATH } from "@/lib/circuito/navigation"
 import type { OpenRegistrationRow } from "@/lib/circuito/openRegistrations"
 import { groupCategories } from "@/lib/circuito/registration/form"
 import { REGISTRATION_CLOSED } from "@/lib/circuito/registration/messages"
+import type { RegistrationTarget } from "@/lib/circuito/registration/types"
+import { Cabecera } from "./cabecera"
 import { ClubConfirma } from "./inscripcion-confirma"
 import { InscripcionForm } from "./inscripcion-form"
 
-// Encabezado: bandera, título de un renglón (dos en celular) y datos. El tamaño lo
-// calcula inscripcion.css con el ancho estimado del texto: entra siempre.
-function Cabecera({ flag, title, facts }: { flag?: string; title: string; facts: string[] }) {
-  const lines = titleLines(title)
-  const style = {
-    "--ancho": displayWidthEm(title),
-    "--ancho-celular": Math.max(...lines.map(displayWidthEm)),
-  } as CSSProperties
-  return (
-    <div className="cdp-i-cabecera" style={style}>
-      {flag && (
-        <p className="cdp-i-bandera">
-          <span>{flag}</span>
-        </p>
-      )}
-      <h1 id="titulo">
-        <span>{lines[0]}</span>
-        {lines[1] && (
-          <>
-            {" "}
-            <span>{lines[1]}</span>
-          </>
-        )}
-      </h1>
-      {facts.length > 0 && (
-        <ul className="cdp-i-datos">
-          {facts.map((fact) => (
-            <li key={fact}>{fact}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-function Cierre({ text }: { text: string }) {
+function Cierre({ text, type = "monthly" }: { text: string; type?: RegistrationTarget["type"] }) {
   return (
     <div className="cdp-i-cierre">
       <p>{text}</p>
-      <Link href={TORNEOS_PATH} className="cdp-enlace">
-        Todos los torneos
+      <Link href={type === "americano" ? AMERICANOS_PATH : TORNEOS_PATH} className="cdp-enlace">
+        {type === "americano" ? "Todos los americanos" : "Todos los torneos"}
       </Link>
     </div>
   )
 }
 
-/** Formulario de un torneo. `categories: null`: la inscripción está cerrada. */
+/** Formulario de un torneo mensual o de un americano. `categories: null`: la inscripción está cerrada. */
 export function PaginaInscripcion({
-  edition,
+  target,
+  name,
+  year,
   facts,
   categories,
 }: {
-  edition: { slug: string; name: string; year: number }
+  target: RegistrationTarget
+  name: string
+  year: number
   facts: string[]
   categories: (RankedCategory & { id: string })[] | null
 }) {
   if (!categories) {
     return (
       <>
-        <Cabecera title={edition.name} facts={facts} />
-        <Cierre text={REGISTRATION_CLOSED} />
+        <Cabecera title={name} facts={facts} />
+        <Cierre text={REGISTRATION_CLOSED} type={target.type} />
       </>
     )
   }
   return (
     <>
-      <Cabecera flag="Inscripción abierta" title={edition.name} facts={facts} />
+      <Cabecera flag="Inscripción abierta" title={name} facts={facts} />
       <div className="cdp-i-cuerpo">
-        <InscripcionForm
-          editionSlug={edition.slug}
-          categories={categories}
-          groups={groupCategories(categories, edition.year)}
-        />
+        <InscripcionForm target={target} categories={categories} groups={groupCategories(categories, year)} />
         <aside className="cdp-i-lado" aria-labelledby="t-lado">
           <h2 id="t-lado">Cómo sigue</h2>
           <ol>

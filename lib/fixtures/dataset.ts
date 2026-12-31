@@ -19,12 +19,12 @@ import type {
 import { getArgentinaDateKey, getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 import { finalMasterSlug } from "@/lib/final-master/categories"
 import type { Database } from "@/lib/supabase/types"
-import { buildAmericanos, type AmericanoTables } from "./americanos"
+import { buildAmericanos, hasAmericanos, type AmericanoTables } from "./americanos"
 import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES, type FixtureCategory } from "./categories"
 import { buildDraw, FINISHED, type DrawInput, type DrawProgress } from "./circuitoDraw"
 import { createIdFactory } from "./ids"
 import { addMaster, type MasterTables } from "./master"
-import type { FixtureRow, FixtureTables } from "./memoryClient"
+import { MISSING_TABLE, type FixtureRow, type FixtureTables } from "./memoryClient"
 import type { FixtureScenario } from "./mode"
 import { pick, seededRandom } from "./random"
 import { FIXTURE_VENUES, scheduleDraw } from "./schedule"
@@ -124,7 +124,11 @@ function planEditions(scenario: FixtureScenario, year: number, month: number): P
   const plans: PlannedEdition[] = []
   // El año anterior entero más el actual: alcanza para el año en curso y para
   // los últimos 12 meses.
-  const withRegistration = scenario === "inscripcion-abierta" || scenario === "varias-inscripciones"
+  const withRegistration =
+    scenario === "inscripcion-abierta" ||
+    scenario === "varias-inscripciones" ||
+    scenario === "americanos-abiertos" ||
+    scenario === "sin-migracion-035"
   // Hasta cuántos meses después del actual está abierta la inscripción.
   const openUntil =
     scenario === "varias-inscripciones" ? 2 : withRegistration || scenario === "proximos-con-inscripcion" ? 1 : 0
@@ -395,9 +399,10 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
       if (month > MID_MASTER_MONTH) addSpecial("mid", year, "finished")
       if (scenario === "tres-en-juego") addSpecial("final", year, "active")
     }
-    if (scenario === "americanos") americanos = buildAmericanos(today, players.map((p) => p.id), nextId, addDays)
+    if (hasAmericanos(scenario)) americanos = buildAmericanos(scenario, today, players.map((p) => p.id), nextId, addDays)
   }
 
+  const without035 = scenario === "sin-migracion-035"
   const tables = {
     players,
     circuito_editions: editions,
@@ -412,9 +417,9 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     mid_master_groups: master.groups,
     mid_master_participants: master.participants,
     mid_master_matches: master.matches,
-    circuito_americanos: americanos.americanos,
-    circuito_americano_categories: americanos.categories,
-    circuito_americano_results: americanos.results,
+    circuito_americanos: without035 ? MISSING_TABLE : americanos.americanos,
+    circuito_americano_categories: without035 ? MISSING_TABLE : americanos.categories,
+    circuito_americano_results: without035 ? MISSING_TABLE : americanos.results,
   }
   return tables as unknown as Record<keyof typeof tables, FixtureRow[]>
 }

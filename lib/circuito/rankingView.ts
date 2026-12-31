@@ -5,6 +5,8 @@
 // El corte de los 8 sale de masterQualifiers.ts.
 
 import type { AnnualRanking, AnnualRankingEntry } from "./buildAnnualRanking"
+import { AMERICANO_STEPS } from "./americanos"
+import type { PlayerAmericano } from "./americanoPoints"
 import { displayWidthEm } from "./displayText"
 import { fixedCategoriesForYear, orderRankedCategories, type RankedCategory } from "./fixedCategories"
 import { MASTER_QUALIFIERS, masterQualifiers, sameLevel } from "./masterQualifiers"
@@ -13,6 +15,7 @@ import { rankingCategorySlug, type TwelveMonthRanking } from "./ranking12Months"
 import { CIRCUITO_FIRST_YEAR, resolveRankingYear, type RankingTab } from "./rankingYear"
 import { RULES_2027_FROM_YEAR } from "./season"
 import { MONTH_NAMES } from "./seasonCalendar"
+import { dateParts } from "@/lib/dates/dateOnly"
 
 export interface RankingParams {
   categoria?: string | string[]
@@ -67,6 +70,13 @@ export interface RankingColumn {
   isGrandSlam: boolean
 }
 
+export interface RankingAmericano {
+  id: string
+  points: number
+  detail: string // "26 mar · Campeón"
+  counts: boolean // false: quedó afuera por el tope
+}
+
 export interface RankingRow {
   id: string
   name: string
@@ -77,6 +87,7 @@ export interface RankingRow {
   tournaments: number
   points: number
   breakdown: (number | null)[] // uno por columna; null = no sumó en ese torneo
+  americanos: RankingAmericano[] // los de esta tabla, de más a menos puntos; vacío si no jugó ninguno
 }
 
 export interface RankingTable {
@@ -139,6 +150,13 @@ function table(
       tournaments: e.tournamentsPlayed,
       points: e.points,
       breakdown: columns.map((c) => e.pointsByEdition[c.id] ?? null),
+      americanos: (e.americanos ?? []).map(americano),
     })),
   }
+}
+
+function americano({ americanoId, date, step, points, counts }: PlayerAmericano): RankingAmericano {
+  const { day, month } = dateParts(date)
+  const { name } = AMERICANO_STEPS.find((s) => s.id === step)!
+  return { id: americanoId, points, counts, detail: `${day} ${month.slice(0, 3)} · ${name}` }
 }

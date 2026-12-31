@@ -43,6 +43,8 @@ const ranking = rules(read("ranking.css"))
 const master = rules(read("master.css"))
 const reglamento = rules(read("reglamento.css"))
 const inscripcion = rules(read("inscripcion.css"))
+const americanos = rules(read("americanos.css"))
+const paginaMaster = rules(read("pagina-master.css"))
 const pie = rules(read("pie.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
@@ -77,8 +79,10 @@ describe("circuito.css", () => {
     expect(master.length).toBeGreaterThan(0)
     expect(reglamento.length).toBeGreaterThan(0)
     expect(inscripcion.length).toBeGreaterThan(0)
+    expect(americanos.length).toBeGreaterThan(0)
+    expect(paginaMaster.length).toBeGreaterThan(0)
     expect(pie.length).toBeGreaterThan(0)
-    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento, ...inscripcion, ...pie].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento, ...inscripcion, ...americanos, ...paginaMaster, ...pie].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 
@@ -184,6 +188,16 @@ describe("circuito.css", () => {
     const sizes = [...read("torneo.css").matchAll(/\.cdp-cuando \{[^}]*?font(?:-size)?: (?:(\d+) )?(\d+)px/g)]
     expect(sizes.map((m) => Number(m[2]))).toEqual([26, 20])
     expect(sizes[0][1]).toBe("800")
+  })
+
+  it("americanos: el 250 (texto grande) 3:1 y los planos de campeones y del desglose 4,5:1", () => {
+    const own = tokens(SCOPE, torneo)
+    for (const t of [light, dark]) {
+      expect(contrast(t["--accent"], t["--background"])).toBeGreaterThanOrEqual(3)
+      expect(contrast("#ffffff", t["--brand"])).toBeGreaterThanOrEqual(4.5) // etiqueta "Americano"
+    }
+    for (const bg of ["#1c3a2a", own["--cdp-noche"]]) expect(contrast("#ffffff", bg)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(own["--cdp-suave"], "#1c3a2a")).toBeGreaterThanOrEqual(4.5)
   })
 
   it("ranking: textos 4,5:1; flechas, barras y foco 3:1 en los dos modos", () => {

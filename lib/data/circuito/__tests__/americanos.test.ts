@@ -42,7 +42,12 @@ import {
   getAmericanoCategorySlugs,
   getAmericanoForPanel,
   getAmericanosForPanel,
+  getAmericanosForSeasonPage,
+  getAmericanosOrNone,
   getCategoryAmericanos,
+  getPublicAmericanoBySlug,
+  getPublicAmericanoResults,
+  getPublicAmericanos,
   saveAmericanoResults,
   setAmericanoCategories,
   setAmericanoDate,
@@ -292,6 +297,59 @@ describe("lo que lee el panel", () => {
   })
 })
 
+describe("lo que lee la sección pública", () => {
+  it("todos por fecha con sus categorías, y uno por su dirección", async () => {
+    const single = await given("2027-03-26", "single", SEGUNDA)
+    const doble = await given("2027-03-24", "doble", DOBLES)
+    await setAmericanoRegistrationOpen(doble, true)
+    const all = await getPublicAmericanos()
+    expect(all.map((a) => [a.id, a.registration_open, a.categories.map((c) => c.slug)])).toEqual([
+      [doble, true, [DOBLES]],
+      [single, false, [SEGUNDA]],
+    ])
+    expect(await getPublicAmericanoBySlug("doble-24-marzo-2027")).toEqual(all[0])
+    for (const slug of ["mixto-24-marzo-2027", "aniversario-3-octubre-2027", "no-existe"])
+      expect(await getPublicAmericanoBySlug(slug)).toBeNull()
+  })
+
+  it("los resultados, solo de uno publicado", async () => {
+    const id = await given("2027-03-24", "doble", DOBLES)
+    await saveAmericanoResults(categoryId(DOBLES), [{ step: "champion", playerIds: ["bea", "ana"] }])
+    const read = async () => getPublicAmericanoResults((await getPublicAmericanoBySlug("doble-24-marzo-2027"))!)
+    expect(await read()).toEqual([])
+    await setAmericanoPublished(id, true)
+    expect(await read()).toEqual([{ categoryId: categoryId(DOBLES), step: "champion", players: ["BEA", "ANA"] }])
+  })
+
+  it("el equipo ganador no sale hasta que se publica, y sin la migración 036 no hay", async () => {
+    const id = await given("2027-03-26", "aniversario")
+    const row = table("s").find((a) => a.id === id)!
+    row.winner_team = "Los Lapachos"
+    expect(JSON.stringify(await getPublicAmericanos())).not.toContain("Lapachos")
+    row.status = "finished"
+    expect((await getPublicAmericanos())[0].winner_team).toBe("Los Lapachos")
+    delete row.winner_team
+    expect((await getPublicAmericanos())[0].winner_team).toBeNull()
+  })
+
+  it("sin la migración 035, ninguno; otra falla se lanza, salvo para las páginas de los torneos", async () => {
+    Object.assign(state, { fail: "circuito_americanos", code: "PGRST205" })
+    expect(await getPublicAmericanos()).toEqual([])
+    expect(await getPublicAmericanoBySlug("doble-24-marzo-2027")).toBeNull()
+
+    state.code = "57014"
+    await expect(getPublicAmericanos()).rejects.toThrow("No se pudieron leer los americanos.")
+    await expect(getPublicAmericanoBySlug("doble-24-marzo-2027")).rejects.toThrow("No se pudo leer el americano.")
+    expect(await getAmericanosOrNone()).toEqual([])
+    // La página de la temporada: la guardada no se pisa, y al compilar sale con el calendario.
+    await expect(getAmericanosForSeasonPage()).rejects.toThrow("No se pudieron leer los americanos.")
+    vi.stubEnv("NEXT_PHASE", "phase-production-build")
+    expect(await getAmericanosForSeasonPage()).toEqual([])
+    vi.unstubAllEnvs()
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("Lapacho")
+  })
+})
+
 describe("guardar resultados", () => {
   it("en dobles, una fila por jugador con los mismos puntos y la pareja vinculada en orden", async () => {
     await given("2027-03-24", "doble", DOBLES)
@@ -365,9 +423,22 @@ describe("publicar e inscripción", () => {
     const id = await given("2027-03-26", "single", SEGUNDA)
     await saveAmericanoResults(categoryId(SEGUNDA), single({ ana: "champion" }))
     await setAmericanoPublished(id, true)
-    expect(await saveAmericanoResults(categoryId(SEGUNDA), [])).toMatchObject({ ok: false })
+    expect(await saveAmericanoResults(categoryId(SEGUNDA), [])).toEqual({
+      ok: false,
+      error: "Este americano ya está publicado: para dejar una categoría sin resultados, primero volvé atrás la publicación.",
+    })
     expect(await saveAmericanoResults(categoryId(SEGUNDA), single({ bea: "champion" }))).toEqual({ ok: true })
     expect((await getCategoryAmericanos(SEGUNDA, 2027, 2027))[0].results).toEqual([{ playerId: "bea", playerName: "BEA", step: "champion" }])
+  })
+
+  it("al publicar se cierra la inscripción, y al volver atrás no se vuelve a abrir sola", async () => {
+    const id = await given("2027-03-26", "single", SEGUNDA)
+    await setAmericanoRegistrationOpen(id, true)
+    await saveAmericanoResults(categoryId(SEGUNDA), single({ ana: "champion" }))
+    expect(await setAmericanoPublished(id, true)).toEqual({ ok: true })
+    expect(table("s")[0]).toMatchObject({ status: "finished", registration_open: false })
+    expect(await setAmericanoPublished(id, false)).toEqual({ ok: true })
+    expect(table("s")[0]).toMatchObject({ status: "upcoming", registration_open: false })
   })
 
   it("abre, cierra y guarda la fecha de cierre", async () => {

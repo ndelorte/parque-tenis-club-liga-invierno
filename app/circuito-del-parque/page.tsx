@@ -17,6 +17,7 @@ import {
   withNextTournament,
 } from "@/lib/circuito/seasonTournaments"
 import { aboutLinks, aboutText, buildSeasonLine, rankingAccessText } from "@/lib/circuito/tournamentLanding"
+import { getAmericanosOrNone } from "@/lib/data/circuito/americanos"
 import { getRankingCategoryCount } from "@/lib/data/circuito/rankingPage"
 import { getCircuitoSeason, getTournamentChampions } from "@/lib/data/circuito/season"
 import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
@@ -43,13 +44,14 @@ export default async function CircuitoDelParquePage() {
 
   const next = nextTournament(tournaments, now)
   const last = lastFinishedTournament(tournaments, now)
-  const [lastChampions, rankedCount] = await Promise.all([
+  const [lastChampions, rankedCount, americanos] = await Promise.all([
     last && getTournamentChampions(last, editions),
     getRankingCategoryCount(year, year),
+    getAmericanosOrNone(),
   ])
   const season = buildSeasonLine(editions, year)
   const hero = entryHero(next)
-  const registration = entryRegistration(next, editions)
+  const registration = entryRegistration(next, editions, americanos)
 
   return (
     <main className="cdp-torneo">

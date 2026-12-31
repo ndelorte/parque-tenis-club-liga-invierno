@@ -56,13 +56,17 @@ describe.each(Object.entries(all))("%s", (_, run) => {
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 
-  it("guarda y rearma las páginas que muestran rankings", async () => {
+  it("guarda y rearma las páginas de los americanos, las inscripciones y los rankings", async () => {
     expect(await run()).toEqual({ ok: true })
     const paths = revalidatePath.mock.calls.map(([path]) => path)
     expect(paths).toEqual(
       expect.arrayContaining([
         "/panel-circuito/americanos",
         "/panel-circuito/americanos/[id]",
+        "/circuito-del-parque/americanos",
+        "/circuito-del-parque/americanos/[slug]",
+        "/circuito-del-parque/inscripcion",
+        "/circuito-del-parque/inscripcion/americano/[slug]",
         "/circuito-del-parque/ranking",
         "/circuito-del-parque/final-master",
         "/circuito-del-parque",

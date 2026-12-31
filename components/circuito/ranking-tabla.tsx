@@ -1,8 +1,9 @@
 "use client"
 
 import { Fragment, useState, type CSSProperties } from "react"
+import { AMERICANOS_THAT_COUNT } from "@/lib/circuito/americanoPoints"
 import { displayWidthEm } from "@/lib/circuito/displayText"
-import type { RankingColumn, RankingRow, RankingTable } from "@/lib/circuito/rankingView"
+import type { RankingAmericano, RankingColumn, RankingRow, RankingTable } from "@/lib/circuito/rankingView"
 
 const COLUMNS = 5
 
@@ -36,6 +37,40 @@ function Desglose({ columns, row }: { columns: RankingColumn[]; row: RankingRow 
   )
 }
 
+// Debajo de los torneos, los americanos del jugador. El que no cuenta por el tope va en gris
+// y tachado; el tachado no se lee en voz alta: por eso además lo dice.
+function Americanos({ id, americanos }: { id: string; americanos: RankingAmericano[] }) {
+  return (
+    <div className="cdp-k-americanos">
+      <p id={id}>
+        Americanos <span>Cuentan los {AMERICANOS_THAT_COUNT} mejores</span>
+      </p>
+      <ol aria-labelledby={id}>
+        {americanos.map((a) => (
+          <li key={a.id} data-no-cuenta={!a.counts || undefined}>
+            <span className="cdp-k-pts">{a.counts ? a.points : <s>{a.points}</s>}</span>{" "}
+            <span className="cdp-k-etiqueta">Americano</span>{" "}
+            <span className="cdp-k-cuando">
+              {a.detail} {!a.counts && <b>No cuenta</b>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+/** De dónde salen los puntos de un jugador: sus torneos y, si jugó, sus americanos. */
+export function Puntos({ columns, row }: { columns: RankingColumn[]; row: RankingRow }) {
+  return (
+    <>
+      {/* Sin torneos en la categoría, solo hay americanos. */}
+      {columns.length > 0 && <Desglose columns={columns} row={row} />}
+      {row.americanos.length > 0 && <Americanos id={`americanos-${row.id}`} americanos={row.americanos} />}
+    </>
+  )
+}
+
 function Fila({ columns, row, shared }: { columns: RankingColumn[]; row: RankingRow; shared: boolean }) {
   const [open, setOpen] = useState(false)
   const id = `puntos-${row.id}`
@@ -62,7 +97,7 @@ function Fila({ columns, row, shared }: { columns: RankingColumn[]; row: Ranking
       {open && (
         <tr id={id} className="cdp-k-desglose">
           <td colSpan={COLUMNS}>
-            <Desglose columns={columns} row={row} />
+            <Puntos columns={columns} row={row} />
           </td>
         </tr>
       )}

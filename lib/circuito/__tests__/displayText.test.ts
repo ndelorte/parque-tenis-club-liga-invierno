@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { displayWidthEm, needsLongFlag, titleLayout, titleLines, twoLinesWidthEm, roundLines } from "../displayText"
+import { balancedLines, displayWidthEm, needsLongFlag, titleLayout, titleLines, twoLinesWidthEm, roundLines } from "../displayText"
+
+describe("balancedLines", () => {
+  it("corta donde los renglones quedan más parejos", () => {
+    expect(balancedLines("Americano de dobles")).toEqual(["Americano", "de dobles"])
+    expect(balancedLines("Belgrado Open")).toEqual(["Belgrado", "Open"])
+    expect(balancedLines("Americanos")).toEqual(["Americanos"])
+  })
+})
 
 describe("twoLinesWidthEm", () => {
   it("toma el corte que deja el renglón más largo lo más corto posible", () => {

@@ -147,7 +147,15 @@ para los torneos mensuales y los Master.
 - **Reglamento**: sección corta con lo más relevante de `reglas-circuito-del-parque.md`. El texto lo aprueba el dueño y está en
   `lib/circuito/reglamento.ts`. No tiene boceto propio. Va fuera del menú: se enlaza desde un pie propio del Circuito,
   arriba del pie del sitio (Nico, 2026-12-30).
-- **Menú del Circuito**: Torneos, Ranking, Final Master, Mid Master.
+- **Americanos**: la página de la temporada lleva arriba los que tienen la inscripción abierta, después todas las fechas en
+  una columna, con el estado de cada una, y la tabla de puntos. Cada americano tiene página con la inscripción abierta
+  (categorías, sin inscriptos ni cuántos son) o con los resultados publicados (escalones por categoría, campeones en plano
+  verde). En el desglose del Ranking y la Carrera, un bloque debajo de los torneos; el que no cuenta va en gris, tachado y
+  con "No cuenta".
+- **Master**: para elegir entre el Mid Master y el Final Master desde el celular. Dos paneles oscuros, sin foto; primero el
+  que está en juego o el que viene.
+- **Menú del Circuito**: Torneos, Ranking, Americanos, Final Master, Mid Master. Hasta 760 px, los dos últimos se juntan en
+  "Master".
 
 ## Ver las pantallas en local
 

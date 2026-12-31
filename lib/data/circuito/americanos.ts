@@ -1,3 +1,8 @@
+import {
+  parseAmericanoSlug,
+  type PublicAmericano,
+  type PublicAmericanoResult,
+} from "@/lib/circuito/americanoPages"
 import type { CategoryAmericano } from "@/lib/circuito/americanoPoints"
 import {
   americanoCategories,
@@ -102,6 +107,123 @@ export async function getAmericanoCategorySlugs(from: number, to: number): Promi
   return [...new Set(rows.map((r) => r.circuito_americano_categories.category_slug))]
 }
 
+// ── Lecturas de la sección pública ───────────────────────────────────────────
+
+function toPublicAmericano(row: AmericanoRow, categories: readonly { id: string; category_slug: string }[]): PublicAmericano {
+  const { id, date, kind, status, registration_open, registration_closes_on, winner_team } = row
+  return {
+    id,
+    date,
+    kind,
+    status,
+    registration_open,
+    registration_closes_on,
+    // Antes de publicar, el equipo ganador no sale de acá. Sin la migración 036 no llega.
+    winner_team: status === "finished" && !awardsPoints(kind) ? (winner_team ?? null) : null,
+    categories: categories.map((c) => ({ id: c.id, slug: c.category_slug })),
+  }
+}
+
+/**
+ * Todos los americanos, por fecha, con sus categorías. Sin la migración 035, ninguno; otro
+ * error se lanza, para no dejar guardada una página que diga que no hay ninguno abierto.
+ */
+export async function getPublicAmericanos(): Promise<PublicAmericano[]> {
+  const supabase = createPublicClient()
+  const [americanos, categories] = await Promise.all([
+    supabase.from("circuito_americanos").select("*").order("date").order("kind"),
+    fetchAllRows<{ id: string; americano_id: string; category_slug: string }>((from, to) =>
+      supabase.from("circuito_americano_categories").select("id, americano_id, category_slug").order("id").range(from, to),
+    ),
+  ])
+  if (isMissingTableError(americanos.error)) return []
+  if (americanos.error || categories.error || !categories.data) throw new Error("No se pudieron leer los americanos.")
+  const rows = categories.data
+  return (americanos.data as AmericanoRow[]).map((a) => toPublicAmericano(a, rows.filter((c) => c.americano_id === a.id)))
+}
+
+/**
+ * Los mismos, para las páginas de los torneos: si no se pueden leer, ninguno. Los torneos
+ * mensuales y su inscripción no dependen de los americanos.
+ */
+export async function getAmericanosOrNone(): Promise<PublicAmericano[]> {
+  return getPublicAmericanos().catch(() => {
+    console.error("No se pudieron leer los americanos: la página sale sin ellos")
+    return []
+  })
+}
+
+/**
+ * Los mismos, para la página de la temporada. Una falla de lectura se lanza, y la página guardada
+ * antes sigue publicada. Al compilar no hay ninguna guardada: sale con las fechas del calendario.
+ */
+export async function getAmericanosForSeasonPage(): Promise<PublicAmericano[]> {
+  return process.env.NEXT_PHASE === "phase-production-build" ? getAmericanosOrNone() : getPublicAmericanos()
+}
+
+/** El de esa dirección, o null si no existe (o falta la 035). Una falla de lectura se lanza. */
+export async function getPublicAmericanoBySlug(slug: string): Promise<PublicAmericano | null> {
+  const found = parseAmericanoSlug(slug)
+  if (!found) return null
+  const supabase = createPublicClient()
+  const failed = () => new Error("No se pudo leer el americano.")
+  const { data, error } = await supabase
+    .from("circuito_americanos")
+    .select("*")
+    .eq("date", found.date)
+    .eq("kind", found.kind)
+    .maybeSingle()
+  if (isMissingTableError(error)) return null
+  if (error) throw failed()
+  const americano = data as AmericanoRow | null
+  if (!americano) return null
+  const categories = await supabase
+    .from("circuito_americano_categories")
+    .select("id, category_slug")
+    .eq("americano_id", americano.id)
+  if (categories.error) throw failed()
+  return toPublicAmericano(americano, categories.data)
+}
+
+/** Los resultados de uno ya publicado; de otro no se piden. */
+export async function getPublicAmericanoResults(americano: PublicAmericano): Promise<PublicAmericanoResult[]> {
+  if (americano.status !== "finished") return []
+  const results = await readEntrantResults(createPublicClient(), americano.categories.map((c) => c.id))
+  return results.map(({ categoryId, step, players }) => ({ categoryId, step, players: players.map((p) => p.displayName) }))
+}
+
+/** Resultados de esas categorías, un renglón por jugador o por pareja. */
+async function readEntrantResults(
+  supabase: ReturnType<typeof createPublicClient>,
+  categoryIds: string[],
+): Promise<(AmericanoPanelResult & { categoryId: string })[]> {
+  if (categoryIds.length === 0) return []
+  const { data, error } = await fetchAllRows<{
+    category_id: string
+    player_id: string
+    step: AmericanoStep
+    pair_id: string | null
+    pair_order: number | null
+    players: { display_name: string } | null
+  }>((from, to) =>
+    supabase
+      .from("circuito_americano_results")
+      .select("category_id, player_id, step, pair_id, pair_order, players(display_name)")
+      .in("category_id", categoryIds)
+      .order("id")
+      .range(from, to),
+  )
+  if (error || !data) throw new Error("No se pudo leer el americano.")
+  const groups = Map.groupBy(data, (r) => `${r.category_id}:${r.pair_id ?? r.player_id}`)
+  return [...groups.values()].map((group) => ({
+    categoryId: group[0].category_id,
+    step: group[0].step,
+    players: group
+      .toSorted((a, b) => (a.pair_order ?? 0) - (b.pair_order ?? 0))
+      .map((r) => ({ id: r.player_id, displayName: r.players?.display_name ?? "Ficha sin nombre" })),
+  }))
+}
+
 // ── Lecturas del panel ───────────────────────────────────────────────────────
 // Con la service role: incluyen los resultados sin publicar. Solo para /panel-circuito.
 
@@ -149,33 +271,7 @@ export async function getAmericanoForPanel(id: string): Promise<AmericanoPanelDe
   if (!americano.data) return null
 
   const rows = categories.data
-  const { data: results, error } = await fetchAllRows<{
-    category_id: string
-    player_id: string
-    step: AmericanoStep
-    pair_id: string | null
-    pair_order: number | null
-    players: { display_name: string } | null
-  }>((from, to) =>
-    supabase
-      .from("circuito_americano_results")
-      .select("category_id, player_id, step, pair_id, pair_order, players(display_name)")
-      .in("category_id", rows.map((c) => c.id))
-      .order("id")
-      .range(from, to),
-  )
-  if (error || !results) throw failed()
-
-  const resultsOf = (categoryId: string): AmericanoPanelResult[] => {
-    const own = results.filter((r) => r.category_id === categoryId)
-    const groups = Map.groupBy(own, (r) => r.pair_id ?? r.player_id)
-    return [...groups.values()].map((group) => ({
-      step: group[0].step,
-      players: group
-        .toSorted((a, b) => (a.pair_order ?? 0) - (b.pair_order ?? 0))
-        .map((r) => ({ id: r.player_id, displayName: r.players?.display_name ?? "Ficha sin nombre" })),
-    }))
-  }
+  const results = await readEntrantResults(supabase, rows.map((c) => c.id))
   const { date, kind, status, registration_open, registration_closes_on, winner_team } = americano.data
   return {
     id,
@@ -185,7 +281,11 @@ export async function getAmericanoForPanel(id: string): Promise<AmericanoPanelDe
     registrationOpen: registration_open,
     closesOn: registration_closes_on,
     winnerTeam: winner_team,
-    categories: rows.map((c) => ({ id: c.id, slug: c.category_slug, results: resultsOf(c.id) })),
+    categories: rows.map((c) => ({
+      id: c.id,
+      slug: c.category_slug,
+      results: results.filter((r) => r.categoryId === c.id).map(({ step, players }) => ({ step, players })),
+    })),
   }
 }
 
@@ -325,7 +425,7 @@ export async function saveAmericanoResults(
   const problem = americanoResultsProblem(americano.kind, results)
   if (problem) return fail(problem)
   if (results.length === 0 && americano.status === "finished")
-    return fail("Este americano ya está publicado: no se le pueden borrar todos los resultados.")
+    return fail("Este americano ya está publicado: para dejar una categoría sin resultados, primero volvé atrás la publicación.")
 
   const table = () => supabase.from("circuito_americano_results")
   const { data: previous, error: readError } = await table().select("id, player_id").eq("category_id", americanoCategoryId)
@@ -384,7 +484,8 @@ export async function setAmericanoPublished(americanoId: string, published: bool
     const problem = publishProblem({ kind, date, categories: categories.length, withResults }, getArgentinaDateKey())
     if (problem) return fail(problem)
   }
-  return updateAmericano(americanoId, { status: published ? "finished" : "upcoming" }, what)
+  // Terminado no recibe inscripciones: se cierra en la misma escritura. Al volver atrás queda cerrada.
+  return updateAmericano(americanoId, published ? { status: "finished", registration_open: false } : { status: "upcoming" }, what)
 }
 
 /**

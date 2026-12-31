@@ -5,6 +5,7 @@
 
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
 import type { MmCategory, MmKnockoutMatch } from "@/lib/mid-master/types"
+import type { PublicAmericano } from "./americanoPages"
 import { CIRCUITO_CALENDAR_2027, type SeasonTournament } from "./calendar2027"
 import { mostAdvancedCategories, type CategoryRound } from "./categoryRound"
 import type { EditionStatus } from "./editionStatus"
@@ -182,14 +183,15 @@ export function entryHero(next: CircuitTournament | null): EntryHero {
 /**
  * "Inscribirme" en la pantalla sin torneo en juego. Si el próximo torneo tiene la
  * inscripción abierta, el botón va con sus datos. Si la abierta es otra (por
- * ejemplo Wimbledon, cuando antes viene el Mid Master), la anuncia la franja: el
+ * ejemplo Wimbledon, cuando antes viene el Mid Master, o un americano), la anuncia la franja: el
  * botón al lado de otro torneo confundiría.
  */
 export function entryRegistration(
   next: CircuitTournament | null,
   editions: readonly LandingEditionInput[],
+  americanos: readonly PublicAmericano[],
 ): { heroHref: string | null; strip: RegistrationStrip | null } {
-  const open = openRegistrations(editions)
+  const open = openRegistrations(editions, americanos)
   if (next?.registrationOpen) return { heroHref: registrationHref(open), strip: null }
   return { heroHref: null, strip: registrationStrip(open, open) }
 }

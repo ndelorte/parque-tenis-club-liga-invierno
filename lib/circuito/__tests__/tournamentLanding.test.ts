@@ -8,7 +8,6 @@ import {
   buildSeasonLine,
   buildTournamentLanding,
   categoryFullName,
-  openRegistration,
   rankingAccessText,
   seasonSummary,
   shownSeed,
@@ -226,35 +225,6 @@ describe("buildTournamentLanding: finalizado", () => {
   })
 })
 
-describe("openRegistration", () => {
-  const viewed = edition()
-  const next = edition({ id: "e7", name: "Wimbledon", month: 7, status: "upcoming", registration_open: true })
-
-  it("con el torneo en juego, el próximo con inscripción abierta", () => {
-    const later = { ...next, id: "e1", name: "Australia Open", month: 1, year: 2028 }
-    expect(openRegistration(viewed, "active", [viewed, later, next])).toEqual({
-      name: "Wimbledon",
-      detail: "Julio 2027, Grand Slam",
-      href: "/circuito-del-parque/inscripcion", // hay dos abiertas
-    })
-    expect(openRegistration(viewed, "active", [{ ...next, month: 8 }])?.detail).toBe("Agosto 2027")
-  })
-
-  it("con una sola abierta, el botón va directo a su formulario; la del que se está jugando también cuenta", () => {
-    expect(openRegistration(viewed, "active", [viewed, next])?.href).toBe(`/circuito-del-parque/inscripcion/${next.slug}`)
-    const both = openRegistration(viewed, "active", [{ ...viewed, registration_open: true }, next])
-    expect(both).toMatchObject({ name: "Wimbledon", href: "/circuito-del-parque/inscripcion" })
-  })
-
-  it("sin franja si no está en juego, si es el mismo torneo o si la inscripción está cerrada", () => {
-    expect(openRegistration(viewed, "finished", [next])).toBeNull()
-    expect(openRegistration(viewed, "upcoming", [next])).toBeNull()
-    expect(openRegistration(viewed, "active", [{ ...viewed, registration_open: true }])).toBeNull()
-    // Sin la migración 028 la columna no viene.
-    expect(openRegistration(viewed, "active", [{ ...next, registration_open: undefined }])).toBeNull()
-    expect(openRegistration(viewed, "active", [{ ...next, status: "finished" }])).toBeNull()
-  })
-})
 
 describe("temporada", () => {
   it("2027: 12 meses, con el calendario donde no hay edición cargada", () => {

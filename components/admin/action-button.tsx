@@ -2,12 +2,11 @@
 
 import { useId, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { FOCUS } from "@/components/admin/focus"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 
 type Result = { ok: true } | { ok: false; error: string }
-
-const FOCUS = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
 
 // Botón que corre una action, muestra el error y refresca la página. Si tiene
 // confirmación (confirmText / confirmContent), se pide dentro de la página, sin
@@ -78,7 +77,7 @@ export function ActionButton({
             type="button"
             variant={variant}
             onClick={execute}
-            disabled={loading}
+            disabled={loading || disabled}
             className={`press min-h-11 h-auto px-4 text-[15px] font-bold ${FOCUS}`}
           >
             {loading ? pendingLabel : (confirmLabel ?? `Sí, ${label.toLowerCase()}`)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createMemoryClient, type FixtureTables } from "../memoryClient"
+import { createMemoryClient, MISSING_TABLE, type FixtureTables } from "../memoryClient"
 
 const tables: FixtureTables = {
   players: [
@@ -85,6 +85,12 @@ describe("cliente en memoria", () => {
     await expect(Promise.resolve(points().or("id.fts.x"))).rejects.toThrow(/operador no soportado/)
     await expect(Promise.resolve(points().eq("circuito_editions.year", 2027))).rejects.toThrow(/!inner/)
     await expect(Promise.resolve(db.from("players").select("teams(name)"))).rejects.toThrow(/relación no soportada/)
+  })
+
+  it("una tabla que no existe da el error de la API, no una lista vacía", async () => {
+    const { data, error } = await createMemoryClient({ players: MISSING_TABLE }).from("players").select("*")
+    expect(data).toBeNull()
+    expect(error).toMatchObject({ code: "PGRST205" })
   })
 
   it("no se puede escribir, y lo leído no comparte memoria con los datos", async () => {

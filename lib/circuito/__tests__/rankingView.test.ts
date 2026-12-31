@@ -138,3 +138,50 @@ describe("buildRankingTable", () => {
     ])
   })
 })
+
+describe("americanos en el desglose", () => {
+  const americano = (date: string, results: Record<string, "champion" | "participant">) => ({
+    americanoId: date,
+    date,
+    kind: "single" as const,
+    results: Object.entries(results).map(([id, step]) => ({ playerId: id, playerName: id, step })),
+  })
+  const table = buildRankingTable(
+    buildTwelveMonthRanking(
+      {
+        tournaments: [
+          {
+            editionId: "e",
+            editionName: "Torneo",
+            year: 2027,
+            month: 2,
+            progress: "finished",
+            points: [{ playerId: "a", playerName: "a", points: 50 }],
+          },
+        ],
+        americanos: [
+          americano("2027-03-26", { b: "champion" }),
+          americano("2027-04-02", { b: "participant" }),
+          americano("2027-05-25", { b: "champion" }),
+          americano("2027-06-20", { b: "champion" }),
+        ],
+      },
+      { year: 2027, month: 7, day: 1 },
+    ),
+  )
+
+  it("fecha, escalón y puntos; el que queda afuera por el tope, al final y marcado", () => {
+    const row = table.rows.find((r) => r.name === "b")!
+    expect([row.points, row.tournaments, row.breakdown]).toEqual([750, 0, [null]])
+    expect(row.americanos).toEqual([
+      { id: "2027-06-20", points: 250, detail: "20 jun · Campeón", counts: true },
+      { id: "2027-05-25", points: 250, detail: "25 may · Campeón", counts: true },
+      { id: "2027-03-26", points: 250, detail: "26 mar · Campeón", counts: true },
+      { id: "2027-04-02", points: 10, detail: "2 abr · Participó", counts: false },
+    ])
+  })
+
+  it("quien no jugó ninguno no tiene bloque", () => {
+    expect(table.rows.find((r) => r.name === "a")!.americanos).toEqual([])
+  })
+})
