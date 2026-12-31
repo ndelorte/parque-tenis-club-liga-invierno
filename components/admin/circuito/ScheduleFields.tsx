@@ -1,15 +1,15 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react"
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 import { EMPTY_FIELDS, fieldsError, sameFields, type ScheduleFields as Fields } from "@/lib/circuito/scheduleEditor"
 import type { Venue } from "@/lib/circuito/venues"
 
 const LABEL = "mb-1 block text-sm font-semibold text-muted-foreground"
-// scroll-mb: al enfocar un campo, la barra fija de guardar no lo tapa.
+// scroll-mt y scroll-mb: al enfocar un campo no lo tapan la cabecera ni la barra fija de guardar.
 const FIELD =
-  "h-11 w-full min-w-0 scroll-mb-32 rounded-md border border-border-strong bg-card px-2.5 text-base text-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+  "h-11 w-full min-w-0 scroll-mb-32 scroll-mt-44 rounded-md border border-border-strong bg-card px-2.5 text-base text-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 md:scroll-mt-32"
 
 /** Día, hora y sede de un partido del Circuito. */
 export function ScheduleFields({
@@ -54,7 +54,11 @@ export function ScheduleFields({
     value: value[field],
     disabled,
     onChange: (e: SyntheticEvent<HTMLInputElement>) => read(field, e),
-    onKeyUp: (e: SyntheticEvent<HTMLInputElement>) => read(field, e),
+    onKeyUp: (e: KeyboardEvent<HTMLInputElement>) => {
+      // Al llegar con Tab, el navegador enfoca el día o la hora de adentro y no mira los márgenes del campo.
+      if (e.key === "Tab") e.currentTarget.scrollIntoView({ block: "nearest" })
+      read(field, e)
+    },
     onFocus: () => setTyping(field),
     onBlur: (e: SyntheticEvent<HTMLInputElement>) => {
       setTyping(null)
@@ -104,7 +108,7 @@ export function ScheduleFields({
           variant="outline"
           disabled={disabled || sameFields(value, EMPTY_FIELDS)}
           onClick={() => onChange(EMPTY_FIELDS)}
-          className="min-h-11 self-end border-border-strong px-4"
+          className="min-h-11 scroll-mb-32 scroll-mt-44 self-end border-border-strong px-4 md:scroll-mt-32"
         >
           Vaciar<span className="sr-only"> día, hora y sede de {matchTitle}</span>
         </Button>
