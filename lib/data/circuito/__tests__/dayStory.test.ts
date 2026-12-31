@@ -54,7 +54,9 @@ describe("lectura del cronograma del día", () => {
     db.tables = buildFixtureTables("master-en-juego", NOW) as FixtureTables
     const read = await master(slug)
     expect(read.days.length).toBeGreaterThan(0)
-    expect(rowsOf(read).some((m) => m.sides[0].name === "1.º de la Zona A")).toBe(true)
+    expect(rowsOf(read).length).toBeGreaterThan(0)
+    expect(read.days.some((d) => d.unconfirmed.open_slot > 0)).toBe(true)
+    expect(rowsOf(read).flatMap((m) => m.sides.map((s) => s.name)).join()).not.toMatch(/definir|confirmar|Zona|Ganador/)
   })
 
   it("si falla una lectura se lanza: la imagen no puede salir incompleta sin aviso", async () => {
@@ -105,7 +107,7 @@ describe("ningún dato personal fuera del nombre (X1)", () => {
       for (const value of Object.values(PRIVATE)) expect(sent).not.toContain(value)
       for (const match of rowsOf(read)) {
         expect(Object.keys(match).sort()).toEqual(["category", "round", "sides", "time", "venue"])
-        for (const side of match.sides) expect(Object.keys(side).sort()).toEqual(["known", "name", "seed"])
+        for (const side of match.sides) expect(Object.keys(side).sort()).toEqual(["name", "seed"])
       }
     }
   })

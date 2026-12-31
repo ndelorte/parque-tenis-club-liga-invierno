@@ -9,6 +9,7 @@ import {
   storyFileName,
   storyPages,
   storySummary,
+  unconfirmedText,
   type DatedMatch,
 } from "../dayStory"
 import { venueList } from "../venues"
@@ -51,23 +52,44 @@ describe("los partidos de una categoría por eliminación", () => {
       "4-0": day,
     }))
     expect(r16).toEqual({
-      date: DAY, time: "9:30", venue: { name: "Ducilo", other: true }, category: "Single Caballeros Segunda", round: "Octavos", played: false,
-      sides: [{ name: "Jugador 1", seed: 1, known: true }, { name: "Jugador 16", seed: null, known: true }],
+      date: DAY, time: "9:30", venue: { name: "Ducilo", other: true }, category: "Single Caballeros Segunda", round: "Octavos", played: false, unconfirmed: null,
+      sides: [{ name: "Jugador 1", seed: 1 }, { name: "Jugador 16", seed: null }],
     })
     expect(quarter).toMatchObject({ round: "Cuartos", venue: { name: "Parque Tenis", other: false } })
     expect(names(quarter)).toBe("Por definir vs Por definir")
-    expect(quarter.sides[0].known).toBe(false)
+    expect(quarter.unconfirmed).toBe("open_slot")
     expect(semi).toMatchObject({ round: "Semifinal", time: null })
     expect(final.round).toBe("Final")
   })
 
-  it("en dobles, solo apellidos; «A confirmar» no cuenta como conocido", () => {
+  it("en dobles, solo apellidos; no está confirmado con un «A confirmar» ni con una pareja sin compañero", () => {
+    const entrant = (id: string, display_name: string, player_id: string | null = null, player_2_id: string | null = null) =>
+      ({ id, seed: null, player_id, player_2_id, display_name })
+    const pairs = {
+      p1: [entrant("p1", "Rivas Ana / Salas Eva", "j1", "j2"), "Rivas / Salas"],
+      challonge: [entrant("challonge", "Paz Ana / Gil Eva"), "Paz / Gil"],
+      reservado: [entrant("reservado", "A confirmar"), "A"],
+      sola: [entrant("sola", "Lopez Ana", "j3"), "Lopez"],
+      pendiente: [entrant("pendiente", "Lopez Ana / A confirmar", "j3"), "Lopez / A"],
+    } as const
+    const against = (rival: keyof typeof pairs) => {
+      const participants = [...people(8).slice(2), pairs.p1[0], pairs[rival][0]]
+      const shownNames = Object.fromEntries(Object.values(pairs).map(([p, name]) => [p.id, p.id === "reservado" ? p.display_name : name]))
+      const [match] = monthlyDatedMatches(edition, { slug: "d", name: "Mixto Segunda", type: "dobles" },
+        input(8, [row("a", { participant_a_id: "p1", participant_b_id: rival })], { participants, shownNames }))
+      return match
+    }
+    expect(against("challonge")).toMatchObject({ category: "Doble Mixto Segunda", unconfirmed: null })
+    expect(names(against("challonge"))).toBe("Rivas / Salas vs Paz / Gil")
+    for (const rival of ["reservado", "sola", "pendiente"] as const) expect(against(rival).unconfirmed, rival).toBe("to_confirm")
+  })
+
+  it("con un lugar sin definir y el otro «A confirmar», cuenta una vez, por el lugar", () => {
     const participants = [...people(8).slice(0, 7), { id: "p8", seed: null, player_id: null, player_2_id: null, display_name: "A confirmar" }]
-    const [match] = monthlyDatedMatches(edition, { slug: "d", name: "Mixto Segunda", type: "dobles" },
-      input(8, [row("a", { participant_a_id: "p1", participant_b_id: "p8" })], { participants, shownNames: { p1: "Rivas / Salas" } }))
-    expect(match.category).toBe("Doble Mixto Segunda")
-    expect(names(match)).toBe("Rivas / Salas (1) vs A confirmar")
-    expect(match.sides[1].known).toBe(false)
+    const found = monthly(8, [
+      row("a", { participant_a_id: "p8", round_number: 2 }), row("b", { participant_a_id: "p1", participant_b_id: "p8" }),
+    ], { participants })
+    expect(found.map((m) => m.unconfirmed)).toEqual(["to_confirm", "open_slot"])
   })
 
   it("un pase libre nunca figura, tampoco el del repechaje, que además dice que lo es", () => {
@@ -111,6 +133,7 @@ describe("los partidos de una categoría por zonas", () => {
       "1.º de la Zona B vs 2.º de la Zona A",
       "Ganador de la semifinal 1 vs Ganador de la semifinal 2",
     ])
+    expect(found.map((m) => m.unconfirmed)).toEqual([...Array(6).fill(null), ...Array(3).fill("open_slot")])
   })
 
   it("una sola zona lleva el nombre que tiene en la web", () => {
@@ -144,13 +167,19 @@ it("Mid Master y Final Master: zonas, semifinales y final, con apellidos en dobl
     "null Semifinal: 1.º de la Zona A vs 2.º de la Zona B",
     "null Final: Ganador de la semifinal 1 vs Ganador de la semifinal 2",
   ])
-  expect(found[0]).toMatchObject({ category: "Doble Mixto Primera", venue: { name: "Ducilo", other: true } })
+  expect(found[0]).toMatchObject({ category: "Doble Mixto Primera", venue: { name: "Ducilo", other: true }, unconfirmed: null })
+  expect(found.slice(2).map((m) => m.unconfirmed)).toEqual(["open_slot", "open_slot"])
+
+  // Una pareja con el compañero "A confirmar" no está confirmada, aunque la web la muestre.
+  category.zones[0].participants[1].displayName = "Paz 2 Ana / A confirmar"
+  const [pending] = masterDatedMatches({ name: "Mid Master", year: 2027, status: "active" }, category, venues)
+  expect([names(pending), pending.unconfirmed]).toEqual(["Paz / Gil (1) vs Paz / A confirmar (2)", "to_confirm"])
 })
 
 describe("días y reparto", () => {
   const match = (over: Partial<DatedMatch> = {}): DatedMatch => ({
-    date: DAY, time: "10:00", venue: null, category: "", round: "", played: false,
-    sides: [{ name: "a", seed: null, known: true }, { name: "b", seed: null, known: true }], ...over,
+    date: DAY, time: "10:00", venue: null, category: "", round: "", played: false, unconfirmed: null,
+    sides: [{ name: "a", seed: null }, { name: "b", seed: null }], ...over,
   })
 
   it("solo días con algo por jugar, en orden; por hora, la misma hora en el orden recibido y sin hora al final", () => {
@@ -175,11 +204,33 @@ describe("días y reparto", () => {
     expect(defaultStoryDay([], DAY)).toBeNull()
   })
 
-  it("dice cuántos salen y cuántos quedaron afuera, y arma el nombre del archivo", () => {
-    const [day] = storyDays([...Array.from({ length: 9 }, () => match()), match({ played: true }), match({ played: true })])
-    expect(storySummary(day)).toBe("9 partidos en 2 imágenes. Quedaron afuera 2 que ya se jugaron o tienen W.O.")
-    expect(storySummary({ ...day, matches: day.matches.slice(0, 1), played: 1 })).toBe("1 partido en 1 imagen. Quedó afuera 1 que ya se jugó o tiene W.O.")
-    expect(storySummary({ ...day, played: 0 })).toBe("9 partidos en 2 imágenes.")
+  it("los que no están confirmados no salen; un día sin ninguno no se ofrece", () => {
+    const days = storyDays([
+      match(), match({ unconfirmed: "open_slot" }), match({ unconfirmed: "to_confirm" }), match({ played: true, unconfirmed: "to_confirm" }),
+      match({ date: "2027-02-05", unconfirmed: "open_slot" }), match({ date: "2027-02-07", unconfirmed: "to_confirm" }),
+    ])
+    expect(days.map((d) => [d.date, d.matches.length, d.played, d.unconfirmed])).toEqual([
+      ["2027-02-05", 0, 0, { open_slot: 1, to_confirm: 0 }],
+      [DAY, 1, 1, { open_slot: 1, to_confirm: 1 }],
+      ["2027-02-07", 0, 0, { open_slot: 0, to_confirm: 1 }],
+    ])
+    expect(["2027-02-05", "2027-02-07"].map((today) => defaultStoryDay(days, today))).toEqual([DAY, DAY])
+    expect(defaultStoryDay([days[0]], DAY)).toBeNull()
+    expect(unconfirmedText(days)).toBe("sin confirmar: 4 (2 con un rival sin definir y 2 con alguien «A confirmar» o una pareja incompleta)")
+  })
+
+  it("dice cuántos salen y, por separado, cuántos quedaron afuera y por qué", () => {
+    const nine = Array.from({ length: 9 }, () => match())
+    const [day] = storyDays([...nine, match({ played: true }), match({ played: true }), match({ unconfirmed: "open_slot" })])
+    expect(storySummary(day)).toEqual([
+      "9 partidos en 2 imágenes.",
+      "No salen, ya jugados o con W.O.: 2.",
+      "No salen, sin confirmar: 1 (1 con un rival sin definir).",
+    ])
+    expect(storySummary(storyDays([match()])[0])).toEqual(["1 partido en 1 imagen."])
+  })
+
+  it("arma el nombre del archivo y el del día", () => {
     expect(storyFileName("argentina-open", DAY, 1, 2)).toBe("cronograma-2027-02-06-argentina-open-1-de-2.jpg")
     expect(storyFileName("argentina-open", DAY, 1, 1)).toBe("cronograma-2027-02-06-argentina-open.jpg")
     expect(storyDayLabel(DAY)).toBe("Sábado 6 de febrero")

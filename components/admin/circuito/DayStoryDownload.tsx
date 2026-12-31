@@ -4,7 +4,7 @@ import { useId, useState } from "react"
 import { ImageDown } from "lucide-react"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
-import { storyDayLabel, storyFileName, storyPages, storySummary, type StoryDay } from "@/lib/circuito/dayStory"
+import { storyDayLabel, storyFileName, storyPages, storySummary, unconfirmedText, type StoryDay } from "@/lib/circuito/dayStory"
 import { downloadBlob } from "./exportBracketImage"
 import { renderDayStoryJpeg, type StoryFonts } from "./exportDayStory"
 
@@ -23,17 +23,21 @@ export function DayStoryDownload({
   fonts: StoryFonts
 }) {
   const id = useId()
+  const offered = days.filter((d) => d.matches.length > 0)
+  const notOffered = days.filter((d) => d.matches.length === 0)
   const [chosen, setChosen] = useState(defaultDay)
   const [busy, setBusy] = useState<number | null>(null)
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
 
   // El elegido puede dejar de ofrecerse al actualizarse la página.
-  const day = days.find((d) => d.date === chosen) ?? days.find((d) => d.date === defaultDay)
+  const day = offered.find((d) => d.date === chosen) ?? offered.find((d) => d.date === defaultDay)
   if (!day) {
     return (
       <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        No hay partidos por jugar con el día cargado. El día, la hora y la sede se cargan en cada categoría.
+        {notOffered.length > 0
+          ? `No hay partidos confirmados para armar la historia. Con el día cargado hay partidos ${unconfirmedText(notOffered)}. Salen solo los que tienen a los dos jugadores, o a las dos parejas completas, confirmados.`
+          : "No hay partidos por jugar con el día cargado. El día, la hora y la sede se cargan en cada categoría."}
       </p>
     )
   }
@@ -64,7 +68,7 @@ export function DayStoryDownload({
   return (
     <div className="grid gap-3 rounded-lg border border-border bg-card p-4">
       <p className="text-sm text-muted-foreground">
-        Los partidos por jugar de un día, en una imagen para la historia de Instagram. Se descarga y la subís vos: no se publica
+        Los partidos confirmados de un día, en una imagen para la historia de Instagram. Se descarga y la subís vos: no se publica
         sola.
       </p>
       <div className="min-w-0 sm:max-w-xs">
@@ -83,16 +87,25 @@ export function DayStoryDownload({
           }}
           className="h-11 w-full min-w-0 rounded-md border border-border-strong bg-card px-2.5 text-base text-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
         >
-          {days.map((d) => (
+          {offered.map((d) => (
             <option key={d.date} value={d.date}>
               {storyDayLabel(d.date)}
             </option>
           ))}
         </select>
       </div>
-      <p id={`${id}-total`} className="text-sm font-semibold">
-        {storySummary(day)}
-      </p>
+      <div id={`${id}-total`} className="grid gap-1 text-sm">
+        {storySummary(day).map((line, i) => (
+          <p key={line} className={i ? "text-muted-foreground" : "font-semibold"}>
+            {line}
+          </p>
+        ))}
+      </div>
+      {notOffered.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Sin partidos confirmados todavía: {notOffered.map((d) => storyDayLabel(d.date)).join(", ")}.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {pages.map((_, i) => (
           // aria-disabled y no disabled: con el teclado, el foco sigue en el botón al terminar.
@@ -101,7 +114,7 @@ export function DayStoryDownload({
             type="button"
             aria-disabled={busy !== null}
             onClick={() => void download(i + 1)}
-            className="min-h-11 flex-1 px-4 font-bold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-50 sm:flex-none"
+            className="min-h-11 flex-1 px-4 font-bold focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-50 sm:flex-none"
           >
             <ImageDown className="size-4" aria-hidden />
             {busy === i + 1 ? "Generando..." : pages.length > 1 ? `Descargar ${i + 1} de ${pages.length}` : "Descargar historia"}

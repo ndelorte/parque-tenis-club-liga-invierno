@@ -9,10 +9,11 @@ import type { StoryDay } from "@/lib/circuito/dayStory"
 import type { DayStoryRead } from "@/lib/data/circuito/dayStory"
 import { DayStorySection } from "../DayStorySection"
 
-const side = { name: "Ana", seed: null, known: true }
-const day = (date: string, count: number, played = 0): StoryDay => ({
+const side = { name: "Ana", seed: null }
+const day = (date: string, count: number, played = 0, openSlots = 0): StoryDay => ({
   date,
   played,
+  unconfirmed: { open_slot: openSlots, to_confirm: 0 },
   matches: Array.from({ length: count }, () => ({ time: "9:00", venue: null, category: "Single Damas", round: "Final", sides: [side, side] })),
 })
 const render = async (load: () => Promise<DayStoryRead>) =>
@@ -23,10 +24,13 @@ beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-02-07T
 afterEach(() => vi.useRealTimers())
 
 it("ofrece los días, elige el de hoy en Argentina y dice cuántos partidos e imágenes salen", async () => {
-  const html = await withDays([day("2027-02-05", 1), day("2027-02-06", 13, 2), day("2027-02-07", 3)])
+  const html = await withDays([day("2027-02-05", 1), day("2027-02-06", 13, 2, 3), day("2027-02-07", 3), day("2027-02-08", 0, 0, 1)])
   expect(html.match(/<option/g)).toHaveLength(3)
   expect(html).toMatch(/<option value="2027-02-06" selected="">Sábado 6 de febrero/)
-  expect(html).toContain("13 partidos en 2 imágenes. Quedaron afuera 2")
+  expect(html).toContain("13 partidos en 2 imágenes.")
+  expect(html).toContain("No salen, ya jugados o con W.O.: 2.")
+  expect(html).toContain("No salen, sin confirmar: 3 (3 con un rival sin definir).")
+  expect(html).toContain("Sin partidos confirmados todavía: Lunes 8 de febrero.")
   expect(html).toMatch(/Descargar 1 de 2<span class="sr-only">, Sábado 6 de febrero<\/span>/)
   expect(html).toContain("Descargar 2 de 2")
   expect(html).toContain('role="status"')
@@ -36,6 +40,13 @@ it("ofrece los días, elige el de hoy en Argentina y dice cuántos partidos e im
 it("sin partidos con día no hay nada para descargar", async () => {
   const html = await withDays([])
   expect(html).toContain("No hay partidos por jugar con el día cargado")
+  expect(html).not.toContain("<button")
+})
+
+it("con partidos cargados pero ninguno confirmado, explica por qué no hay historia", async () => {
+  const html = await withDays([day("2027-02-06", 0, 0, 2), day("2027-02-07", 0, 1, 1)])
+  expect(html).toContain("No hay partidos confirmados para armar la historia")
+  expect(html).toContain("sin confirmar: 3 (3 con un rival sin definir)")
   expect(html).not.toContain("<button")
 })
 
