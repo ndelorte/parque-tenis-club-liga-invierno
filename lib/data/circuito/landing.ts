@@ -2,9 +2,10 @@ import type { LandingCategoryInput } from "@/lib/circuito/tournamentLanding"
 import { getCircuitoCategoriesForEdition } from "./categories"
 import { getCircuitoMatches } from "./matches"
 import { getCircuitoParticipants, getParticipantShownNames } from "./participants"
-import type { CircuitoCategoryRow } from "./types"
+import type { CircuitoCategoryRow, CircuitoEditionRow } from "./types"
+import { mayHaveTies, readTieChoices } from "./zoneTies"
 
-async function loadCategory(category: CircuitoCategoryRow): Promise<LandingCategoryInput> {
+async function loadCategory(category: CircuitoCategoryRow): Promise<Omit<LandingCategoryInput, "tieChoices">> {
   const [participants, matches] = await Promise.all([
     getCircuitoParticipants(category.id),
     getCircuitoMatches(category.id),
@@ -21,7 +22,14 @@ async function loadCategory(category: CircuitoCategoryRow): Promise<LandingCateg
 }
 
 /** Categorías de una edición con inscriptos y partidos, para buildTournamentLanding. */
-export async function getLandingCategories(editionId: string): Promise<LandingCategoryInput[]> {
-  const rows = await getCircuitoCategoriesForEdition(editionId)
-  return Promise.all(rows.filter((c) => c.draw_size).map(loadCategory))
+export async function getLandingCategories({
+  id,
+  year,
+}: Pick<CircuitoEditionRow, "id" | "year">): Promise<LandingCategoryInput[]> {
+  const drawn = (await getCircuitoCategoriesForEdition(id)).filter((c) => c.draw_size)
+  const [loaded, tieChoicesOf] = await Promise.all([
+    Promise.all(drawn.map(loadCategory)),
+    readTieChoices("category_id", drawn.filter((c) => mayHaveTies(year, c.draw_size)).map((c) => c.id)),
+  ])
+  return loaded.map((category, i) => ({ ...category, tieChoices: tieChoicesOf(drawn[i].id) }))
 }

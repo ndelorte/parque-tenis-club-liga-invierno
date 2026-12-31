@@ -42,10 +42,10 @@ export async function generateStaticParams({ params }: { params: { edition: stri
 const load = cache(async (editionSlug: string, slug: string) => {
   const edition = await getMmEditionBySlug(editionSlug)
   if (!edition || edition.status === "upcoming") return null
-  const categories = await getMmCategoriesForPublic(edition.id)
+  const categories = await getMmCategoriesForPublic(edition)
   const category =
     categories.find((c) => c.slug === slug) ??
-    (isFinalMasterSlug(edition.slug) ? null : await getMmCategoryForPublic(edition.id, slug))
+    (isFinalMasterSlug(edition.slug) ? null : await getMmCategoryForPublic(edition, slug))
   return category && { edition, categories, category }
 })
 

@@ -10,10 +10,12 @@ import {
 } from "@/app/actions/final-master"
 import { createCircuitoPlayerAction } from "@/app/actions/circuito"
 import { Button } from "@/components/ui/button"
+import { CallUpList } from "@/components/admin/final-master/CallUpList"
 import { PartnerPicker } from "@/components/admin/final-master/PartnerPicker"
 import { InlineError } from "@/components/admin/states"
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
 import { hasPendingPartner, PARTNER_TBD_LABEL, PENDING_PARTNER_NOTICE, stripPendingSuffix } from "@/lib/final-master/partner"
+import type { MasterCallUps } from "@/lib/final-master/callUps"
 import { serpentineZone, FINAL_MASTER_MAX_ENTRIES, FINAL_MASTER_MIN_ENTRIES } from "@/lib/final-master/draw"
 
 interface Entry {
@@ -36,9 +38,11 @@ interface Props {
   // Ya ordenados por ranking (orderByRanking).
   entries: Entry[]
   players: Player[]
+  // Desde 2027: a quiénes convocar. El orden sale de la Carrera y no del ranking anual.
+  callUps: MasterCallUps | null
 }
 
-export function EntriesPanel({ categoryId, isDouble, year, entries, players: initialPlayers }: Props) {
+export function EntriesPanel({ categoryId, isDouble, year, entries, players: initialPlayers, callUps }: Props) {
   const router = useRouter()
   const [createdPlayers, setCreatedPlayers] = useState<Player[]>([])
   const players = [...initialPlayers, ...createdPlayers]
@@ -101,150 +105,155 @@ export function EntriesPanel({ categoryId, isDouble, year, entries, players: ini
     return result
   }
 
+  const ranking = callUps ? `la Carrera ${year}` : `el ranking anual ${year}`
+
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <div className="mb-1 flex items-baseline justify-between gap-3">
-        <h2 className="font-heading text-xl font-bold uppercase">Inscriptos</h2>
-        <p className="text-sm font-semibold tabular-nums text-muted-foreground">
-          {entries.length}/{FINAL_MASTER_MAX_ENTRIES}
+    <>
+      {callUps && <CallUpList callUps={callUps} year={year} isDouble={isDouble} />}
+      <div className="rounded-lg border border-border bg-card p-4">
+        <div className="mb-1 flex items-baseline justify-between gap-3">
+          <h2 className="font-heading text-xl font-bold uppercase">Inscriptos</h2>
+          <p className="text-sm font-semibold tabular-nums text-muted-foreground">
+            {entries.length}/{FINAL_MASTER_MAX_ENTRIES}
+          </p>
+        </div>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Se ordenan por {ranking}; los que no tienen puntos van al final, en el orden en que se cargaron.
+          Zonas en serpentina: A = 1°, 4°, 5°, 8° · B = 2°, 3°, 6°, 7°.
         </p>
-      </div>
-      <p className="mb-3 text-sm text-muted-foreground">
-        Se ordenan por el ranking anual {year}; los que no tienen puntos van al final, en el orden en que se cargaron.
-        Zonas en serpentina: A = 1°, 4°, 5°, 8° · B = 2°, 3°, 6°, 7°.
-      </p>
 
-      {entries.length > 0 && !entries.some((e) => e.rankingPoints > 0) && (
-        <p role="status" className="mb-3 text-sm font-semibold text-muted-foreground">
-          Ningún inscripto tiene puntos en el ranking {year}: se ordenan por orden de carga.
-        </p>
-      )}
+        {entries.length > 0 && !entries.some((e) => e.rankingPoints > 0) && (
+          <p role="status" className="mb-3 text-sm font-semibold text-muted-foreground">
+            Ningún inscripto tiene puntos en {callUps ? ranking : `el ranking ${year}`}: se ordenan por orden de carga.
+          </p>
+        )}
 
-      {entries.length > 0 && (
-        <ol data-testid="entries-list" className="mb-4 divide-y divide-border rounded-md border border-border">
-          {entries.map((e, i) => (
-            <li key={e.id} className="px-3 py-2">
-              <div className="flex min-h-12 items-center gap-3">
-                <span className="w-6 shrink-0 text-center font-bold tabular-nums text-muted-foreground">{i + 1}°</span>
-                <span className="grid min-w-0 flex-1">
-                  <span className="truncate font-semibold text-foreground">
-                    {isDouble && !e.player2Id ? (
-                      <>
-                        {players.find((p) => p.id === e.playerId)?.displayName ?? stripPendingSuffix(e.name)} /{" "}
-                        <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-bold uppercase text-accent">
-                          {PARTNER_TBD_LABEL}
-                        </span>
-                      </>
-                    ) : (
-                      e.name
-                    )}
+        {entries.length > 0 && (
+          <ol data-testid="entries-list" className="mb-4 divide-y divide-border rounded-md border border-border">
+            {entries.map((e, i) => (
+              <li key={e.id} className="px-3 py-2">
+                <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="w-6 shrink-0 text-center font-bold tabular-nums text-muted-foreground">{i + 1}°</span>
+                  <span className="grid min-w-0 flex-1 basis-48">
+                    <span className="truncate font-semibold text-foreground">
+                      {isDouble && !e.player2Id ? (
+                        <>
+                          {players.find((p) => p.id === e.playerId)?.displayName ?? stripPendingSuffix(e.name)} /{" "}
+                          <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-bold uppercase text-accent">
+                            {PARTNER_TBD_LABEL}
+                          </span>
+                        </>
+                      ) : (
+                        e.name
+                      )}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {e.rankingPoints > 0 ? `${e.rankingPoints} pts ${callUps ? "en la Carrera" : "de ranking"}` : callUps ? "Sin puntos en la Carrera" : "Sin ranking"}
+                    </span>
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {e.rankingPoints > 0 ? `${e.rankingPoints} pts de ranking` : "Sin ranking"}
+                  {isDouble && (
+                    <button
+                      type="button"
+                      data-testid={e.player2Id ? "change-partner" : "choose-partner"}
+                      onClick={() => (editingId === e.id ? setEditingId(null) : startEditing(e.id))}
+                      disabled={busy}
+                      aria-expanded={editingId === e.id}
+                      className="press shrink-0 rounded-md border border-border-strong px-2.5 py-1.5 text-xs font-bold hover:bg-surface focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      {e.player2Id ? "Cambiar compañero" : "Elegir compañero"}
+                    </button>
+                  )}
+                  <span
+                    className="shrink-0 rounded-full border border-border-strong bg-surface px-2.5 py-0.5 text-xs font-bold"
+                    title="Zona que le tocaría"
+                  >
+                    Zona {serpentineZone(i + 1)}
                   </span>
-                </span>
-                {isDouble && (
                   <button
                     type="button"
-                    data-testid={e.player2Id ? "change-partner" : "choose-partner"}
-                    onClick={() => (editingId === e.id ? setEditingId(null) : startEditing(e.id))}
+                    onClick={() => void handleRemove(e.id)}
                     disabled={busy}
-                    aria-expanded={editingId === e.id}
-                    className="press shrink-0 rounded-md border border-border-strong px-2.5 py-1.5 text-xs font-bold hover:bg-surface focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="press flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-loss-soft hover:text-loss focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    aria-label={`Quitar a ${e.name}`}
+                    title="Quitar"
                   >
-                    {e.player2Id ? "Cambiar compañero" : "Elegir compañero"}
+                    <Trash2 className="size-4" aria-hidden />
                   </button>
-                )}
-                <span
-                  className="shrink-0 rounded-full border border-border-strong bg-surface px-2.5 py-0.5 text-xs font-bold"
-                  title="Zona que le tocaría"
-                >
-                  Zona {serpentineZone(i + 1)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleRemove(e.id)}
-                  disabled={busy}
-                  className="press flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-loss-soft hover:text-loss focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  aria-label={`Quitar a ${e.name}`}
-                  title="Quitar"
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                </button>
-              </div>
-              {editingId === e.id && (
-                <div className="mt-2 pl-9">
-                  <PartnerPicker
-                    key={`partner-${e.id}`}
-                    participantId={e.id}
-                    players={players}
-                    onCreate={handleCreatePlayer}
-                    excludeIds={[...inscribedIds.filter((id) => id !== e.player2Id), e.playerId ?? ""].filter(Boolean)}
-                    onDone={() => setEditingId(null)}
-                    onBusy={setPickerBusy}
-                  />
                 </div>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
+                {editingId === e.id && (
+                  <div className="mt-2 pl-9">
+                    <PartnerPicker
+                      key={`partner-${e.id}`}
+                      participantId={e.id}
+                      players={players}
+                      onCreate={handleCreatePlayer}
+                      excludeIds={[...inscribedIds.filter((id) => id !== e.player2Id), e.playerId ?? ""].filter(Boolean)}
+                      onDone={() => setEditingId(null)}
+                      onBusy={setPickerBusy}
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
 
-      {full ? (
-        <p className="text-sm text-muted-foreground">La categoría ya tiene los {FINAL_MASTER_MAX_ENTRIES} inscriptos.</p>
-      ) : (
-        <div className="flex flex-wrap items-start gap-2">
-          <PlayerCombobox
-            key={`p1-${resetKey}`}
-            players={players}
-            onCreate={handleCreatePlayer}
-            onChange={setPlayerId}
-            placeholder={isDouble ? "Jugador/a 1 — escribí nombre o apellido" : "Escribí nombre o apellido"}
-            excludeIds={[...inscribedIds, player2Id].filter(Boolean)}
-          />
-          {isDouble && (
+        {full ? (
+          <p className="text-sm text-muted-foreground">La categoría ya tiene los {FINAL_MASTER_MAX_ENTRIES} inscriptos.</p>
+        ) : (
+          <div className="flex flex-wrap items-start gap-2">
             <PlayerCombobox
-              key={`p2-${resetKey}`}
+              key={`p1-${resetKey}`}
               players={players}
               onCreate={handleCreatePlayer}
-              onChange={setPlayer2Id}
-              placeholder="Jugador/a 2 — escribí nombre o apellido"
-              excludeIds={[...inscribedIds, playerId].filter(Boolean)}
+              onChange={setPlayerId}
+              placeholder={isDouble ? "Jugador/a 1 — escribí nombre o apellido" : "Escribí nombre o apellido"}
+              excludeIds={[...inscribedIds, player2Id].filter(Boolean)}
             />
-          )}
-          <Button type="button" onClick={handleAdd} disabled={busy || !canAdd} size="sm" className="press min-h-10">
-            Agregar
-          </Button>
-        </div>
-      )}
-      {isDouble && !full && (
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          Si todavía no sabés el compañero, dejalo vacío: queda &quot;{PARTNER_TBD_LABEL}&quot;.
-        </p>
-      )}
-
-      <div className="mt-4 border-t border-border pt-4">
-        <Button
-          type="button"
-          onClick={handleDraw}
-          disabled={busy || !canDraw}
-          className="press min-h-11 h-auto w-full px-4 text-[15px] font-bold"
-        >
-          {loading ? "Procesando..." : "Armar cuadros"}
-        </Button>
-        {pending && (
-          <p role="status" className="mt-1.5 text-xs font-semibold text-muted-foreground">
-            {PENDING_PARTNER_NOTICE}
-          </p>
+            {isDouble && (
+              <PlayerCombobox
+                key={`p2-${resetKey}`}
+                players={players}
+                onCreate={handleCreatePlayer}
+                onChange={setPlayer2Id}
+                placeholder="Jugador/a 2 — escribí nombre o apellido"
+                excludeIds={[...inscribedIds, playerId].filter(Boolean)}
+              />
+            )}
+            <Button type="button" onClick={handleAdd} disabled={busy || !canAdd} size="sm" className="press min-h-10">
+              Agregar
+            </Button>
+          </div>
         )}
-        {entries.length < FINAL_MASTER_MIN_ENTRIES && (
+        {isDouble && !full && (
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Mínimo {FINAL_MASTER_MIN_ENTRIES} inscriptos para armar los cuadros (hay {entries.length}).
+            Si todavía no sabés el compañero, dejalo vacío: queda &quot;{PARTNER_TBD_LABEL}&quot;.
           </p>
         )}
-      </div>
 
-      {error && <InlineError className="mt-3">{error}</InlineError>}
-    </div>
+        <div className="mt-4 border-t border-border pt-4">
+          <Button
+            type="button"
+            onClick={handleDraw}
+            disabled={busy || !canDraw}
+            className="press min-h-11 h-auto w-full px-4 text-[15px] font-bold"
+          >
+            {loading ? "Procesando..." : "Armar cuadros"}
+          </Button>
+          {pending && (
+            <p role="status" className="mt-1.5 text-xs font-semibold text-muted-foreground">
+              {PENDING_PARTNER_NOTICE}
+            </p>
+          )}
+          {entries.length < FINAL_MASTER_MIN_ENTRIES && (
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Mínimo {FINAL_MASTER_MIN_ENTRIES} inscriptos para armar los cuadros (hay {entries.length}).
+            </p>
+          )}
+        </div>
+
+        {error && <InlineError className="mt-3">{error}</InlineError>}
+      </div>
+    </>
   )
 }

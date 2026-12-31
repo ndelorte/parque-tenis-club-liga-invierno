@@ -69,38 +69,6 @@ se lista.
 
 ---
 
-### OQ-60: Circuito 2027 — ¿cuánto vale un súper tie-break cortado por retiro?
-
-D44 dice que en un retiro cuentan solo los sets completos y los games jugados, y que un súper tie-break vale como un set
-7-6. No dice cuántos games deja uno cortado. Sugerencia sin aprobar: 0 games. **Mientras tanto**: ese partido suma como
-ganado y perdido, pero no aporta sets ni games, y si de eso depende el primer puesto la zona queda sin definir
-(`score_pending` en `lib/circuito/zoneTable.ts`).
-
----
-
-### OQ-61: Circuito 2027 — empates de zona: ¿cómo se resuelve el "a definir" y qué pasa fuera del primer puesto?
-
-**Ya decidido (D44), no espera respuesta**: en las zonas del Circuito 2027 el orden es partidos ganados, diferencia de sets
-y diferencia de games. Si persiste el empate en el primer puesto con la zona terminada: "Empate, a definir", y no pasa
-nadie. El cuarto criterio de la regla anterior (OQ-37), partido entre ellos, no se usa para el primer puesto.
-
-**Falta definir**: qué pasa con un empate en otros puestos, si D44 alcanza también al Mid Master y al Final Master, y quién
-y dónde carga la resolución del "a definir".
-
-**Mientras tanto**: la tabla de 2027 (`lib/circuito/zoneTable.ts`) informa el empate y la categoría sigue en "Zonas", sin
-semifinal ni final en destacados. El avance del cuadro y los puntos (`syncCircuitoBracketSlots`, `calculateRankingPoints`) todavía
-usan el desempate anterior (OQ-37): si no pasara nadie, hoy no habría forma de cargar quién pasa y el torneo se trabaría.
-Hay que resolverlo antes de jugar la primera zona de 2027.
-
-**Con un retiro, la tabla y el avance pueden dar distinto**: la tabla de 2027 cuenta solo los sets completos y el avance
-cuenta como ganado el set cortado. Puede cambiar quién sale primero y también quién sale segundo. El panel todavía no
-carga retiros. **Mientras tanto**, si el primero que cargó el panel no es el de la tabla y no se jugó ninguna semifinal
-ni la final, la página de zonas muestra "Por definir" en los lugares que salen de esa zona. Si el primero coincide y
-cambia solo el segundo, se muestra el segundo que cargó el panel, aunque la tabla ponga a otro en ese puesto. Hay que
-unificar el cálculo antes de permitir cargar retiros.
-
----
-
 ### OQ-62: Circuito 2027 — ¿cuántos pasan de cada zona?
 
 **Resuelta** (Nico, 2026-12-30): el formato no cambia; cambia el texto del diseño, que decía "El primero pasa a la final /
@@ -134,16 +102,19 @@ El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo n
 
 ### OQ-86: Circuito 2027 — lo que las reglas del sorteo, el W.O. y las zonas no dicen
 
-"Mientras tanto" es lo que hace hoy `calculateRankingPoints.ts` con la regla de 2027.
+**Resuelto** (Nico, 2026-12-30), hecho en `calculateRankingPoints.ts`:
 
-1. **No presentarse al primer partido de una zona**: los partidos de zona no tienen un orden guardado. **Mientras tanto**: se
-   queda sin puntos solo quien perdió por W.O. todos los de su zona. Quien faltó a uno y jugó otro suma los que le tocan.
-2. **Eliminado en la zona, con las semifinales o la final en juego**: ¿suma ya sus puntos o al terminar? **Mientras tanto**:
-   al terminar la categoría.
-3. **Ganar el primero por W.O. y perder el segundo también por W.O.**, sin haber jugado nunca. **Mientras tanto**: se aplica
-   la regla tal como está escrita, o sea que en vivo no suma y al terminar recibe los puntos de la ronda a la que llegó.
-4. **Confirmar a quien ocupaba un lugar "A confirmar"** no rehace el sorteo (regla anterior, OQ-43), así que tampoco pregunta
-   por un empate: recién se pregunta si después se rehace el cuadro.
+1. **No presentarse al primer partido de una zona**: suma quien jugó al menos uno. Quien no jugó ninguno no suma, aunque
+   haya ganado alguno por W.O.
+2. **Eliminado en la zona**: suma cuando empiezan las semifinales, o la final con 4 inscriptos. Con 5 suman todos al
+   terminar.
+3. **No jugar ningún partido** (ganar el primero por W.O. y perder el siguiente también por W.O.): no suma nada, tampoco al
+   terminar.
+
+**Falta definir**:
+
+- **Confirmar a quien ocupaba un lugar "A confirmar"** no rehace el sorteo (regla anterior, OQ-43), así que tampoco pregunta
+  por un empate: recién se pregunta si después se rehace el cuadro.
 
 ---
 
@@ -208,14 +179,6 @@ en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
 
 ---
 
-### OQ-73: Circuito 2027 — ¿cómo se carga el resultado de un súper tie-break?
-
-La convención vigente registra el tercer set siempre como 7-6. D44 dice que el súper tie-break es a 10 con dos de
-diferencia. Falta definir si desde 2027 se carga el puntaje real (10-8) o se sigue con 7-6. **Mientras tanto**: el panel no
-cambia, y la tabla de 2027 cuenta bien las dos formas.
-
----
-
 ### OQ-85: Circuito 2027 — inscripción online: lo que D45 y D46 no dicen
 
 - **Resuelto** (Nico, 2026-12-30), hecho en el panel: confirmar, rechazar y "pagó" son por categoría, con un botón para
@@ -262,20 +225,26 @@ cambia, y la tabla de 2027 cuenta bien las dos formas.
 
 ### OQ-84: Clasificación a los Master — lo que las reglas de OQ-64, OQ-74 y OQ-75 no dicen
 
-- **Los dos jugadores de una pareja están entre los 8**: ¿quedan menos de 8 parejas, o se convoca al 9.º de la Carrera?
-  Tampoco está dicho si la pareja elegida tiene que cumplir algún requisito. **Mientras tanto** decide el organizador al
-  cargar las parejas en el panel.
+**Resuelto** (Nico, 2026-12-30), hecho en el panel desde 2027:
+
+- **Los dos jugadores de una pareja están entre los 8**: se convoca al siguiente de la Carrera, hasta completar 8 parejas
+  (`lib/final-master/callUps.ts`).
+- **Categorías**: el panel crea el Final Master y el Mid Master con todas las jugadas en el año, o sea las que tienen al menos
+  un resultado en un torneo mensual (`lib/final-master/playedCategories.ts`).
+- **Orden de los inscriptos**: la Carrera, sin los que el organizador sacó (ascensos).
+
+**Falta definir**:
+
 - **Cuál es "el último torneo terminado antes del Master"**: la base guarda solo mes y año de los torneos, y de los Master
   solo el año. El Belgrado Open y el Final Master caen los dos en diciembre, y el Mid Master en el mes de Wimbledon: por
-  mes no se sabe cuál termina antes. **Mientras tanto** la clasificación provisoria muestra la Carrera de hoy, incluidos
-  los puntos en vivo, y no corta por fecha. Para la lista definitiva, el organizador mira la Carrera en el momento del
+  mes no se sabe cuál termina antes. **Mientras tanto** la clasificación provisoria y el panel usan la Carrera de hoy,
+  incluidos los puntos en vivo, y no cortan por fecha. Para la lista definitiva, el organizador la mira en el momento del
   corte.
-- **El panel todavía crea las 10 categorías de 2026** (`lib/final-master/categories.ts`, usada por
-  `createFinalMasterEditionAction`). Para el Final Master 2027 faltarían las otras jugadas en el año, y "+50" ya no existe
-  con ese slug (es +50 Primera), así que no tomaría el orden de la Carrera. Hay que cambiarlo **antes de crear la edición
-  2027**. El panel tampoco crea ediciones del Mid Master.
-- **Orden de los inscriptos en el panel**: usa los puntos de todo el año, sin corte, y desempata con el orden de carga.
-  Falta definir si tiene que usar la Carrera al momento del corte. Tampoco mira a quién se sacó de la Carrera (ascenso).
+- **Si la pareja elegida tiene que cumplir algún requisito**: no está dicho. **Mientras tanto** no se controla nada.
+- **Menos de 6 clasificados en una categoría jugada**: las zonas necesitan 6 como mínimo, así que esa categoría se crea pero
+  no se puede sortear. Lo decide Nico en cada caso (2026-12-30). **Mientras tanto** queda sin inscriptos y no se publica.
+- **Qué es una categoría "jugada" en la clasificación provisoria**: la página lista las que ya dieron puntos; el panel, las
+  que tienen algún resultado. Pueden diferir mientras se juega la primera zona de una categoría.
 - **Quien se saca de la Carrera por un ascenso**: ¿se ve de alguna forma en la página? **Mientras tanto** no figura en esa
   Carrera y los de abajo suben un puesto; en el Ranking de 12 meses sigue igual. Como la base no registra los ascensos, el
   panel ofrece "Sacar" para cualquiera de los que hoy clasifican, sin señalar quién ascendió.
@@ -356,19 +325,22 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 - **Quiénes pasan: resuelto** (Nico, 2026-12-30). El texto es "Los dos primeros pasan a la final / a semifinales", con la
   línea de corte debajo del segundo; el formato no cambia (OQ-62). En un lugar todavía vacío va "1.º de la Zona X" o
   "2.º de la Zona X", según el cruce. Lo demás de esta lista sigue abierto.
-- **Empate solo en el segundo puesto**, con la zona terminada: no hay regla (OQ-61). **Mientras tanto** no se anuncia: los
-  empatados quedan en orden de entrada, la línea de corte los separa igual y pasa el que cargó el panel con el desempate
-  anterior (OQ-37). Puede pasar uno que la tabla deja debajo de la línea. Lo mismo si un retiro cambia al segundo.
+- **Empates en el primero o el segundo: resuelto** (Nico, 2026-12-30; OQ-61). La página dice "Empate, a definir" debajo de los
+  empatados y el lugar que sale de ese puesto, "Empate en la Zona X, a definir".
 - **Semifinales**: el diseño las pide con más de dos zonas. Nunca hay más de dos y con 6 o 7 inscriptos se juegan. Se
   muestran siempre que el formato las tiene (dos zonas).
 - **Cinco inscriptos (sin final)**: el diseño no lo contempla. **Mientras tanto** no hay línea de corte y el campeón, que
   es el primero de la tabla, va debajo de ella.
 - **Torneos de 2026**: las posiciones conservan el desempate con el que se jugaron (OQ-37), que siempre define un primero.
   "Empate, a definir" aparece desde 2027.
-- **Empate que se resolvió por fuera** (ya hay una semifinal o la final jugada): los empatados siguen como 1.º, sin "a
-  definir". Falta dónde se carga la resolución (OQ-61).
-- **Primer puesto que depende de un súper tie-break cortado** (OQ-60) o de un marcador ilegible: esos inscriptos figuran
-  sin puesto ("–"), sin línea de corte, y la semifinal o la final dice "Por definir".
+- **Empate con una semifinal o la final ya jugada** (se corrigió un resultado de zona y el organizador todavía no eligió): la
+  página no dice "a definir" y muestra el partido jugado.
+- **Puesto que depende de un marcador ilegible**: esos inscriptos figuran sin puesto ("–"), sin línea de corte, y la semifinal
+  o la final dice "Por definir". El panel avisa qué partidos hay que corregir.
+- **Qué número llevan los que empatan en puestos que no cambian nada** (Nico no lo definió): un empate de tres o más del
+  tercero para abajo, o los que quedan de un triple empate cuando el organizador ya eligió quién pasa. ¿Comparten puesto, o
+  si quedan dos define el partido entre ellos? **Mientras tanto** llevan números seguidos en un orden fijo que no significa
+  nada (el identificador interno), el mismo en la página y en la imagen del panel.
 - **Zona única** es el nombre de la tabla cuando hay una sola zona; el diseño solo nombra "Zona A" y "Zona B".
 - **Datos que la página anterior mostraba y el diseño aprobado no**: diferencia de games, puntos del campeón, "Grand Slam:
   puntos dobles" y la nota del desempate. **Mientras tanto** no se muestran.
@@ -548,6 +520,31 @@ general.
 
 ---
 
+## Resueltas — 2026-12-30 (zonas y súper tie-break)
+
+### ~~OQ-60~~: Circuito 2027 — ¿cuánto vale un súper tie-break cortado por retiro?
+
+**Respuesta** (Nico, 2026-12-30): para el desempate de una zona vale como un set 7-6 a favor de quien siguió
+(`lib/circuito/matchTally.ts`). Un marcador ilegible sigue sin contar. El panel todavía no carga retiros.
+
+---
+
+### ~~OQ-61~~: Circuito 2027 — empates de zona
+
+**Respuesta** (Nico, 2026-12-30): después de partidos, sets y games, entre dos define el partido entre ellos; entre tres o más,
+en el primero o el segundo puesto, elige el organizador en el panel, y mientras tanto la página dice "Empate, a definir" y no
+pasa nadie de ese empate. Vale también para el Mid Master y el Final Master desde 2027. La página, el avance del cuadro, los
+puntos y las imágenes del panel usan un solo cálculo (`lib/circuito/zoneTable.ts`); lo elegido se guarda en la migración 033.
+Documentado en `reglas-circuito-del-parque.md`, "Zonas y resultados".
+
+---
+
+### ~~OQ-73~~: Circuito 2027 — ¿cómo se carga el resultado de un súper tie-break?
+
+**Respuesta** (Nico, 2026-12-30): siempre 7-6, como hasta ahora. El panel no cambia.
+
+---
+
 ## Resueltas — 2026-12-30 (clasificación a los Master)
 
 ### ~~OQ-64~~: Circuito 2027 — clasificación a los Master
@@ -562,7 +559,7 @@ en `reglas-circuito-del-parque.md`, "Clasificación a los Master". Lo que falta 
 ### ~~OQ-74~~: Final Master 2027 — ¿qué categorías tiene?
 
 **Respuesta** (Nico, 2026-12-30): "Todas las que se hayan jugado en el año". Vale para los dos Master de 2027. La
-clasificación provisoria ya ofrece esas; el panel, todavía no (OQ-84).
+clasificación provisoria ofrece esas y el panel crea los dos Master con ellas (OQ-84).
 
 ---
 

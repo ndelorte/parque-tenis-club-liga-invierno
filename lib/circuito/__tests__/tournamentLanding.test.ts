@@ -15,6 +15,7 @@ import {
   type LandingCategoryInput,
   type LandingEditionInput,
 } from "../tournamentLanding"
+import type { DrawInput } from "@/lib/fixtures/circuitoDraw"
 import { drawCategory } from "./drawCategory"
 
 const edition = (over: Partial<LandingEditionInput> = {}): LandingEditionInput => ({
@@ -29,7 +30,7 @@ const edition = (over: Partial<LandingEditionInput> = {}): LandingEditionInput =
 
 const base = (slug: string) => CIRCUITO_CATEGORIES_2027.find((c) => c.slug === slug)!
 
-function category(slug: string, size: number, round: number, played: number, zoneTie = false): LandingCategoryInput {
+function category(slug: string, size: number, round: number, played: number, zoneTie?: DrawInput["zoneTie"]): LandingCategoryInput {
   return { ...base(slug), drawSize: size, shownNames: {}, ...drawCategory(size, round, played, { zoneTie, key: slug }) }
 }
 
@@ -62,8 +63,8 @@ describe("buildTournamentLanding: torneo en juego", () => {
   it("datos del título y categorías listadas: solo las que tienen un cuadro válido, en su orden", () => {
     const landing = buildTournamentLanding(edition(), [
       category(SEGUNDA, 8, 1, 2),
-      { ...base(INTERMEDIA), drawSize: null, shownNames: {}, participants: [], matches: [] },
-      { ...base(DOBLES), drawSize: 3, shownNames: {}, participants: [], matches: [] },
+      { ...base(INTERMEDIA), drawSize: null, shownNames: {}, participants: [], matches: [], tieChoices: [] },
+      { ...base(DOBLES), drawSize: 3, shownNames: {}, participants: [], matches: [], tieChoices: [] },
       category(PRIMERA, 5, 1, 2),
     ])
     expect(landing).toMatchObject({ status: "active", statusText: "En juego", compact: false, champions: [] })

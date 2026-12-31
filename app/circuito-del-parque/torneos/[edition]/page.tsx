@@ -65,7 +65,7 @@ export default async function CircuitoTorneoPage({
   // El ranking de un año que todavía no empezó no existe: va el del actual.
   const rankingYear = Math.min(edition.year, currentYear)
   const [categories, allEditions, rankedCount, midMasters, finalMaster] = await Promise.all([
-    getLandingCategories(edition.id),
+    getLandingCategories(edition),
     getCircuitoEditions().then(withLandingStatus),
     getRankingCategoryCount(rankingYear, currentYear),
     getMmEditions(),

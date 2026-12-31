@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest"
 import { selectFeaturedMatches, type FeaturedCategoryInput } from "../featuredMatches"
 import { CIRCUITO_CATEGORIES_2027 } from "../fixedCategories"
 import { TO_CONFIRM_NAME } from "../toConfirm"
+import type { DrawInput } from "@/lib/fixtures/circuitoDraw"
 import { drawCategory } from "./drawCategory"
 
 type Input = FeaturedCategoryInput & ReturnType<typeof drawCategory>
 
-const category = (slug: string, size: number, round: number, played: number, zoneTie = false): Input => ({
+const category = (slug: string, size: number, round: number, played: number, zoneTie?: DrawInput["zoneTie"]): Input => ({
   ...CIRCUITO_CATEGORIES_2027.find((c) => c.slug === slug)!,
   drawSize: size,
   ...drawCategory(size, round, played, { zoneTie, key: slug }),
@@ -103,8 +104,9 @@ describe("selectFeaturedMatches: ninguna categoría llegó a semifinales", () =>
     expect(selectFeaturedMatches([{ ...c, matches: lost }], 2027)).toEqual([])
   })
 
-  it("empate a definir en la zona: no pasa nadie, así que no hay final para destacar", () => {
-    expect(selectFeaturedMatches([category(FIRST, 4, 1, 6, true)], 2027)).toEqual([])
+  it("empate a definir en la zona: no hay final para destacar hasta que lo define el organizador", () => {
+    expect(summary([category(FIRST, 4, 1, 6, { place: 1 })])).toEqual([])
+    expect(summary([category(FIRST, 4, 2, 0, { place: 1, resolved: true })])).toEqual([`${FIRST}: Final (2)`])
   })
 })
 

@@ -109,7 +109,7 @@ describe("render de los Master", () => {
     const html = await provisoria("damas-primera-dobles")
     const offered = [...html.matchAll(/value="[^"]*categoria=([^"]+)"/g)].map((m) => m[1])
     expect(new Set(offered)).toEqual(played)
-    expect(played.has("damas-primera-dobles")).toBe(false)
+    expect(played.has("damas-segunda-dobles")).toBe(false)
     expect(offered).toHaveLength(played.size)
     expect(html).not.toContain("Nadie sumó puntos")
   })

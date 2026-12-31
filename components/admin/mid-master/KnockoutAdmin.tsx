@@ -6,14 +6,17 @@ interface Props {
   knockoutMatches: DbMmMatch[]
   participants: DbMmParticipant[]
   categoryId: string
+  // Desde 2027 "Asignar semifinalistas" ocupa los lugares que estén vacíos.
+  fillsEmptySlots?: boolean
 }
 
-export function KnockoutAdmin({ knockoutMatches, participants, categoryId }: Props) {
+export function KnockoutAdmin({ knockoutMatches, participants, categoryId, fillsEmptySlots = false }: Props) {
   const sfMatches = knockoutMatches.filter((m) => m.phase === "semifinal")
   const finalMatches = knockoutMatches.filter((m) => m.phase === "final")
   const championMatch = finalMatches.find((m) => m.status === "played" && m.winner_participant_id)
 
-  const hasSfParticipants = sfMatches.some((m) => m.participant_1_id && m.participant_2_id)
+  const hasBoth = (m: DbMmMatch) => !!m.participant_1_id && !!m.participant_2_id
+  const hasSfParticipants = fillsEmptySlots ? sfMatches.every(hasBoth) : sfMatches.some(hasBoth)
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">

@@ -1,7 +1,9 @@
 import { calculateZoneStandings, type ZoneMatchResult } from "./calculateZoneStandings"
 import { generateBracket, selectDrawRule } from "./generateBracket"
 import { computeRepechajeSlots } from "./repechajePlan"
+import { usesRules2027 } from "./season"
 import type { CircuitoFormatSpec, CircuitoParticipant, DrawFormatKind } from "./types"
+import { buildZoneTable, decidedPlaces, toPlayedMatchRow, type ZoneRules } from "./zoneTable"
 
 // Un partido del cuadro tal como está persistido (circuito_matches), con
 // `position` para saber de qué partidos de la ronda anterior se alimenta.
@@ -15,6 +17,10 @@ export interface BracketSlotMatch {
   participantBId: string | null
   winnerId: string | null
   score: string | null
+  // Cómo terminó, para las posiciones de zona desde 2027 (matchTally.ts).
+  isWalkover?: boolean
+  isRetirement?: boolean
+  thirdSetIsSuperTiebreak?: boolean | null
 }
 
 export interface SlotUpdate {
@@ -34,13 +40,19 @@ export interface SlotUpdate {
 //
 // Solo toca partidos cuyos participantes salen de otros partidos: la 1ª
 // ronda de eliminación y los partidos de zona los fija el armado del cuadro.
+//
+// `rules`: año de la edición y lo que eligió el organizador en los empates. Desde 2027
+// las posiciones de zona salen de buildZoneTable y un puesto empatado deja su lugar
+// vacío; sin `rules`, o hasta 2026, de calculateZoneStandings.
 export function computeSlotUpdates(
   format: DrawFormatKind,
   participants: CircuitoParticipant[],
   matches: BracketSlotMatch[],
   // Inscriptos "A confirmar": nunca entran al repechaje (repechajePlan.ts).
   repechajeExcluded: ReadonlySet<string> = new Set(),
+  rules?: ZoneRules,
 ): SlotUpdate[] {
+  const rules2027 = rules && usesRules2027(rules.year) ? rules : null
   const working = matches.map((m) => ({ ...m }))
   const updates: SlotUpdate[] = []
 
@@ -48,6 +60,9 @@ export function computeSlotUpdates(
     if (!match) return
     if (match.participantAId === a && match.participantBId === b) return
     const clearResult = match.winnerId !== null || match.score !== null
+    // Desde 2027, si los dos son los mismos y cambió solo quién va arriba, el partido
+    // ya jugado sigue valiendo y queda como está.
+    if (rules2027 && clearResult && a !== null && match.participantAId === b && match.participantBId === a) return
     match.participantAId = a
     match.participantBId = b
     if (clearResult) {
@@ -67,10 +82,10 @@ export function computeSlotUpdates(
       syncSingleElimination(working, "main", round, setSlots)
       break
     case "round_robin_with_final":
-      syncRoundRobinWithFinal(participants, round, setSlots)
+      syncRoundRobinWithFinal(participants, round, setSlots, rules2027)
       break
     case "groups_then_knockout":
-      syncGroupsThenKnockout(participants, round, setSlots)
+      syncGroupsThenKnockout(participants, round, setSlots, rules2027)
       break
     case "round_robin_pure":
       break
@@ -135,41 +150,62 @@ function toZoneMatchResults(matches: BracketSlotMatch[]): ZoneMatchResult[] {
     }))
 }
 
-// Posiciones finales de una zona, o null si la zona todavía no terminó.
-function zoneStandingsIfComplete(
+// Los dos primeros de una zona, o null si la zona todavía no terminó. Desde 2027 cada
+// uno puede estar sin definir: su lugar queda vacío.
+function qualifiersIfComplete(
   zoneParticipants: CircuitoParticipant[],
   zoneMatches: BracketSlotMatch[],
-): CircuitoParticipant[] | null {
+  rules2027: ZoneRules | null,
+): [string | null, string | null] | null {
+  if (rules2027) {
+    const table = buildZoneTable(
+      zoneParticipants.map((p) => p.id),
+      zoneMatches.map(toPlayedMatchRow),
+      rules2027,
+    )
+    return table.firstPlace.kind === "in_play" ? null : decidedPlaces(table)
+  }
   const completed = toZoneMatchResults(zoneMatches)
   const totalPossible = (zoneParticipants.length * (zoneParticipants.length - 1)) / 2
   if (zoneParticipants.length < 2 || completed.length < totalPossible) return null
-  return calculateZoneStandings(zoneParticipants, completed)
+  const [first, second] = calculateZoneStandings(zoneParticipants, completed)
+  return [first.id, second.id]
 }
 
 // N=4: los 2 primeros de la zona juegan la final.
-function syncRoundRobinWithFinal(participants: CircuitoParticipant[], round: RoundFn, setSlots: SetSlotsFn) {
-  const standings = zoneStandingsIfComplete(participants, round("main", 1))
+function syncRoundRobinWithFinal(
+  participants: CircuitoParticipant[],
+  round: RoundFn,
+  setSlots: SetSlotsFn,
+  rules2027: ZoneRules | null,
+) {
+  const [first, second] = qualifiersIfComplete(participants, round("main", 1), rules2027) ?? [null, null]
   const [finalMatch] = round("main", 2)
-  setSlots(finalMatch, standings?.[0].id ?? null, standings?.[1].id ?? null)
+  setSlots(finalMatch, first, second)
 }
 
 // N=6-7: semis cruzadas (1°A vs 2°B, 1°B vs 2°A) cuando terminan las 2
 // zonas; la final con los 2 ganadores de semi cuando terminan las 2 semis.
-function syncGroupsThenKnockout(participants: CircuitoParticipant[], round: RoundFn, setSlots: SetSlotsFn) {
+function syncGroupsThenKnockout(
+  participants: CircuitoParticipant[],
+  round: RoundFn,
+  setSlots: SetSlotsFn,
+  rules2027: ZoneRules | null,
+) {
   const zoneMatches = round("main", 1)
-  const standingsByZone = (["A", "B"] as const).map((zone) => {
+  const qualifiersByZone = (["A", "B"] as const).map((zone) => {
     const matches = zoneMatches.filter((m) => m.zone === zone)
     const ids = new Set(matches.flatMap((m) => [m.participantAId, m.participantBId]).filter((id): id is string => !!id))
     // Con seed real: es el último criterio de desempate (OQ-37).
     const zoneParticipants = participants.filter((p) => ids.has(p.id))
-    return zoneStandingsIfComplete(zoneParticipants, matches)
+    return qualifiersIfComplete(zoneParticipants, matches, rules2027)
   })
-  const [zoneA, zoneB] = standingsByZone
+  const [zoneA, zoneB] = qualifiersByZone
   const bothZonesDone = zoneA && zoneB
 
   const semis = round("main", 2)
-  setSlots(semis[0], bothZonesDone ? zoneA[0].id : null, bothZonesDone ? zoneB[1].id : null)
-  setSlots(semis[1], bothZonesDone ? zoneB[0].id : null, bothZonesDone ? zoneA[1].id : null)
+  setSlots(semis[0], bothZonesDone ? zoneA[0] : null, bothZonesDone ? zoneB[1] : null)
+  setSlots(semis[1], bothZonesDone ? zoneB[0] : null, bothZonesDone ? zoneA[1] : null)
 
   const semiWinners = semis.map(winnerOf)
   const bothSemisDone = semis.length === 2 && semiWinners.every(Boolean)

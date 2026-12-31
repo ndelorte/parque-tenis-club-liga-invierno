@@ -214,3 +214,75 @@ describe("clasificación provisoria", () => {
     expect(provisionalCategories(list, 2027)).toHaveLength(2)
   })
 })
+
+describe("empate de zona a definir, desde 2027 (S5)", () => {
+  const edition2027: MasterEdition = { name: "Final Master", year: 2027, status: "active" }
+  const done = (id: string, a: string, b: string): MmMatch => ({ id, participantAId: a, participantBId: b, status: "played", winnerId: a, score: "6-4 6-4" })
+  const tied = (
+    pendingTie: string[] | undefined,
+    advancing: number,
+    semi: Partial<MmKnockoutMatch> = {},
+    pendingScore?: string[],
+  ) => {
+    const zoneA = zone("Zona A", people(1, 4), [done("m1", "p1", "p2")])
+    const zones: MmCategory["zones"] = [
+      { ...zoneA, pendingTie, pendingScore, standings: zoneA.standings.map((r, i) => ({ ...r, advances: i < advancing })) },
+      zone("Zona B", people(5, 4), [done("m2", "p5", "p6")]),
+    ]
+    const page = buildMasterCategoryPage(
+      edition2027,
+      category({ zones, knockout: { semifinal1: ko("s1", semi), semifinal2: ko("s2"), final: ko("f") } }),
+    )
+    if (page.main.kind !== "zones") throw new Error("sin zonas")
+    return { ...page.main, round: page.round }
+  }
+
+  it("en el primero: ni primero destacado ni clasificados, y los lugares lo dicen", () => {
+    const { zones, semifinals, round } = tied(["p1", "p2", "p3"], 0)
+    expect(zones[0]).toMatchObject({ leader: null, cut: { after: 3, label: "Empate, a definir" } })
+    expect(zones[1]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a semifinales" } })
+    expect(semifinals.map((m) => m.sides.map((s) => s.name))).toEqual([
+      ["Empate en la Zona A, a definir", "2.º de la Zona B"],
+      ["1.º de la Zona B", "Empate en la Zona A, a definir"],
+    ])
+    expect(round).toBe("Zonas")
+  })
+
+  it("en el segundo: el primero ya pasó", () => {
+    const { zones, semifinals } = tied(["p2", "p3", "p4"], 1)
+    expect(zones[0]).toMatchObject({ leader: "closed", cut: { after: 4, label: "Empate, a definir" } })
+    expect(semifinals.map((m) => m.sides.map((s) => s.name))).toEqual([
+      ["1.º de la Zona A", "2.º de la Zona B"],
+      ["1.º de la Zona B", "Empate en la Zona A, a definir"],
+    ])
+  })
+
+  it("un lugar cargado con alguien del empate no se muestra; si ya jugó, sí", () => {
+    const names = { participantAId: "p1", participantALabel: "Apellido1 Nombre", participantBId: "p6", participantBLabel: "Apellido6 Nombre" }
+    expect(tied(["p1", "p2", "p3"], 0, names).semifinals[0].sides.map((s) => s.name)).toEqual([
+      "Empate en la Zona A, a definir",
+      "Apellido6 Nombre",
+    ])
+    const played = tied(["p1", "p2", "p3"], 0, { ...names, status: "played", winnerId: "p1", score: "6-2 6-2" })
+    expect(played.semifinals[0].sides[0].name).toBe("Apellido1 Nombre")
+    expect(played.zones[0].cut).toBeNull()
+  })
+
+  it("un marcador que no se puede contar: sin puestos, sin primero destacado y todavía en zonas", () => {
+    const first = tied(undefined, 0, {}, ["p1", "p2", "p3"])
+    expect(first.zones[0].rows.map((r) => r.position)).toEqual([null, null, null, 4])
+    expect(first.zones[0]).toMatchObject({ leader: null, cut: null })
+    expect(first.zones[1]).toMatchObject({ leader: "closed" })
+    expect(first.round).toBe("Zonas")
+
+    const second = tied(undefined, 1, {}, ["p2", "p3"])
+    expect(second.zones[0].rows.map((r) => r.position)).toEqual([1, null, null, 4])
+    expect(second.zones[0]).toMatchObject({ leader: "closed", cut: null })
+  })
+
+  it("sin empate queda como siempre", () => {
+    const { zones, round } = tied(undefined, 2)
+    expect(zones[0]).toMatchObject({ leader: "closed", cut: { after: 2, label: "Los dos primeros pasan a semifinales" } })
+    expect(round).toBe("Semifinales")
+  })
+})

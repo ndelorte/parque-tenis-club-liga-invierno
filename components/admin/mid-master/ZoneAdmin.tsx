@@ -1,20 +1,23 @@
 import type { MmGroupWithData } from "@/lib/data/mid-master/types"
-import { calculateZoneStandings } from "@/lib/mid-master/calculateZoneStandings"
+import { pendingTie, type MasterZone } from "@/lib/mid-master/masterZones"
 import { ParticipantForm } from "./ParticipantForm"
 import { MatchForm } from "./MatchForm"
 import { AddParticipantButton } from "./AddParticipantButton"
 
 interface Props {
   data: MmGroupWithData
+  // Posiciones; null: no se pudieron calcular (la página lo avisa).
+  zone: MasterZone | null
   // El Final Master carga los jugadores antes de armar los cuadros: no se agregan desde la zona.
   allowAddParticipant?: boolean
 }
 
-export function ZoneAdmin({ data, allowAddParticipant = true }: Props) {
+export function ZoneAdmin({ data, zone, allowAddParticipant = true }: Props) {
   const { group, participants, matches } = data
 
-  // Compute standings on-the-fly
-  const standings = calculateZoneStandings(participants, matches)
+  const standings = zone?.standings ?? []
+  const tied = (zone && pendingTie(zone)) ?? []
+  const unclear = zone?.pendingScore?.ids ?? []
 
   const completedCount = matches.filter((m) => m.status === "played").length
 
@@ -76,8 +79,8 @@ export function ZoneAdmin({ data, allowAddParticipant = true }: Props) {
                 return (
                   <tr key={row.participantId} className="border-t border-border/50">
                     <td className="py-1.5">
-                      <span className={`font-bold ${row.position <= 2 ? "text-accent" : "text-muted-foreground"}`}>
-                        {row.position}
+                      <span className={`font-bold ${row.position <= 2 && ![...tied, ...unclear].includes(row.participantId) ? "text-accent" : "text-muted-foreground"}`}>
+                        {unclear.includes(row.participantId) ? "–" : row.position}
                       </span>
                       {row.advances && (
                         <span className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />
@@ -96,6 +99,7 @@ export function ZoneAdmin({ data, allowAddParticipant = true }: Props) {
               })}
             </tbody>
           </table>
+          {tied.length > 0 && <p className="mt-2 text-sm font-semibold text-foreground">Empate, a definir</p>}
         </div>
       )}
 

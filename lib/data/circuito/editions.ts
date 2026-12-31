@@ -8,6 +8,7 @@ import { MIGRATION_028_MESSAGE, MIGRATION_031_DATE_MESSAGE } from "@/lib/circuit
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import type { CircuitoEditionRow, CircuitoMatchRow } from "./types"
 import { createFixedCategoriesForEdition } from "./categories"
+import { mayHaveTies, readTieChoices } from "./zoneTies"
 
 const PAGE = 1000
 
@@ -16,7 +17,7 @@ const PAGE = 1000
 async function readCategoriesWithMatches<M>(
   editionIds: string[],
   matchColumns: string,
-): Promise<{ editionId: string; drawSize: number | null; matches: M[] }[] | null> {
+): Promise<{ id: string; editionId: string; drawSize: number | null; matches: M[] }[] | null> {
   const supabase = createPublicClient()
 
   const { data: categoryRows } = await supabase
@@ -49,25 +50,50 @@ async function readCategoriesWithMatches<M>(
   }
 
   return categories.map((c) => ({
+    id: c.id,
     editionId: c.edition_id,
     drawSize: c.draw_size,
     matches: matchesByCategory.get(c.id) ?? [],
   }))
 }
 
+// Lo elegido en los empates de zona de esas categorías (solo desde 2027).
+function tieChoicesFor(
+  editions: readonly CircuitoEditionRow[],
+  categories: readonly { id: string; editionId: string; drawSize: number | null }[],
+) {
+  const yearOf = new Map(editions.map((e) => [e.id, e.year]))
+  return readTieChoices(
+    "category_id",
+    categories.filter((c) => mayHaveTies(yearOf.get(c.editionId)!, c.drawSize)).map((c) => c.id),
+  )
+}
+
+const STATUS_COLUMNS = "category_id, bracket, round_number, zone, participant_a_id, participant_b_id, winner_id, score"
+
 // Pisa el status guardado con el que sale de los resultados cargados (ver
 // deriveEditionStatus). Si una edición no tiene cuadros, queda el guardado.
 async function withDerivedStatus(editions: CircuitoEditionRow[]): Promise<CircuitoEditionRow[]> {
-  if (editions.length === 0) return editions
-  const categories = await readCategoriesWithMatches<CategoryStatusMatch>(
-    editions.map((e) => e.id),
-    "category_id, bracket, round_number, zone, participant_a_id, participant_b_id, winner_id, score",
-  )
-  if (!categories) return editions
-  return editions.map((e) => {
-    const derived = deriveEditionStatus(categories.filter((c) => c.editionId === e.id))
-    return derived ? { ...e, status: derived } : e
-  })
+  const derive = async (group: CircuitoEditionRow[], columns: string): Promise<CircuitoEditionRow[]> => {
+    if (group.length === 0) return group
+    const categories = await readCategoriesWithMatches<CategoryStatusMatch>(group.map((e) => e.id), columns)
+    if (!categories) return group
+    const tieChoicesOf = await tieChoicesFor(group, categories)
+    return group.map((e) => {
+      const own = categories.filter((c) => c.editionId === e.id)
+      const derived = deriveEditionStatus(own.map((c) => ({ ...c, rules: { year: e.year, tieChoices: tieChoicesOf(c.id) } })))
+      return derived ? { ...e, status: derived } : e
+    })
+  }
+  // Desde 2027 también cuenta cómo terminó cada partido, y esas columnas son de
+  // migraciones que pueden faltar: se piden todas las que haya.
+  const from2027 = editions.filter((e) => usesRules2027(e.year))
+  const [before, after] = await Promise.all([
+    derive(editions.filter((e) => !from2027.includes(e)), STATUS_COLUMNS),
+    derive(from2027, "*"),
+  ])
+  const derived = new Map([...before, ...after].map((e) => [e.id, e]))
+  return editions.map((e) => derived.get(e.id)!)
 }
 
 // La entrada, la página de torneos y la línea de la temporada tienen que decir lo
@@ -81,9 +107,11 @@ export async function withLandingStatus(editions: CircuitoEditionRow[]): Promise
   if (doubtful.length === 0) return editions
   const categories = await readCategoriesWithMatches<CircuitoMatchRow>(doubtful.map((e) => e.id), "*")
   if (!categories) return editions
+  const tieChoicesOf = await tieChoicesFor(doubtful, categories)
+  const withChoices = categories.map((c) => ({ ...c, tieChoices: tieChoicesOf(c.id) }))
   return editions.map((e) =>
     doubtful.includes(e)
-      ? { ...e, status: landingEditionStatus(e, categories.filter((c) => c.editionId === e.id)) }
+      ? { ...e, status: landingEditionStatus(e, withChoices.filter((c) => c.editionId === e.id)) }
       : e,
   )
 }

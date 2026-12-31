@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { buildMasterZone } from "@/lib/mid-master/masterZones"
+import { describe, expect, it, vi } from "vitest"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 import { PARTNER_TBD_LABEL } from "../partner"
 import {
@@ -97,11 +98,46 @@ describe("buildFinalMasterExport", () => {
     categoryName: "Caballeros 6ª Dobles",
     isDoubles: true,
     zones: [
-      { name: "Zona A", participants: parts.slice(0, 2), matches: zA },
-      { name: "Zona B", participants: parts.slice(2), matches: zB },
+      { name: "Zona A", zone: buildMasterZone(parts.slice(0, 2), zA, { year: 2026, tieChoices: [] }), matches: zA },
+      { name: "Zona B", zone: buildMasterZone(parts.slice(2), zB, { year: 2026, tieChoices: [] }), matches: zB },
     ],
     knockoutMatches,
     allParticipants: parts,
+  })
+
+  it("desde 2027, un empate de tres sale sin clasificados y con sus lugares a definir", () => {
+    const three = [p("a", "Ana", "A"), p("b", "Bea", "A"), p("c", "Caro", "A")]
+    const won = (x: string, y: string, w: string) =>
+      m({ participant_1_id: x, participant_2_id: y, winner_participant_id: w, score: w === x ? "6-4 6-4" : "4-6 4-6", status: "played" })
+    const matches = [won("a", "b", "a"), won("b", "c", "b"), won("a", "c", "c")]
+    const { zones: [, zoneB], ...rest } = input([])
+    const build = (year: number) =>
+      buildFinalMasterExport({ ...rest, zones: [{ name: "Zona A", zone: buildMasterZone(three, matches, { year, tieChoices: [] }), matches }, zoneB] })
+    const d = build(2027)
+    expect(d.zones[0]).toMatchObject({ undefinedTie: true })
+    expect(d.zones[0].rows.map((r) => [r.position, r.advances])).toEqual([[1, false], [1, false], [1, false]])
+    expect(d.semis.map((s) => [s.a.placeholder, s.b.placeholder])).toEqual([
+      ["Empate, a definir", "2° Zona B"],
+      ["1° Zona B", "Empate, a definir"],
+    ])
+    expect(build(2026).zones[0]).toMatchObject({ undefinedTie: false, rows: [{ position: 1, advances: true }, { position: 2, advances: true }, { advances: false }] })
+  })
+
+  it("desde 2027, si depende de un marcador que no se puede contar, no numera ni da clasificados", () => {
+    const three = [p("a", "Ana", "A"), p("b", "Bea", "A"), p("c", "Caro", "A")]
+    const won = (x: string, y: string, w: string, score: string) =>
+      m({ participant_1_id: x, participant_2_id: y, winner_participant_id: w, score, status: "played" })
+    const matches = [won("a", "b", "a", "6-5 6-4"), won("b", "c", "b", "6-4 6-4"), won("a", "c", "c", "4-6 4-6")]
+    const { zones: [, zoneB], ...rest } = input([])
+    const zoneOf = (year: number) =>
+      buildFinalMasterExport({ ...rest, zones: [{ name: "Zona A", zone: buildMasterZone(three, matches, { year, tieChoices: [] }), matches }, zoneB] }).zones[0]
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    const [zone2027, zone2026] = [zoneOf(2027), zoneOf(2026)]
+    log.mockRestore()
+    expect(zone2027).toMatchObject({ undefinedTie: false, undefinedScore: true })
+    expect(zone2027.rows.map((r) => [r.position, r.advances])).toEqual([[null, false], [null, false], [null, false]])
+    expect(zone2026.undefinedScore).toBe(false)
+    expect(zone2026.rows.map((r) => [r.position, r.advances])).toEqual([[1, true], [2, true], [3, false]])
   })
 
   it("sin resultados: nombres con A confirmar, nadie resaltado y cruces como placeholders", () => {

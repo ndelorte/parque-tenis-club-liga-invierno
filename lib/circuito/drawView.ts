@@ -309,7 +309,7 @@ export function buildDrawPage(
   input: DrawInput,
 ): DrawPage {
   const { drawSize, matches } = input
-  const { round } = categoryProgress({ year: edition.year, drawSize, matches })
+  const { round } = categoryProgress({ year: edition.year, drawSize, matches, tieChoices: [] }) // sin zonas no hay empates
   const expectedSize = nextPowerOfTwo(drawSize)
   const main = buildBody(input, matches.filter((m) => m.bracket === "main"), { expectedSize, mainRound: round })
   const repechaje = matches.filter((m) => m.bracket === "repechaje")

@@ -1,4 +1,4 @@
-import { FINAL_MASTER_SLUG_PREFIX } from "./categories"
+import { panelMasterKind, type MasterKind } from "./kinds"
 
 interface EditionLike {
   slug: string
@@ -16,8 +16,9 @@ interface EditionLike {
 export function pickCurrentFinalMasterEdition<T extends EditionLike>(
   editions: T[],
   options: { override: number | null; arYear: number },
+  kind: MasterKind = "final",
 ): T | null {
-  const finalMasters = editions.filter((e) => e.slug.startsWith(FINAL_MASTER_SLUG_PREFIX))
+  const finalMasters = editions.filter((e) => panelMasterKind(e) === kind)
   if (options.override !== null) return finalMasters.find((e) => e.year === options.override) ?? null
   const open = finalMasters
     .filter((e) => e.status !== "finished" && e.year >= options.arYear - 1 && e.year <= options.arYear)
@@ -30,16 +31,18 @@ export function pickCurrentFinalMasterEdition<T extends EditionLike>(
 // Igual que la vigente, pero si no hay ninguna (por ejemplo en enero, con el
 // Final Master del año anterior ya finalizado y el nuevo sin crear) devuelve la
 // del año anterior aunque esté `finished`: así se puede reabrir y corregir sus
-// resultados. Con la edición nueva creada, vale la nueva.
+// resultados. Con la edición nueva creada, vale la nueva. El Mid Master (`kind`) sigue
+// el mismo criterio desde 2027.
 export function pickPanelFinalMasterEdition<T extends EditionLike>(
   editions: T[],
   options: { override: number | null; arYear: number },
+  kind: MasterKind = "final",
 ): T | null {
-  const current = pickCurrentFinalMasterEdition(editions, options)
+  const current = pickCurrentFinalMasterEdition(editions, options, kind)
   if (current || options.override !== null) return current
   return (
     editions
-      .filter((e) => e.slug.startsWith(FINAL_MASTER_SLUG_PREFIX) && e.year === options.arYear - 1)
+      .filter((e) => panelMasterKind(e) === kind && e.year === options.arYear - 1)
       .sort((a, b) => b.year - a.year)[0] ?? null
   )
 }

@@ -4,6 +4,7 @@ import { categoryPoints } from "@/lib/circuito/tournamentLivePoints"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { createPublicClient } from "@/lib/supabase/public"
 import type { CircuitoCategoryRow, CircuitoEditionRow, CircuitoMatchRow, CircuitoParticipantRow } from "./types"
+import { mayHaveTies, readTieChoices } from "./zoneTies"
 
 type CategoryWithEdition = Pick<CircuitoCategoryRow, "id" | "slug" | "draw_size"> & {
   circuito_editions: Pick<CircuitoEditionRow, "id" | "name" | "year" | "month">
@@ -52,7 +53,7 @@ export async function getCategoryTournaments(categorySlug: string, today: YearMo
   if (categories.length === 0) return []
 
   const ids = categories.map((c) => c.id)
-  const [saved, participants, matches] = await Promise.all([
+  const [saved, participants, matches, tieChoicesOf] = await Promise.all([
     readAll<SavedPoints>("los puntos", (from, to) =>
       supabase
         .from("circuito_ranking_points")
@@ -68,6 +69,7 @@ export async function getCategoryTournaments(categorySlug: string, today: YearMo
     readAll<CircuitoMatchRow>("los partidos", (from, to) =>
       supabase.from("circuito_matches").select("*").in("category_id", ids).order("id").range(from, to),
     ),
+    readTieChoices("category_id", categories.filter((c) => mayHaveTies(c.circuito_editions.year, c.draw_size)).map((c) => c.id)),
   ])
   const savedOf = groupByCategory(saved)
   const participantsOf = groupByCategory(participants)
@@ -81,6 +83,7 @@ export async function getCategoryTournaments(categorySlug: string, today: YearMo
       drawSize: c.draw_size,
       participants: participantsOf(c.id),
       matches: matchesOf(c.id),
+      tieChoices: tieChoicesOf(c.id),
       savedPoints: new Map(savedOf(c.id).map((row) => [row.player_id, row.points])),
     }),
   }))

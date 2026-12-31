@@ -808,6 +808,23 @@ igual: al rehacer se usan el Ranking de ese momento y el orden de los preclasifi
 | choices | jsonb | Lo que eligió el organizador, en orden: `[{picked, among}]`, con `player_id` del primer jugador de cada inscripto |
 | created_at / updated_at | timestamptz | |
 
+### Empates de zona que define el organizador (migración 033, a mano)
+
+**circuito_zone_tie_choices**: quién pasa en una zona donde tres o más empataron en el primero o el segundo puesto, en los
+torneos mensuales y en los Master desde 2027 (`lib/data/circuito/zoneTies.ts`). Lectura pública y escritura solo con la
+service role. Una fila por zona. La elección vale mientras los empatados sean los mismos. Sin la migración, esos empates
+quedan "a definir" y el panel avisa que no se puede guardar.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| category_id | uuid FK → circuito_categories (cascade) | Torneo mensual. Va esta o la siguiente, nunca las dos |
+| master_category_id | uuid FK → mid_master_categories (cascade) | Mid Master o Final Master |
+| zone | text | `A`, `B` o `unica` (4 y 5 inscriptos). Única por categoría |
+| tied_ids | uuid[] | Los inscriptos empatados cuando se eligió (3 o más) |
+| picked_ids | uuid[] | Quiénes ocupan los puestos en juego, en orden (1 o 2) |
+| created_at / updated_at | timestamptz | |
+
 ### Límite de envíos de formularios públicos (migración 030, a mano)
 
 **public_form_submissions**: una fila por envío, para frenar abusos (`lib/data/circuito/submissionLimit.ts`). RLS activada
@@ -825,7 +842,8 @@ envíos siguientes. Sin la migración el formulario anda igual, sin límite.
 
 El Final Master reutiliza las tablas del Mid Master (`mid_master_editions`, `_categories`,
 `_groups`, `_participants`, `_matches`); se distingue por el slug de la edición
-(`final-master-YYYY`). `status`: `upcoming` = borrador (la web pública no lo muestra), `active` =
+(`final-master-YYYY`). Desde 2027 el panel arma igual el Mid Master (`mid-master-YYYY`), y los dos llevan las categorías
+jugadas en el año, con el slug del Circuito. `status`: `upcoming` = borrador (la web pública no lo muestra), `active` =
 publicado, `finished` = terminado.
 
 - **018**: `mid_master_participants` suma `player_id` y `player_2_id` (uuid FK → `players`,

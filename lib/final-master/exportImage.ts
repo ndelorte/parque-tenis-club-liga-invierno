@@ -7,7 +7,7 @@
 // pareja no entra, se achica la fuente y después se acorta solo el nombre del
 // jugador cargado.
 
-import { calculateZoneStandings } from "@/lib/mid-master/calculateZoneStandings"
+import { pendingTie, type MasterZone } from "@/lib/mid-master/masterZones"
 import { parseSetScores } from "@/lib/mid-master/parseSetScores"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 import { PARTNER_TBD_LABEL } from "./partner"
@@ -100,7 +100,7 @@ export function fitPairName(measure: Measure, name: string, maxWidth: number, si
 
 export interface ZoneRowExport {
   participantId: string
-  position: number
+  position: number | null // null: depende de un marcador que no se puede contar
   name: string
   played: number
   won: number
@@ -117,6 +117,8 @@ export interface ZoneExport {
   started: boolean // ya hay algún partido jugado (si no, no se resalta quién avanza)
   playedCount: number
   totalCount: number
+  undefinedTie: boolean // empate en el primero o el segundo que espera al organizador
+  undefinedScore: boolean // no se sabe quiénes pasan hasta corregir un marcador
 }
 
 export interface KnockoutSideExport {
@@ -147,7 +149,7 @@ export interface FinalMasterExport {
 export interface FinalMasterExportInput {
   categoryName: string
   isDoubles: boolean
-  zones: Array<{ name: string; participants: DbMmParticipant[]; matches: DbMmMatch[] }>
+  zones: Array<{ name: string; zone: MasterZone; matches: DbMmMatch[] }>
   knockoutMatches: DbMmMatch[]
   allParticipants: DbMmParticipant[]
 }
@@ -208,7 +210,7 @@ export function buildFinalMasterExport(input: FinalMasterExportInput): FinalMast
   const nameOf = (id: string | null) => (id ? (nameById.get(id) ?? null) : null)
 
   const zones: ZoneExport[] = input.zones.map((z) => {
-    const standings = calculateZoneStandings(z.participants, z.matches)
+    const { standings, pendingScore } = z.zone
     const started = standings.some((r) => r.played > 0)
     const played = z.matches.filter((m) => m.status === "played" || m.status === "walkover").length
     return {
@@ -216,9 +218,11 @@ export function buildFinalMasterExport(input: FinalMasterExportInput): FinalMast
       started,
       playedCount: played,
       totalCount: z.matches.length,
+      undefinedTie: pendingTie(z.zone) !== null,
+      undefinedScore: pendingScore !== null,
       rows: standings.map((r) => ({
         participantId: r.participantId,
-        position: r.position,
+        position: pendingScore?.ids.includes(r.participantId) ? null : r.position,
         name: nameOf(r.participantId) ?? "—",
         played: r.played,
         won: r.won,
@@ -239,7 +243,16 @@ export function buildFinalMasterExport(input: FinalMasterExportInput): FinalMast
         String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")),
     )
   const finalRaw = input.knockoutMatches.find((m) => m.phase === "final")
-  const semis = [0, 1].map((i) => buildKnockoutMatch(semisRaw[i], `Semifinal ${i + 1}`, SEMI_SEEDS[i], nameOf))
+  // Un lugar que sale de un puesto empatado.
+  const [a, b] = input.zones.map(({ zone }) => zone.firstTwo.map((id) => id === null && pendingTie(zone) !== null))
+  const tied = [
+    [a?.[0], b?.[1]],
+    [b?.[0], a?.[1]],
+  ]
+  const semis = [0, 1].map((i) => {
+    const seeds = SEMI_SEEDS[i].map((seed, side) => (tied[i][side] ? "Empate, a definir" : seed)) as [string, string]
+    return buildKnockoutMatch(semisRaw[i], `Semifinal ${i + 1}`, seeds, nameOf)
+  })
   const final = buildKnockoutMatch(finalRaw, "Final", FINAL_SEEDS, nameOf)
 
   const finalDone = finalRaw?.status === "played" || finalRaw?.status === "walkover"

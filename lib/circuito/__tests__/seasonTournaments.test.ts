@@ -224,21 +224,21 @@ describe("página de torneos (P4)", () => {
 })
 
 describe("landingEditionStatus", () => {
-  it.each([true, false])("dice lo mismo que la landing (zona empatada: %s)", (zoneTie) => {
-    const { participants, matches } = drawCategory(5, 99, 0, { zoneTie })
-    const category = { name: "Damas Primera", slug: "damas-primera-single", type: "single" as const, drawSize: 5, participants, matches, shownNames: {} }
+  it.each([{ place: 1 as const }, undefined])("dice lo mismo que la landing (empate de zona: %o)", (zoneTie) => {
+    const { participants, matches, tieChoices } = drawCategory(5, 99, 0, { zoneTie })
+    const category = { name: "Damas Primera", slug: "damas-primera-single", type: "single" as const, drawSize: 5, participants, matches, tieChoices, shownNames: {} }
     const finished = edition(2027, 6, "finished")
     const status = landingEditionStatus(finished, [category])
     expect(status).toBe(buildTournamentLanding(finished, [category]).status)
   })
 
   it("sin cuadros queda el estado guardado", () => {
-    expect(landingEditionStatus(edition(2027, 6, "finished"), [{ drawSize: null, matches: [] }])).toBe("finished")
+    expect(landingEditionStatus(edition(2027, 6, "finished"), [{ drawSize: null, matches: [], tieChoices: [] }])).toBe("finished")
   })
 
   it.each([null, 8])("en juego sin ningún partido (cuadro de %s): por jugarse, también en su landing", (drawSize) => {
     const june = edition(2027, 6, "active")
-    const category = { name: "Damas Primera", slug: "damas-primera-single", type: "single" as const, drawSize, participants: [], matches: [], shownNames: {} }
+    const category = { name: "Damas Primera", slug: "damas-primera-single", type: "single" as const, drawSize, participants: [], matches: [], tieChoices: [], shownNames: {} }
     expect(landingEditionStatus(june, [category])).toBe("upcoming")
     expect(landingEditionStatus(june, [])).toBe("upcoming")
     expect(buildTournamentLanding(june, [category])).toMatchObject({ status: "upcoming", statusText: "Por jugarse" })

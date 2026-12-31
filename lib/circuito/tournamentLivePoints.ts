@@ -15,6 +15,7 @@ import { selectDrawRule } from "./generateBracket"
 import { pointsByPlayer, type ParticipantPlayers } from "./pointsByPlayer"
 import { isGrandSlamMonth } from "./pointsTable"
 import { usesRules2027 } from "./season"
+import type { ZoneTieChoice } from "./zoneTable"
 
 export type CategoryProgress = "not_drawn" | "in_play" | "finished"
 
@@ -29,6 +30,7 @@ export interface CategoryPointsInput {
   drawSize: number | null
   participants: readonly (ParticipantPlayers & { seed?: number | null })[] // seed: último desempate de una zona
   matches: readonly TournamentMatch[]
+  tieChoices: readonly ZoneTieChoice[] // empates de zona que resolvió el organizador
   savedPoints: ReadonlyMap<string, number> // jugador → circuito_ranking_points
 }
 
@@ -45,19 +47,22 @@ export function categoryPoints(input: CategoryPointsInput): CategoryPoints {
   return { progress, points: live ? pointsUnder2027Rules(input) : input.savedPoints }
 }
 
-function categoryProgress({ drawSize, matches, savedPoints }: CategoryPointsInput): CategoryProgress {
+function categoryProgress({ year, drawSize, matches, tieChoices, savedPoints }: CategoryPointsInput): CategoryProgress {
   // De la primera mitad de 2026 puede haber puntos de la planilla sin partidos.
   if (!matches.some((m) => m.bracket === "main")) return savedPoints.size > 0 ? "finished" : "not_drawn"
-  return categoryStatus(drawSize ?? 0, [...matches], {}).kind === "finished" ? "finished" : "in_play"
+  return categoryStatus(drawSize ?? 0, [...matches], {}, { year, tieChoices }).kind === "finished" ? "finished" : "in_play"
 }
 
 /** Puntos por jugador con la regla de 2027 (calculateRankingPoints.ts), en juego o terminada. */
 export function pointsUnder2027Rules({
+  year,
   month,
   drawSize,
   participants,
   matches,
-}: Pick<CategoryPointsInput, "month" | "drawSize" | "participants" | "matches">): Map<string, number> {
+  tieChoices,
+}: Omit<CategoryPointsInput, "savedPoints">): Map<string, number> {
+  const zones = { year, tieChoices }
   const format = selectDrawRule(drawSize ?? 0, CIRCUITO_FORMAT_SPEC)?.format
   if (!format) return new Map()
 
@@ -74,11 +79,14 @@ export function pointsUnder2027Rules({
       winnerId: m.winner_id,
       score: m.score,
       isWalkover: m.is_walkover,
+      isRetirement: m.is_retirement,
+      thirdSetIsSuperTiebreak: m.third_set_is_super_tiebreak,
     })),
     isGrandSlam: isGrandSlamMonth(month),
     rules2027: {
-      inPlay: categoryStatus(drawSize ?? 0, [...matches], {}).kind !== "finished",
+      inPlay: categoryStatus(drawSize ?? 0, [...matches], {}, zones).kind !== "finished",
       withoutPlayer: new Set(participants.filter((p) => !p.player_id && !p.player_2_id).map((p) => p.id)),
+      zones,
     },
   })
   return pointsByPlayer(participants, reached)

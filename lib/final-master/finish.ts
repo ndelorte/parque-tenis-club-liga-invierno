@@ -28,7 +28,7 @@ export function finalMasterStatusLabel(status: string): string {
 // Mensaje de las acciones que cambian inscriptos o cuadros cuando el torneo
 // está finalizado (corregir un resultado o una fecha sigue permitido).
 export const FINAL_MASTER_FINISHED_LOCK_MESSAGE =
-  "El torneo está finalizado: no se pueden cambiar inscriptos ni cuadros. Reabrilo desde la página del Final Master si hace falta."
+  "El torneo está finalizado: no se pueden cambiar inscriptos ni cuadros. Reabrilo desde la página del torneo si hace falta."
 
 // La final cuenta como jugada solo si tiene ganador o estado jugado/W.O.: un
 // score parcial sin ganador (partido a medias) no alcanza.

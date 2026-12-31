@@ -25,7 +25,7 @@ import { scoreFromWinnerSide } from "./scoreFromWinnerSide"
 import { usesRules2027 } from "./season"
 import { buildSeasonCalendar, MONTH_NAMES } from "./seasonCalendar"
 import { isToConfirmParticipant, type MaybeToConfirm } from "./toConfirm"
-import { buildZoneTable } from "./zoneTable"
+import { buildZoneTable, decidedPlaces, type ZoneTieChoice } from "./zoneTable"
 
 const TOURNAMENTS_PER_YEAR = CIRCUITO_CALENDAR_2027.filter((t) => t.kind === "monthly").length
 
@@ -45,6 +45,7 @@ export interface LandingCategoryInput extends RankedCategory {
   participants: readonly (MaybeToConfirm & { id: string; seed: number | null })[]
   shownNames: Record<string, string> // en dobles, solo apellidos
   matches: readonly FeaturedMatchRow[]
+  tieChoices: readonly ZoneTieChoice[] // empates de zona que resolvió el organizador
 }
 
 export interface LandingSide {
@@ -140,7 +141,8 @@ function legacyChampionId(category: LandingCategoryInput, year: number): string 
 }
 
 function prepare(category: LandingCategoryInput, year: number): Prepared {
-  const progress = categoryProgress({ year, drawSize: category.drawSize, matches: category.matches })
+  const { drawSize, matches, tieChoices } = category
+  const progress = categoryProgress({ year, drawSize, matches, tieChoices })
   const finished = progress.round.kind === "finished" || legacyChampionId(category, year) !== null
   return { category, progress, round: finished ? { kind: "finished", label: "Finalizado" } : progress.round }
 }
@@ -161,8 +163,7 @@ function championId(prepared: Prepared, final: FeaturedMatchRow | null, year: nu
   if (formatOf(prepared.category.drawSize) === "round_robin_pure" && usesRules2027(year)) {
     const main = prepared.category.matches.filter((m) => m.bracket === "main")
     const ids = [...new Set(main.flatMap((m) => [m.participant_a_id, m.participant_b_id]))].filter((id) => id !== null)
-    const { firstPlace } = buildZoneTable(ids, main)
-    return firstPlace.kind === "winner" ? firstPlace.id : null
+    return decidedPlaces(buildZoneTable(ids, main, { year, tieChoices: prepared.category.tieChoices }))[0]
   }
   return legacyChampionId(prepared.category, year)
 }
@@ -262,8 +263,8 @@ function landingStatus(
 ): EditionStatus {
   const drawn = prepared.filter((p) => p.category.matches.length > 0)
   if (drawn.length > 0 && drawn.every((p) => p.round.kind === "finished")) return "finished"
-  // El estado de la edición se deriva con los desempates de 2026: desde 2027 una
-  // zona con "Empate, a definir" todavía no terminó.
+  // El estado guardado puede ser el del calendario: desde 2027 una zona con
+  // "Empate, a definir" todavía no terminó.
   if (usesRules2027(edition.year) && drawn.length > 0 && edition.status === "finished") return "active"
   // Sin ningún partido, "active" es solo el valor por fecha con el que se creó la
   // edición en su propio mes (statusForMonth): todavía no se sorteó nada.
@@ -286,7 +287,7 @@ const isPlayedThisMonth = (c: Pick<LandingCategoryInput, "drawSize">) => formatO
  */
 export function landingEditionStatus(
   edition: LandingEditionInput,
-  categories: readonly Pick<LandingCategoryInput, "drawSize" | "matches">[],
+  categories: readonly Pick<LandingCategoryInput, "drawSize" | "matches" | "tieChoices">[],
 ): EditionStatus {
   const prepared = categories
     .filter(isPlayedThisMonth)

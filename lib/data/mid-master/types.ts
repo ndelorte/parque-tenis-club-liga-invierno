@@ -1,3 +1,5 @@
+import type { MasterZone } from "@/lib/mid-master/masterZones"
+
 // ── DB row types — reflejo exacto del esquema real de Supabase ───────────────
 
 export interface DbMmEdition {
@@ -76,6 +78,9 @@ export interface MmCategoryAdminData {
   groupB: MmGroupWithData
   knockoutMatches: DbMmMatch[]
   allParticipants: DbMmParticipant[]
+  // Posiciones de cada zona. null: no se pudo leer lo que eligió el organizador en un
+  // empate (desde 2027), y sin eso no se sabe quiénes pasan.
+  zones: { A: MasterZone; B: MasterZone } | null
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

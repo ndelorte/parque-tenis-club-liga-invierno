@@ -123,7 +123,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
       },
       {
         term: "W.O.",
-        text: "Cuenta como 6-0 6-0. Quien lo gana en su primer partido empieza a sumar cuando juega uno; al terminar, recibe los puntos de la ronda a la que llegó. Quien no se presenta a su primer partido no suma puntos.",
+        text: "Cuenta como 6-0 6-0. Quien lo gana en su primer partido empieza a sumar cuando juega uno; al terminar, recibe los puntos de la ronda a la que llegó. Quien no se presenta a su primer partido no suma puntos; en las zonas, alcanza con jugar uno. Tampoco quien no jugó ningún partido.",
       },
     ],
   },
@@ -202,7 +202,7 @@ export const REGLAMENTO: readonly ReglamentoSection[] = [
         term: "Quiénes clasifican",
         text: "Los 8 primeros de la Carrera en cada categoría que se haya jugado en el año. La Carrera suma hasta el último torneo terminado antes de cada Master.",
       },
-      { term: "En dobles", text: "Clasifican los 8 primeros jugadores y cada uno elige su pareja." },
+      { term: "En dobles", text: "Clasifican los 8 primeros jugadores y cada uno elige su pareja. Si los dos de una pareja están entre los 8, se convoca al siguiente de la Carrera, hasta completar 8 parejas." },
       { term: "Reemplazos", text: "Si un clasificado no puede jugar, el organizador convoca al siguiente de la Carrera." },
       {
         term: "Empate en el corte",

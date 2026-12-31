@@ -489,7 +489,6 @@ function drawGroup(
   const tableH = GR.hdrH + n * rowH
   const cellX = (c: number) => x + GR.posW + nameW + c * GR.cellW
   const pgX = x + w - GR.pgW
-  const started = g.played > 0
 
   const wins = new Map(g.rows.map((r) => [r.id, 0]))
   for (const m of g.matches) if (m.winnerId) wins.set(m.winnerId, (wins.get(m.winnerId) ?? 0) + 1)
@@ -517,7 +516,7 @@ function drawGroup(
   g.rows.forEach((row, r) => {
     const ry = top + GR.hdrH + r * rowH
     const mid = ry + rowH / 2
-    const qualifies = started && r < g.qualifies
+    const qualifies = row.highlighted
     ctx.fillStyle = C.divider
     ctx.fillRect(x, ry, w, 1)
     if (qualifies) {
@@ -528,7 +527,7 @@ function drawGroup(
     ctx.textAlign = "center"
     ctx.fillStyle = C.muted
     ctx.font = `700 16px ${f.sans}`
-    ctx.fillText(`${r + 1}`, x + GR.posW / 2 + 2, mid)
+    ctx.fillText(row.position === null ? "–" : `${row.position}`, x + GR.posW / 2 + 2, mid)
     ctx.textAlign = "left"
     ctx.fillStyle = C.text
     ctx.fillText(fitName(ctx, row.name, nameW - 10, qualifies ? 700 : 500, 19, f.sans, 12), x + GR.posW, mid)
@@ -608,7 +607,7 @@ export async function renderGroupStageJpeg({ data, title, subtitle, championLabe
   const champH = 116
   const legendFor = (g: GroupTable) => [
     `${g.played} de ${g.total} partidos jugados`,
-    ...(knockout ? [`Clasifican los ${g.qualifies} primeros`] : []),
+    ...(g.undefinedTie ? ["Empate, a definir"] : knockout && !g.undefinedScore ? [`Clasifican los ${g.qualifies} primeros`] : []),
     "PG: partidos ganados",
   ]
 

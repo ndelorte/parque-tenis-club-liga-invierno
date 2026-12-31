@@ -1,5 +1,8 @@
 import { createPublicClient } from "@/lib/supabase/public"
-import { calculateZoneStandings } from "@/lib/mid-master/calculateZoneStandings"
+import { usesRules2027 } from "@/lib/circuito/season"
+import type { ZoneRules, ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { readCategoryTieChoices, readTieChoices } from "@/lib/data/circuito/zoneTies"
+import { buildMasterZone, pendingTie } from "@/lib/mid-master/masterZones"
 import type {
   DbMmCategory,
   DbMmEdition,
@@ -15,7 +18,6 @@ import type {
   MmKnockoutMatch,
   MmMatch,
   MmParticipant,
-  MmStandingsRow,
   MmZone,
   MatchStatus,
 } from "@/lib/mid-master/types"
@@ -170,31 +172,17 @@ function adaptGroup(
   group: DbMmGroup,
   participants: AnyRow[],
   groupMatches: AnyRow[],
+  rules: ZoneRules,
 ): MmZone {
-  const standingRows = calculateZoneStandings(
-    participants as DbMmParticipant[],
-    groupMatches as DbMmMatch[],
-  )
-  const mmStandings: MmStandingsRow[] = standingRows.map((r) => ({
-    participantId: r.participantId,
-    position: r.position,
-    played: r.played,
-    won: r.won,
-    lost: r.lost,
-    setsWon: r.setsWon,
-    setsLost: r.setsLost,
-    setsDiff: r.setsDiff,
-    gamesWon: r.gamesWon,
-    gamesLost: r.gamesLost,
-    gamesDiff: r.gamesDiff,
-    advances: r.advances,
-  }))
+  const zone = buildMasterZone(participants as DbMmParticipant[], groupMatches as DbMmMatch[], rules)
   return {
     id: group.id,
     name: normalizeGroupName(group.name),
     participants: participants.map(adaptParticipant),
     matches: groupMatches.map(adaptMatch),
-    standings: mmStandings,
+    standings: zone.standings,
+    pendingTie: pendingTie(zone) ?? undefined,
+    pendingScore: zone.pendingScore?.ids,
   }
 }
 
@@ -244,7 +232,7 @@ function adaptKnockout(knockoutMatches: AnyRow[], allParticipants: AnyRow[]): Mm
 
 // ── Construcción de categoría (común a público y admin) ───────────────────────
 
-async function buildCategory(cat: DbMmCategory): Promise<MmCategory | null> {
+async function buildCategory(cat: DbMmCategory, rules: ZoneRules): Promise<MmCategory | null> {
   const [groups, allParticipants, allMatches] = await Promise.all([
     getMmGroupsByCategory(cat.id),
     getMmParticipantsByCategory(cat.id),
@@ -275,8 +263,8 @@ async function buildCategory(cat: DbMmCategory): Promise<MmCategory | null> {
     type: normalizeType(cat.type),
     zoneSize: getZoneSize(cat),
     zones: [
-      adaptGroup(groupA, participantsA, matchesA),
-      adaptGroup(groupB, participantsB, matchesB),
+      adaptGroup(groupA, participantsA, matchesA, rules),
+      adaptGroup(groupB, participantsB, matchesB, rules),
     ] as [MmZone, MmZone],
     knockout: adaptKnockout(knockoutMatches, allParticipants),
   }
@@ -284,10 +272,17 @@ async function buildCategory(cat: DbMmCategory): Promise<MmCategory | null> {
 
 // ── Public composite queries ──────────────────────────────────────────────────
 
-export async function getMmCategoriesForPublic(editionId: string): Promise<MmCategory[]> {
-  const categories = await getMmCategories(editionId)
+type EditionYear = Pick<DbMmEdition, "id" | "year">
+
+// Lo que eligió el organizador en los empates de zona, que existen desde 2027 (S5). Si no
+// se puede leer, lanza: la página no puede decir "a definir" por una lectura fallida.
+export async function getMmCategoriesForPublic({ id, year }: EditionYear): Promise<MmCategory[]> {
+  const categories = await getMmCategories(id)
   if (!categories.length) return []
-  const results = await Promise.all(categories.map(buildCategory))
+  const tieChoicesOf: (categoryId: string) => ZoneTieChoice[] = usesRules2027(year)
+    ? await readTieChoices("master_category_id", categories.map((c) => c.id))
+    : () => []
+  const results = await Promise.all(categories.map((c) => buildCategory(c, { year, tieChoices: tieChoicesOf(c.id) })))
   // Sin participantes en zonas (ej. una categoría del Final Master sin
   // inscriptos) no se muestra.
   return results.filter(
@@ -295,22 +290,24 @@ export async function getMmCategoriesForPublic(editionId: string): Promise<MmCat
   )
 }
 
-export async function getMmCategoryForPublic(editionId: string, slug: string): Promise<MmCategory | null> {
-  const cat = await getMmCategoryBySlug(editionId, slug)
+export async function getMmCategoryForPublic({ id, year }: EditionYear, slug: string): Promise<MmCategory | null> {
+  const cat = await getMmCategoryBySlug(id, slug)
   if (!cat) return null
-  return buildCategory(cat)
+  const tieChoices = usesRules2027(year) ? await readCategoryTieChoices("master_category_id", cat.id) : []
+  return buildCategory(cat, { year, tieChoices })
 }
 
 // ── Admin composite query ─────────────────────────────────────────────────────
 
-export async function getMmCategoryAdminData(editionId: string, slug: string): Promise<MmCategoryAdminData | null> {
-  const cat = await getMmCategoryBySlug(editionId, slug)
+export async function getMmCategoryAdminData({ id, year }: EditionYear, slug: string): Promise<MmCategoryAdminData | null> {
+  const cat = await getMmCategoryBySlug(id, slug)
   if (!cat) return null
 
-  const [groups, allParticipants, matches] = await Promise.all([
+  const [groups, allParticipants, matches, tieChoices] = await Promise.all([
     getMmGroupsByCategory(cat.id),
     getMmParticipantsByCategory(cat.id),
     getMmMatchesByCategory(cat.id),
+    usesRules2027(year) ? readCategoryTieChoices("master_category_id", cat.id).catch(() => null) : [],
   ])
 
   const groupA = groups.find(isGroupA) ?? groups[0]
@@ -320,17 +317,16 @@ export async function getMmCategoryAdminData(editionId: string, slug: string): P
   const participantsA = allParticipants.filter((p) => p.group_name?.toUpperCase().trim() === groupA.name.toUpperCase().trim())
   const participantsB = allParticipants.filter((p) => p.group_name?.toUpperCase().trim() === groupB.name.toUpperCase().trim())
 
+  const matchesA = matches.filter((m: AnyRow) => m.group_id === groupA.id) as DbMmMatch[]
+  const matchesB = matches.filter((m: AnyRow) => m.group_id === groupB.id) as DbMmMatch[]
+
   return {
     category: cat,
-    groupA: {
-      group: groupA,
-      participants: participantsA,
-      matches: matches.filter((m: AnyRow) => m.group_id === groupA.id) as DbMmMatch[],
-    },
-    groupB: {
-      group: groupB,
-      participants: participantsB,
-      matches: matches.filter((m: AnyRow) => m.group_id === groupB.id) as DbMmMatch[],
+    groupA: { group: groupA, participants: participantsA, matches: matchesA },
+    groupB: { group: groupB, participants: participantsB, matches: matchesB },
+    zones: tieChoices && {
+      A: buildMasterZone(participantsA, matchesA, { year, tieChoices }),
+      B: buildMasterZone(participantsB, matchesB, { year, tieChoices }),
     },
     knockoutMatches: matches.filter((m: AnyRow) => !m.group_id) as DbMmMatch[],
     allParticipants,

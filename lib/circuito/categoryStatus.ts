@@ -10,7 +10,9 @@ import { classifyMainBracketSections, type DisplayMatch } from "./bracketDisplay
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
 import { selectDrawRule, nextPowerOfTwo } from "./generateBracket"
 import { bracketRoundLabel } from "./bracketTree"
+import { usesRules2027 } from "./season"
 import type { CircuitoParticipant } from "./types"
+import { buildZoneTable, decidedPlaces, type ZoneRules } from "./zoneTable"
 
 export type CategoryStatus =
   | { kind: "finished"; champion: string }
@@ -25,6 +27,10 @@ export interface CategoryStatusMatch {
   participant_b_id: string | null
   winner_id: string | null
   score: string | null
+  // Cómo terminó: con 5 inscriptos, decide las posiciones desde 2027.
+  is_walkover?: boolean
+  is_retirement?: boolean
+  third_set_is_super_tiebreak?: boolean | null
 }
 
 export interface CategoryStatusParticipant {
@@ -96,6 +102,7 @@ function pureStatus(
   drawSize: number,
   mainMatches: CategoryStatusMatch[],
   participants: Record<string, CategoryStatusParticipant>,
+  rules?: ZoneRules,
 ): CategoryStatus {
   const totalPossible = (drawSize * (drawSize - 1)) / 2
   const completed = completedZoneMatches(mainMatches)
@@ -103,6 +110,14 @@ function pureStatus(
     return { kind: "live", label: `${completed.length} de ${totalPossible} partidos` }
   }
   const ids = new Set(mainMatches.flatMap((m) => [m.participant_a_id, m.participant_b_id]).filter((id): id is string => !!id))
+  if (rules && usesRules2027(rules.year)) {
+    // El 1.º es campeón y el 2.º subcampeón: hasta que se sepan los dos, no terminó.
+    const [first, second] = decidedPlaces(
+      buildZoneTable([...ids], mainMatches.map((m) => ({ ...m, is_walkover: m.is_walkover ?? false })), rules),
+    )
+    if (!first || !second) return { kind: "live", label: "A definir" }
+    return { kind: "finished", champion: championName(first, participants) }
+  }
   const standings = calculateZoneStandings(toZoneParticipants(ids, participants), toZoneMatchResults(mainMatches))
   return { kind: "finished", champion: championName(standings[0].id, participants) }
 }
@@ -187,10 +202,12 @@ function singleEliminationStatus(
   return { kind: "live", label: bracketRoundLabel(totalRounds, totalRounds) }
 }
 
+// `rules`: año de la edición y empates resueltos. Sin él, las reglas de hasta 2026.
 export function categoryStatus(
   drawSize: number,
   matches: CategoryStatusMatch[],
   participants: Record<string, CategoryStatusParticipant>,
+  rules?: ZoneRules,
 ): CategoryStatus {
   const rule = selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC)
   if (!rule) return { kind: "pending" }
@@ -200,7 +217,7 @@ export function categoryStatus(
 
   switch (rule.format) {
     case "round_robin_pure":
-      return pureStatus(drawSize, mainMatches, participants)
+      return pureStatus(drawSize, mainMatches, participants, rules)
     case "round_robin_with_final":
       return withFinalStatus(drawSize, mainMatches, participants)
     case "groups_then_knockout":

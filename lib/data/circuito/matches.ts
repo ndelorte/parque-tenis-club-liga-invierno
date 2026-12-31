@@ -8,9 +8,13 @@ import { canReorderBracket, computeSwapUpdates } from "@/lib/circuito/swapPartic
 import { HISTORICAL_REPECHAJE_NOTE } from "@/lib/circuito/repechajeSync"
 import { isPanelGeneratedBracket } from "@/lib/circuito/syncBracketSlots"
 import { toConfirmIds, walkoverScoreFor, winnerSideOverToConfirm } from "@/lib/circuito/toConfirm"
-import { syncCircuitoBracketSlots, syncSingleEliminationBracket, toBracketSlotMatch } from "./bracket"
+import type { ZoneRules, ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import { categoryZones, checkTieChoice, LostResultsError, lostResults, withTieChoice, zoneTies } from "@/lib/circuito/zoneTies"
+import { usesRules2027 } from "@/lib/circuito/season"
+import { readZoneRules, syncCircuitoBracketSlots, syncSingleEliminationBracket, toBracketSlotMatch } from "./bracket"
 import { recalculateAndPersistCircuitRanking } from "./ranking"
 import type { CircuitoMatchRow } from "./types"
+import { saveTieChoice } from "./zoneTies"
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -54,12 +58,17 @@ function isFinalRound(format: DrawFormatKind, bracket: "main" | "repechaje", rou
   }
 }
 
+/**
+ * Desde 2027, si el resultado de una zona cambia quién pasa y ya hay semifinales o final
+ * cargadas, lanza LostResultsError sin guardar nada, salvo con `confirmedLoss`.
+ */
 export async function submitCircuitoMatchResult(
   matchId: string,
   score: string,
   isWalkover: boolean,
+  confirmedLoss = false,
 ): Promise<void> {
-  await saveCircuitoMatchResult(matchId, () => ({ score, isWalkover }))
+  await saveCircuitoMatchResult(matchId, () => ({ score, isWalkover }), confirmedLoss)
 }
 
 // El rival de un inscripto "A confirmar" que al final no se pudo confirmar:
@@ -77,6 +86,7 @@ export async function giveWinOverToConfirm(matchId: string): Promise<void> {
 async function saveCircuitoMatchResult(
   matchId: string,
   resolve: (winnerSideOverToConfirm: "A" | "B" | null) => { score: string; isWalkover: boolean },
+  confirmedLoss = false,
 ): Promise<void> {
   const supabase = createAdminClient()
 
@@ -126,6 +136,15 @@ async function saveCircuitoMatchResult(
   const result = calculateCircuitoMatchResult(score, isFinal, isWalkover)
   const winnerId = result.winnerSide === "A" ? match.participant_a_id : match.participant_b_id
 
+  if (rule.format !== "single_elimination" && !confirmedLoss) {
+    await assertNoLostResults(supabase, match.category_id, rule.format, await readZoneRules(supabase, match.category_id), {
+      ...match,
+      score,
+      winner_id: winnerId,
+      is_walkover: isWalkover,
+    })
+  }
+
   const { error: updateError } = await supabase
     .from("circuito_matches")
     .update({
@@ -150,6 +169,66 @@ async function saveCircuitoMatchResult(
   } catch (e) {
     console.error("[circuito] falló el recálculo del ranking tras guardar un resultado", e)
     throw new Error("El resultado quedó guardado, pero falló el recálculo del ranking. Volvé a guardarlo para reintentar.")
+  }
+}
+
+async function readCategoryRows(supabase: AdminClient, categoryId: string) {
+  const [participants, matches] = await Promise.all([
+    supabase.from("circuito_participants").select("id, seed, display_name").eq("category_id", categoryId),
+    supabase.from("circuito_matches").select("*").eq("category_id", categoryId),
+  ])
+  if (participants.error || matches.error) throw new Error("No se pudo leer la categoría. No se cambió nada: probá de nuevo.")
+  return {
+    participants: (participants.data ?? []).map((p) => ({ id: p.id as string, seed: p.seed as number | null, name: p.display_name as string })),
+    matches: (matches.data ?? []) as CircuitoMatchRow[],
+  }
+}
+
+// `changed`: el partido con el resultado que se está por guardar.
+async function assertNoLostResults(
+  supabase: AdminClient,
+  categoryId: string,
+  format: DrawFormatKind,
+  rules: ZoneRules,
+  changed?: CircuitoMatchRow,
+): Promise<void> {
+  if (!usesRules2027(rules.year)) return
+  const { participants, matches } = await readCategoryRows(supabase, categoryId)
+  const next = matches.map((m) => toBracketSlotMatch(m.id === changed?.id ? changed : m))
+  const lost = lostResults(format, participants, next, rules)
+  if (lost.length > 0) throw new LostResultsError(lost)
+}
+
+/**
+ * Guarda a quién eligió el organizador en un empate de zona (S5) y deja al día el cuadro
+ * y los puntos. Lanza si el empate ya no es ese o, sin `confirmedLoss`, si se perderían
+ * resultados de semifinal o final (LostResultsError).
+ */
+export async function resolveCircuitoZoneTie(categoryId: string, choice: ZoneTieChoice, confirmedLoss = false): Promise<void> {
+  const supabase = createAdminClient()
+  const { data: category, error } = await supabase.from("circuito_categories").select("draw_size").eq("id", categoryId).maybeSingle()
+  if (error || !category?.draw_size) throw new Error("La categoría no tiene un cuadro generado.")
+  const format = selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)?.format
+  const rules = await readZoneRules(supabase, categoryId)
+  if (!format || format === "single_elimination" || !usesRules2027(rules.year)) {
+    throw new Error("En esta categoría no hay empates de zona para resolver.")
+  }
+  await assertPanelGeneratedBracket(supabase, categoryId)
+
+  const { matches } = await readCategoryRows(supabase, categoryId)
+  const checked = checkTieChoice(zoneTies(categoryZones(format, matches, rules)), choice)
+  if (checked.error !== undefined) throw new Error(checked.error)
+  if (!confirmedLoss) {
+    await assertNoLostResults(supabase, categoryId, format, { ...rules, tieChoices: withTieChoice(rules.tieChoices, choice) })
+  }
+
+  await saveTieChoice("category_id", categoryId, checked.zone, choice)
+  try {
+    await syncCircuitoBracketSlots(supabase, categoryId, format)
+    await recalculateAndPersistCircuitRanking(categoryId)
+  } catch (e) {
+    console.error("[circuito] falló el cuadro o el ranking tras resolver un empate de zona", e)
+    throw new Error("La elección quedó guardada, pero falló la actualización del cuadro o del ranking. Volvé a guardarla para reintentar.")
   }
 }
 

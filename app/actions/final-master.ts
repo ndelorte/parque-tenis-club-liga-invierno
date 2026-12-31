@@ -4,11 +4,10 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { createAdminClient } from "@/lib/supabase/admin"
-import {
-  FINAL_MASTER_CATEGORIES,
-  finalMasterSlug,
-  isFinalMasterSlug,
-} from "@/lib/final-master/categories"
+import { usesRules2027 } from "@/lib/circuito/season"
+import { clearTieChoices } from "@/lib/data/circuito/zoneTies"
+import { MASTER_KINDS, masterSlug, panelMasterKind, type MasterKind } from "@/lib/final-master/kinds"
+import { masterCategories } from "@/lib/final-master/playedCategories"
 import { pairName } from "@/lib/final-master/partner"
 import {
   FINAL_MASTER_MAX_ENTRIES,
@@ -17,7 +16,7 @@ import {
   drawFinalMaster,
   roundRobinPairs,
 } from "@/lib/final-master/draw"
-import { rankFinalMasterEntries, getFinalMasterCategorySummaries } from "@/lib/data/final-master"
+import { rankFinalMasterEntries, getFinalMasterCategorySummaries, getPlayedMasterCategories } from "@/lib/data/final-master"
 import { FINAL_MASTER_FINISHED_LOCK_MESSAGE } from "@/lib/final-master/finish"
 import { normalizeType } from "@/lib/data/mid-master/types"
 import type { DbMmCategory, DbMmEdition, DbMmGroup, DbMmParticipant } from "@/lib/data/mid-master/types"
@@ -60,7 +59,7 @@ function slugify(text: string): string {
   )
 }
 
-// Categoría + edición, validando que sea de un Final Master.
+// Categoría + edición, validando que sea de un Master que se arma desde el panel.
 async function loadCategory(
   categoryId: string,
 ): Promise<{ category: DbMmCategory; edition: DbMmEdition } | { error: string }> {
@@ -69,8 +68,8 @@ async function loadCategory(
   if (!category) return { error: "No se encontró la categoría." }
   const { data: edition, error: edError } = await db().from("mid_master_editions").select("*").eq("id", category.edition_id).maybeSingle()
   if (edError) return { error: "No se pudo leer la edición; probá de nuevo." }
-  if (!edition || !isFinalMasterSlug(edition.slug)) {
-    return { error: "La categoría no pertenece a un Final Master." }
+  if (!edition || !panelMasterKind(edition)) {
+    return { error: "La categoría no pertenece a un Master que se arme desde el panel." }
   }
   return { category: category as DbMmCategory, edition: edition as DbMmEdition }
 }
@@ -87,11 +86,27 @@ async function hasDraw(categoryId: string): Promise<boolean | null> {
 
 // ── Edición ──────────────────────────────────────────────────
 
-export async function createFinalMasterEditionAction(year: number): Promise<ActionResult> {
+const createSchema = z.object({ kind: z.enum(["final", "mid"]), year: z.number().int().min(2000).max(2100) })
+
+// Crea el Final Master o, desde 2027, el Mid Master, como borrador. Desde 2027 lleva las
+// categorías jugadas en el año (S8). Repetirla solo agrega lo que falta.
+export async function createMasterEditionAction(kind: MasterKind, year: number): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) return { ok: false, error: "Año inválido." }
+  if (!createSchema.safeParse({ kind, year }).success) return { ok: false, error: "Año inválido." }
+  if (kind === "mid" && !usesRules2027(year)) return { ok: false, error: "El Mid Master se crea desde el panel a partir de 2027." }
   const sb = db()
-  const slug = finalMasterSlug(year)
+  const slug = masterSlug(kind, year)
+
+  // Se lee antes de crear nada: sin saber qué se jugó no se crea.
+  let wanted
+  try {
+    wanted = masterCategories(year, usesRules2027(year) ? await getPlayedMasterCategories(year) : [])
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "No se pudieron leer las categorías jugadas." }
+  }
+  if (wanted.length === 0) {
+    return { ok: false, error: `Todavía no hay ninguna categoría con resultados en ${year}: el torneo se crea con las que se jugaron en el año.` }
+  }
 
   const { data: existingEdition, error: edReadError } = await sb.from("mid_master_editions").select("*").eq("slug", slug).maybeSingle()
   if (edReadError) return fail("No se pudo leer la edición.", edReadError)
@@ -100,7 +115,7 @@ export async function createFinalMasterEditionAction(year: number): Promise<Acti
   if (!edition) {
     const { data, error } = await sb
       .from("mid_master_editions")
-      .insert({ slug, name: "Final Master", year, status: "upcoming" })
+      .insert({ slug, name: MASTER_KINDS[kind].name, year, status: "upcoming" })
       .select("*")
       .single()
     if (error || !data) return fail("No se pudo crear la edición.", error)
@@ -114,15 +129,15 @@ export async function createFinalMasterEditionAction(year: number): Promise<Acti
   if (catsError) return fail("No se pudieron leer las categorías.", catsError)
   const have = new Set((existingCats ?? []).map((c: { slug: string }) => c.slug))
 
-  const missing = FINAL_MASTER_CATEGORIES.map((def, i) => ({ def, order: i + 1 })).filter(({ def }) => !have.has(def.rankingSlug))
+  const missing = wanted.filter((def) => !have.has(def.rankingSlug))
   if (missing.length > 0) {
     const { error } = await sb.from("mid_master_categories").insert(
-      missing.map(({ def, order }) => ({
+      missing.map((def) => ({
         edition_id: edition.id,
         name: def.name,
         slug: def.rankingSlug,
         type: def.type,
-        display_order: order,
+        display_order: def.order,
         group_size: 4,
         is_active: true,
       })),
@@ -373,7 +388,7 @@ export async function drawFinalMasterCategoryAction(categoryId: string): Promise
   const groups = (groupRows ?? []) as DbMmGroup[]
   const groupA = groups.find((g) => g.name.trim().toUpperCase() === "A")
   const groupB = groups.find((g) => g.name.trim().toUpperCase() === "B")
-  if (!groupA || !groupB) return { ok: false, error: "La categoría no tiene las zonas A y B. Creá de nuevo el Final Master." }
+  if (!groupA || !groupB) return { ok: false, error: "La categoría no tiene las zonas A y B. Creá de nuevo el torneo." }
 
   // El ranking se lee con throwOnError: si falla no se sortea (sería como si
   // nadie tuviera ranking y quedarían ordenados por orden de carga).
@@ -390,7 +405,12 @@ export async function drawFinalMasterCategoryAction(categoryId: string): Promise
     return { ok: false, error: e instanceof Error ? e.message : "No se pudo hacer el sorteo." }
   }
 
-  // Parte de cero: borra los partidos de un armado anterior.
+  // Parte de cero: borra los partidos de un armado anterior y lo elegido en sus empates.
+  try {
+    if (usesRules2027(edition.year)) await clearTieChoices("master_category_id", categoryId)
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "No se pudieron borrar los empates anteriores." }
+  }
   const { error: delError } = await sb.from("mid_master_matches").delete().eq("category_id", categoryId)
   if (delError) return fail("No se pudieron borrar los partidos anteriores.", delError)
 
@@ -455,6 +475,11 @@ export async function undoFinalMasterDrawAction(categoryId: string): Promise<Act
   const played = await hasPlayedMatches(categoryId)
   if (played === null) return { ok: false, error: READ_ERROR }
   if (played) return { ok: false, error: "Ya hay partidos jugados: no se pueden deshacer los cuadros." }
+  try {
+    if (usesRules2027(loaded.edition.year)) await clearTieChoices("master_category_id", categoryId)
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "No se pudieron borrar los empates." }
+  }
   const { error: delError } = await sb.from("mid_master_matches").delete().eq("category_id", categoryId)
   if (delError) return fail("No se pudieron borrar los partidos.", delError)
   const { error } = await sb
@@ -473,8 +498,8 @@ export async function publishFinalMasterAction(editionId: string): Promise<Actio
   if (!isEditionId(editionId)) return INVALID_EDITION
   const sb = db()
   const { data: edition, error: edError } = await sb.from("mid_master_editions").select("*").eq("id", editionId).maybeSingle()
-  if (edError) return fail("No se pudo leer el Final Master.", edError)
-  if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
+  if (edError) return fail("No se pudo leer el torneo.", edError)
+  if (!edition || !panelMasterKind(edition)) return { ok: false, error: "No se encontró el torneo." }
   if (edition.status === "finished") return { ok: false, error: "El torneo ya está finalizado; recargá la página." }
   if (edition.status !== "upcoming") return { ok: false, error: CONCURRENT_ERROR }
 
@@ -523,9 +548,9 @@ export async function unpublishFinalMasterAction(editionId: string): Promise<Act
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   if (!isEditionId(editionId)) return INVALID_EDITION
   const sb = db()
-  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status").eq("id", editionId).maybeSingle()
-  if (edError) return fail("No se pudo leer el Final Master.", edError)
-  if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
+  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status, year").eq("id", editionId).maybeSingle()
+  if (edError) return fail("No se pudo leer el torneo.", edError)
+  if (!edition || !panelMasterKind(edition)) return { ok: false, error: "No se encontró el torneo." }
   if (edition.status === "finished") {
     return { ok: false, error: "El torneo está finalizado: no se puede despublicar. Reabrilo primero." }
   }
@@ -552,9 +577,9 @@ export async function finishFinalMasterAction(editionId: string): Promise<Action
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   if (!isEditionId(editionId)) return INVALID_EDITION
   const sb = db()
-  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status").eq("id", editionId).maybeSingle()
-  if (edError) return fail("No se pudo leer el Final Master.", edError)
-  if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
+  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status, year").eq("id", editionId).maybeSingle()
+  if (edError) return fail("No se pudo leer el torneo.", edError)
+  if (!edition || !panelMasterKind(edition)) return { ok: false, error: "No se encontró el torneo." }
   if (edition.status === "finished") return { ok: false, error: "El torneo ya está finalizado; recargá la página." }
   if (edition.status !== "active") {
     return { ok: false, error: "Solo se puede finalizar un torneo publicado. Publicalo primero." }
@@ -576,9 +601,9 @@ export async function reopenFinalMasterAction(editionId: string): Promise<Action
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
   if (!isEditionId(editionId)) return INVALID_EDITION
   const sb = db()
-  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status").eq("id", editionId).maybeSingle()
-  if (edError) return fail("No se pudo leer el Final Master.", edError)
-  if (!edition || !isFinalMasterSlug(edition.slug)) return { ok: false, error: "No se encontró el Final Master." }
+  const { data: edition, error: edError } = await sb.from("mid_master_editions").select("slug, status, year").eq("id", editionId).maybeSingle()
+  if (edError) return fail("No se pudo leer el torneo.", edError)
+  if (!edition || !panelMasterKind(edition)) return { ok: false, error: "No se encontró el torneo." }
   if (edition.status !== "finished") return { ok: false, error: "El torneo no está finalizado; recargá la página." }
   const { data: updated, error } = await sb
     .from("mid_master_editions")

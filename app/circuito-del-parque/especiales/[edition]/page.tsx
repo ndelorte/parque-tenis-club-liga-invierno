@@ -46,7 +46,7 @@ export default async function EdicionEspecialPage({ params }: Props) {
   // Cualquier edición especial en `upcoming` (borrador) es invisible: 404.
   if (!ed || ed.status === "upcoming") notFound()
 
-  const landing = buildMasterLanding(ed, await getMmCategoriesForPublic(ed.id))
+  const landing = buildMasterLanding(ed, await getMmCategoriesForPublic(ed))
   const base = `/circuito-del-parque/especiales/${ed.slug}/categorias`
 
   return (

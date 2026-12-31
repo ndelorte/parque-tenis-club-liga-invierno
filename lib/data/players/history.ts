@@ -3,6 +3,7 @@
 // player_private ni tablas de inscripción (R10).
 
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { mayHaveTies, readTieChoices } from "@/lib/data/circuito/zoneTies"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import { createPublicClient } from "@/lib/supabase/public"
@@ -56,13 +57,16 @@ async function leerCircuito(db: Db, playerId: string): Promise<CircuitoRows> {
   const [categories, participants, matches] = await Promise.all([
     donde<CircuitoRows["categories"][number]>(db, "circuito_categories", "id, edition_id, name, type, draw_size", "id", categoryIds),
     donde<CircuitoRows["participants"][number]>(db, "circuito_participants", "id, category_id, player_id, player_2_id, display_name, seed", "category_id", categoryIds),
-    donde<CircuitoRows["matches"][number]>(db, "circuito_matches", "id, category_id, bracket, round_number, position, zone, participant_a_id, participant_b_id, score, winner_id, status, is_walkover", "category_id", categoryIds),
+    // Con "*": is_retirement y third_set_is_super_tiebreak son de la migración 026.
+    donde<CircuitoRows["matches"][number]>(db, "circuito_matches", "*", "category_id", categoryIds),
   ])
   const [editions, players] = await Promise.all([
     donde<CircuitoRows["editions"][number]>(db, "circuito_editions", "id, name, month, year", "id", categories.map((c) => c.edition_id)),
     nombresDe(db, participants.flatMap((p) => [p.player_id, p.player_2_id])),
   ])
-  return { editions, categories, participants, matches, players }
+  const years = new Map(editions.map((e) => [e.id, e.year]))
+  const withTies = categories.filter((c) => mayHaveTies(years.get(c.edition_id) ?? 0, c.draw_size)).map((c) => c.id)
+  return { editions, categories, participants, matches, players, tieChoices: await readTieChoices("category_id", withTies, db) }
 }
 
 const PARTIDOS_MASTER =

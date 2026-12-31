@@ -74,7 +74,9 @@ describe("reglamento: estructura", () => {
 
 it("puntos por W.O., pase libre y zonas: lo que hace el cálculo de 2027", () => {
   const text = (id: string, term: string) => section(id).rules.find((r) => r.term === term)?.text
-  expect(text("partidos", "W.O.")).toContain("Quien no se presenta a su primer partido no suma puntos.")
+  expect(text("partidos", "W.O.")).toContain("Quien no se presenta a su primer partido no suma puntos; en las zonas, alcanza con jugar uno. Tampoco quien no jugó ningún partido.")
   expect(text("puntos", "Torneo en juego")).toMatch(/sin jugar y pierde su primer partido suma los de la ronda a la que llegó/)
   expect(text("puntos", "Torneo en juego")).toContain("con 5 inscriptos, al terminar")
+  expect(text("partidos", "W.O.")).toContain("Tampoco quien no jugó ningún partido.")
+  expect(text("masters", "En dobles")).toContain("hasta completar 8 parejas")
 })

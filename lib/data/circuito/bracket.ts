@@ -6,11 +6,14 @@ import { computeSlotUpdates, type BracketSlotMatch } from "@/lib/circuito/syncBr
 import type { CircuitoBracket, CircuitoParticipant, DrawFormatKind } from "@/lib/circuito/types"
 import { assignSeedsFromRanking } from "@/lib/circuito/assignSeedsFromRanking"
 import { canReorderBracket } from "@/lib/circuito/swapParticipants"
+import { usesRules2027 } from "@/lib/circuito/season"
 import { toConfirmIds } from "@/lib/circuito/toConfirm"
 import type { SeedChoice } from "@/lib/circuito/drawSeeding"
+import type { ZoneRules } from "@/lib/circuito/zoneTable"
 import { prepareDrawSeeding } from "./drawSeeding"
 import type { CircuitoMatchRow } from "./types"
 import { getAnnualCircuitRanking } from "./ranking"
+import { readCategoryTieChoices } from "./zoneTies"
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -25,7 +28,22 @@ export function toBracketSlotMatch(row: CircuitoMatchRow): BracketSlotMatch {
     participantBId: row.participant_b_id,
     winnerId: row.winner_id,
     score: row.score,
+    isWalkover: row.is_walkover,
+    isRetirement: row.is_retirement,
+    thirdSetIsSuperTiebreak: row.third_set_is_super_tiebreak,
   }
+}
+
+/** Año de la edición y empates resueltos de una categoría por zonas. Una falla al leer se lanza. */
+export async function readZoneRules(supabase: AdminClient, categoryId: string): Promise<ZoneRules> {
+  const { data, error } = await supabase
+    .from("circuito_categories")
+    .select("circuito_editions!inner(year)")
+    .eq("id", categoryId)
+    .maybeSingle()
+  if (error || !data) throw new Error("No se pudo leer el año del torneo. No se cambió el cuadro: probá de nuevo.")
+  const { year } = (data as unknown as { circuito_editions: { year: number } }).circuito_editions
+  return { year, tieChoices: usesRules2027(year) ? await readCategoryTieChoices("category_id", categoryId, supabase) : [] }
 }
 
 // Vuelca un CircuitoBracket (lib/circuito/generateBracket.ts) a filas de
@@ -114,10 +132,11 @@ export async function syncCircuitoBracketSlots(
   categoryId: string,
   format: DrawFormatKind,
 ): Promise<boolean> {
-  const [{ data: participantRows, error: participantsError }, { data: matchRows, error: matchesError }] =
+  const [{ data: participantRows, error: participantsError }, { data: matchRows, error: matchesError }, rules] =
     await Promise.all([
       supabase.from("circuito_participants").select("id, seed, player_id, player_2_id, display_name").eq("category_id", categoryId),
       supabase.from("circuito_matches").select("*").eq("category_id", categoryId),
+      format === "single_elimination" ? undefined : readZoneRules(supabase, categoryId),
     ])
   if (participantsError) throw new Error(`Error al leer participantes: ${participantsError.message}`)
   if (matchesError) throw new Error(`Error al leer el cuadro: ${matchesError.message}`)
@@ -127,7 +146,7 @@ export async function syncCircuitoBracketSlots(
   const rows = (matchRows ?? []) as CircuitoMatchRow[]
   const rowsById = new Map(rows.map((r) => [r.id, r]))
 
-  const updates = computeSlotUpdates(format, participants, rows.map(toBracketSlotMatch), pending)
+  const updates = computeSlotUpdates(format, participants, rows.map(toBracketSlotMatch), pending, rules)
   for (const update of updates) {
     const row = rowsById.get(update.matchId)
     const resultReset = update.clearResult
@@ -135,6 +154,8 @@ export async function syncCircuitoBracketSlots(
           score: null,
           winner_id: null,
           is_walkover: false,
+          // La columna es de la migración 026: solo se toca si estaba marcada.
+          ...(row?.is_retirement && { is_retirement: false }),
           status: row?.scheduled_date ? ("scheduled" as const) : ("pending" as const),
         }
       : {}

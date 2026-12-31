@@ -1,7 +1,7 @@
 // Modelo de las páginas del Final Master y del Mid Master
 // (product/circuito-2027-diseno.md, "Final Master"): datos de la primera
 // pantalla, clasificados, cuadros y la página de una categoría. Presentación
-// pura: las posiciones salen de calculateZoneStandings (lib/mid-master), los
+// pura: las posiciones salen de buildMasterZone (lib/mid-master), los
 // clasificados provisorios de la Carrera (masterQualifiers.ts) y los de una
 // edición publicada son los inscriptos guardados.
 
@@ -264,18 +264,29 @@ function masterMatch(
   return { ...shown, story: matchStory(shown) }
 }
 
-function zoneView(zone: MmZone, participants: Participants): ZoneView {
+// advanced: quiénes ya jugaron una semifinal o la final (si estaban empatados, se
+// definió por fuera).
+function zoneView(zone: MmZone, participants: Participants, advanced: ReadonlySet<string>): ZoneView {
   const closed = zone.matches.length > 0 && zone.matches.every(isPlayed)
   const advancing = zone.standings.filter((row) => row.advances).length
+  const tied = zone.pendingTie ?? []
+  const unclear = zone.pendingScore ?? []
+  const cut = (): ZoneView["cut"] => {
+    if (unclear.length > 0) return null
+    if (tied.length === 0) return advancing > 0 ? { after: advancing, label: "Los dos primeros pasan a semifinales" } : null
+    if (tied.some((id) => advanced.has(id))) return null
+    return { after: zone.standings.findLastIndex((row) => tied.includes(row.participantId)) + 1, label: "Empate, a definir" }
+  }
+  const undefinedFirst = [...tied, ...unclear].includes(zone.standings[0]?.participantId)
   return {
     name: zone.name,
-    leader: zone.standings.length > 0 ? (closed ? "closed" : "open") : null,
-    cut: advancing > 0 ? { after: advancing, label: "Los dos primeros pasan a semifinales" } : null,
+    leader: zone.standings.length > 0 && !undefinedFirst ? (closed ? "closed" : "open") : null,
+    cut: cut(),
     rows: zone.standings.map(({ participantId, position, played, won, lost, setsWon, setsLost }) => {
       const { shownName: name, seed } = participants.get(participantId)!
       return {
         id: participantId,
-        position,
+        position: unclear.includes(participantId) ? null : position,
         name,
         seed: shownSeed(seed),
         known: name !== PARTNER_TBD_LABEL,
@@ -290,6 +301,18 @@ function zoneView(zone: MmZone, participants: Participants): ZoneView {
   }
 }
 
+/** Una semifinal: el primero de una zona contra el segundo de la otra (reglas-mid-master.md). */
+function semifinal(match: MmKnockoutMatch, first: MmZone, second: MmZone, participants: Participants): DrawMatch {
+  const slot = (zone: MmZone, place: 1 | 2, id: string | undefined) => {
+    const tied = zone.pendingTie ?? []
+    const undefinedPlace = tied.length > 0 && (place === 2 || tied.includes(zone.standings[0].participantId))
+    if (!undefinedPlace || isPlayed(match)) return { id, text: `${place}.º de la ${zone.name}` }
+    return { id: id && !tied.includes(id) ? id : undefined, text: `Empate en la ${zone.name}, a definir` }
+  }
+  const [a, b] = [slot(first, 1, match.participantAId), slot(second, 2, match.participantBId)]
+  return masterMatch({ ...match, participantAId: a.id, participantBId: b.id }, participants, [a.text, b.text])
+}
+
 /** La categoría con la misma forma que una por zonas del Circuito mensual. */
 export function buildMasterCategoryPage(edition: MasterEdition, category: MmCategory): ZonePage {
   const round = masterCategoryRound(category)
@@ -297,6 +320,10 @@ export function buildMasterCategoryPage(edition: MasterEdition, category: MmCate
   const { semifinal1, semifinal2, final } = category.knockout
   const participants = participantMap(category)
   const [champion] = masterChampions([category])
+  const [zoneA, zoneB] = category.zones
+  const advanced = new Set(
+    [semifinal1, semifinal2, final].filter(isPlayed).flatMap((m) => [m.participantAId, m.participantBId].filter((id) => id !== undefined)),
+  )
   return {
     title: titleLines(fullName(category)),
     round: round.kind === "not_drawn" ? null : round.label,
@@ -306,12 +333,8 @@ export function buildMasterCategoryPage(edition: MasterEdition, category: MmCate
       : {
           kind: "zones",
           entrantLabel: category.type === "doubles" ? "Pareja" : /damas/i.test(category.name) ? "Jugadora" : "Jugador",
-          zones: category.zones.map((zone) => zoneView(zone, participants)),
-          // El cruce de reglas-mid-master.md.
-          semifinals: [
-            masterMatch(semifinal1, participants, ["1.º de la Zona A", "2.º de la Zona B"]),
-            masterMatch(semifinal2, participants, ["1.º de la Zona B", "2.º de la Zona A"]),
-          ],
+          zones: category.zones.map((zone) => zoneView(zone, participants, advanced)),
+          semifinals: [semifinal(semifinal1, zoneA, zoneB, participants), semifinal(semifinal2, zoneB, zoneA, participants)],
           final: masterMatch(final, participants, ["Ganador de la semifinal 1", "Ganador de la semifinal 2"]),
           champion: { name: champion?.name ?? null },
           groups: category.zones

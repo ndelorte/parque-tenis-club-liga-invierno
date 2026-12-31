@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { RefreshCw } from "lucide-react"
+import { MasterCategory } from "@/components/admin/final-master/MasterCategory"
+import { getPanelMidMasterEdition } from "@/lib/data/final-master"
 import { getMmActiveEdition, getMmCategoryAdminData } from "@/lib/data/mid-master"
 import { normalizeType } from "@/lib/data/mid-master/types"
 import { ZoneAdmin } from "@/components/admin/mid-master/ZoneAdmin"
@@ -40,12 +42,15 @@ async function RecalcButton() {
 
 export default async function PanelMasterCategoryPage({ params }: Props) {
   const { slug } = await params
+  const edition = await getPanelMidMasterEdition()
+  if (edition) return <MasterCategory kind="mid" edition={edition} slug={slug} />
+  // El Mid Master de 2026, que se cargó por fuera del panel.
   const activeEdition = await getMmActiveEdition()
   if (!activeEdition) notFound()
-  const data = await getMmCategoryAdminData(activeEdition.id, slug)
+  const data = await getMmCategoryAdminData(activeEdition, slug)
   if (!data) notFound()
 
-  const { category, groupA, groupB, knockoutMatches, allParticipants } = data
+  const { category, groupA, groupB, zones, knockoutMatches, allParticipants } = data
 
   return (
     <AdminShell
@@ -69,14 +74,14 @@ export default async function PanelMasterCategoryPage({ params }: Props) {
               <p className="text-sm font-semibold text-muted-foreground">{groupA.group.name}</p>
               <RecalcButton />
             </div>
-            <ZoneAdmin data={groupA} />
+            <ZoneAdmin data={groupA} zone={zones?.A ?? null} />
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-sm font-semibold text-muted-foreground">{groupB.group.name}</p>
               <RecalcButton />
             </div>
-            <ZoneAdmin data={groupB} />
+            <ZoneAdmin data={groupB} zone={zones?.B ?? null} />
           </div>
         </div>
       </section>

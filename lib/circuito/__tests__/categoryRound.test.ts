@@ -11,14 +11,14 @@ import {
 import { drawCategory } from "./drawCategory"
 
 const round = (size: number, r: number, played: number, options: Parameters<typeof drawCategory>[3] = {}) => {
-  const { matches } = drawCategory(size, r, played, options)
-  return categoryRound({ year: 2027, drawSize: size, matches })
+  const { matches, tieChoices } = drawCategory(size, r, played, options)
+  return categoryRound({ year: 2027, drawSize: size, matches, tieChoices })
 }
 
 describe("categoryRound: cuadros de eliminación", () => {
   it("sin cruces: Sin sortear", () => {
-    expect(categoryRound({ year: 2027, drawSize: null, matches: [] }).label).toBe("Sin sortear")
-    expect(categoryRound({ year: 2027, drawSize: 8, matches: [] }).kind).toBe("not_drawn")
+    expect(categoryRound({ year: 2027, drawSize: null, matches: [], tieChoices: [] }).label).toBe("Sin sortear")
+    expect(categoryRound({ year: 2027, drawSize: 8, matches: [], tieChoices: [] }).kind).toBe("not_drawn")
   })
 
   it.each([
@@ -37,19 +37,19 @@ describe("categoryRound: cuadros de eliminación", () => {
   it("un partido atrasado de una ronda anterior manda", () => {
     const { matches } = drawCategory(8, 3, 0)
     const late = matches.map((m) => (m.bracket === "main" && m.round_number === 1 && m.position === 0 ? { ...m, winner_id: null, score: null } : m))
-    expect(categoryRound({ year: 2027, drawSize: 8, matches: late }).label).toBe("Cuartos de final")
+    expect(categoryRound({ year: 2027, drawSize: 8, matches: late, tieChoices: [] }).label).toBe("Cuartos de final")
   })
 
   it("final jugada: Finalizado, aunque falte jugar el repechaje", () => {
     const { matches } = drawCategory(8, 3, 1)
     expect(matches.some((m) => m.bracket === "repechaje" && !m.winner_id)).toBe(true)
-    expect(categoryRound({ year: 2027, drawSize: 8, matches })).toEqual({ kind: "finished", label: "Finalizado" })
+    expect(categoryRound({ year: 2027, drawSize: 8, matches, tieChoices: [] })).toEqual({ kind: "finished", label: "Finalizado" })
   })
 
   it("importado con rondas sin cargar: la última cargada no es la final", () => {
     const { matches } = drawCategory(8, 2, 0)
     const onlyPlayed = matches.filter((m) => m.bracket === "main" && m.winner_id)
-    expect(categoryRound({ year: 2026, drawSize: 8, matches: onlyPlayed }).label).toBe("Semifinales")
+    expect(categoryRound({ year: 2026, drawSize: 8, matches: onlyPlayed, tieChoices: [] }).label).toBe("Semifinales")
   })
 })
 
@@ -73,16 +73,33 @@ describe("categoryRound: formatos de zona", () => {
     expect(round(size, 3, 1).label).toBe("Finalizado")
   })
 
-  it("empate a definir en el primer puesto: no pasa nadie y sigue en Zonas", () => {
-    const { matches } = drawCategory(4, 1, 6, { zoneTie: true })
-    const tied = categoryProgress({ year: 2027, drawSize: 4, matches })
+  it.each([1, 2] as const)("empate de tres en el puesto %i: sigue en Zonas hasta que lo define el organizador", (place) => {
+    const { matches } = drawCategory(4, 1, 6, { zoneTie: { place } })
+    const tied = categoryProgress({ year: 2027, drawSize: 4, matches, tieChoices: [] })
     expect(tied.round.label).toBe("Zonas")
     expect(tied.waitingForZone).toBe(true)
     // En 2026 el partido entre ellos y la preclasificación sí definían.
-    expect(categoryRound({ year: 2026, drawSize: 4, matches }).label).toBe("Final")
+    const old = drawCategory(4, 1, 6, { year: 2026, zoneTie: { place } })
+    expect(categoryRound({ year: 2026, drawSize: 4, matches: old.matches, tieChoices: [] }).label).toBe("Final")
     // Si la final se jugó, el empate se resolvió.
-    const played = matches.map((m) => (m.round_number === 2 ? { ...m, winner_id: m.participant_a_id, score: "6-4 6-4" } : m))
-    expect(categoryRound({ year: 2027, drawSize: 4, matches: played }).label).toBe("Finalizado")
+    const played = old.matches.map((m) => (m.round_number === 2 ? { ...m, winner_id: m.participant_a_id, score: "6-4 6-4" } : m))
+    expect(categoryRound({ year: 2027, drawSize: 4, matches: played, tieChoices: [] }).label).toBe("Finalizado")
+    expect(round(4, 2, 0, { zoneTie: { place, resolved: true } }).label).toBe("Final")
+    expect(round(4, 2, 1, { zoneTie: { place, resolved: true } }).label).toBe("Finalizado")
+  })
+
+  it("5 inscriptos con empate de tres en el segundo puesto: no terminó, falta el subcampeón", () => {
+    // p1 gana todo; p2, p3 y p4 se ganan en ronda y le ganan a p5.
+    const { matches } = drawCategory(5, 1, 10)
+    const tied = matches.map((m) => {
+      const [low, high] = [m.participant_a_id!, m.participant_b_id!].sort()
+      const winner = low === "c-p2" && high === "c-p4" ? high : low
+      return { ...m, winner_id: winner, score: winner === m.participant_a_id ? "6-4 6-4" : "4-6 4-6", is_walkover: false }
+    })
+    const input = { year: 2027, drawSize: 5, matches: tied }
+    expect(categoryProgress({ ...input, tieChoices: [] })).toMatchObject({ round: { label: "Zonas" }, waitingForZone: true })
+    const choice = { tiedIds: ["c-p4", "c-p2", "c-p3"], pickedIds: ["c-p3"] }
+    expect(categoryRound({ ...input, tieChoices: [choice] }).label).toBe("Finalizado")
   })
 
   it("importados de Challonge: la numeración de rondas no cambia la respuesta", () => {
@@ -90,15 +107,15 @@ describe("categoryRound: formatos de zona", () => {
       const { matches } = drawCategory(size, FINISHED.round, 0)
       // Cada partido en su propia "fecha", sin zona y sin rondas del panel.
       const imported: CircuitoMatchRow[] = matches.map((m, i) => ({ ...m, round_number: i + 1, position: 0, zone: null }))
-      expect(categoryRound({ year: 2026, drawSize: size, matches: imported }).label, String(size)).toBe("Finalizado")
-      expect(categoryRound({ year: 2026, drawSize: size, matches: imported.slice(0, 2) }).label, String(size)).toBe("Zonas")
+      expect(categoryRound({ year: 2026, drawSize: size, matches: imported, tieChoices: [] }).label, String(size)).toBe("Finalizado")
+      expect(categoryRound({ year: 2026, drawSize: size, matches: imported.slice(0, 2), tieChoices: [] }).label, String(size)).toBe("Zonas")
     }
   })
 })
 
 describe("mostAdvancedCategories", () => {
   const at = (id: string, r: CategoryRound) => ({ id, round: r })
-  const notDrawn = categoryRound({ year: 2027, drawSize: null, matches: [] })
+  const notDrawn = categoryRound({ year: 2027, drawSize: null, matches: [], tieChoices: [] })
   const advanced = (list: { id: string; round: CategoryRound }[]) => mostAdvancedCategories(list).map((c) => c.id)
 
   it("resalta todas las que están en la ronda más avanzada, sin tocar el orden", () => {

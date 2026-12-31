@@ -227,17 +227,19 @@ comprimen así:
 
 ## Temporada 2027 (decidido, implementación en curso)
 
-Decisiones D42–D49 de `investigacion-circuito-2027.md` (2026-12-29). **El avance del cuadro todavía aplica las reglas de
-arriba.** El sorteo y los puntos ya usan las de esta sección, solo para los torneos de 2027 en adelante. Ya están escritas, listas para usar y con tests:
+Decisiones D42–D49 de `investigacion-circuito-2027.md` (2026-12-29). El sorteo, el avance del cuadro y los puntos usan las
+reglas de esta sección, solo para los torneos de 2027 en adelante. Dónde está cada una, con sus tests:
 
 | Regla | Archivo en `lib/circuito/` |
 |---|---|
 | Categorías por temporada y su orden (en uso: una edición de 2027 nace con las 18) | `fixedCategories.ts` |
 | Calendario 2027 | `calendar2027.ts` |
-| Posiciones de zona, W.O., retiro y súper tie-break | `zoneTable.ts`, `matchTally.ts` |
+| Posiciones de zona (página, avance del cuadro, puntos e imágenes), W.O., retiro y súper tie-break | `zoneTable.ts`, `matchTally.ts` |
+| Empates de zona que elige el organizador | `zoneTies.ts` |
 | Ronda de una categoría, resaltado y lista compacta | `categoryRound.ts` |
 | Partidos destacados | `featuredMatches.ts` |
 | Los 8 de cada Master desde la Carrera | `masterQualifiers.ts` |
+| Categorías y convocados de los Master en el panel | `../final-master/playedCategories.ts`, `../final-master/callUps.ts` |
 | Puntos de un torneo, también en vivo: los que se guardan y los del Ranking y la Carrera | `tournamentLivePoints.ts` |
 | Preclasificados y puesto compartido | `drawSeeding.ts` |
 | Ranking de 12 meses, y Carrera con puntos en vivo | `ranking12Months.ts` |
@@ -298,14 +300,18 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
 - **W.O. en el primer partido**: quien no se presenta **no suma nada**, tampoco al terminar. Quien lo gana no suma en vivo
   hasta jugar un partido; al terminar recibe los puntos de la ronda a la que llegó. Quien ya jugó y después pierde por
   W.O. conserva los de la ronda a la que llegó. Es W.O. solo el marcado como tal, nunca un 6-0 6-0.
+- **No jugar ningún partido** (por ejemplo, ganar el primero por W.O. y perder el siguiente también por W.O.): no suma nada,
+  tampoco al terminar. En una zona, donde no se guarda qué partido fue el primero, suma quien jugó al menos uno; ganar
+  alguno por W.O. sin haber jugado no alcanza (Nico, 2026-12-30).
 - **Zonas**: con 4, 6 o 7 inscriptos se suma en vivo desde las semifinales o la final: quien llega ya tiene los puntos de
-  esa ronda. Durante la zona no suma nadie. Con 5, que es solo la zona, los puntos entran al terminar.
+  esa ronda, y quien queda eliminado en la zona suma los suyos en ese mismo momento (Nico, 2026-12-30). Durante la zona no
+  suma nadie. Con 5, que es solo la zona, los puntos entran al terminar.
 - **Desempate**: el vigente (menos torneos jugados, después más torneos ganados), contado dentro de los 12 meses. Si sigue
   el empate, **comparten puesto**.
 - **+50**: los puntos de "Caballeros +50" de 2026 cuentan en **+50 Primera** hasta caer. +50 Segunda y las categorías
   nuevas arrancan de cero.
 - **Ascensos**: los puntos de la categoría vieja siguen en el Ranking de esa categoría hasta caer.
-- **Sin definir**: OQ-63 (cuándo empieza y termina cada categoría) y OQ-86 (W.O. y zonas). El tope de americanos es OQ-69.
+- **Sin definir**: OQ-63 (cuándo empieza y termina cada categoría) y OQ-86 (confirmar un "A confirmar"). El tope de americanos es OQ-69.
 
 ### Preclasificados desde 2027
 
@@ -323,15 +329,21 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
 
 ### Zonas y resultados (D44)
 
-- **Posiciones**: partidos ganados, después diferencia de sets, después diferencia de games. Si persiste el empate en
-  el primer puesto con la zona terminada: "Empate, a definir", y no pasa nadie (ver OQ-61).
+- **Posiciones**: partidos ganados, después diferencia de sets, después diferencia de games.
+- **Si persiste el empate** (Nico, 2026-12-30): entre dos define el partido entre ellos. Entre tres o más, en el primero o el
+  segundo puesto, elige el organizador en el panel; mientras tanto la página dice "Empate, a definir" y ningún lugar del
+  cuadro que salga de ese empate se ocupa. Nunca decide la preclasificación. Un empate en puestos que no cambian quién pasa
+  no se pregunta. Vale con 4, 5, 6 y 7 inscriptos (con 5 define al campeón y al subcampeón) y en los Master desde 2027.
+- **Lo que eligió el organizador** vale para esos empatados: si cambia un resultado y los empatados son otros, se vuelve a
+  preguntar (migración 033). Si el cambio borraría una semifinal o una final ya cargada, el panel lo avisa antes.
 - **W.O.**: cuenta como 6-0 6-0 a favor del ganador. Se muestra "W.O." en el renglón del que perdió.
 - **Set completo**: 6 con dos de diferencia, 7-5 o 7-6. El súper tie-break es a 10 con dos de diferencia, como tercer
   set.
 - **Retiro**: un set cortado no cuenta como ganado; cuentan solo los sets completos y los games jugados. Se muestra
   "Ret." en el renglón del que se retiró.
 - **Súper tie-break en el desempate**: vale como un set 7-6 a favor del ganador; no suma sus puntos como games. El dato
-  tiene que distinguirlo de un tercer set normal, sin deducirlo del puntaje. Uno cortado por retiro: OQ-60.
+  tiene que distinguirlo de un tercer set normal, sin deducirlo del puntaje. Uno cortado por retiro vale igual, como un set
+  7-6 a favor de quien siguió: es la excepción a la regla del retiro (Nico, 2026-12-30). Se carga siempre como 7-6.
 
 ### Inscripción online (D45)
 
@@ -365,17 +377,20 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
 Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 
 - **Quiénes**: los 8 primeros de la Carrera de cada categoría.
-- **Categorías**: todas las que se hayan jugado en el año.
+- **Categorías**: todas las que se hayan jugado en el año. El panel crea los dos Master con las que tienen al menos un
+  resultado en un torneo mensual, y permite sumar después las que falten.
 - **Dobles**: clasifican los 8 primeros **jugadores** y cada uno elige su pareja. El organizador carga las parejas en el
-  panel.
+  panel. Si los dos de una pareja están entre los 8, se convoca al siguiente de la Carrera, y así hasta completar 8 parejas.
+- **Orden de los inscriptos** (para las zonas en serpentina): por la Carrera, sin los que el organizador sacó. El resto, como
+  en el Final Master 2026.
 - **Corte**: la Carrera suma hasta el último torneo terminado antes de cada Master.
 - **Reemplazos**: si un clasificado no puede jugar, el organizador convoca al siguiente de la Carrera (el 9.º).
 - **Empate total en el corte de los 8** (mismos puntos, torneos jugados y torneos ganados): lo define el organizador.
   Mientras tanto la página muestra "A definir".
 - **En la web**: hasta que se publica el Final Master, `/final-master` muestra la "Clasificación provisoria" con la Carrera
   de hoy; el Mid Master no tiene esa página. Una edición publicada muestra los inscriptos que cargó el organizador.
-- **Sin definir** (OQ-84): dos jugadores de una misma pareja entre los 8, y cómo saber cuál es el último torneo antes del
-  Master. El panel todavía crea las 10 categorías de 2026.
+- **Sin definir** (OQ-84): cómo saber cuál es el último torneo antes del Master. Mientras tanto el panel usa la Carrera de
+  hoy.
 
 ### Ascensos (D46)
 

@@ -10,3 +10,7 @@ export const MIGRATION_031_RACE_MESSAGE = "Falta correr la migración 031 en Sup
 // La 032 guarda el Ranking con el que se sorteó cada categoría. Sin ella se sortea igual.
 export const MIGRATION_032_MESSAGE =
   "Falta correr la migración 032 en Supabase para recordar el Ranking de cada sorteo. Hasta entonces, al rehacer un cuadro se usa el Ranking de ese momento."
+
+// La 033 guarda a quién eligió el organizador en un empate de zona.
+export const MIGRATION_033_MESSAGE =
+  "Falta correr la migración 033 en Supabase para guardar quién pasa cuando hay un empate de zona. Hasta entonces, el empate queda a definir."

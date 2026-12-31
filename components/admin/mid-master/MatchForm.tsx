@@ -8,6 +8,7 @@ import {
   clearMmMatchResult,
   assignMmMatchParticipants,
 } from "@/app/actions/mid-master"
+import { LostResultsWarning } from "@/components/admin/circuito/LostResultsWarning"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 
 interface Props {
@@ -47,6 +48,8 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
+  // Resultados de semifinal o final que borraría el cambio, y cómo seguir si se confirma.
+  const [warning, setWarning] = useState<{ results: string[]; confirm: () => Promise<void> } | null>(null)
 
   const nameA = participantName(participants, match.participant_1_id)
   const nameB = participantName(participants, match.participant_2_id)
@@ -65,29 +68,31 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
     else setError(result.error)
   }
 
-  async function handleResult() {
+  async function handleResult(confirmedLoss = false) {
     if (isWalkover && !woScore) { setError("Elegí quién ganó por WO."); return }
     if (!isWalkover && !score.trim()) { setError("Ingresá el score."); return }
     setLoading(true); setError(""); setSuccess("")
     const result = await updateMmMatchResult(
-      match.id, isWalkover ? woScore : score.trim(), isFinal, isWalkover ? woWinnerId : null,
+      match.id, isWalkover ? woScore : score.trim(), isFinal, isWalkover ? woWinnerId : null, confirmedLoss,
     )
-    setLoading(false)
+    setLoading(false); setWarning(null)
     if (result.ok) {
       // El formulario queda igual a lo guardado: sin restos del otro modo.
       if (isWalkover) setScore(woScore)
       else setWoWinnerId("")
       setSuccess("Resultado guardado."); setOpen(false)
-    } else setError(result.error)
+    } else if (result.lostResults) setWarning({ results: result.lostResults, confirm: () => handleResult(true) })
+    else setError(result.error)
   }
 
-  async function handleClear() {
-    if (!confirm("¿Borrar el resultado?")) return
+  async function handleClear(confirmedLoss = false) {
+    if (!confirmedLoss && !confirm("¿Borrar el resultado?")) return
     setLoading(true); setError("")
-    const result = await clearMmMatchResult(match.id)
-    setLoading(false)
+    const result = await clearMmMatchResult(match.id, confirmedLoss)
+    setLoading(false); setWarning(null)
     if (result.ok) { setScore(""); setIsWalkover(false); setWoWinnerId("") }
-    else setError(result.error)
+    else if (result.lostResults) setWarning({ results: result.lostResults, confirm: () => handleClear(true) })
+    else { setError(result.error); setOpen(true) }
   }
 
   async function handleAssignPlayers() {
@@ -138,7 +143,7 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
         <div className="flex shrink-0 items-center gap-1">
           {isCompleted && (
             <button
-              onClick={handleClear}
+              onClick={() => void handleClear()}
               disabled={loading}
               className="rounded p-1.5 text-muted-foreground hover:bg-loss-soft hover:text-loss"
               title="Borrar resultado"
@@ -155,6 +160,17 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
           </button>
         </div>
       </div>
+
+      {warning && (
+        <div className="px-4 pb-4">
+          <LostResultsWarning
+            results={warning.results}
+            busy={loading}
+            onConfirm={() => void warning.confirm()}
+            onCancel={() => setWarning(null)}
+          />
+        </div>
+      )}
 
       {/* Expandable form */}
       {open && (
@@ -310,7 +326,7 @@ export function MatchForm({ match, participants, isFinal = false }: Props) {
                 </fieldset>
               )}
               <button
-                onClick={handleResult}
+                onClick={() => void handleResult()}
                 disabled={loading || !match.participant_1_id || !match.participant_2_id}
                 className="w-full rounded bg-accent py-2 text-xs font-semibold text-accent-foreground hover:bg-accent-dark disabled:opacity-50"
                 title={!match.participant_1_id ? "Asigná los participantes primero" : ""}

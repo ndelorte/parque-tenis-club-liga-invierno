@@ -13,6 +13,7 @@
 import { categoryProgress, isPlayable, type CategoryMatchRow, type CategoryRound } from "./categoryRound"
 import { orderRankedCategories, type RankedCategory } from "./fixedCategories"
 import { toConfirmIds, type MaybeToConfirm } from "./toConfirm"
+import type { ZoneTieChoice } from "./zoneTable"
 
 export const TOP_SEED_LABEL = "Primer preclasificado"
 
@@ -25,6 +26,7 @@ export interface FeaturedCategoryInput extends RankedCategory {
   drawSize: number | null
   participants: readonly (MaybeToConfirm & { id: string; seed: number | null })[]
   matches: readonly FeaturedMatchRow[]
+  tieChoices: readonly ZoneTieChoice[]
 }
 
 export interface FeaturedMatch<C extends FeaturedCategoryInput = FeaturedCategoryInput> {
@@ -42,10 +44,20 @@ export function selectFeaturedMatches<C extends FeaturedCategoryInput>(
     // "A confirmar" reserva un lugar pero no es un jugador conocido.
     const toConfirm = toConfirmIds(category.participants)
     const isKnown = (id: string | null) => id !== null && !toConfirm.has(id)
-    const progress = categoryProgress<C["matches"][number]>({ year, drawSize: category.drawSize, matches: category.matches })
+    const progress = categoryProgress<C["matches"][number]>({
+      year,
+      drawSize: category.drawSize,
+      matches: category.matches,
+      tieChoices: category.tieChoices,
+    })
     const valid = progress.matches
-      // Con "Empate, a definir" no pasó nadie: solo quedan los de zona.
-      .filter((s) => !progress.waitingForZone || s.round.kind === "zones")
+      // Con "Empate, a definir" valen los de zona y los cruces que ya tienen a los dos.
+      .filter(
+        (s) =>
+          !progress.waitingForZone ||
+          s.round.kind === "zones" ||
+          (s.match.participant_a_id !== null && s.match.participant_b_id !== null),
+      )
       .filter((s) => isPlayable(s.match) && (isKnown(s.match.participant_a_id) || isKnown(s.match.participant_b_id)))
       .sort((a, b) => a.match.round_number - b.match.round_number || a.match.position - b.match.position)
     return { category, matches: valid }
