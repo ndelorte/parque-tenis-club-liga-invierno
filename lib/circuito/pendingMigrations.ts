@@ -28,3 +28,8 @@ export const MIGRATION_036_MESSAGE =
 
 // La 038 crea el libro y las reglas de Parque Coin. Sin ella no hay movimientos ni reglas.
 export const MIGRATION_038_MESSAGE = "Falta correr la migración 038 en Supabase para usar Parque Coin."
+
+// La 039 agrega la marca de W.O. de Interparque y guarda si Parque Coin empezó.
+export const MIGRATION_039_MESSAGE = "Falta correr la migración 039 en Supabase para empezar a acreditar Parque Coin."
+export const MIGRATION_039_WALKOVER_MESSAGE =
+  "El resultado se guardó, pero la marca de W.O. no: falta correr la migración 039 en Supabase. Cuando esté, volvé a marcarlo."

@@ -95,7 +95,6 @@ export const tournament = (month: number, draws: Draw[], over: Partial<MonthlyTo
   year: 2027,
   month,
   categories: draws.map((d) => d.category()),
-  hasUnreadCategories: false,
   ...over,
 })
 

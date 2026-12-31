@@ -44,9 +44,11 @@ estar en el plantel para llevar el título, o hace falta haber jugado?
 ### OQ-56: Interparque — ¿cómo se distingue un WO?
 
 El reglamento registra el WO como "6-0 6-0" y el modelo no tiene marca de WO, así que no se puede distinguir de un partido
-ganado 6-0 6-0. **Mientras tanto**: todos cuentan como jugados. Haría falta una marca en el panel.
+ganado 6-0 6-0. **Hecho** (16.2): el panel de Interparque guarda la marca (`interparque_matches.is_walkover`, migración 039) y
+un partido marcado no da Parque Coin (M11).
 
-Para Parque Coin está decidido que un partido ganado por W.O. no da monedas (M11): la marca se agrega en la 16.2, con su migración.
+**Falta definir**: los 6-0 6-0 cargados antes de la marca siguen como jugados hasta que alguien los marque en el panel, y el
+historial de jugador y el cara a cara todavía no la usan: ahí todos cuentan como jugados.
 
 ---
 
@@ -404,7 +406,7 @@ En la sección pública (`/circuito-del-parque/americanos`), también provisorio
 - **El que no abrió la inscripción, o la cerró y no publicó resultados**, no tiene página: su dirección lleva a la de la
   temporada. Lo mismo una fecha del calendario sin crear. El Aniversario no tiene dirección.
 - **Dirección vieja de un americano que cambió de fecha**: si era la del calendario, lleva a la lista. Una fecha intermedia, o la de
-  uno cargado a mano, no se guarda: da 404. También la dirección vieja de su formulario.
+  uno cargado a mano, no se guarda: da 404. La dirección vieja de su formulario hace lo mismo.
 - **Temporada**: se muestra la del año en curso si tiene fechas; si no, la última que las tenga. Hoy solo está cargado el
   calendario 2027, que se ve desde antes de que empiece.
 - **Aniversario publicado**: debajo del nombre, "Equipo ganador: ...". Sin ganador cargado, el renglón no cambia.
@@ -593,18 +595,23 @@ general.
 
 El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
-- **Interparque desde cuándo**: los partidos con fecha desde el 2027-01-01 y los campeones de ediciones cuyo último domingo es
-  desde ese día. Un partido ganado **sin fecha cargada** no se acredita ni se corrige hasta que la tenga.
-- **Jugar una categoría en juego**: corresponde desde el primer partido jugado, sin esperar a que termine. Cuándo corre la
-  acreditación se define en la 16.2.
-- **Podio sin haber entrado a la cancha** (llegó a la final solo por W.O.): cobra el podio y no cobra por jugar.
+- **Campeón de Interparque**: cobra al marcarlo en el panel, sin esperar al último domingo. Si se desmarca, se revierte.
+- **Categoría ya acreditada que deja de estar terminada** (se borra un resultado o se deshace el cuadro): queda como estaba, sin
+  sumar ni descontar, también en la racha. Al terminar de nuevo se concilia con el resultado nuevo. Si no se vuelve a jugar, o si
+  la categoría se borra, las monedas quedan: se descuentan con un ajuste a mano.
+- **Podio de un Master sin haber jugado ningún partido** (todo por W.O.): M13 lo define solo para los torneos mensuales. Cobra el
+  podio y no cobra por jugar.
+- **Fecha de un partido de Interparque**: sin fecha, o con una anterior al inicio de la edición, usa los valores vigentes el día en que
+  empieza la edición.
+- **Jugador de Interparque sin ficha**: no cobra. Al elegir su ficha en el panel se le acredita lo que ya ganó; al quitarla se revierte.
 - **Repechaje**: sus partidos no cuentan como "haber jugado", igual que en el Ranking. Quien faltó a su primer partido no cobra
   el premio del repechaje aunque lo gane. Ganar por W.O. la final del repechaje da el premio.
-- **W.O. en un Master**: como no se guarda cuál fue el primer partido de la zona, cobra por jugar quien jugó al menos uno de la
-  categoría. En los americanos no se cargan partidos: cobra todo el que tiene resultado.
+- **W.O. en un americano**: no se cargan partidos; cobra todo el que tiene resultado.
 - **Mes sin torneo, o con una final que nunca se cargó**: no corta la racha.
 - **Master en borrador y americano sin publicar**: no dan monedas. Si se despublica uno ya acreditado, la siguiente
   conciliación las revierte, y al publicarlo de nuevo se vuelven a acreditar.
+- **Topes de lo que se carga a mano**: hasta 1.000 monedas por canje o ajuste, para frenar un error de tipeo.
+- **Detalle de un canje**: es opcional. El motivo de un ajuste y el de anular un canje son obligatorios.
 - **Cambio de un valor**: cada torneo usa el vigente el día 1 de su mes; un americano y un partido de Interparque, el de su
   fecha; el campeón de Interparque, el del último domingo.
 - **Volver a acreditar un hecho corregido**: los 12 meses se cuentan de nuevo desde ese día. Si el jugador ya había gastado
@@ -618,6 +625,19 @@ El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar p
 ---
 
 ## Resueltas — 2026-12-31 (Parque Coin)
+
+### ~~OQ-90, en parte~~: Parque Coin — cuándo y a quién se acredita
+
+**Respuesta** (Nico, 2026-12-31, M13), hecho en la 16.2 y documentado en `reglas-parque-coin.md`:
+
+- **Podio de un torneo mensual sin haber jugado**: quien no entró a la cancha en toda la categoría, final incluida, no cobra nada.
+- **Jugar un Master**: cobra quien jugó al menos un partido de la categoría.
+- **Interparque**: solo las ediciones que empiezan en 2027 o después. El partido ganado se acredita al cargar el resultado.
+- **Arranque**: nada se acredita hasta que el organizador toque "Empezar a acreditar".
+
+Lo que sigue provisorio está en OQ-90.
+
+---
 
 ### ~~OQ-49~~: Parque Coin — ¿el campeón de repechaje recibe monedas?
 

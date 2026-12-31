@@ -9,8 +9,8 @@ Parque Coin necesita saber quién ganó y canjeó monedas. Los pagos del club se
 los premios de competencia (D18), y por jugar se acredita sin verificar el pago (D22). Reglas:
 `reglas-parque-coin.md`.
 
-El libro, las reglas y el cálculo están hechos (migración 038); el panel y la acreditación automática, no
-(ver `plan-circuito-2027.md`, Etapa 6).
+El libro, las reglas, el cálculo (migración 038), el panel y la acreditación automática (migración 039) están hechos; lo que ve
+cada jugador, no (ver `plan-circuito-2027.md`, Etapa 6).
 
 ## Decisión
 
@@ -47,6 +47,24 @@ como proyecto aparte y este ADR se revisa antes de empezarlo.
 - **Los valores están solo en la base.** El código tiene los conceptos, no las cantidades.
 - **Lectura propia de cada jugador** (punto 5): se habilita cuando exista el vínculo entre cuenta y ficha. Hasta entonces lee
   solo el servidor.
+
+**Precisiones (2026-12-31), acreditación automática y panel (16.2):**
+
+- **Una sola acreditación, que concilia todo.** `creditCoins` (`lib/data/parque-coin/credit.ts`) lee todo lo jugado desde enero y el
+  libro, y agrega lo que falta. No recibe qué cambió: así cubre también lo que falló antes y lo cargado por fuera del panel.
+  Las acciones la llaman con `creditCoinsLater()`, después de responder. Repite hasta que no falte nada, y por eso dos a la
+  vez no duplican (clave única) ni dejan un resultado viejo.
+- **Lo que no se pudo leer entero no se evalúa**: nadie pierde monedas por una lectura que falló.
+- **No se guarda si la última corrida falló.** La sección del panel calcula en el momento qué falta: dice la verdad también si
+  la corrida nunca arrancó. Solo lee; escribe el botón.
+- **El arranque es una fila** (`parque_coin_start`) que no se edita ni se borra. Sin ella no se acredita ni se canjea.
+- **Una categoría sin terminar no se evalúa**, aunque ya se haya acreditado: corregir un resultado no descuenta y vuelve a sumar.
+- **El reporte del club sale del mismo recorrido que el saldo** (`coinReport`): emitidas - canjeadas - vencidas - descontadas =
+  disponibles. Lo que el club absorbió va aparte, porque no cambia el saldo de nadie.
+
+**Límite conocido:** el ajuste que resta se valida contra el saldo en el servidor, sin bloqueo en la base (a diferencia del
+canje). Si entre la lectura y la escritura entra un canje, el ajuste puede restar más de lo disponible: el saldo no baja de 0 y
+la diferencia figura en el reporte como absorbida por el club.
 
 ## Alternativas descartadas
 

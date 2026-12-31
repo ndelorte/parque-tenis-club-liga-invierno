@@ -1,6 +1,7 @@
 import {
   CalendarClock,
   CalendarDays,
+  Coins,
   Crown,
   ClipboardList,
   ImagePlus,
@@ -84,6 +85,7 @@ export const PANEL_SECTIONS: Record<PanelKey, PanelSection[]> = {
     { key: "mensual", label: "Circuito mensual", href: "/panel-circuito/mensual", icon: CalendarDays },
     { key: "americanos", label: "Americanos", href: "/panel-circuito/americanos", icon: Zap },
     { key: "final-master", label: "Final Master", href: "/panel-circuito/final-master", icon: Crown },
+    { key: "parque-coin", label: "Parque Coin", href: "/panel-circuito/parque-coin", icon: Coins },
   ],
   interparque: [EDICIONES_SECTION],
 }
@@ -96,6 +98,7 @@ export const INTERPARQUE_EDITION_SECTIONS: PanelSection[] = [
   { key: "partidos", label: "Partidos cargados", href: "#partidos", icon: ListChecks },
   { key: "edicion", label: "Edición", href: "#edicion", icon: Settings },
   { key: "campeones", label: "Campeones", href: "#campeones", icon: Crown },
+  { key: "fichas", label: "Fichas", href: "#fichas", icon: Users },
 ]
 
 export const LIGA_SECTION_KEYS = PANEL_SECTIONS.liga.map((s) => s.key)

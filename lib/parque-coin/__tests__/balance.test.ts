@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { isAmericanoInWindow } from "@/lib/circuito/americanoPoints"
-import { coinBalance, lastValidDay, redemptionProblem } from "../balance"
+import { coinBalance, coinReport, lastValidDay, redemptionProblem } from "../balance"
 import { reversalOf } from "../reconcile"
 import type { CoinMovement } from "../types"
 import { Ledger } from "./helpers"
@@ -143,5 +143,81 @@ describe("correcciones y ajustes: el saldo nunca baja de 0 (M12)", () => {
     const ledger = new Ledger()
     undo(ledger, ledger.put("2027-02-01", 5, "podium", "a"), "2027-02-02")
     expect(() => coinBalance(ledger.movements.slice(1), "2027-02-02")).toThrow(/falta el movimiento 1/)
+  })
+})
+
+describe("reporte del club (M7)", () => {
+  const report = (ledger: Ledger, today: string) => coinReport(ledger.movements, today)
+  const none = { issued: 0, redeemed: 0, expired: 0, corrected: 0, absorbed: 0 }
+
+  it("emitidas, canjeadas y vencidas por mes, en total, y las disponibles hoy", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-01-10", 27, "podium", "a")
+    ledger.put("2027-01-20", 12, "podium", "a", { playerId: "j2" })
+    ledger.put("2027-02-05", -20, "redemption", "c1")
+    ledger.put("2027-02-06", 5, "adjustment", "x1")
+    ledger.put("2027-02-07", -2, "adjustment", "x2", { playerId: "j2" })
+    expect(report(ledger, "2028-01-15")).toEqual({
+      months: [
+        { month: "2027-01", ...none, issued: 39 },
+        { month: "2027-02", ...none, issued: 5, redeemed: 20, corrected: 2 },
+        { month: "2028-01", ...none, expired: 7 }, // las 7 que le quedaban a j1 de enero
+      ],
+      total: { ...none, issued: 44, redeemed: 20, expired: 7, corrected: 2 },
+      available: 15,
+    })
+  })
+
+  it("un canje anulado no cuenta, y lo que se corrigió después de gastado lo absorbe el club", () => {
+    const ledger = new Ledger()
+    const podium = ledger.put("2027-01-10", 25, "podium", "a")
+    undo(ledger, ledger.put("2027-01-11", -5, "redemption", "c1"), "2027-01-12")
+    ledger.put("2027-01-13", -20, "redemption", "c2")
+    undo(ledger, podium, "2027-02-01")
+    expect(report(ledger, "2027-02-01")).toMatchObject({ total: { ...none, issued: 25, redeemed: 20, corrected: 5, absorbed: 20 }, available: 0 })
+    // Vuelto a acreditar, 20 ya las tenía gastadas: el club no pierde nada.
+    ledger.put("2027-02-02", 25, "podium", "a", { revision: 2 })
+    expect(report(ledger, "2027-02-02")).toMatchObject({ total: { ...none, issued: 50, redeemed: 20, corrected: 25 }, available: 5 })
+  })
+
+  it("corregir un premio ya vencido no cambia lo que venció", () => {
+    const ledger = new Ledger()
+    const podium = ledger.put("2027-01-10", 25, "podium", "a")
+    undo(ledger, podium, "2028-03-01")
+    expect(report(ledger, "2028-03-01")).toMatchObject({ total: { ...none, issued: 25, expired: 25 }, available: 0 })
+  })
+
+  it("los números cierran siempre: emitidas - canjeadas - vencidas - descontadas = disponibles", () => {
+    let seed = 7
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    for (let run = 0; run < 60; run++) {
+      const ledger = new Ledger()
+      const revisions = new Map<string, number>()
+      let day = "2027-01-05"
+      for (let i = 0; i < 60; i++) {
+        day = new Date(Date.parse(day) + random(40) * 86_400_000).toISOString().slice(0, 10)
+        const playerId = `j${1 + random(3)}`
+        const own = ledger.movements.filter((m) => m.playerId === playerId)
+        const balance = coinBalance(own, day).available
+        const open = own.filter((m) => m.reason !== "correction" && !own.some((r) => r.reversesId === m.id))
+        const action = random(5)
+        if (action === 0 && balance > 0) ledger.put(day, -(1 + random(balance)), "redemption", `c${i}`, { playerId })
+        else if (action === 1 && open.length > 0) undo(ledger, open[random(open.length)], day)
+        else if (action === 2) ledger.put(day, random(2) ? 1 + random(9) : -(1 + random(9)), "adjustment", `x${i}`, { playerId })
+        else {
+          const reference = `hecho${random(6)}`
+          const revision = (revisions.get(playerId + reference) ?? 0) + 1
+          revisions.set(playerId + reference, revision)
+          ledger.put(day, 1 + random(25), "podium", reference, { playerId, revision })
+        }
+      }
+      const { months, total, available } = report(ledger, day)
+      expect(total.issued - total.redeemed - total.expired - total.corrected).toBe(available)
+      const players = [...new Set(ledger.movements.map((m) => m.playerId))]
+      expect(available).toBe(players.reduce((sum, id) => sum + coinBalance(ledger.movements.filter((m) => m.playerId === id), day).available, 0))
+      for (const flow of ["issued", "redeemed", "expired", "corrected", "absorbed"] as const)
+        expect(months.reduce((sum, m) => sum + m[flow], 0)).toBe(total[flow])
+      expect(total.issued).toBe(ledger.movements.filter((m) => m.amount > 0 && m.reason !== "correction").reduce((sum, m) => sum + m.amount, 0))
+    }
   })
 })

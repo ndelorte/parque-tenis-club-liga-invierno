@@ -1,28 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { NewCoinMovement } from "@/lib/parque-coin/types"
-import { MIGRATION_038_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { MIGRATION_038_MESSAGE, MIGRATION_039_MESSAGE } from "@/lib/circuito/pendingMigrations"
 
 type Row = Record<string, unknown>
 const { db } = vi.hoisted(() => ({
   db: {
     tables: {} as Record<string, Row[]>,
     missing: false,
+    missing039: false,
     failing: "" as string,
     rpc: vi.fn(),
     beforeRpc: (() => {}) as () => void,
   },
 }))
 
-// Supabase en memoria: select con eq / in / order / range, y upsert que saltea repetidos.
+// Supabase en memoria: select con eq / in / order / range / limit / maybeSingle, insert de la fila
+// única del arranque y upsert que saltea repetidos.
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (name: string) => {
       const filters: ((r: Row) => boolean)[] = []
       let range: [number, number] = [0, Infinity]
       let inserted: Row[] | null = null
+      let conflict = false
       const run = () => {
+        if (db.missing039 && name === "parque_coin_start") return { data: null, error: { code: "42P01", message: "no table" } }
         if (db.missing && name.startsWith("parque_coin")) return { data: null, error: { code: "PGRST205", message: "no table" } }
         if (db.failing === name) return { data: null, error: { code: "57014", message: "timeout" } }
+        if (conflict) return { data: null, error: { code: "23505", message: "duplicate" } }
         const rows = inserted ?? (db.tables[name] ?? []).filter((r) => filters.every((f) => f(r)))
         return { data: rows.slice(range[0], range[1] + 1), error: null }
       }
@@ -31,6 +36,18 @@ vi.mock("@/lib/supabase/admin", () => ({
         order: () => q,
         eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
         in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),
+        limit: (n: number) => ((range = [0, n - 1]), q),
+        maybeSingle: async () => {
+          const { data, error } = run()
+          return { data: (data as Row[] | null)?.[0] ?? null, error }
+        },
+        insert: (row: Row) => {
+          if (db.missing || db.missing039) return q
+          const table = (db.tables[name] ??= [])
+          conflict = table.length > 0
+          if (!conflict) table.push({ started_at: "2027-03-01T01:00:00Z", ...row })
+          return q
+        },
         range: (a: number, b: number) => ((range = [a, b]), q),
         upsert: (rows: Row[], options: { onConflict: string; ignoreDuplicates: boolean }) => {
           expect(options.ignoreDuplicates).toBe(true)
@@ -52,7 +69,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }))
 
-import { addCoinMovements, getCoinLedger, getCoinRules, redeemCoins } from "../index"
+import { addCoinMovements, adjustCoins, annulRedemption, getCoinLedger, getCoinRules, getCoinStart, redeemCoins, saveCoinStart } from "../index"
 
 const credit = (playerId: string, amount: number, reference: string): NewCoinMovement => ({
   playerId, amount, reason: "podium", reference, revision: 1, ruleId: 6, reversesId: null,
@@ -63,8 +80,9 @@ const redeem = (coins: number) => redeemCoins({ playerId: "keep", coins, referen
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2027-03-01T01:00:00Z"), toFake: ["Date"] }) // 28 de febrero a la noche en Argentina
   vi.spyOn(console, "error").mockImplementation(() => {})
-  db.tables = { player_redirects: [], parque_coin_movements: [], parque_coin_rules: [] }
+  db.tables = { parque_coin_start: [], player_redirects: [], parque_coin_movements: [], parque_coin_rules: [] }
   db.missing = false
+  db.missing039 = false
   db.failing = ""
   db.beforeRpc = () => {}
   db.rpc.mockReset().mockResolvedValue({ data: 77, error: null })
@@ -140,6 +158,12 @@ describe("canje", () => {
     expect(db.rpc).toHaveBeenCalledTimes(1)
   })
 
+  it("un interbloqueo se vuelve a probar", async () => {
+    db.rpc.mockResolvedValueOnce({ data: null, error: { code: "40P01", message: "" } })
+    expect(await redeem(30)).toEqual({ ok: true, movementId: 77 })
+    expect(db.rpc).toHaveBeenCalledTimes(2)
+  })
+
   it("si cambia siempre se rinde, y otro error no se reintenta", async () => {
     db.rpc.mockResolvedValue({ data: null, error: { code: "PC001", message: "" } })
     expect(await redeem(1)).toMatchObject({ ok: false, error: expect.stringContaining("El saldo cambió") })
@@ -153,5 +177,88 @@ describe("canje", () => {
     db.tables.parque_coin_movements.push({ ...db.tables.parque_coin_movements[0], id: 3, amount: -30, reason: "redemption", reference: "pedido-1", expires_on: null })
     expect(await redeem(30)).toEqual({ ok: true, movementId: 3 })
     expect(db.rpc).not.toHaveBeenCalled()
+  })
+
+  it("el mismo pedido por otra cantidad, o ya anulado, se rechaza", async () => {
+    const saved = { ...db.tables.parque_coin_movements[0], id: 3, amount: -30, reason: "redemption", reference: "pedido-1", expires_on: null }
+    db.tables.parque_coin_movements.push(saved)
+    expect(await redeem(5)).toMatchObject({ ok: false, error: expect.stringContaining("ya se guardó por 30") })
+    db.tables.parque_coin_movements.push({ ...saved, id: 4, amount: 30, reason: "correction", reverses_id: 3 })
+    expect(await redeem(30)).toMatchObject({ ok: false, error: expect.stringContaining("ya se anuló") })
+    expect(db.rpc).not.toHaveBeenCalled()
+  })
+
+  it("si el mismo pedido entró a la vez y se anuló, la lectura siguiente lo dice", async () => {
+    db.rpc.mockResolvedValue({ data: null, error: { code: "PC003", message: "" } })
+    db.beforeRpc = () => {
+      const saved = { ...db.tables.parque_coin_movements[0], id: 3, amount: -30, reason: "redemption", reference: "pedido-1", expires_on: null }
+      db.tables.parque_coin_movements.push(saved, { ...saved, id: 4, amount: 30, reason: "correction", reverses_id: 3 })
+    }
+    expect(await redeem(30)).toMatchObject({ ok: false, error: expect.stringContaining("ya se anuló") })
+    expect(db.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it("anular devuelve las monedas una sola vez, en la ficha donde se canjeó", async () => {
+    db.tables.parque_coin_movements.push({ ...db.tables.parque_coin_movements[0], id: 3, amount: -30, reason: "redemption", reference: "pedido-1", expires_on: null })
+    const annul = () => annulRedemption({ playerId: "keep", movementId: 3, detail: "Se equivocó de jugador", createdBy: "admin@club" })
+    expect(await annul()).toEqual({ ok: true })
+    expect(await annul()).toEqual({ ok: true })
+    expect(db.tables.parque_coin_movements.slice(3)).toEqual([
+      expect.objectContaining({ player_id: "drop", amount: 30, reason: "correction", reverses_id: 3, detail: "Se equivocó de jugador", created_by: "admin@club" }),
+    ])
+  })
+
+  it("no anula un movimiento que no es un canje de ese jugador", async () => {
+    const input = { movementId: 1, detail: "x", createdBy: "admin@club" }
+    expect(await annulRedemption({ ...input, playerId: "keep" })).toMatchObject({ ok: false })
+    expect(await annulRedemption({ ...input, playerId: "otro" })).toMatchObject({ ok: false })
+    expect(db.tables.parque_coin_movements).toHaveLength(2)
+  })
+})
+
+describe("ajuste a mano", () => {
+  const adjust = (coins: number, reference = "ajuste-1", playerId = "keep") =>
+    adjustCoins({ playerId, coins, reference, detail: "Premio del torneo de verano", createdBy: "admin@club" })
+  beforeEach(() => addCoinMovements([credit("keep", 10, "b")]))
+
+  it("el que suma vence a los 12 meses, y repetir el pedido no lo duplica", async () => {
+    expect(await adjust(5)).toEqual({ ok: true })
+    expect(await adjust(5)).toEqual({ ok: true })
+    expect(await adjust(6)).toMatchObject({ ok: false, error: expect.stringContaining("ya se guardó por 5") })
+    expect(db.tables.parque_coin_movements.slice(1)).toEqual([
+      expect.objectContaining({ amount: 5, reason: "adjustment", expires_on: "2028-02-28", detail: "Premio del torneo de verano", created_by: "admin@club" }),
+    ])
+  })
+
+  it("el que resta no deja el saldo por debajo de 0", async () => {
+    expect(await adjust(-11)).toMatchObject({ ok: false, error: expect.stringContaining("es de 10") })
+    expect(await adjust(-10)).toEqual({ ok: true })
+    expect(await adjust(-1, "ajuste-2")).toMatchObject({ ok: false })
+    expect(db.tables.parque_coin_movements).toHaveLength(2)
+  })
+
+  it("no va a una ficha que se unió a otra", async () => {
+    db.tables.player_redirects = [{ old_player_id: "drop", new_player_id: "keep" }]
+    expect(await adjust(5, "ajuste-1", "drop")).toMatchObject({ ok: false, error: expect.stringContaining("se unió a otra") })
+  })
+})
+
+describe("arranque", () => {
+  it("se guarda una vez y queda el primero", async () => {
+    expect(await getCoinStart()).toEqual({ migration: null, startedAt: null, startedBy: null })
+    expect(await saveCoinStart("admin@club")).toEqual({ ok: true })
+    expect(await saveCoinStart("otro@club")).toEqual({ ok: true })
+    expect(await getCoinStart()).toEqual({ migration: null, startedAt: "2027-03-01T01:00:00Z", startedBy: "admin@club" })
+  })
+
+  it("dice qué migración falta, y un error de lectura lanza", async () => {
+    db.missing039 = true
+    expect(await getCoinStart()).toEqual({ migration: MIGRATION_039_MESSAGE })
+    expect(await saveCoinStart("admin@club")).toEqual({ ok: false, error: MIGRATION_039_MESSAGE })
+    db.missing = true
+    expect(await getCoinStart()).toEqual({ migration: MIGRATION_038_MESSAGE })
+    db.missing = db.missing039 = false
+    db.failing = "parque_coin_start"
+    await expect(getCoinStart()).rejects.toThrow(/57014/)
   })
 })

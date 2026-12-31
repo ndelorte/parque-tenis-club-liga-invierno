@@ -1,11 +1,13 @@
-// Libro de Parque Coin (migración 038). Solo servidor: es dato privado (X1) y se lee y se
-// escribe con la service role. Nada público puede importar este módulo, y es el único que toca
-// las tablas parque_coin_* (__tests__/boundary.test.ts). El libro no se edita ni se borra.
+// Libro de Parque Coin (migraciones 038 y 039). Solo servidor: es dato privado (X1) y se lee y
+// se escribe con la service role. Nada público puede importar este módulo, y es el único que
+// toca las tablas parque_coin_* (__tests__/boundary.test.ts). El libro no se edita ni se borra.
+// La acreditación automática está en credit.ts.
 
-import { MIGRATION_038_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { MIGRATION_038_MESSAGE, MIGRATION_039_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { getArgentinaDateKey } from "@/lib/dates/argentina"
-import { coinBalance, redemptionProblem } from "@/lib/parque-coin/balance"
+import { coinBalance, lastValidDay, redemptionProblem } from "@/lib/parque-coin/balance"
+import { reversalOf } from "@/lib/parque-coin/reconcile"
 import type { CoinMovement, CoinRule, NewCoinMovement } from "@/lib/parque-coin/types"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -20,6 +22,28 @@ type DbError = { code?: string | null; message: string } | null
 
 const readError = (what: string, error: DbError) =>
   new Error(`No se pudo leer ${what} de Parque Coin (${error?.code || "sin código"}).`)
+
+/** Si Parque Coin ya empezó: cuándo y quién lo decidió. `migration`: cuál falta correr, y no se puede usar. */
+export type CoinStart = { migration: string } | { migration: null; startedAt: string | null; startedBy: string | null }
+
+export async function getCoinStart(): Promise<CoinStart> {
+  const db = createAdminClient()
+  const [ledger, start] = await Promise.all([
+    db.from("parque_coin_movements").select("id").limit(1),
+    db.from("parque_coin_start").select("started_at, started_by").maybeSingle(),
+  ])
+  if (isMissingTableError(ledger.error)) return { migration: MIGRATION_038_MESSAGE }
+  if (isMissingTableError(start.error)) return { migration: MIGRATION_039_MESSAGE }
+  if (ledger.error || start.error) throw readError("el estado", ledger.error ?? start.error)
+  return { migration: null, startedAt: start.data?.started_at ?? null, startedBy: start.data?.started_by ?? null }
+}
+
+/** Deja anotado que Parque Coin empezó. No se puede deshacer; si ya había empezado, no cambia nada. */
+export async function saveCoinStart(startedBy: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { error } = await createAdminClient().from("parque_coin_start").insert({ started_by: startedBy })
+  if (isMissingTableError(error)) return { ok: false, error: MIGRATION_039_MESSAGE }
+  return error && error.code !== "23505" ? failed(error) : { ok: true }
+}
 
 /** Las reglas de todas las fechas. Sin la migración, ninguna. */
 export async function getCoinRules(): Promise<CoinRule[]> {
@@ -116,6 +140,13 @@ export async function addCoinMovements(movements: readonly NewCoinMovement[]): P
 }
 
 const ATTEMPTS = 3
+// Se vuelve a leer y a probar: el libro cambió desde que se leyó (PC001), el mismo pedido entró
+// a la vez (PC003 y PC004: la lectura siguiente dice cómo quedó) o hubo un interbloqueo (40P01).
+const RETRY = ["PC001", "PC003", "PC004", "40P01"]
+
+const ANNULLED = "Ese canje ya se anuló: actualizá la página y cargá uno nuevo."
+const repeatedWithOther = (coins: number) =>
+  `Ese pedido ya se guardó por ${coins}: no se cambió nada. Actualizá la página antes de cargar otro.`
 
 /**
  * Canje de un jugador, con su ficha vigente. `reference` identifica el pedido: repetirlo no
@@ -133,8 +164,12 @@ export async function redeemCoins(input: {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     const ledger = await readLedger(db, input.playerId)
     if (!ledger) return { ok: false, error: MIGRATION_038_MESSAGE }
-    const repeated = ledger.find((m) => m.reason === "redemption" && m.reference === input.reference && m.amount === -input.coins)
-    if (repeated) return { ok: true, movementId: repeated.id }
+    const repeated = ledger.find((m) => m.reason === "redemption" && m.reference === input.reference)
+    if (repeated) {
+      if (ledger.some((m) => m.reversesId === repeated.id)) return { ok: false, error: ANNULLED }
+      if (repeated.amount !== -input.coins) return { ok: false, error: repeatedWithOther(-repeated.amount) }
+      return { ok: true, movementId: repeated.id }
+    }
 
     const day = getArgentinaDateKey()
     const { available } = coinBalance(ledger, day)
@@ -153,7 +188,69 @@ export async function redeemCoins(input: {
     }
     const { data, error } = await db.rpc("parque_coin_redeem", args)
     if (!error) return { ok: true, movementId: data as number }
-    if (error.code !== "PC001") return failed(error)
+    if (!RETRY.includes(error.code)) return failed(error)
   }
   return { ok: false, error: "El saldo cambió mientras se hacía el canje. Probá de nuevo." }
+}
+
+/**
+ * Anula un canje: las monedas vuelven con el vencimiento que tenían. Anularlo dos veces es lo
+ * mismo que una.
+ */
+export async function annulRedemption(input: {
+  playerId: string
+  movementId: number
+  detail: string
+  createdBy: string
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ledger = await readLedger(createAdminClient(), input.playerId)
+  if (!ledger) return { ok: false, error: MIGRATION_038_MESSAGE }
+  const redemption = ledger.find((m) => m.id === input.movementId && m.reason === "redemption")
+  if (!redemption) return { ok: false, error: "No se encontró el canje. Actualizá la página." }
+  if (ledger.some((m) => m.reversesId === redemption.id)) return { ok: true }
+  const saved = await addCoinMovements([reversalOf(redemption, new Date(), input)])
+  return saved.ok ? { ok: true } : saved
+}
+
+/**
+ * Ajuste a mano, que suma o resta. El que resta no puede ser mayor al saldo. `reference`
+ * identifica el pedido, como en un canje.
+ */
+export async function adjustCoins(input: {
+  playerId: string
+  coins: number // con signo
+  reference: string
+  detail: string
+  createdBy: string
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const db = createAdminClient()
+  const merged = await db.from("player_redirects").select("new_player_id").eq("old_player_id", input.playerId).maybeSingle()
+  if (merged.error) return failed(merged.error)
+  if (merged.data) return { ok: false, error: "Esta ficha se unió a otra: el ajuste va en la que quedó." }
+
+  const ledger = await readLedger(db, input.playerId)
+  if (!ledger) return { ok: false, error: MIGRATION_038_MESSAGE }
+  const repeated = ledger.find((m) => m.reason === "adjustment" && m.reference === input.reference)
+  if (repeated) return repeated.amount === input.coins ? { ok: true } : { ok: false, error: repeatedWithOther(repeated.amount) }
+
+  const now = new Date()
+  const today = getArgentinaDateKey(now)
+  const { available } = coinBalance(ledger, today)
+  if (-input.coins > available) return { ok: false, error: `No se puede restar más que el saldo, que es de ${available}.` }
+  const saved = await addCoinMovements([
+    {
+      playerId: input.playerId,
+      amount: input.coins,
+      reason: "adjustment",
+      reference: input.reference,
+      revision: 1,
+      ruleId: null,
+      reversesId: null,
+      creditedAt: now.toISOString(),
+      expiresOn: input.coins > 0 ? lastValidDay(today) : null,
+      detail: input.detail,
+      createdBy: input.createdBy,
+    },
+  ])
+  return saved.ok ? { ok: true } : saved
 }

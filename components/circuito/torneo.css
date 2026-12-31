@@ -304,12 +304,20 @@
   .cdp-inscripcion .cdp-boton:hover {
     background: #1c3a2a;
   }
-  /* En un solo renglón: si no entra todo, el detalle se parte antes de que baje el botón. */
+  /* En un solo renglón: si no entra todo, se parten el nombre y el detalle, y el botón queda entero. */
   @media (min-width: 1201px) {
     .cdp-inscripcion {
       flex-wrap: nowrap;
     }
+    .cdp-inscripcion p {
+      flex: 1 1 0;
+      min-width: 200px;
+    }
     .cdp-inscripcion p:first-child {
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+    .cdp-inscripcion .cdp-boton {
       flex: none;
     }
   }

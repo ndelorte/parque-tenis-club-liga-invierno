@@ -18,6 +18,7 @@ import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import { matchScheduleSchema, type MatchScheduleInput } from "@/lib/circuito/matchScheduleSchema"
 import { saveMatchSchedules } from "@/lib/data/circuito/matchSchedule"
 import { saveTieChoice } from "@/lib/data/circuito/zoneTies"
+import { creditCoinsLater } from "@/lib/data/parque-coin/credit"
 import { bracketZones, loadMasterBracket, planKnockout, zoneBlocker, type MasterBracket } from "@/lib/data/mid-master/zoneChanges"
 import type { DbMmMatch } from "@/lib/data/mid-master/types"
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
@@ -42,8 +43,10 @@ type KoRow = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function db() { return createAdminClient() as any }
 
-// Sirve para cualquier edición (Mid Master y Final Master).
+// Después de cada cambio guardado, de cualquier edición (Mid Master y Final Master): rearma las
+// páginas y acredita lo que haya cambiado.
 function revalidateMm() {
+  creditCoinsLater()
   revalidatePath("/panel-circuito", "layout")
   revalidatePath("/circuito-del-parque", "layout")
 }
