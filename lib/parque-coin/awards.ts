@@ -10,13 +10,11 @@
 import { awardsPoints, type AmericanoKind, type AmericanoStep } from "@/lib/circuito/americanos"
 import { CIRCUITO_CALENDAR_2027 } from "@/lib/circuito/calendar2027"
 import { categoryStatus } from "@/lib/circuito/categoryStatus"
-import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
-import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { attendanceUnder2027Rules } from "@/lib/circuito/tournamentLivePoints"
-import { buildZoneTable, decidedPlaces, type ZoneRules, type ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import type { MasterKind } from "@/lib/final-master/kinds"
 import { editionLastSunday, type EditionDates } from "@/lib/interparque/editions"
-import { circuitoRondas, type CircuitoMatchInput, type CircuitoParticipantInput } from "@/lib/players/history/adapters/circuito"
+import { circuitoRondas, segundoSinFinal, type CircuitoMatchInput, type CircuitoParticipantInput } from "@/lib/players/history/adapters/circuito"
 import type { AwardReason, CoinAward, CoinAwards, CoinConcept, CoinMovement, CoinRule } from "./types"
 
 /** Cuenta lo jugado desde el Australia Open 2027 (M6). */
@@ -156,7 +154,7 @@ function monthlyOutcome({ drawSize, participants, matches, tieChoices }: Monthly
   const zones = { year, tieChoices }
   const { played, noShows } = attendanceUnder2027Rules({ year, month, drawSize, participants, matches, tieChoices })
   const { campeonId, finalistaId, campeonRepechajeId } = circuitoRondas(drawSize, matches, participants, zones)
-  const runnerUpId = finalistaId ?? (campeonId && isSingleZone(drawSize) ? secondOfZone(matches, zones) : null)
+  const runnerUpId = finalistaId ?? (campeonId ? segundoSinFinal(drawSize, matches, zones) : null)
   // Faltar al primer partido quita todas las monedas de la categoría, también las del
   // repechaje (M4). No haber entrado nunca a la cancha, tampoco en la final, quita las de jugar
   // y el podio (M12, M13).
@@ -170,17 +168,6 @@ function monthlyOutcome({ drawSize, participants, matches, tieChoices }: Monthly
     repechageWinner: players([campeonRepechajeId]),
     finished: categoryStatus(drawSize ?? 0, matches, {}, zones).kind === "finished",
   }
-}
-
-const isSingleZone = (drawSize: number | null) =>
-  selectDrawRule(drawSize ?? 0, CIRCUITO_FORMAT_SPEC)?.format === "round_robin_pure"
-
-// Con 5 inscriptos no hay final y el 2.º de la tabla es el subcampeón
-// (reglas-circuito-del-parque.md, "Formato del torneo").
-function secondOfZone(matches: CircuitoMatchInput[], zones: ZoneRules): string | null {
-  const main = matches.filter((m) => m.bracket === "main")
-  const ids = new Set(main.flatMap((m) => [m.participant_a_id, m.participant_b_id]).filter((id): id is string => !!id))
-  return decidedPlaces(buildZoneTable([...ids], main, zones))[1]
 }
 
 // ── Mid Master y Final Master ────────────────────────────────────────────────

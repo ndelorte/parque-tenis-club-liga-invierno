@@ -140,7 +140,8 @@ async function leerInterparque(db: Db, playerId: string): Promise<InterparqueRow
   const [editions, players, matches] = await Promise.all([
     donde<InterparqueRows["editions"][number]>(db, "interparque_editions", "id, number, start_date", "id", editionIds),
     donde<InterparqueRows["players"][number]>(db, "interparque_players", "id, edition_id, first_name, last_name, is_champion, player_id", "edition_id", editionIds),
-    donde<InterparqueRows["matches"][number]>(db, "interparque_matches", "id, edition_id, player_a_id, player_b_id, match_date, score, status, winner_player_id", "edition_id", editionIds),
+    // Con "*": is_walkover es de la migración 039.
+    donde<InterparqueRows["matches"][number]>(db, "interparque_matches", "*", "edition_id", editionIds),
   ])
   return { editions, players, matches }
 }

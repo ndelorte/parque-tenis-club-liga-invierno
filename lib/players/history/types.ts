@@ -81,12 +81,15 @@ export interface Partido extends Contexto {
   resultado: "ganado" | "perdido"
   esWO: boolean // los WO no salen de los adaptadores (R5): siempre false
   marcadorIncompleto: boolean
+  // Terminó por retiro: cuenta igual y se muestra "Ret." (J2). Solo el Circuito guarda la marca.
+  conRetiro?: boolean
 }
 
 // Título o final. Sale aparte de los partidos porque una final por WO cuenta
 // aunque el partido no figure en el historial (R9).
 export interface Logro {
-  tipo: "campeon" | "finalista" | "campeon_repechaje"
+  // `subcampeon`: segundo de un todos contra todos sin final (5 inscriptos, J2).
+  tipo: "campeon" | "finalista" | "subcampeon" | "campeon_repechaje"
   competencia: Competencia
   modalidad: Modalidad
   torneo: Torneo

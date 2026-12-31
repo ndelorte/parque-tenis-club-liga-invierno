@@ -463,6 +463,29 @@ function interparque(start = "2026-09-06"): InterparqueRows {
   }
 }
 
+describe("circuito: respuestas de Nico (J2)", () => {
+  it("un partido con retiro cuenta igual y queda marcado", () => {
+    const conRetiro = cuadro8.map((x) => (x.id === "q1" ? { ...x, score: "6-2 3-0", is_retirement: true } : x))
+    const h = adaptCircuito(circuito(conRetiro), "ana")
+    expect(h.partidos).toHaveLength(3)
+    expect(h.partidos.filter((p) => p.conRetiro).map((p) => p.id)).toEqual(["circuito:q1"])
+  })
+
+  // Todos contra todos de 5: gana siempre el que está antes en la lista.
+  const cinco = ["pa", "pb", "pc", "pd", "pe"]
+  const liguilla = cinco.flatMap((a, i) => cinco.slice(i + 1).map((b) => m(`${a}-${b}`, 1, a, b, a)))
+
+  it("con 5 inscriptos el segundo es subcampeón y figura entre las finales", () => {
+    const logros = (jugador: string, matches = liguilla) => adaptCircuito(circuito(matches, {}, 5), jugador).logros.map((l) => l.tipo)
+    expect(logros("ana")).toEqual(["campeon"])
+    expect(logros("bea")).toEqual(["subcampeon"])
+    expect(logros("cora")).toEqual([])
+    expect(calcularPalmares(adaptCircuito(circuito(liguilla, {}, 5), "bea")).finales).toHaveLength(1)
+    // Falta un partido: todavía no hay campeón ni segundo.
+    expect(logros("bea", liguilla.map((x) => (x.id === "pd-pe" ? { ...x, winner_id: null, score: null, status: "pending" } : x)))).toEqual([])
+  })
+})
+
 describe("interparque", () => {
   it("R1: single, sin categoría, con campeón del panel", () => {
     const h = adaptInterparque(interparque(), "ana")
@@ -477,6 +500,13 @@ describe("interparque", () => {
       marcadorIncompleto: false,
     })
     expect(h.logros.map((l) => l.tipo)).toEqual(["campeon"])
+  })
+
+  it("R5: el partido marcado como W.O. en el panel no figura; sin la migración 039, sí", () => {
+    const rows = interparque()
+    const marcado = { ...rows, matches: rows.matches.map((x) => ({ ...x, is_walkover: x.id === "m1" })) }
+    expect(adaptInterparque(marcado, "ana").partidos).toEqual([])
+    expect(adaptInterparque(rows, "ana").partidos).toHaveLength(1)
   })
 
   it("R6: antes de 2024 no entra", () => {
