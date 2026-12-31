@@ -20,6 +20,7 @@ export const FIXTURE_SCENARIOS = {
   americanos: "Un torneo en juego y americanos en cada estado: terminados, vencido, con resultados sin publicar e inscripción abierta.",
   "americanos-abiertos": "Un torneo en juego y la inscripción abierta al del mes siguiente y a tres americanos.",
   "sin-migracion-035": "Un torneo en juego, la inscripción abierta al del mes siguiente y la base sin las tablas de los americanos.",
+  perfiles: "Los perfiles de jugador prendidos, con personas en cada estado (lib/fixtures/profiles.ts).",
   vacio: "Base sin ningún dato: estados vacíos.",
 } as const
 

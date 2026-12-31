@@ -55,7 +55,7 @@ const SEVERAL_OPEN: AmericanoPlan[] = [
   { days: 60, kind: "doble", categories: ["damas-primera-dobles"], state: "upcoming" },
 ]
 
-const PLANS = { americanos: EVERY_STATE, "americanos-abiertos": SEVERAL_OPEN }
+const PLANS = { americanos: EVERY_STATE, perfiles: EVERY_STATE, "americanos-abiertos": SEVERAL_OPEN }
 export const hasAmericanos = (scenario: string): scenario is keyof typeof PLANS => Object.hasOwn(PLANS, scenario)
 
 // Un cuadro de 16: un campeón, un subcampeón, dos semifinalistas...
