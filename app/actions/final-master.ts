@@ -17,6 +17,7 @@ import {
   drawFinalMaster,
   roundRobinPairs,
 } from "@/lib/final-master/draw"
+import { creditCoinsLater } from "@/lib/data/parque-coin/credit"
 import { rankFinalMasterEntries, getFinalMasterCategorySummaries, getPlayedMasterCategories } from "@/lib/data/final-master"
 import { FINAL_MASTER_FINISHED_LOCK_MESSAGE } from "@/lib/final-master/finish"
 import { normalizeType } from "@/lib/data/mid-master/types"
@@ -30,7 +31,9 @@ const UNAUTHORIZED: ActionResult = { ok: false, error: "No autorizado." }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function db() { return createAdminClient() as any }
 
+// Después de cada cambio guardado: rearma las páginas y acredita lo que haya cambiado.
 function revalidateAll() {
+  creditCoinsLater()
   revalidatePath("/panel-circuito", "layout")
   revalidatePath("/circuito-del-parque", "layout")
   // El tablero "En juego" de la home nombra al Final Master mientras está publicado.

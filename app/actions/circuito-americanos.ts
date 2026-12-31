@@ -18,6 +18,7 @@ import {
   type AmericanoWriteResult,
 } from "@/lib/data/circuito/americanos"
 import { revalidateAmericanos } from "@/lib/data/circuito/revalidate"
+import { creditCoinsLater } from "@/lib/data/parque-coin/credit"
 import { isDateOnly } from "@/lib/dates/dateOnly"
 
 const UNAUTHORIZED = { ok: false as const, error: "No autorizado." }
@@ -26,7 +27,7 @@ const INVALID = { ok: false as const, error: "Los datos no son válidos. Actuali
 const uuid = z.string().uuid()
 const date = z.string().refine(isDateOnly)
 
-// Valida, guarda y rearma las páginas. También las rearma si falló: puede haber guardado
+// Valida, guarda, rearma las páginas y acredita lo que cambió. También si falló: puede haber guardado
 // una parte. Un error inesperado se informa sin su detalle, que puede traer datos de una ficha.
 async function save<Input, Result extends { ok: boolean }>(
   schema: z.ZodType<Input>,
@@ -42,6 +43,7 @@ async function save<Input, Result extends { ok: boolean }>(
     return { ok: false, error: "No se pudo guardar el cambio. Probá de nuevo." }
   } finally {
     revalidateAmericanos()
+    creditCoinsLater()
   }
 }
 

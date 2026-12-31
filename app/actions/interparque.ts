@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { redirect } from "next/navigation"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -8,11 +9,16 @@ import { createClient } from "@/lib/supabase/server"
 import { parseInterparqueScore } from "@/lib/interparque/parseInterparqueScore"
 import { calculateInterparqueMatchResult } from "@/lib/interparque/calculateInterparqueMatchResult"
 import { isSunday } from "@/lib/interparque/editions"
+import { isWalkoverScore } from "@/lib/interparque/walkover"
+import { MIGRATION_039_WALKOVER_MESSAGE } from "@/lib/circuito/pendingMigrations"
+import { creditCoinsLater } from "@/lib/data/parque-coin/credit"
+import { isMissingColumnError } from "@/lib/playoffs/migration021"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 type ActionResultWithId = { ok: true; id: string } | { ok: false; error: string }
 
 const UNAUTHORIZED = { ok: false, error: "No autorizado." } as const
+const MIGRATION_024_PROFILE_MESSAGE = "Falta correr la migración 024 en Supabase para elegir la ficha de cada jugador."
 
 // Layout: cubre /interparque, /interparque/[n], /panel-interparque y /panel-interparque/[n].
 function revalidateInterparque() {
@@ -75,6 +81,7 @@ export async function updateInterparqueEdition(
   sundaysCount: number,
 ): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   const invalid = validateEditionDates(startDate, sundaysCount)
   if (invalid) return { ok: false, error: invalid }
 
@@ -124,6 +131,7 @@ export async function setInterparqueChampion(
   isChampion: boolean,
 ): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   const supabase = createAdminClient()
   const { error } = await supabase
     .from("interparque_players")
@@ -131,6 +139,55 @@ export async function setInterparqueChampion(
     .eq("id", playerId)
 
   if (error) return { ok: false, error: `Error al guardar el campeón: ${error.message}` }
+
+  revalidateInterparque()
+  return { ok: true }
+}
+
+const profileSchema = z.object({ playerId: z.string().uuid(), profileId: z.string().uuid().nullable() })
+
+/**
+ * Dice qué ficha del club (players) es un jugador de una edición, o se la quita con null. La
+ * elige siempre una persona: no se deduce del nombre.
+ */
+export async function setInterparqueProfile(playerId: string, profileId: string | null): Promise<ActionResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (!profileSchema.safeParse({ playerId, profileId }).success) {
+    return { ok: false, error: "Los datos no son válidos. Actualizá la página y probá de nuevo." }
+  }
+  creditCoinsLater()
+
+  const failed = { ok: false, error: "No se pudo guardar la ficha. Probá de nuevo." } as const
+  const supabase = createAdminClient()
+  if (profileId) {
+    const [player, profile] = await Promise.all([
+      supabase.from("interparque_players").select("edition_id").eq("id", playerId).maybeSingle(),
+      supabase.from("players").select("id").eq("id", profileId).eq("active", true).maybeSingle(),
+    ])
+    if (player.error || profile.error) return failed
+    if (!player.data || !profile.data) return { ok: false, error: "No se encontró al jugador. Actualizá la página." }
+    const { data: used, error } = await supabase
+      .from("interparque_players")
+      .select("first_name, last_name")
+      .eq("edition_id", player.data.edition_id)
+      .eq("player_id", profileId)
+      .neq("id", playerId)
+      .limit(1)
+    if (isMissingColumnError(error)) return { ok: false, error: MIGRATION_024_PROFILE_MESSAGE }
+    if (error) return failed
+    if (used.length > 0) {
+      return { ok: false, error: `Esa ficha ya es la de ${used[0].first_name} ${used[0].last_name} en esta edición.` }
+    }
+  }
+
+  const { data: saved, error } = await supabase
+    .from("interparque_players")
+    .update({ player_id: profileId, updated_at: new Date().toISOString() })
+    .eq("id", playerId)
+    .select("id")
+  if (isMissingColumnError(error)) return { ok: false, error: MIGRATION_024_PROFILE_MESSAGE }
+  if (error) return failed
+  if (saved.length === 0) return { ok: false, error: "No se encontró al jugador. Actualizá la página." }
 
   revalidateInterparque()
   return { ok: true }
@@ -181,13 +238,19 @@ export async function createInterparqueMatch(
  * Carga o corrige el resultado de un partido. Se usa tanto para la carga
  * inicial como para editar un resultado ya cargado (el club pidió poder
  * corregir errores de tipeo) — siempre recalcula todo desde el score, no
- * se editan puntos a mano (ver ADR-006).
+ * se editan puntos a mano (ver ADR-006). `isWalkover` lo dice quien carga: no cambia los
+ * puntos ni la tabla.
  */
 export async function updateInterparqueMatchResult(
   matchId: string,
   score: string,
-): Promise<ActionResult> {
+  isWalkover = false,
+): Promise<{ ok: true; notice?: string } | { ok: false; error: string }> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  if (isWalkover === true && !isWalkoverScore(score)) {
+    return { ok: false, error: "Un W.O. se carga 6-0 6-0 para el que se presentó." }
+  }
+  creditCoinsLater()
   let result: ReturnType<typeof calculateInterparqueMatchResult>
   try {
     const parsed = parseInterparqueScore(score)
@@ -207,27 +270,32 @@ export async function updateInterparqueMatchResult(
 
   const winnerPlayerId = result.winnerSide === "a" ? match.player_a_id : match.player_b_id
 
-  const { error } = await supabase
-    .from("interparque_matches")
-    .update({
-      score: score.trim(),
-      status: "completed",
-      winner_player_id: winnerPlayerId,
-      games_a: result.gamesA,
-      games_b: result.gamesB,
-      points_a: result.pointsA,
-      points_b: result.pointsB,
-    })
-    .eq("id", matchId)
+  const values = {
+    score: score.trim(),
+    status: "completed",
+    winner_player_id: winnerPlayerId,
+    games_a: result.gamesA,
+    games_b: result.gamesB,
+    points_a: result.pointsA,
+    points_b: result.pointsB,
+  } as const
+  const save = (over: { is_walkover?: boolean }) =>
+    supabase.from("interparque_matches").update({ ...values, ...over }).eq("id", matchId)
+
+  let { error } = await save({ is_walkover: isWalkover === true })
+  // Sin la migración 039 no hay dónde guardar la marca: el resultado se guarda igual.
+  const withoutMark = isMissingColumnError(error)
+  if (withoutMark) ({ error } = await save({}))
 
   if (error) return { ok: false, error: `Error al guardar el resultado: ${error.message}` }
 
   revalidateInterparque()
-  return { ok: true }
+  return withoutMark && isWalkover === true ? { ok: true, notice: MIGRATION_039_WALKOVER_MESSAGE } : { ok: true }
 }
 
 export async function deleteInterparqueMatch(matchId: string): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   const supabase = createAdminClient()
   const { error } = await supabase.from("interparque_matches").delete().eq("id", matchId)
 

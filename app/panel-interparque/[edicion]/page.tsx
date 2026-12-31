@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { ClipboardList, Users } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { AdminShell, AdminPageHeader } from "@/components/admin/admin-shell"
-import { EmptyState } from "@/components/admin/states"
+import { EmptyState, InlineError, Notice } from "@/components/admin/states"
 import { getInterparqueEditionByNumber, getInterparqueMatches, getInterparquePlayers } from "@/lib/data/interparque"
 import { INTERPARQUE_EDITION_SECTIONS } from "@/components/admin/panels"
 import { ChampionsForm } from "@/components/admin/interparque/ChampionsForm"
@@ -11,6 +11,10 @@ import { EditionSettingsForm } from "@/components/admin/interparque/EditionSetti
 import { editionLabel } from "@/lib/interparque/editions"
 import { MatchForm } from "@/components/admin/interparque/MatchForm"
 import { NewMatchForm } from "@/components/admin/interparque/NewMatchForm"
+import { ProfilesForm } from "@/components/admin/interparque/ProfilesForm"
+import { plural } from "@/lib/circuito/tournamentLanding"
+import { getAllActivePlayers } from "@/lib/data/circuito/participants"
+import { interparqueWithoutProfile } from "@/lib/parque-coin/awards"
 import type { InterparqueMatch } from "@/lib/data/interparque"
 
 // El panel debe mostrar siempre datos frescos (las lecturas ya no usan cookies).
@@ -47,10 +51,12 @@ export default async function PanelInterparqueEditionPage({
   const edition = number > 0 ? await getInterparqueEditionByNumber(number) : null
   if (!edition) notFound()
 
-  const [matches, players] = await Promise.all([
+  const [matches, players, profiles] = await Promise.all([
     getInterparqueMatches(edition.id),
     getInterparquePlayers(edition.id),
+    getAllActivePlayers().catch(() => null), // sin la lista, lo demás se puede cargar igual
   ])
+  const withoutProfile = interparqueWithoutProfile({ editions: [edition], players })[0]?.players ?? 0
 
   const groups = groupByDate(matches)
 
@@ -124,6 +130,29 @@ export default async function PanelInterparqueEditionPage({
           </EmptyState>
         ) : (
           <ChampionsForm players={players} />
+        )}
+      </section>
+
+      <section id="fichas" aria-labelledby="fichas-titulo" className="scroll-mt-32">
+        <h2 id="fichas-titulo" className="mb-1 mt-[22px] font-heading text-xl font-bold uppercase">
+          Fichas de los jugadores
+        </h2>
+        <p className="mb-3 max-w-[60ch] text-sm text-muted-foreground">
+          Elegí qué ficha del club es cada jugador de esta edición. No cambia la tabla ni la página pública.
+        </p>
+        {withoutProfile > 0 && (
+          <Notice variant="error" title={`${plural(withoutProfile, "jugador sin ficha", "jugadores sin ficha")} en esta edición`} className="mb-3">
+            No cobran Parque Coin hasta que elijas su ficha. Al elegirla se les acredita lo que ya ganaron.
+          </Notice>
+        )}
+        {players.length === 0 ? (
+          <EmptyState title="Todavía no hay jugadores en esta edición" icon={Users}>
+            Cuando cargues partidos con jugadores nuevos aparecen acá.
+          </EmptyState>
+        ) : profiles ? (
+          <ProfilesForm players={players} profiles={profiles} />
+        ) : (
+          <InlineError>No se pudieron leer las fichas del club. Actualizá la página.</InlineError>
         )}
       </section>
     </AdminShell>

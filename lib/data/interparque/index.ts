@@ -15,6 +15,7 @@ export interface InterparquePlayerRow {
   id: string
   edition_id: string
   is_champion: boolean
+  player_id?: string | null // su ficha en players; ausente sin la migración 024
   first_name: string
   last_name: string
   active: boolean
@@ -31,6 +32,7 @@ export interface InterparqueMatch {
   score: string | null
   status: "scheduled" | "completed"
   winner_player_id: string | null
+  is_walkover?: boolean // ausente sin la migración 039
   games_a: number
   games_b: number
   points_a: number

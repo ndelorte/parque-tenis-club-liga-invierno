@@ -16,6 +16,7 @@ import { addCircuitoParticipant, addCircuitoToConfirmParticipant, confirmCircuit
 import { generateAndPersistCircuitoBracket } from "@/lib/data/circuito/bracket"
 import { revalidateCategory, revalidateTournamentPages } from "@/lib/data/circuito/revalidate"
 import { saveMatchSchedules } from "@/lib/data/circuito/matchSchedule"
+import { creditCoinsLater } from "@/lib/data/parque-coin/credit"
 import { giveWinOverToConfirm, rebuildCircuitoRepechaje, refreshRepechajeStructure, resolveCircuitoZoneTie, submitCircuitoMatchResult, swapCircuitoParticipants } from "@/lib/data/circuito/matches"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
@@ -136,6 +137,7 @@ export async function confirmCircuitoParticipantAction(
   confirmedLoss = false,
 ): Promise<ScheduleActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   if (!playerId) return { ok: false, error: "Elegí un jugador." }
   // Se revalida aunque falle: el jugador puede haber quedado confirmado y haber
   // fallado recién el repechaje o el ranking.
@@ -157,6 +159,7 @@ export async function giveWinOverToConfirmAction(
   confirmedLoss = false,
 ): Promise<ScheduleActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   // Se revalida aunque falle: el resultado puede haber quedado guardado y haber
   // fallado recién el recálculo del ranking.
   let failure: ScheduleActionResult | null = null
@@ -227,6 +230,7 @@ export async function submitCircuitoMatchResultAction(
   confirmedLoss = false,
 ): Promise<ZoneActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   if (!score.trim()) return { ok: false, error: "Ingresá el score." }
 
   // Se revalida aunque falle: el resultado puede haber quedado guardado y haber
@@ -277,6 +281,7 @@ export async function resolveCircuitoZoneTieAction(
   confirmedLoss = false,
 ): Promise<ZoneActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   const parsed = tieChoiceSchema.safeParse({ categoryId, ...choice })
   if (!parsed.success) return { ok: false, error: "La elección no es válida. Actualizá la página y probá de nuevo." }
   const { categoryId: id, ...picked } = parsed.data
@@ -389,6 +394,7 @@ export async function rebuildCircuitoRepechajeAction(
   confirmedLoss = false,
 ): Promise<ScheduleActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   try {
     await rebuildCircuitoRepechaje(categoryId, confirmedLoss === true)
   } catch (e) {
@@ -412,6 +418,7 @@ export async function refreshCircuitoRepechajeAction(
   confirmedLoss = false,
 ): Promise<ScheduleActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   let result: Awaited<ReturnType<typeof refreshRepechajeStructure>>
   try {
     result = await refreshRepechajeStructure(categoryId, confirmedLoss === true)
@@ -438,6 +445,7 @@ export async function mergeParticipantPlayerAction(
   categorySlug: string,
 ): Promise<ActionResult> {
   if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  creditCoinsLater()
   try {
     await mergeParticipantIntoExistingPlayer(participantId, slot, keepPlayerId)
   } catch (e) {

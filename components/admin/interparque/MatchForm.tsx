@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Trash2, ChevronDown, ChevronUp } from "lucide-react"
 import { updateInterparqueMatchResult, deleteInterparqueMatch } from "@/app/actions/interparque"
 import type { InterparqueMatch, InterparquePlayerRow } from "@/lib/data/interparque"
+import { isWalkoverScore } from "@/lib/interparque/walkover"
 
 interface Props {
   match: InterparqueMatch
@@ -24,6 +25,7 @@ function fmtDate(d: string | null) {
 export function MatchForm({ match, players }: Props) {
   const [open, setOpen] = useState(false)
   const [score, setScore] = useState(match.score ?? "")
+  const [isWalkover, setIsWalkover] = useState(match.is_walkover === true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
@@ -32,12 +34,19 @@ export function MatchForm({ match, players }: Props) {
   const nameB = playerName(players, match.player_b_id)
   const isCompleted = match.status === "completed"
 
+  function changeScore(value: string, walkover: boolean) {
+    setScore(value)
+    setIsWalkover(walkover)
+    setSuccess("")
+  }
+
   async function handleResult() {
     if (!score.trim()) { setError("Ingresá el score."); return }
     setLoading(true); setError(""); setSuccess("")
-    const result = await updateInterparqueMatchResult(match.id, score.trim())
+    const result = await updateInterparqueMatchResult(match.id, score.trim(), isWalkover)
     setLoading(false)
-    if (result.ok) { setSuccess("Resultado guardado."); setOpen(false) }
+    // Con un aviso el formulario queda abierto para que se lea.
+    if (result.ok) { setSuccess(result.notice ?? "Resultado guardado."); setOpen(!!result.notice) }
     else setError(result.error)
   }
 
@@ -65,6 +74,7 @@ export function MatchForm({ match, players }: Props) {
             {isCompleted ? (
               <span className="shrink-0 font-mono text-xs font-semibold text-foreground">
                 {match.score}
+                {match.is_walkover && " W.O."}
               </span>
             ) : (
               <span className="shrink-0 text-xs text-muted-foreground">vs</span>
@@ -114,7 +124,7 @@ export function MatchForm({ match, players }: Props) {
               <input
                 type="text"
                 value={score}
-                onChange={(e) => setScore(e.target.value)}
+                onChange={(e) => changeScore(e.target.value, isWalkover && isWalkoverScore(e.target.value))}
                 placeholder="6-4 6-2"
                 className="w-full rounded border border-border-strong bg-card px-2 py-1.5 font-mono text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
@@ -125,19 +135,30 @@ export function MatchForm({ match, players }: Props) {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setScore("6-0 6-0")}
+                  onClick={() => changeScore("6-0 6-0", true)}
                   className="rounded border border-border-strong px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
                 >
                   WO a favor de {nameA}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setScore("0-6 0-6")}
+                  onClick={() => changeScore("0-6 0-6", true)}
                   className="rounded border border-border-strong px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
                 >
                   WO a favor de {nameB}
                 </button>
               </div>
+              {isWalkoverScore(score) && (
+                <label className="mt-1 flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={isWalkover}
+                    onChange={(e) => changeScore(score, e.target.checked)}
+                    className="size-4 accent-[var(--color-accent)]"
+                  />
+                  Se ganó por W.O., sin jugar
+                </label>
+              )}
             </div>
             <button
               onClick={handleResult}

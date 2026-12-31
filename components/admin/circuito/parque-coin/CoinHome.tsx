@@ -1,0 +1,133 @@
+import Link from "next/link"
+import { creditCoinsAction, startCoinsAction } from "@/app/actions/parque-coin"
+import { ActionButton } from "@/components/admin/action-button"
+import { EmptyState, Notice } from "@/components/admin/states"
+import { joinList, plural } from "@/lib/circuito/tournamentLanding"
+import type { CoinReport } from "@/lib/parque-coin/balance"
+import { coinNumber, coinsInPesos, coinsText } from "@/lib/parque-coin/statement"
+import { CoinPlayers, type CoinPlayerRow } from "./CoinPlayers"
+import { CoinReportTable } from "./CoinReportTable"
+import { CoinSection } from "./CoinSection"
+
+export interface CoinHomeProps {
+  /** Cuándo empezó y quién lo decidió; null si todavía no empezó. */
+  start: { day: string; by: string } | null
+  pending: { players: number; coins: number; movements: number; unread: string[] }
+  /** Ediciones de Interparque con jugadores que no cobran por no tener ficha; null: no se pudo leer. */
+  withoutProfile: { label: string; href: string; players: number }[] | null
+  players: CoinPlayerRow[]
+  report: CoinReport
+}
+
+/** La sección Parque Coin del panel. Recibe todo leído: no consulta la base. */
+export function CoinHome({ start, pending, withoutProfile, players, report }: CoinHomeProps) {
+  const notices = <WithoutProfile editions={withoutProfile} />
+  if (!start) {
+    return (
+      <>
+        {notices}
+        <StartCoins {...pending} />
+      </>
+    )
+  }
+  return (
+    <>
+      <div className="mb-8 grid gap-3">
+        <PendingCoins {...pending} />
+        {notices}
+        <p className="text-sm text-muted-foreground">
+          Se acredita solo desde el {start.day}. Lo empezó {start.by}.
+        </p>
+      </div>
+      <CoinSection id="jugadores" title="Jugadores">
+        <CoinPlayers players={players} />
+      </CoinSection>
+      <CoinSection id="reporte" title="Reporte">
+        {report.months.length === 0 ? (
+          <EmptyState title="Todavía no hay movimientos">Aparecen al terminar la primera categoría.</EmptyState>
+        ) : (
+          <CoinReportTable report={report} />
+        )}
+      </CoinSection>
+    </>
+  )
+}
+
+const couldNotRead = (unread: string[]) => `No se pudieron leer ${joinList(unread)}.`
+
+function StartCoins({ players, coins, unread }: CoinHomeProps["pending"]) {
+  return (
+    <CoinSection id="empezar" title="Todavía no empezó">
+      <div className="grid gap-4 rounded-lg border border-border bg-card p-4 sm:p-5">
+        <p className="max-w-[65ch]">
+          Al empezar se acredita todo lo jugado desde enero de 2027
+          {coins > 0 ? (
+            <>
+              : hoy son <strong>{coinsText(coins)}</strong> ({coinsInPesos(coins)}) para <strong>{plural(players, "jugador", "jugadores")}</strong>.
+            </>
+          ) : (
+            ". Hoy no hay ninguna moneda para acreditar."
+          )}
+        </p>
+        <ul className="grid max-w-[65ch] list-disc gap-1.5 pl-5 text-muted-foreground">
+          <li>Desde ese momento las monedas se acreditan solas con cada resultado que cargues.</li>
+          <li>Los 12 meses de esas monedas corren desde el día en que empieces.</li>
+          <li>No se puede deshacer.</li>
+          <li>Los jugadores todavía no lo ven: Parque Coin no aparece en la web.</li>
+        </ul>
+        {unread.length > 0 ? (
+          <Notice variant="error" title={couldNotRead(unread)}>
+            Actualizá la página: para empezar hace falta leer todo.
+          </Notice>
+        ) : (
+          <ActionButton
+            label="Empezar a acreditar"
+            pendingLabel="Acreditando..."
+            confirmText={
+              coins > 0
+                ? `Se acreditan ${coinsText(coins)} a ${plural(players, "jugador", "jugadores")} y los 12 meses corren desde hoy. No se puede deshacer.`
+                : "Las monedas se acreditan solas desde hoy. No se puede deshacer."
+            }
+            run={startCoinsAction}
+          />
+        )}
+      </div>
+    </CoinSection>
+  )
+}
+
+function PendingCoins({ movements, players, unread }: CoinHomeProps["pending"]) {
+  if (movements === 0 && unread.length === 0) {
+    return <Notice variant="ok" title="Está todo acreditado" />
+  }
+  return (
+    <Notice variant="error" title={movements > 0 ? "Hay cambios sin acreditar" : couldNotRead(unread)}>
+      <p className="mb-3">
+        {movements > 0
+          ? `Falta actualizar las monedas de ${plural(players, "jugador", "jugadores")}: la última acreditación no se completó o se cambiaron datos por fuera del panel. Si recién cargaste un resultado, esperá unos segundos y actualizá la página.`
+          : "Mientras tanto no se acredita ni se descuenta nada de eso."}
+        {movements > 0 && unread.length > 0 && ` ${couldNotRead(unread)}`}
+      </p>
+      <ActionButton label="Volver a acreditar" pendingLabel="Acreditando..." variant="outline" run={creditCoinsAction} />
+    </Notice>
+  )
+}
+
+function WithoutProfile({ editions }: { editions: CoinHomeProps["withoutProfile"] }) {
+  if (!editions || editions.length === 0) return null
+  const total = editions.reduce((sum, e) => sum + e.players, 0)
+  return (
+    <Notice variant="error" title={`${plural(total, "jugador de Interparque no cobra", "jugadores de Interparque no cobran")}`} className="mb-3">
+      <p>No tienen elegida su ficha del club.</p>
+      <ul className="flex flex-wrap gap-x-4">
+        {editions.map(({ label, href, players }) => (
+          <li key={href}>
+            <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">
+              Elegir en la {label} ({coinNumber(players)})
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  )
+}
