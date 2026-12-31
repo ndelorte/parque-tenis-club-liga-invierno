@@ -124,7 +124,10 @@ describe("buildRankingTable", () => {
       points: Object.entries(points).map(([playerId, value]) => ({ playerId, playerName: playerId, points: value })),
     })
     const table = buildRankingTable(
-      buildTwelveMonthRanking([tournament(2027, 1, { a: 100, b: 100 }), tournament(2026, 9, { c: 2000 })], { year: 2027, month: 2 }),
+      buildTwelveMonthRanking(
+        { tournaments: [tournament(2027, 1, { a: 100, b: 100 }), tournament(2026, 9, { c: 2000 })], americanos: [] },
+        { year: 2027, month: 2, day: 1 },
+      ),
     )
     expect(table.cut).toBeNull()
     expect(table.columns.map((c) => [c.month, c.isGrandSlam])).toEqual([["Sep 2026", true], ["Ene 2027", true]])

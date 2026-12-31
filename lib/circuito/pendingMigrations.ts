@@ -18,3 +18,6 @@ export const MIGRATION_033_MESSAGE =
 // La 034 agrega la lista de sedes y la sede de cada partido. Sin ella se cargan día y hora.
 export const MIGRATION_034_MESSAGE =
   "Falta correr la migración 034 en Supabase para elegir la sede. Hasta entonces se cargan el día y la hora, y todos los partidos figuran en Parque Tenis."
+
+// La 035 crea los americanos. Sin ella no hay ninguno y los rankings salen como antes.
+export const MIGRATION_035_MESSAGE = "Falta correr la migración 035 en Supabase para cargar los americanos."

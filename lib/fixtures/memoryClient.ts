@@ -30,6 +30,7 @@ const RELATIONS: Record<string, Record<string, string>> = {
   circuito_categories: { circuito_editions: "edition_id" },
   circuito_participants: { circuito_categories: "category_id" },
   circuito_matches: { circuito_categories: "category_id" },
+  circuito_americano_results: { players: "player_id", circuito_americano_categories: "category_id" },
 }
 
 interface Selection {

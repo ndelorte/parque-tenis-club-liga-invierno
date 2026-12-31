@@ -142,6 +142,21 @@ describe("de dónde salen los preclasificados", () => {
     past(2027, 1, { ana: 200, bea: 800 })
   }
 
+  it("también cuentan los americanos vigentes el día del sorteo", async () => {
+    setup(["ana", "bea", "caro", "dana", "eva"])
+    history()
+    const americano = (id: string, date: string, player_id: string) => {
+      db.tables.circuito_americanos.push({ id, date, kind: "single", status: "finished", awards_points: true })
+      db.tables.circuito_americano_categories.push({ id: `c-${id}`, americano_id: id, category_slug: "segunda" })
+      db.tables.circuito_americano_results.push({ id: `r-${id}`, category_id: `c-${id}`, player_id, step: "champion" })
+    }
+    Object.assign(db.tables, { circuito_americanos: [], circuito_americano_categories: [], circuito_americano_results: [] })
+    americano("vigente", "2026-03-02", "eva") // hoy cumple 12 meses
+    americano("vencido", "2026-03-01", "dana")
+    await generateAndPersistCircuitoBracket(CAT)
+    expect(seeds()).toEqual(["ana", "caro", "bea", "eva", "dana"])
+  })
+
   it("2027: el Ranking de 12 meses, con los puntos del mismo mes del año anterior", async () => {
     setup(["ana", "bea", "caro", "dana", "eva"])
     history()

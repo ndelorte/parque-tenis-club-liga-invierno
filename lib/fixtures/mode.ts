@@ -17,6 +17,7 @@ export const FIXTURE_SCENARIOS = {
   "proximo-con-inscripcion": "Ningún torneo en juego y la inscripción abierta al del mes.",
   "proximos-con-inscripcion": "Ningún torneo en juego y la inscripción abierta al del mes y al del siguiente.",
   "master-en-juego": "Mid Master y Final Master en juego, sin torneo mensual en juego.",
+  americanos: "Un torneo en juego y americanos en cada estado: terminados, vencido, con resultados sin publicar e inscripción abierta.",
   vacio: "Base sin ningún dato: estados vacíos.",
 } as const
 

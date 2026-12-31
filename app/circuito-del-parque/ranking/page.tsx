@@ -12,8 +12,8 @@ import {
   type RankingParams,
 } from "@/lib/circuito/rankingView"
 import { rankingMeta } from "@/lib/circuito/rankingYear"
-import { getRace, getRankingCategories, getRankingTournaments } from "@/lib/data/circuito/rankingPage"
-import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
+import { getRace, getRankingCategories, getRankingScores } from "@/lib/data/circuito/rankingPage"
+import { getArgentinaDay, getArgentinaYear } from "@/lib/dates/argentina"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 // Se arma en cada visita porque lee la URL (?tabla, ?categoria y ?anio), con las
@@ -31,15 +31,14 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function CircuitoRankingPage({ searchParams }: Props) {
   const params = await searchParams
-  const date = new Date()
-  const today = { year: getArgentinaYear(date), month: getArgentinaMonth(date) }
+  const today = getArgentinaDay()
   const { tab, year } = resolveRankingTab(params, today.year)
   const categories = await getRankingCategories(year, today.year)
   const category = selectRankingCategory(categories, params.categoria)
   const table =
     category &&
     (tab === "ranking"
-      ? buildRankingTable(buildTwelveMonthRanking(await getRankingTournaments(category.slug, year, today.year), today))
+      ? buildRankingTable(buildTwelveMonthRanking(await getRankingScores(category.slug, year, today.year), today))
       : buildRaceTable(await getRace(category.slug, year, today.year)))
 
   return (

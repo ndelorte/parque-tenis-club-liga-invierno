@@ -3,6 +3,7 @@
 // ediciones, que siguen saliendo de la base. Solo tiene el mes (la fecha real
 // del Australia Open está sin definir, OQ-65).
 
+import type { AmericanoKind } from "./americanos"
 import { isGrandSlamMonth } from "./pointsTable"
 
 export interface SeasonTournament {
@@ -36,4 +37,24 @@ export const CIRCUITO_CALENDAR_2027: readonly SeasonTournament[] = [
   monthly(11, "Paris Open"),
   monthly(12, "Belgrado Open"),
   { month: 12, name: "Final Master", kind: "final_master", isGrandSlam: false },
+]
+
+export interface SeasonAmericano {
+  date: string // "AAAA-MM-DD"
+  kind: AmericanoKind
+}
+
+// Americanos de 2027 (D49). También es configuración: los crea el panel. Las categorías de
+// cada uno las define el organizador cerca de la fecha. El Aniversario no suma puntos.
+export const AMERICANOS_CALENDAR_2027: readonly SeasonAmericano[] = [
+  { date: "2027-03-24", kind: "doble" },
+  { date: "2027-03-26", kind: "single" },
+  { date: "2027-04-02", kind: "mixto" },
+  { date: "2027-05-25", kind: "doble" },
+  { date: "2027-06-20", kind: "single" },
+  { date: "2027-07-09", kind: "mixto" },
+  { date: "2027-08-16", kind: "doble" },
+  { date: "2027-10-03", kind: "aniversario" },
+  { date: "2027-10-11", kind: "single" },
+  { date: "2027-11-20", kind: "mixto" },
 ]

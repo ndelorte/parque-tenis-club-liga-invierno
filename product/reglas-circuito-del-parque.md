@@ -311,7 +311,8 @@ Carrera", los puntos que se guardan y el sorteo; la clasificación provisoria de
 - **+50**: los puntos de "Caballeros +50" de 2026 cuentan en **+50 Primera** hasta caer. +50 Segunda y las categorías
   nuevas arrancan de cero.
 - **Ascensos**: los puntos de la categoría vieja siguen en el Ranking de esa categoría hasta caer.
-- **Sin definir**: OQ-63 (cuándo empieza y termina cada categoría) y OQ-86 (confirmar un "A confirmar"). El tope de americanos es OQ-69.
+- **Sin definir**: OQ-63 (cuándo empieza y termina cada categoría) y OQ-86 (confirmar un "A confirmar"). Los americanos vencen
+  por día: ver "Americanos (D49)".
 
 ### Preclasificados desde 2027
 
@@ -431,12 +432,13 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
   renglón.
 - Cada partido lleva hora, sede, categoría, ronda, jugadores (en dobles, solo apellidos) y preclasificado, con los mismos
   textos que la web. Ningún otro dato personal, tampoco en el nombre del archivo.
-- No salen los pases libres ni los partidos sin día. Lo provisorio está en OQ-88.
+- No salen los pases libres ni los partidos sin día. Los criterios están en OQ-88 (resuelta).
 
 ### Americanos (D49)
 
-- Sección propia en el menú del Circuito, con las fechas del año. Cada uno: fecha, modalidad, inscripción, inscriptos y
-  resultados. Las categorías se definen cerca de cada fecha.
+- Sección propia en el menú del Circuito, con las fechas del año. Cada uno: fecha, modalidad, inscripción y resultados (los
+  inscriptos no se publican). Las categorías las define el organizador cerca de cada fecha, entre las del Circuito de esa
+  modalidad.
 
 | Fecha 2027 | Modalidad |
 |---|---|
@@ -451,17 +453,28 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 | 11/10 | Single |
 | 20/11 | Mixto |
 
-- **Resultados**: el admin carga solo el escalón final de cada jugador; varios pueden compartirlo. No se cargan partidos.
+- **Resultados**: el admin carga solo el escalón final de cada jugador; varios pueden compartirlo. No se cargan partidos. En
+  dobles y mixto el resultado es de la pareja. Nadie figura dos veces en la misma categoría de un americano.
 
 | Campeón | Subcampeón | Semifinal | Cuartos | Octavos | Participó |
 |---|---|---|---|---|---|
 | 250 | 160 | 100 | 50 | 25 | 10 |
 
-- Los puntos suman a **las dos tablas**, en la categoría del americano. En dobles, a cada jugador.
-- Cuentan los **3 mejores por categoría** en el año.
+- Los puntos suman a **las dos tablas**, en la categoría del americano. En dobles, a cada jugador. Valen también para todo lo
+  que sale de ellas: preclasificados del sorteo y clasificados a los Master.
+- Suman cuando los resultados están publicados; mientras se cargan, no (provisorio, OQ-89).
+- **No cuentan como torneo** (Nico, 2026-12-31): la columna "Torneos" y el desempate (menos torneos jugados, después más
+  torneos ganados) siguen contando solo los torneos mensuales. Quien solo tiene puntos de americanos figura con 0 torneos.
+- **Tope**: cuentan los **3 mejores por categoría**. En la Carrera, del año calendario; en el Ranking de 12 meses, los 3
+  mejores entre los vigentes ese día: al vencer uno entra el siguiente (Nico, 2026-12-30).
+- **Vencimiento en el Ranking de 12 meses** (Nico, 2026-12-31): cada americano suma hasta el día en que cumple 12 meses de
+  jugado (el del 24/3/2027, hasta el 24/3/2028 inclusive, hora de Argentina). No lo saca ningún torneo ni americano posterior.
 - En el ranking figuran dentro del desglose por torneo, marcados "Americano"; los que no cuentan por el tope se ven en
   gris.
-- No cuentan para el ascenso.
+- No cuentan para el aviso de ascenso ni para las categorías jugadas de los Master.
+- El Aniversario no suma puntos. Con qué categorías se juega y cómo se cargan sus resultados está sin definir (OQ-89).
+- **Hecho: los datos y el cálculo** (`lib/circuito/americanos.ts` y `americanoPoints.ts`). Faltan el panel, la sección pública
+  y el desglose en el ranking.
 
 ---
 

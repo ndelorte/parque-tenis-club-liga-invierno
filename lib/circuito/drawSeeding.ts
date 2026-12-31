@@ -10,8 +10,8 @@
 // A cada inscripto se lo identifica por la ficha de su primer jugador, que existe
 // antes de inscribirlo y no se repite en la categoría.
 
-import { buildTwelveMonthRanking, type CategoryTournament } from "./ranking12Months"
-import type { YearMonth } from "./seasonTournaments"
+import type { CalendarDay } from "@/lib/dates/argentina"
+import { buildTwelveMonthRanking, type CategoryScores } from "./ranking12Months"
 
 export interface DrawEntrant {
   playerId: string | null // null: "A confirmar", nunca es preclasificado
@@ -52,11 +52,12 @@ export class SeedTieError extends Error {
  * todavía tienen que contar.
  */
 export function positionsBeforeDraw(
-  tournaments: readonly CategoryTournament[],
+  { tournaments, americanos }: CategoryScores,
   editionId: string,
-  today: YearMonth,
+  today: CalendarDay,
 ): Record<string, number> {
-  const { entries } = buildTwelveMonthRanking(tournaments.filter((t) => t.editionId !== editionId), today)
+  const others = tournaments.filter((t) => t.editionId !== editionId)
+  const { entries } = buildTwelveMonthRanking({ tournaments: others, americanos }, today)
   return Object.fromEntries(entries.map((e) => [e.playerId, e.position]))
 }
 

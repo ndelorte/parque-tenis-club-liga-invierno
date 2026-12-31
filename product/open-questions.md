@@ -96,7 +96,7 @@ dicen está en OQ-86.
 2. **¿Cuándo se cumplen los 12 meses si no hay torneo?** La base guarda solo mes y año. **Mientras tanto**: al terminar ese
    mes (los de marzo de 2026 salen el 1 de abril de 2027), porque hasta entonces el torneo todavía se puede sortear.
 
-El tope de americanos dentro de los 12 meses se pregunta en OQ-69; el cálculo no los incluye.
+Los americanos vencen por día y no por mes: OQ-69 (resuelta) y OQ-89.
 
 ---
 
@@ -142,13 +142,6 @@ mes y año del torneo, como hoy. El historial (`lib/players/history/adapters/cir
 
 Hay que verificar si la cuenta y los permisos de Meta lo permiten. **Mientras tanto** un botón del panel genera la imagen y
 se sube a mano (D48, `operacion.md`, "Historia del día del Circuito").
-
----
-
-### OQ-69: Americanos — ¿cómo se aplica el tope de 3 en el Ranking de 12 meses?
-
-D49 dice "los 3 mejores por categoría en el año". En la Carrera es el año calendario; en el Ranking de 12 meses, la
-ventana cruza dos años. Falta definir si ahí el tope es por año calendario o por ventana.
 
 ---
 
@@ -198,8 +191,9 @@ en ese caso la entrada no aparece. Se resuelve con la página del Mid Master.
   se marcan de más. Si solo coincide uno de los dos (se anotó con dos parejas distintas) no se marca.
 - **Formato del número de contacto**: **mientras tanto**, 8 dígitos como mínimo (lo que valida el boceto) y solo números,
   espacios, `+`, paréntesis y guiones (lo mismo que la Liga).
-- **Americanos**: todavía no tienen tabla. La inscripción se vincula hoy solo a una edición mensual; la migración que los
-  cree tiene que sumar ese vínculo.
+- **Americanos**: la migración 035 crea sus tablas y permite que una inscripción sea de una edición mensual o de un
+  americano, exactamente uno de los dos (no hay nada para decidir). El formulario y el panel de los americanos todavía no
+  existen, y confirmar una de esas inscripciones desde un torneo mensual se rechaza.
 - **Cuánto tiempo se guarda el número de contacto**: sin límite, no se borra (Nico, 2026-12-30).
 - **Límite de envíos por origen**: los números no están decididos. **Mientras tanto**, 10 envíos cada 10 minutos
   (`lib/data/circuito/submissionLimit.ts`), para no frenar a varios socios anotándose desde el wifi del club. Al que lo
@@ -363,18 +357,29 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
   en las dos. **Mientras tanto** van todas las sedes cargadas, también antes de programar partidos. En los torneos y
   Master de 2026 ya finalizados no van, para que se vean igual que siempre.
 
-### OQ-88: Circuito 2027 — historia del día: lo que la regla no dice
+---
+
+### OQ-89: Circuito 2027 — americanos: lo que la regla no dice
 
 Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
-- **Partido con día y sin hora**: va al final de la lista, con "Hora a confirmar". No se inventa una hora.
-- **Rival sin definir**: el mismo texto que la web ("Por definir", "1.º de la Zona A", "Ganador de la semifinal 1").
-- **Partido ya jugado o con W.O.**: no sale, y el panel dice cuántos quedaron afuera.
-- **Días**: se ofrecen los que tienen algún partido por jugar, también si ya pasaron. Viene elegido hoy o el próximo.
-- **Misma hora**: los partidos van en el orden de las categorías en la web y, dentro de cada una, en el del cuadro.
-- **Repechaje**: la ronda se escribe "Repechaje, semifinal", para que no se confunda con la del cuadro principal.
-- **Cruce que no entra en un renglón** ni con la letra más chica (40 px): va en dos renglones, con los nombres enteros.
-- **Master en borrador**: la historia se puede descargar antes de publicar el torneo.
+- **¿Desde cuándo suman?** Desde que el organizador publica los resultados (el americano queda terminado). Mientras se
+  cargan no suman ni se pueden leer desde la web. Se publica desde el día de su fecha y con resultados en todas sus
+  categorías; publicado, se pueden corregir y el cambio vale enseguida.
+- **Categoría con puntos solo de americanos**: aparece en el selector del Ranking y de la Carrera, y en la cantidad de
+  categorías que anuncian otras páginas. No es una "categoría jugada" para los Master.
+- **Jugador con puntos solo de americanos**: figura con 0 torneos. Como el desempate es "menos torneos jugados", a igualdad
+  de puntos queda **antes** que alguien que jugó torneos mensuales. Es la regla tal como está escrita; falta confirmar que
+  sea lo buscado.
+- **Puntos iguales en el corte de los 3**: cuenta el jugado más recientemente y, si son del mismo día, uno fijo por su
+  identificador. No cambia el total de nadie: solo cuál se muestra como "No cuenta".
+- **Americano jugado un 29 de febrero**: suma hasta el 28 de febrero del año siguiente. En 2027 no hay ninguno.
+- **Dos americanos de la misma modalidad el mismo día**: la base no lo permite.
+
+**Falta definir**, y no se hizo:
+
+- **Aniversario por equipos**: con qué categorías se juega y cómo se cargan sus resultados. Hoy se puede crear, abrir su
+  inscripción y dar por terminado, sin categorías ni resultados. No suma puntos.
 
 ---
 
@@ -548,6 +553,36 @@ general.
 **Contexto**: El PRD dice "el fixture ya existe hecho a mano y debe digitalizarse", y define un importador CSV.
 
 **Preguntar**: ¿El fixture está en Excel, papel, WhatsApp? ¿Hay que digitalizarlo primero o se puede exportar directamente a CSV?
+
+---
+
+## Resueltas — 2026-12-31 (americanos e historia del día)
+
+### ~~OQ-69~~: Americanos — ¿cómo se aplica el tope de 3 en el Ranking de 12 meses?
+
+**Respuesta** (Nico, 2026-12-30): en el Ranking de 12 meses cuentan los 3 mejores dentro de la ventana de los últimos 12
+meses; en la Carrera, los 3 mejores del año calendario.
+
+**También respondido** (Nico, 2026-12-31): cada americano suma en el Ranking hasta el día en que cumple 12 meses de jugado
+(el del 24/3/2027, hasta el 24/3/2028 inclusive), sin depender de que se juegue otro. Y **no cuentan como torneo**: la
+columna "Torneos" y el desempate siguen mirando solo los torneos mensuales. Hecho en `lib/circuito/americanoPoints.ts` y
+documentado en `reglas-circuito-del-parque.md`, "Americanos". Lo que la regla no dice está en OQ-89.
+
+---
+
+### ~~OQ-88~~: Circuito 2027 — historia del día: lo que la regla no dice
+
+**Respuesta** (Nico, 2026-12-31): se confirman los criterios con los que está hecha.
+
+- **Rival sin definir**: el partido sale, con el mismo texto que la web ("Por definir", "1.º de la Zona A", "Ganador de la
+  semifinal 1").
+- **Partido con día y sin hora**: va al final de la lista, con "Hora a confirmar".
+- **Partido ya jugado o con W.O.**: no sale, y el panel dice cuántos quedaron afuera.
+
+Cómo quedó el resto: se ofrecen los días con algún partido por jugar, también si ya pasaron, y viene elegido hoy o el
+próximo; a la misma hora, el orden es el de las categorías en la web y, dentro de cada una, el del cuadro; la ronda del
+repechaje se escribe "Repechaje, semifinal"; un cruce que no entra en un renglón ni con la letra más chica (40 px) va en
+dos, con los nombres enteros; y la historia de un Master se puede descargar antes de publicarlo.
 
 ---
 

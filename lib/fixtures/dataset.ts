@@ -19,6 +19,7 @@ import type {
 import { getArgentinaDateKey, getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
 import { finalMasterSlug } from "@/lib/final-master/categories"
 import type { Database } from "@/lib/supabase/types"
+import { buildAmericanos, type AmericanoTables } from "./americanos"
 import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES, type FixtureCategory } from "./categories"
 import { buildDraw, FINISHED, type DrawInput, type DrawProgress } from "./circuitoDraw"
 import { createIdFactory } from "./ids"
@@ -179,6 +180,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
   const rankingPoints: CircuitoRankingPointsRow[] = []
   const tieChoices: ZoneTieChoiceRow[] = []
   const master: MasterTables = { editions: [], categories: [], groups: [], participants: [], matches: [], tieChoices: [] }
+  let americanos: AmericanoTables = { americanos: [], categories: [], results: [] }
 
   if (scenario !== "vacio") {
     const year = getArgentinaYear(now)
@@ -393,6 +395,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
       if (month > MID_MASTER_MONTH) addSpecial("mid", year, "finished")
       if (scenario === "tres-en-juego") addSpecial("final", year, "active")
     }
+    if (scenario === "americanos") americanos = buildAmericanos(today, players.map((p) => p.id), nextId, addDays)
   }
 
   const tables = {
@@ -409,6 +412,9 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     mid_master_groups: master.groups,
     mid_master_participants: master.participants,
     mid_master_matches: master.matches,
+    circuito_americanos: americanos.americanos,
+    circuito_americano_categories: americanos.categories,
+    circuito_americano_results: americanos.results,
   }
   return tables as unknown as Record<keyof typeof tables, FixtureRow[]>
 }

@@ -103,6 +103,14 @@ describe("confirmar", () => {
     expect(participants()).toHaveLength(1)
   })
 
+  it("la de un americano no se confirma por este camino", async () => {
+    entry().category_id = null
+    entry().circuito_categories = null
+    expect(await confirm()).toEqual({ ok: false, error: expect.stringContaining("americano") })
+    expect(add).not.toHaveBeenCalled()
+    expect(entry().status).toBe("pending")
+  })
+
   it("si ya estaba cargado a mano, no lo agrega otra vez: queda vinculado", async () => {
     participants().push({ id: "mano", category_id: "cat-dobles", player_id: "bea", player_2_id: "ana" })
     const result = await confirm({ entryId: "d1", player2Id: "bea" })

@@ -12,10 +12,10 @@ import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { rankingCategorySlug } from "@/lib/circuito/ranking12Months"
 import { usesRules2027 } from "@/lib/circuito/season"
-import { getArgentinaMonth, getArgentinaYear } from "@/lib/dates/argentina"
+import { getArgentinaDay } from "@/lib/dates/argentina"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { getCategoryTournaments } from "./ranking12Months"
+import { getCategoryScores } from "./ranking12Months"
 import type { CircuitoCategoryRow, CircuitoEditionRow, CircuitoParticipantRow } from "./types"
 
 type AdminClient = ReturnType<typeof createAdminClient>
@@ -34,10 +34,9 @@ async function currentPositions(
   category: Pick<CircuitoCategoryRow, "slug">,
   edition: Pick<CircuitoEditionRow, "id" | "year">,
 ): Promise<DrawRanking["positions"]> {
-  const now = new Date()
-  const today = { year: getArgentinaYear(now), month: getArgentinaMonth(now) }
-  const tournaments = await getCategoryTournaments(rankingCategorySlug(category.slug, edition.year), today)
-  return positionsBeforeDraw(tournaments, edition.id, today)
+  const today = getArgentinaDay()
+  const scores = await getCategoryScores(rankingCategorySlug(category.slug, edition.year), today)
+  return positionsBeforeDraw(scores, edition.id, today)
 }
 
 // Con qué Ranking se sorteó la categoría. null: se sorteó sin la migración 032.

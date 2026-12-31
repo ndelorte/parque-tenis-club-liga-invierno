@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { CIRCUITO_CATEGORIES_2027, CIRCUITO_FIXED_CATEGORIES } from "../fixedCategories"
 import { masterQualifiers } from "../masterQualifiers"
-import { buildRace, buildTwelveMonthRanking, rankingCategorySlug, type CategoryTournament } from "../ranking12Months"
+import { buildRace, buildTwelveMonthRanking, rankingCategorySlug, type CategoryScores, type CategoryTournament } from "../ranking12Months"
 
 function tournament(
   year: number,
@@ -19,10 +19,12 @@ function tournament(
   }
 }
 
+// Sin americanos: tienen su propio test (americanoPoints.test.ts).
+const scores = (tournaments: CategoryTournament[]): CategoryScores => ({ tournaments, americanos: [] })
 const totals = (tournaments: CategoryTournament[], year: number, month: number) =>
-  Object.fromEntries(buildTwelveMonthRanking(tournaments, { year, month }).entries.map((e) => [e.playerId, e.points]))
+  Object.fromEntries(buildTwelveMonthRanking(scores(tournaments), { year, month, day: 1 }).entries.map((e) => [e.playerId, e.points]))
 const positions = (tournaments: CategoryTournament[], year: number, month: number) =>
-  buildTwelveMonthRanking(tournaments, { year, month }).entries.map((e) => [e.position, e.playerId])
+  buildTwelveMonthRanking(scores(tournaments), { year, month, day: 1 }).entries.map((e) => [e.position, e.playerId])
 
 describe("ventana de 12 meses", () => {
   const march2026 = tournament(2026, 3, { ana: 1000 })
@@ -75,14 +77,14 @@ describe("ventana de 12 meses", () => {
   })
 
   it("quien no tiene puntos en la ventana no aparece", () => {
-    expect(buildTwelveMonthRanking([], { year: 2027, month: 1 })).toEqual({ entries: [], tournaments: [] })
+    expect(buildTwelveMonthRanking(scores([]), { year: 2027, month: 1, day: 1 })).toEqual({ entries: [], tournaments: [] })
     expect(totals([tournament(2027, 1, { ana: 0 })], 2027, 1)).toEqual({})
   })
 
   it("los torneos van en orden cronológico entre los dos años", () => {
     const { tournaments } = buildTwelveMonthRanking(
-      [tournament(2027, 1, { ana: 50 }), tournament(2026, 12, { ana: 50 }), tournament(2026, 2, { ana: 50 })],
-      { year: 2027, month: 1 },
+      scores([tournament(2027, 1, { ana: 50 }), tournament(2026, 12, { ana: 50 }), tournament(2026, 2, { ana: 50 })]),
+      { year: 2027, month: 1, day: 1 },
     )
     expect(tournaments.map((t) => [t.year, t.month])).toEqual([[2026, 2], [2026, 12], [2027, 1]])
   })
@@ -122,12 +124,12 @@ describe("Carrera", () => {
   ]
 
   it("suma desde enero, también el torneo en juego", () => {
-    expect(buildRace(list, 2027).entries.map((e) => [e.playerId, e.points])).toEqual([["bea", 2000], ["ana", 600]])
+    expect(buildRace(scores(list), 2027).entries.map((e) => [e.playerId, e.points])).toEqual([["bea", 2000], ["ana", 600]])
   })
 
   it("define a los 8 de los Master", () => {
     const many = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`p${i}`, 1000 - i]))
-    expect(masterQualifiers(buildRace([tournament(2027, 1, many)], 2027).entries).qualified).toHaveLength(8)
+    expect(masterQualifiers(buildRace(scores([tournament(2027, 1, many)]), 2027).entries).qualified).toHaveLength(8)
   })
 })
 

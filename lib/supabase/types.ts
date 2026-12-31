@@ -843,18 +843,21 @@ export type Database = {
           computed_at?: string
         }
       }
-      // Inscripción online (migración 029). Privadas: solo service role.
+      // Inscripción online (migración 029). Privadas: solo service role. Desde la 035 van
+      // edition_id y category_id, o americano_id y americano_category_id, nunca las dos.
       circuito_registrations: {
         Row: {
           id: string
-          edition_id: string
+          edition_id: string | null
+          americano_id?: string | null // migración 035: falta si no se corrió
           player_name: string
           contact_phone: string
           created_at: string
         }
         Insert: {
           id?: string
-          edition_id: string
+          edition_id?: string | null
+          americano_id?: string | null
           player_name: string
           contact_phone: string
           created_at?: string
@@ -868,7 +871,8 @@ export type Database = {
         Row: {
           id: string
           registration_id: string
-          category_id: string
+          category_id: string | null
+          americano_category_id?: string | null // migración 035: falta si no se corrió
           partner_name: string | null
           status: "pending" | "confirmed" | "rejected"
           paid: boolean
@@ -879,7 +883,8 @@ export type Database = {
         Insert: {
           id?: string
           registration_id: string
-          category_id: string
+          category_id?: string | null
+          americano_category_id?: string | null
           partner_name?: string | null
           status?: "pending" | "confirmed" | "rejected"
           paid?: boolean
@@ -991,6 +996,78 @@ export type Database = {
           address?: string
           map_url?: string
           display_order?: number
+        }
+      }
+      // Migración 035. Los resultados se leen con la clave pública recién con el americano
+      // terminado. Los puntos no se guardan: lib/circuito/americanos.ts.
+      circuito_americanos: {
+        Row: {
+          id: string
+          date: string
+          kind: "single" | "doble" | "mixto" | "aniversario"
+          awards_points: boolean
+          status: "upcoming" | "finished"
+          registration_open: boolean
+          registration_closes_on: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          date: string
+          kind: "single" | "doble" | "mixto" | "aniversario"
+          awards_points: boolean
+          status?: "upcoming" | "finished"
+          registration_open?: boolean
+          registration_closes_on?: string | null
+          created_at?: string
+        }
+        Update: {
+          date?: string
+          status?: "upcoming" | "finished"
+          registration_open?: boolean
+          registration_closes_on?: string | null
+        }
+      }
+      circuito_americano_categories: {
+        Row: {
+          id: string
+          americano_id: string
+          category_slug: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          americano_id: string
+          category_slug: string
+          created_at?: string
+        }
+        Update: Record<string, never>
+      }
+      // Una fila por jugador; en dobles y mixto, las dos de la pareja comparten pair_id.
+      circuito_americano_results: {
+        Row: {
+          id: string
+          category_id: string
+          player_id: string
+          step: "champion" | "runner_up" | "semifinal" | "quarterfinal" | "round_of_16" | "participant"
+          pair_id: string | null
+          pair_order: 1 | 2 | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          category_id: string
+          player_id: string
+          step: "champion" | "runner_up" | "semifinal" | "quarterfinal" | "round_of_16" | "participant"
+          pair_id?: string | null
+          pair_order?: 1 | 2 | null
+          created_at?: string
+        }
+        Update: {
+          player_id?: string
+          step?: "champion" | "runner_up" | "semifinal" | "quarterfinal" | "round_of_16" | "participant"
+          pair_id?: string | null
+          pair_order?: 1 | 2 | null
         }
       }
       // Migración 030.

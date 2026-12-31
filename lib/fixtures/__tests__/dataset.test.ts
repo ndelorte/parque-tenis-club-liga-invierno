@@ -45,6 +45,7 @@ import { getPlayerHistory } from "@/lib/data/players/history"
 import { isUuid } from "@/lib/uuid"
 import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES } from "../categories"
 import { buildFixtureTables } from "../dataset"
+import type { FixtureRow } from "../memoryClient"
 import { FIXTURE_SCENARIOS, type FixtureScenario } from "../mode"
 
 function use(scenario: FixtureScenario, date = "2027-06-10") {
@@ -359,6 +360,21 @@ describe("coherencia de los datos", () => {
     const ids = Object.values(tables).flatMap((rows) => rows.map((r) => r.id))
     expect(new Set(ids).size).toBe(ids.length)
     expect(isUuid(ids[0])).toBe(true)
+  })
+
+  it("americanos: los mismos torneos que en-juego, más americanos en cada estado; los demás escenarios no tienen", () => {
+    const now = new Date("2027-06-10T15:00:00Z")
+    const { circuito_americanos, circuito_americano_categories, circuito_americano_results, ...rest } = buildFixtureTables("americanos", now)
+    expect({ ...rest, circuito_americanos: [], circuito_americano_categories: [], circuito_americano_results: [] }).toEqual(
+      buildFixtureTables("en-juego", now),
+    )
+    const state = (a: FixtureRow) => (a.registration_open ? "abierta" : `${a.status}`)
+    expect(new Set(circuito_americanos.map(state))).toEqual(new Set(["finished", "upcoming", "abierta"]))
+    expect(new Set(circuito_americanos.map((a) => a.kind))).toEqual(new Set(["single", "doble", "mixto", "aniversario"]))
+    // Un jugador, una sola vez por categoría, como exige la base.
+    const keys = circuito_americano_results.map((r) => `${r.category_id}:${r.player_id}`)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(circuito_americano_categories.length).toBeGreaterThan(0)
   })
 
   it("personas inventadas y distintas, y nadie dos veces en la misma categoría", () => {

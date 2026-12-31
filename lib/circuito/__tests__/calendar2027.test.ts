@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { CIRCUITO_CALENDAR_2027 } from "../calendar2027"
+import { isDateOnly } from "@/lib/dates/dateOnly"
+import { AMERICANOS_CALENDAR_2027, CIRCUITO_CALENDAR_2027 } from "../calendar2027"
 import { pointsForInstance, type CircuitoInstance } from "../pointsTable"
 
 describe("calendario 2027", () => {
@@ -23,6 +24,22 @@ describe("calendario 2027", () => {
     expect(CIRCUITO_CALENDAR_2027.filter((t) => t.kind === "monthly").map((t) => t.month)).toEqual(
       Array.from({ length: 12 }, (_, i) => i + 1),
     )
+  })
+
+  it("los 10 americanos, en orden de fecha", () => {
+    expect(AMERICANOS_CALENDAR_2027.map((a) => `${a.date} ${a.kind}`)).toEqual([
+      "2027-03-24 doble",
+      "2027-03-26 single",
+      "2027-04-02 mixto",
+      "2027-05-25 doble",
+      "2027-06-20 single",
+      "2027-07-09 mixto",
+      "2027-08-16 doble",
+      "2027-10-03 aniversario",
+      "2027-10-11 single",
+      "2027-11-20 mixto",
+    ])
+    expect(AMERICANOS_CALENDAR_2027.every((a) => isDateOnly(a.date))).toBe(true)
   })
 
   it("Grand Slam = puntos dobles", () => {

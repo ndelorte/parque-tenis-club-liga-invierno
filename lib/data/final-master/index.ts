@@ -8,7 +8,7 @@ import { buildRace } from "@/lib/circuito/ranking12Months"
 import { usesRules2027 } from "@/lib/circuito/season"
 import { getRaceExclusions } from "@/lib/data/circuito/raceExclusions"
 import { getAnnualCircuitRanking } from "@/lib/data/circuito/ranking"
-import { getCategoryTournaments } from "@/lib/data/circuito/ranking12Months"
+import { getCategoryScores } from "@/lib/data/circuito/ranking12Months"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { MASTER_KINDS, type MasterKind } from "@/lib/final-master/kinds"
 import { playedCategories } from "@/lib/final-master/playedCategories"
@@ -141,11 +141,11 @@ export async function getPlayedMasterCategories(year: number): Promise<RankedCat
  * los que sacó el organizador, leída en el momento. Un error se lanza.
  */
 export async function getMasterRace(categorySlug: string, year: number): Promise<AnnualRankingEntry[]> {
-  const [tournaments, excluded] = await Promise.all([
-    getCategoryTournaments(categorySlug, { year, month: 1 }), // el mes no cambia qué torneos se leen
+  const [scores, excluded] = await Promise.all([
+    getCategoryScores(categorySlug, { year, month: 1 }), // el mes no cambia qué torneos se leen
     getRaceExclusions(categorySlug, year),
   ])
-  return raceWithout(buildRace(tournaments, year), excluded).entries
+  return raceWithout(buildRace(scores, year), excluded).entries
 }
 
 export interface FinalMasterCategorySummary {
