@@ -4,7 +4,7 @@ import "@/components/circuito/torneo.css"
 import "@/components/circuito/inscripcion.css"
 import "@/components/circuito/americanos.css"
 import { buildAmericanosPage } from "@/lib/circuito/americanoPages"
-import { getPublicAmericanos } from "@/lib/data/circuito/americanos"
+import { getAmericanosForSeasonPage } from "@/lib/data/circuito/americanos"
 import { getArgentinaDateKey } from "@/lib/dates/argentina"
 import { pageMetadata } from "@/lib/seo/metadata"
 
@@ -18,8 +18,7 @@ export const metadata: Metadata = pageMetadata({
 
 export default async function AmericanosPage() {
   const today = getArgentinaDateKey()
-  // Una falla de lectura se lanza: la página guardada antes sigue publicada.
-  const page = buildAmericanosPage(await getPublicAmericanos(), Number(today.slice(0, 4)))
+  const page = buildAmericanosPage(await getAmericanosForSeasonPage(), Number(today.slice(0, 4)))
   return (
     <main className="cdp-torneo cdp-i cdp-am">
       <PaginaAmericanos {...page} today={today} />

@@ -153,6 +153,14 @@ export async function getAmericanosOrNone(): Promise<PublicAmericano[]> {
   })
 }
 
+/**
+ * Los mismos, para la página de la temporada. Una falla de lectura se lanza, y la página guardada
+ * antes sigue publicada. Al compilar no hay ninguna guardada: sale con las fechas del calendario.
+ */
+export async function getAmericanosForSeasonPage(): Promise<PublicAmericano[]> {
+  return process.env.NEXT_PHASE === "phase-production-build" ? getAmericanosOrNone() : getPublicAmericanos()
+}
+
 /** El de esa dirección, o null si no existe (o falta la 035). Una falla de lectura se lanza. */
 export async function getPublicAmericanoBySlug(slug: string): Promise<PublicAmericano | null> {
   const found = parseAmericanoSlug(slug)

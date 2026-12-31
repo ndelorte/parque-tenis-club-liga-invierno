@@ -42,6 +42,7 @@ import {
   getAmericanoCategorySlugs,
   getAmericanoForPanel,
   getAmericanosForPanel,
+  getAmericanosForSeasonPage,
   getAmericanosOrNone,
   getCategoryAmericanos,
   getPublicAmericanoBySlug,
@@ -340,6 +341,11 @@ describe("lo que lee la sección pública", () => {
     await expect(getPublicAmericanos()).rejects.toThrow("No se pudieron leer los americanos.")
     await expect(getPublicAmericanoBySlug("doble-24-marzo-2027")).rejects.toThrow("No se pudo leer el americano.")
     expect(await getAmericanosOrNone()).toEqual([])
+    // La página de la temporada: la guardada no se pisa, y al compilar sale con el calendario.
+    await expect(getAmericanosForSeasonPage()).rejects.toThrow("No se pudieron leer los americanos.")
+    vi.stubEnv("NEXT_PHASE", "phase-production-build")
+    expect(await getAmericanosForSeasonPage()).toEqual([])
+    vi.unstubAllEnvs()
     expect(JSON.stringify(logged.mock.calls)).not.toContain("Lapacho")
   })
 })
