@@ -5,12 +5,14 @@ import { ChevronDown, X } from "lucide-react"
 import { createCircuitoPlayerAction } from "@/app/actions/circuito"
 import { saveAmericanoResultsAction } from "@/app/actions/circuito-americanos"
 import { useUnsavedWarning } from "@/components/admin/circuito/useUnsavedWarning"
+import { FOCUS } from "@/components/admin/focus"
 import { PlayerCombobox } from "@/components/admin/PlayerCombobox"
-import { EmptyState, InlineError } from "@/components/admin/states"
+import { EmptyState, InlineError, Notice } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 import {
   championWarning,
   EMPTY_DRAFT,
+  focusAfterRemoving,
   hasUnsavedResults,
   publishWarnings,
   repeatedPlayers,
@@ -39,11 +41,12 @@ interface Props {
   americano: { id: string; date: string; kind: AmericanoKind; published: boolean }
   today: string
   categories: ResultsCategory[]
+  unreadEntrants?: boolean // no se pudieron leer las inscripciones: no se sabe quién está confirmado
   players: NamedPlayer[]
 }
 
 /** Resultados de cada categoría y su publicación. */
-export function ResultsForm({ americano, today, categories, players: initialPlayers }: Props) {
+export function ResultsForm({ americano, today, categories, unreadEntrants = false, players: initialPlayers }: Props) {
   const [drafts, setDrafts] = useState<Record<string, ResultsDraft>>({})
   const [created, setCreated] = useState<NamedPlayer[]>([])
   const players = withCreatedPlayers(initialPlayers, created)
@@ -75,12 +78,18 @@ export function ResultsForm({ americano, today, categories, players: initialPlay
               Este americano ya está publicado: lo que guardes cambia enseguida el Ranking y la Carrera.
             </p>
           )}
+          {unreadEntrants && (
+            <Notice variant="error" title="No se pudieron leer los confirmados">
+              La lista muestra solo los resultados ya guardados. Actualizá la página para volver a intentar.
+            </Notice>
+          )}
           {shown.map((category) => (
             <CategoryResults
               key={category.id}
               category={category}
               rows={category.shownRows}
               isPair={kind !== "single"}
+              unreadEntrants={unreadEntrants}
               startsOpen={categories.length === 1}
               players={players}
               onCreatePlayer={createPlayer}
@@ -110,6 +119,7 @@ function CategoryResults({
   category,
   rows,
   isPair,
+  unreadEntrants,
   startsOpen,
   players,
   onCreatePlayer,
@@ -118,6 +128,7 @@ function CategoryResults({
   category: ResultsCategory
   rows: ResultRow[] // con los cambios sin guardar
   isPair: boolean
+  unreadEntrants: boolean
   startsOpen: boolean
   players: NamedPlayer[]
   onCreatePlayer: Parameters<typeof PlayerCombobox>[0]["onCreate"]
@@ -130,6 +141,10 @@ function CategoryResults({
   const warning = championWarning(rows)
   const loaded = rows.filter((r) => r.step).length
   const selectId = (key: string) => `${id}-${key}`
+  const saveId = `${id}-guardar`
+  const noEntrants = unreadEntrants ? "No se pudieron leer los confirmados" : "Sin confirmados"
+  // El botón usado desaparece de la página: el foco pasa a otro.
+  const focusOn = (elementId: string) => requestAnimationFrame(() => document.getElementById(elementId)?.focus())
 
   function change(update: (draft: ResultsDraft) => ResultsDraft) {
     state.changed()
@@ -148,7 +163,13 @@ function CategoryResults({
       }))
     }
     // Agregado o ya en la lista, lo que sigue es elegirle el escalón.
-    requestAnimationFrame(() => document.getElementById(selectId(row.key))?.focus())
+    focusOn(selectId(row.key))
+  }
+
+  function remove(key: string) {
+    change((draft) => ({ ...draft, removed: [...draft.removed, key] }))
+    const next = focusAfterRemoving(rows, key)
+    focusOn(next ? selectId(next) : saveId)
   }
 
   return (
@@ -157,7 +178,7 @@ function CategoryResults({
         <span className="grid min-w-0">
           <h3 className="font-heading text-xl font-extrabold uppercase leading-tight">{category.name}</h3>
           <span className="text-sm text-muted-foreground">
-            {rows.length === 0 ? "Sin confirmados" : `${loaded} de ${rows.length} con escalón`}
+            {rows.length === 0 ? noEntrants : `${loaded} de ${rows.length} con escalón`}
             {unsaved && <span className="font-bold text-foreground"> · Sin guardar</span>}
           </span>
         </span>
@@ -175,7 +196,9 @@ function CategoryResults({
       >
         {rows.length === 0 ? (
           <p className="text-muted-foreground">
-            No hay {isPair ? "parejas confirmadas" : "jugadores confirmados"} en esta categoría. Podés agregar a quienes jugaron.
+            {unreadEntrants
+              ? "No se pudieron leer los confirmados de esta categoría."
+              : `No hay ${isPair ? "parejas confirmadas" : "jugadores confirmados"} en esta categoría. Podés agregar a quienes jugaron.`}
           </p>
         ) : (
           <ul role="list" className="divide-y divide-border">
@@ -190,8 +213,8 @@ function CategoryResults({
                     <Button
                       type="button"
                       variant="ghost"
-                      onClick={() => change((draft) => ({ ...draft, removed: [...draft.removed, row.key] }))}
-                      className="size-11 shrink-0 p-0"
+                      onClick={() => remove(row.key)}
+                      className={cn("size-11 shrink-0 p-0", FOCUS)}
                     >
                       <X className="size-4" aria-hidden />
                       <span className="sr-only">Sacar a {row.name} de la lista</span>
@@ -230,6 +253,7 @@ function CategoryResults({
           </InlineError>
         )}
         <SaveButton
+          id={saveId}
           state={state}
           unsaved={unsaved}
           blocked={repeated.length > 0}
@@ -241,8 +265,9 @@ function CategoryResults({
                 onClick={() => {
                   state.changed()
                   onChange(null)
+                  focusOn(saveId)
                 }}
-                className="min-h-11 border-border-strong px-5 font-bold"
+                className={cn("min-h-11 border-border-strong px-5 font-bold", FOCUS)}
               >
                 Descartar cambios
               </Button>
@@ -307,7 +332,10 @@ function AddEntrant({
             setPicked([null, null])
             setTurn(turn + 1)
           }}
-          className="min-h-11 justify-self-start border-border-strong bg-card px-5 font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className={cn(
+            "min-h-11 justify-self-start border-border-strong bg-card px-5 font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+            FOCUS,
+          )}
         >
           Agregar
         </Button>

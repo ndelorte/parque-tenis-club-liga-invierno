@@ -45,7 +45,7 @@ export function AmericanoList({ rows }: { rows: AmericanoListRow[] }) {
             {row.id ? (
               <Link
                 href={`/panel-circuito/americanos/${row.id}`}
-                className="press flex min-h-16 items-center justify-between gap-3 px-4 py-2.5 text-foreground transition-colors hover:bg-surface focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent"
+                className="press flex min-h-16 items-center justify-between gap-3 px-4 py-2.5 text-foreground transition-colors hover:bg-surface focus-visible:outline-3 focus-visible:outline-solid focus-visible:-outline-offset-3 focus-visible:outline-accent"
               >
                 {text}
                 <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

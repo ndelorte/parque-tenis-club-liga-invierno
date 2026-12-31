@@ -61,7 +61,7 @@ export function AmericanoView({ americano, registrations, players, today }: Amer
   })
   const entrants = americanoEntrants(registrations ?? [], players)
   const entries = (registrations ?? []).flatMap((r) => r.entries)
-  const perCategory = new Map(categories.map((c) => [c.id, entries.filter((e) => e.categoryId === c.id).length]))
+  const perCategory = registrations && new Map(categories.map((c) => [c.id, entries.filter((e) => e.categoryId === c.id).length]))
   const model = buildRegistrationsPanel({
     registrations: (registrations ?? []).map((r) => ({
       ...r,
@@ -131,8 +131,9 @@ export function AmericanoView({ americano, registrations, players, today }: Amer
           categories={categories.map((c) => ({
             id: c.id,
             name: categoryFullName(c),
-            rows: resultRows(entrants.filter((e) => e.categoryId === c.id), c.results),
+            rows: resultRows(registrations && entrants.filter((e) => e.categoryId === c.id), c.results),
           }))}
+          unreadEntrants={!registrations}
           players={players}
         />
       </Section>

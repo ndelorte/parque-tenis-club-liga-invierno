@@ -4,12 +4,14 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { createAmericanoAction } from "@/app/actions/circuito-americanos"
+import { FOCUS } from "@/components/admin/focus"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AMERICANO_KIND_NAMES } from "@/lib/circuito/americanoPanel"
 import { AMERICANO_KINDS, type AmericanoKind } from "@/lib/circuito/americanos"
+import { cn } from "@/lib/utils"
 
 const FAILED = "No se pudo guardar el cambio. Probá de nuevo."
 
@@ -44,7 +46,7 @@ export function CreateAmericanoButton({ date, kind, description }: { date: strin
         variant="outline"
         aria-disabled={busy}
         onClick={() => void create(date, kind)}
-        className="min-h-11 border-border-strong px-5 font-bold aria-disabled:opacity-50"
+        className={cn("min-h-11 border-border-strong px-5 font-bold aria-disabled:opacity-50", FOCUS)}
       >
         {busy && <Loader2 className="animate-spin" size={16} aria-hidden />}
         {busy ? "Creando..." : "Crear"}
@@ -88,7 +90,7 @@ export function CreateAmericanoForm() {
             id="americano-kind"
             value={kind}
             onChange={(e) => setKind(e.target.value as AmericanoKind)}
-            className="h-11 w-full min-w-0 rounded-md border border-border-strong bg-card px-2.5 text-base text-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="h-11 w-full min-w-0 rounded-md border border-border-strong bg-card px-2.5 text-base text-foreground focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {AMERICANO_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -100,7 +102,7 @@ export function CreateAmericanoForm() {
         <Button
           type="submit"
           aria-disabled={busy || !date}
-          className="min-h-11 justify-self-start px-5 font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className={cn("min-h-11 justify-self-start px-5 font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-50", FOCUS)}
         >
           {busy && <Loader2 className="animate-spin" size={16} aria-hidden />}
           {busy ? "Creando..." : "Crear americano"}

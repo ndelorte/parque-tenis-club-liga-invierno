@@ -365,9 +365,22 @@ describe("publicar e inscripción", () => {
     const id = await given("2027-03-26", "single", SEGUNDA)
     await saveAmericanoResults(categoryId(SEGUNDA), single({ ana: "champion" }))
     await setAmericanoPublished(id, true)
-    expect(await saveAmericanoResults(categoryId(SEGUNDA), [])).toMatchObject({ ok: false })
+    expect(await saveAmericanoResults(categoryId(SEGUNDA), [])).toEqual({
+      ok: false,
+      error: "Este americano ya está publicado: para dejar una categoría sin resultados, primero volvé atrás la publicación.",
+    })
     expect(await saveAmericanoResults(categoryId(SEGUNDA), single({ bea: "champion" }))).toEqual({ ok: true })
     expect((await getCategoryAmericanos(SEGUNDA, 2027, 2027))[0].results).toEqual([{ playerId: "bea", playerName: "BEA", step: "champion" }])
+  })
+
+  it("al publicar se cierra la inscripción, y al volver atrás no se vuelve a abrir sola", async () => {
+    const id = await given("2027-03-26", "single", SEGUNDA)
+    await setAmericanoRegistrationOpen(id, true)
+    await saveAmericanoResults(categoryId(SEGUNDA), single({ ana: "champion" }))
+    expect(await setAmericanoPublished(id, true)).toEqual({ ok: true })
+    expect(table("s")[0]).toMatchObject({ status: "finished", registration_open: false })
+    expect(await setAmericanoPublished(id, false)).toEqual({ ok: true })
+    expect(table("s")[0]).toMatchObject({ status: "upcoming", registration_open: false })
   })
 
   it("abre, cierra y guarda la fecha de cierre", async () => {

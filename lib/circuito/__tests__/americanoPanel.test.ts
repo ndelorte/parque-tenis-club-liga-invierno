@@ -7,6 +7,7 @@ import {
   categoryOptions,
   championWarning,
   EMPTY_DRAFT,
+  focusAfterRemoving,
   hasUnsavedResults,
   publishWarnings,
   repeatedPlayers,
@@ -72,6 +73,13 @@ describe("categoryOptions", () => {
     expect(categoryOptions(single, new Map())[0].name).toMatch(/^Single /)
   })
 
+  it("si no se pudieron leer las inscripciones, ninguna de las elegidas se puede sacar; agregar sí", () => {
+    const options = Object.fromEntries(categoryOptions(single, null).map((o) => [o.slug, [o.selected, o.locked]]))
+    expect(options[SEGUNDA]).toEqual([true, "Tiene resultados: no se puede sacar."])
+    expect(options[DAMAS]).toEqual([true, "No se pudieron leer sus inscripciones: por ahora no se puede sacar."])
+    expect(options["caballeros-tercera-single"]).toEqual([false, null])
+  })
+
   it("publicado, solo las suyas: no se agregan", () => {
     expect(Object.keys(locks({ ...single, status: "finished" }))).toEqual([SEGUNDA, DAMAS])
   })
@@ -94,6 +102,19 @@ it("americanoEntrants: solo los confirmados, una vez por pareja, con el nombre d
 })
 
 describe("resultados", () => {
+  it("sin poder leer a los confirmados, no afirma que alguien no se inscribió", () => {
+    const saved = [{ step: "champion" as const, players: [player("ana")] }]
+    expect(resultRows(null, saved)).toMatchObject([{ key: "ana", registered: true, step: "champion" }])
+    expect(resultRows([], saved)).toMatchObject([{ registered: false }])
+  })
+
+  it("al sacar un renglón el foco sigue en el de al lado", () => {
+    const rows = ["ana", "bea", "caro"].map((id) => resultRow([player(id)]))
+    expect(focusAfterRemoving(rows, "bea")).toBe("caro")
+    expect(focusAfterRemoving(rows, "caro")).toBe("bea")
+    expect(focusAfterRemoving(rows.slice(0, 1), "ana")).toBeNull()
+  })
+
   const ana = [player("ana")]
   const bea = [player("bea")]
   const caro = [player("caro")]

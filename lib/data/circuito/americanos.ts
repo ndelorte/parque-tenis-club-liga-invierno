@@ -325,7 +325,7 @@ export async function saveAmericanoResults(
   const problem = americanoResultsProblem(americano.kind, results)
   if (problem) return fail(problem)
   if (results.length === 0 && americano.status === "finished")
-    return fail("Este americano ya está publicado: no se le pueden borrar todos los resultados.")
+    return fail("Este americano ya está publicado: para dejar una categoría sin resultados, primero volvé atrás la publicación.")
 
   const table = () => supabase.from("circuito_americano_results")
   const { data: previous, error: readError } = await table().select("id, player_id").eq("category_id", americanoCategoryId)
@@ -384,7 +384,8 @@ export async function setAmericanoPublished(americanoId: string, published: bool
     const problem = publishProblem({ kind, date, categories: categories.length, withResults }, getArgentinaDateKey())
     if (problem) return fail(problem)
   }
-  return updateAmericano(americanoId, { status: published ? "finished" : "upcoming" }, what)
+  // Terminado no recibe inscripciones: se cierra en la misma escritura. Al volver atrás queda cerrada.
+  return updateAmericano(americanoId, published ? { status: "finished", registration_open: false } : { status: "upcoming" }, what)
 }
 
 /**

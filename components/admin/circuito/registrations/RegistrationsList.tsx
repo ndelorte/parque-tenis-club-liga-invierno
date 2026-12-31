@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChevronDown, Loader2 } from "lucide-react"
 import { createCircuitoPlayerAction } from "@/app/actions/circuito"
 import { REDRAW_WARNING } from "@/components/admin/circuito/ParticipantsPanel"
@@ -94,11 +94,10 @@ export function RegistrationsList({ event, model, players: initialPlayers }: Pro
     return result
   }
 
-  function show(next: Feedback) {
-    setFeedback(next)
-    // La fila resuelta desaparece de la lista: el foco pasa al aviso.
-    if (!next.quiet) requestAnimationFrame(() => feedbackRef.current?.focus())
-  }
+  // La fila resuelta desaparece de la lista: el foco pasa al aviso, cuando ya está en la página.
+  useEffect(() => {
+    if (feedback && !feedback.quiet) feedbackRef.current?.focus()
+  }, [feedback])
 
   async function run(action: () => Promise<Feedback | null>) {
     if (busy) return
@@ -106,7 +105,7 @@ export function RegistrationsList({ event, model, players: initialPlayers }: Pro
     setFeedback(null)
     const next = await action().catch((): Feedback => ({ ok: false, title: FAILED, lines: [] }))
     setBusy(false)
-    if (next) show(next)
+    if (next) setFeedback(next)
   }
 
   // Con `seedChoices` es el reintento de una categoría empatada: ya se avisó del sorteo nuevo.
@@ -219,7 +218,7 @@ export function RegistrationsList({ event, model, players: initialPlayers }: Pro
               setStatus(key)
               setOpenId(null)
             }}
-            className="press min-h-11 rounded-md border-[1.5px] border-border-strong bg-card px-0.5 py-1 text-sm font-bold leading-tight min-[360px]:px-2 min-[360px]:text-[15px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-brand-foreground sm:px-4"
+            className="press min-h-11 rounded-md border-[1.5px] border-border-strong bg-card px-0.5 py-1 text-sm font-bold leading-tight min-[360px]:px-2 min-[360px]:text-[15px] focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-brand-foreground sm:px-4"
           >
             {tab} <span className="tabular-nums">({counts[key]})</span>
           </button>
@@ -286,7 +285,7 @@ export function RegistrationsList({ event, model, players: initialPlayers }: Pro
       <div
         ref={feedbackRef}
         tabIndex={-1}
-        className="sticky bottom-3 z-20 rounded-lg shadow-md empty:hidden focus-visible:outline-3 focus-visible:outline-accent"
+        className="sticky bottom-3 z-20 rounded-lg shadow-md empty:hidden focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-accent"
       >
         {feedback && (
           <Notice variant={feedback.ok ? "ok" : "error"} title={feedback.title}>

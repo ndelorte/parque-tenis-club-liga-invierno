@@ -95,5 +95,9 @@ describe("un americano", () => {
     expect(html).toContain("No se pudieron leer las inscripciones")
     expect(html).toContain("Guardar categorías")
     expect(html).toContain("Publicación")
+    // Resultados no afirma que no hay confirmados, ni se ofrece sacar una categoría ya elegida.
+    expect(html).toContain("No se pudieron leer los confirmados")
+    expect(html).not.toMatch(/Sin confirmados|No hay parejas confirmadas|No se inscribió/)
+    expect(html.match(/<input type="checkbox"[^>]*checked=""[^>]*>/g)!.every((input) => input.includes("disabled"))).toBe(true)
   })
 })
