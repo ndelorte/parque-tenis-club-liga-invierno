@@ -70,6 +70,14 @@ describe("la temporada", () => {
     expect(html.match(/Próximamente/g)).toHaveLength(7)
   })
 
+  it("uno que cambió de fecha se ve solo en la nueva; su dirección vieja lleva a la lista", async () => {
+    use("americanos") // el mixto del 9 de julio, pasado al 9 de agosto
+    const html = await list()
+    expect(html).toContain("9 ago")
+    expect(html).not.toContain("9 jul")
+    await expect(one("mixto-9-julio-2027")).rejects.toMatchObject(redirectsToList)
+  })
+
   it("con varios abiertos están todos arriba, por fecha", async () => {
     use("americanos-abiertos")
     const open = (await list()).split("Las fechas")[0]

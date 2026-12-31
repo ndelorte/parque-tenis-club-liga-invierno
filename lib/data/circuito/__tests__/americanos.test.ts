@@ -6,7 +6,7 @@ import { writableClient, type Db } from "./writableDb"
 // Americanos (migración 035) sobre tablas en memoria. Lo que ve el sitio se lee con el
 // cliente público, de solo lectura; el panel escribe con el de servicio.
 
-const state = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, fail: "", failWrite: "", code: "" }))
+const state = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, fail: "", failWrite: "", code: "", without037: false }))
 // Un solo cliente por base: los ids que inventa no se repiten.
 const clients = new WeakMap<object, ReturnType<typeof writableClient>>()
 const adminClient = () => clients.get(state.db) ?? clients.set(state.db, writableClient(state.db)).get(state.db)!
@@ -28,6 +28,9 @@ vi.mock("@/lib/supabase/admin", () => ({
         const write = query[op] as (...args: unknown[]) => typeof query
         query[op] = ((...args: unknown[]) => {
           write(...args)
+          // Sin la 037, guardar la columna da el mismo error que PostgREST.
+          if (state.without037 && Object.hasOwn(args[0] ?? {}, "calendar_date"))
+            query.then = (ok) => Promise.resolve({ data: null, error: { code: "PGRST204", message: "no column" }, count: null }).then(ok)
           if (state.failWrite === `${op} ${table}`) query.then = (ok) => Promise.resolve(failed()).then(ok)
           return query
         }) as never
@@ -71,14 +74,16 @@ async function given(date: string, kind: "single" | "doble" | "aniversario", ...
   const created = await createAmericano({ date, kind })
   if (!created.ok) throw new Error(created.error)
   // La base completa las columnas con default.
-  Object.assign(table("s").find((a) => a.id === created.id)!, { status: "upcoming", registration_open: false })
+  const row = table("s").find((a) => a.id === created.id)!
+  Object.assign(row, { status: "upcoming", registration_open: false })
+  if (!state.without037) row.calendar_date ??= null
   if (kind !== "aniversario") expect(await setAmericanoCategories(created.id, slugs)).toEqual({ ok: true })
   return created.id
 }
 
 let logged: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
-  Object.assign(state, { fail: "", failWrite: "", code: "57014" })
+  Object.assign(state, { fail: "", failWrite: "", code: "57014", without037: false })
   state.db = {
     players: PEOPLE.map((id) => ({ id, display_name: id.toUpperCase() })),
     circuito_americanos: [],
@@ -241,6 +246,67 @@ describe("corregir la fecha", () => {
     const id = await given("2027-03-24", "single")
     Object.assign(state, { failWrite: "update circuito_americanos", code: "23505" })
     expect(await setAmericanoDate(id, "2027-03-26")).toEqual({ ok: false, error: expect.stringContaining("Ya hay un americano") })
+  })
+})
+
+describe("fecha original en el calendario (migración 037)", () => {
+  const row = (id: string) => table("s").find((a) => a.id === id)!
+  const places = () => table("s").map((a) => [a.date, a.calendar_date])
+
+  it("se guarda al crearlo en una fecha del calendario y no cambia al moverlo", async () => {
+    const id = await given("2027-03-24", "doble")
+    expect(row(id).calendar_date).toBe("2027-03-24")
+    for (const date of ["2027-03-31", "2027-04-07", "2027-03-24"]) {
+      expect(await setAmericanoDate(id, date)).toEqual({ ok: true })
+      expect(places()).toEqual([[date, "2027-03-24"]])
+    }
+    const extra = await given("2027-03-24", "single") // ese día es un doble
+    expect(row(extra).calendar_date).toBeNull()
+    expect((await getAmericanosForPanel())!.map((a) => a.calendar_date)).toEqual(["2027-03-24", null])
+    expect((await getPublicAmericanos()).map((a) => a.calendar_date)).toContain("2027-03-24")
+  })
+
+  it("a la fecha de otro del calendario sin crear no se mueve; creado y corrido ese, sí", async () => {
+    const id = await given("2027-03-24", "doble")
+    expect(await setAmericanoDate(id, "2027-05-25")).toEqual({ ok: false, error: expect.stringContaining("todavía sin crear") })
+    expect(places()).toEqual([["2027-03-24", "2027-03-24"]])
+    const other = await given("2027-05-25", "doble")
+    expect(await setAmericanoDate(other, "2027-06-01")).toEqual({ ok: true })
+    expect(await setAmericanoDate(id, "2027-05-25")).toEqual({ ok: true })
+    expect(places()).toEqual([["2027-05-25", "2027-03-24"], ["2027-06-01", "2027-05-25"]])
+  })
+
+  it("si el lugar del calendario es de uno que se movió, se crea igual, sin fecha original", async () => {
+    // La primera escritura choca con la restricción; la segunda va sin la columna.
+    const base = adminClient()
+    const inserted: object[] = []
+    clients.set(state.db, {
+      from(name: string) {
+        const query = base.from(name)
+        const insert = query.insert
+        query.insert = (values) => {
+          inserted.push(values)
+          if (!("calendar_date" in values)) return insert(values)
+          query.then = (ok) => Promise.resolve({ data: null, error: { code: "23505", message: "duplicate" }, count: null }).then(ok)
+          return query
+        }
+        return query
+      },
+    })
+    expect(await createAmericano({ date: "2027-03-24", kind: "doble" })).toMatchObject({ ok: true })
+    expect(inserted).toHaveLength(2)
+    expect(table("s")).toEqual([expect.not.objectContaining({ calendar_date: "2027-03-24" })])
+  })
+
+  it("sin la migración se crea, se mueve y se lista igual que antes", async () => {
+    state.without037 = true
+    const id = await given("2027-03-24", "doble", DOBLES)
+    expect(await setAmericanoDate(id, "2027-05-25")).toEqual({ ok: true })
+    expect(row(id)).toMatchObject({ date: "2027-05-25" })
+    expect(row(id)).not.toHaveProperty("calendar_date")
+    expect(await getAmericanosForPanel()).toHaveLength(1)
+    expect((await getPublicAmericanos())[0].calendar_date).toBeUndefined()
+    expect(logged).not.toHaveBeenCalled()
   })
 })
 

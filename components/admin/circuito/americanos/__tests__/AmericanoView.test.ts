@@ -27,8 +27,12 @@ describe("lista de americanos", () => {
   it("cada fecha con su modalidad y su estado; las que faltan se pueden crear", () => {
     for (const text of ["Finalizado", "Próximo", "Inscripción abierta", "Sin crear", "Sábado 17 de abril de 2027"]) expect(html).toContain(text)
     expect(html.match(/<li>/g)).toHaveLength(11)
-    expect(html.match(/<button/g)).toHaveLength(7)
-    expect(html).toContain("Americano de Doble, Martes 25 de mayo de 2027")
+    expect(html.match(/<button/g)).toHaveLength(6)
+    expect(html).toContain("Americano de Doble, Lunes 16 de agosto de 2027")
+  })
+  it("uno que cambió de fecha está solo en la nueva: la original no se ofrece para crear", () => {
+    expect(html).toContain("Domingo 30 de mayo de 2027")
+    expect(html).not.toContain("25 de mayo")
   })
 })
 
