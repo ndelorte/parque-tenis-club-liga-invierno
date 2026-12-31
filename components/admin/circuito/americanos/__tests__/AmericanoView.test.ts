@@ -53,7 +53,8 @@ describe("un americano", () => {
     expect(html).toMatch(/Tiene \d+ inscripciones: no se puede sacar\./)
     expect(html).not.toMatch(/títulos|ascenso|con menos de/)
     expect(html).not.toContain("/panel-circuito/mensual")
-    expect(html).not.toContain("Ver el formulario")
+    expect(html).toContain("La web la anuncia y recibe inscripciones hasta que la cierres acá.")
+    expect(html).toMatch(/href="\/circuito-del-parque\/inscripcion\/americano\/single-10-abril-2027"[^>]*>Ver el formulario/)
   })
 
   it("al cerrar avisa qué categorías quedaron con menos de 4 parejas confirmadas", () => {
@@ -61,6 +62,8 @@ describe("un americano", () => {
     expect(html).toContain("con menos de 4 parejas confirmadas")
     expect(html).toMatch(/Doble Damas Segunda: <span[^>]*>1</)
     expect(html).not.toMatch(/Doble Caballeros Segunda: <span/)
+    expect(html).toContain("Abrila para que la web la anuncie y reciba inscripciones.")
+    expect(html).not.toContain("Ver el formulario")
   })
 
   it("los confirmados ya están en los resultados, con los puntos de cada escalón, y avisa si no hay campeón", () => {

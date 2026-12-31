@@ -29,6 +29,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         },
         maybeSingle: () => ((single = true), q),
         eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
+        in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),
         match: (m: Row) => (filters.push((r) => Object.entries(m).every(([k, v]) => r[k] === v)), q),
         update: (values: Row) => {
           if (Object.keys(values).some((k) => db.missing.includes(k))) error = { code: "PGRST204", message: "no column" }
@@ -64,6 +65,7 @@ import {
   confirmAmericanoRegistrationEntry,
   confirmCircuitoRegistrationEntry,
   rejectCircuitoRegistrationEntry,
+  reopenAmericanoRegistrationEntry,
   setCircuitoRegistrationPaid,
 } from "../registrations"
 
@@ -329,5 +331,79 @@ describe("confirmar una inscripción a un americano", () => {
     expect(await confirmAmericano()).toMatchObject({ ok: false })
     expect(entry("s1").status).toBe("pending")
     expect(JSON.stringify(logged.mock.calls)).not.toMatch(/ana|5555/)
+  })
+})
+
+describe("volver a pendiente una inscripción a un americano", () => {
+  const confirmed = (id: string, over: object = {}, americano = "upcoming") => ({
+    id, registration_id: "r", status: "confirmed", paid: true, partner_name: "Bea", category_id: null,
+    americano_category_id: "cat", player_id: "ana", player_2_id: "bea",
+    circuito_americano_categories: { circuito_americanos: { status: americano } },
+    ...over,
+  })
+  const given = (...rows: object[]) => (db.tables.circuito_registration_categories = rows as Row[])
+  beforeEach(() => {
+    given(confirmed("p1"), confirmed("p2", { player_id: "caro", player_2_id: "dana" }))
+    db.tables.circuito_americano_results = []
+  })
+
+  it("en una sola escritura cambia el estado y borra las dos fichas; lo demás queda igual", async () => {
+    const before = { ...entry("p1") }
+    const other = { ...entry("p2") }
+    expect(await reopenAmericanoRegistrationEntry("p1")).toEqual({ ok: true })
+    expect(entry("p1")).toEqual({ ...before, status: "pending", player_id: null, player_2_id: null, updated_at: expect.any(String) })
+    expect(entry("p2")).toEqual(other)
+    expect(db.writes).toHaveLength(1)
+  })
+
+  it("después se puede confirmar con otra ficha", async () => {
+    Object.assign(entry("p1"), {
+      circuito_registrations: { americano_id: "am" },
+      circuito_americano_categories: { americano_id: "am", circuito_americanos: { kind: "doble", status: "upcoming" } },
+    })
+    await reopenAmericanoRegistrationEntry("p1")
+    expect(await confirmAmericanoRegistrationEntry({ entryId: "p1", playerId: "eva", player2Id: "bea" })).toEqual({ ok: true })
+    expect(entry("p1")).toMatchObject({ status: "confirmed", player_id: "eva", player_2_id: "bea" })
+  })
+
+  it("con un resultado de cualquiera de los dos en esa categoría lo avisa y no lo borra", async () => {
+    const results = [{ id: "x", category_id: "cat", player_id: "bea" }, { id: "y", category_id: "otra", player_id: "caro" }]
+    db.tables.circuito_americano_results = results
+    expect(await reopenAmericanoRegistrationEntry("p1")).toEqual({ ok: true, notice: expect.stringMatching(/sigue cargado.*Resultados/) })
+    expect(entry("p1").status).toBe("pending")
+    expect(await reopenAmericanoRegistrationEntry("p2")).toEqual({ ok: true })
+    expect(db.tables.circuito_americano_results).toEqual(results)
+  })
+
+  it("la de un torneo mensual, la de un americano publicado y las que no están confirmadas no cambian", async () => {
+    given(
+      confirmed("mensual", { category_id: "c", americano_category_id: null, player_id: null, player_2_id: null, circuito_americano_categories: null }),
+      confirmed("publicado", {}, "finished"),
+      confirmed("rechazada", { status: "rejected" }),
+      confirmed("pendiente", { status: "pending" }),
+    )
+    const error = async (id: string) => ({ id, ...(await reopenAmericanoRegistrationEntry(id)) })
+    expect(await error("mensual")).toMatchObject({ ok: false, error: expect.stringContaining("torneo mensual") })
+    expect(await error("publicado")).toMatchObject({ ok: false, error: expect.stringContaining("volvé atrás la publicación") })
+    for (const id of ["rechazada", "pendiente"]) expect(await error(id)).toMatchObject({ ok: false, error: expect.stringContaining("ya se había resuelto") })
+    expect(await error("nada")).toMatchObject({ ok: false, error: "No se encontró la inscripción." })
+    expect(db.writes).toEqual([])
+  })
+
+  it("dos veces a la vez: la segunda no la encuentra confirmada", async () => {
+    const both = await Promise.all([reopenAmericanoRegistrationEntry("p1"), reopenAmericanoRegistrationEntry("p1")])
+    expect(both.filter((r) => r.ok)).toHaveLength(1)
+  })
+
+  it("sin la migración 036 lo avisa; si falla no cambia nada y el registro no nombra a nadie", async () => {
+    db.missing = ["player_id"]
+    expect(await reopenAmericanoRegistrationEntry("p1")).toEqual({ ok: false, error: MIGRATION_036_MESSAGE })
+    db.missing = ["circuito_americano_results"]
+    expect(await reopenAmericanoRegistrationEntry("p1")).toMatchObject({ ok: false })
+    db.missing = []
+    db.failWrite = "player_id"
+    expect(await reopenAmericanoRegistrationEntry("p1")).toMatchObject({ ok: false })
+    expect(entry("p1")).toMatchObject({ status: "confirmed", player_id: "ana" })
+    expect(JSON.stringify(logged.mock.calls)).not.toMatch(/ana|bea|5555/i)
   })
 })

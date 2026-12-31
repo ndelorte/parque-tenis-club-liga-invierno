@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   paid: vi.fn(),
   race: vi.fn(),
   confirmAmericano: vi.fn(),
+  reopenAmericano: vi.fn(),
 }))
 vi.mock("@/lib/auth/requireAdmin", () => ({ isRequestFromAdmin: mocks.isAdmin }))
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }))
@@ -18,6 +19,7 @@ vi.mock("@/lib/data/circuito/registrations", () => ({
   confirmAmericanoRegistrationEntry: mocks.confirmAmericano,
   confirmCircuitoRegistrationEntry: mocks.confirm,
   rejectCircuitoRegistrationEntry: mocks.reject,
+  reopenAmericanoRegistrationEntry: mocks.reopenAmericano,
   setCircuitoRegistrationPaid: mocks.paid,
 }))
 vi.mock("@/lib/data/circuito/raceExclusions", () => ({ setRaceExclusion: mocks.race }))
@@ -27,6 +29,7 @@ import {
   confirmRegistrationEntriesAction,
   rejectAmericanoEntryAction,
   rejectRegistrationEntryAction,
+  reopenAmericanoEntryAction,
   setAmericanoEntryPaidAction,
   setRaceExclusionAction,
   setRegistrationClosesOnAction,
@@ -40,7 +43,7 @@ const entry = (n: number) => ({ entryId: id(n), categorySlug: `cat-${n}`, player
 const americanoEntry = (n: number) => ({ entryId: id(n), playerId: id(8), player2Id: id(9) })
 const race = { playerId: id(8), raceSlug: "segunda", year: 2027, excluded: true, editionSlug: EDITION, categorySlug: "segunda" }
 const revalidated = () => mocks.revalidatePath.mock.calls.map(([path]) => path)
-const writers = [mocks.open, mocks.closesOn, mocks.confirm, mocks.reject, mocks.paid, mocks.race, mocks.confirmAmericano]
+const writers = [mocks.open, mocks.closesOn, mocks.confirm, mocks.reject, mocks.paid, mocks.race, mocks.confirmAmericano, mocks.reopenAmericano]
 
 let logged: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -59,6 +62,7 @@ const all = {
   carrera: () => setRaceExclusionAction(race),
   "confirmar en un americano": () => confirmAmericanoEntriesAction({ americanoId: id(7), entries: [americanoEntry(1)] }),
   "rechazar en un americano": () => rejectAmericanoEntryAction(id(1), id(7)),
+  "volver a pendiente en un americano": () => reopenAmericanoEntryAction(id(1)),
   "pago en un americano": () => setAmericanoEntryPaidAction(id(1), id(7), true),
 }
 
@@ -156,12 +160,21 @@ describe("americanos", () => {
     expect(mocks.confirm).not.toHaveBeenCalled()
   })
 
+  it("volver a pendiente devuelve el aviso y rearma las páginas de los americanos, no las de un torneo", async () => {
+    mocks.reopenAmericano.mockResolvedValue({ ok: true, notice: "sigue cargado" })
+    expect(await reopenAmericanoEntryAction(id(1))).toEqual({ ok: true, notice: "sigue cargado" })
+    expect(mocks.reopenAmericano).toHaveBeenCalledWith(id(1))
+    expect(revalidated()).toContain("/panel-circuito/americanos/[id]")
+    expect(revalidated().some((path) => path.startsWith("/panel-circuito/mensual"))).toBe(false)
+  })
+
   it("con datos inválidos no escribe nada", async () => {
     const invalid = [
       confirmAmericanoEntriesAction({ americanoId: "x", entries: [americanoEntry(1)] }),
       confirmAmericanoEntriesAction({ americanoId: id(7), entries: [{ ...americanoEntry(1), playerId: "" }] }),
       rejectAmericanoEntryAction(id(1), "x"),
       setAmericanoEntryPaidAction("x", id(7), true),
+      reopenAmericanoEntryAction("x"),
     ]
     for (const result of await Promise.all(invalid)) expect(result).toMatchObject({ ok: false })
     for (const write of writers) expect(write).not.toHaveBeenCalled()

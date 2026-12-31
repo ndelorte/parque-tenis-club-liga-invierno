@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { ChevronDown, Loader2 } from "lucide-react"
 import { createCircuitoPlayerAction } from "@/app/actions/circuito"
+import { ActionButton } from "@/components/admin/action-button"
 import { REDRAW_WARNING } from "@/components/admin/circuito/ParticipantsPanel"
 import { SeedTiePicker } from "@/components/admin/circuito/SeedPicker"
 import { EmptyState, InlineError, Notice } from "@/components/admin/states"
@@ -18,7 +19,7 @@ import type { NamedPlayer } from "@/lib/players/similarNames"
 import { cn } from "@/lib/utils"
 import { PlayerPick } from "./PlayerPick"
 import { Mark, PromotionNotice } from "./PromotionNotice"
-import { registrationActions, type RegistrationEvent } from "./registrationEvent"
+import { registrationActions, type RegistrationEvent, type RegistrationResult } from "./registrationEvent"
 
 const STATUSES: { key: RegistrationStatus; tab: string; one: string; badge: string }[] = [
   { key: "pending", tab: "Pendientes", one: "Pendiente", badge: "bg-pending-soft text-foreground" },
@@ -181,6 +182,17 @@ export function RegistrationsList({ event, model, players: initialPlayers }: Pro
     })
   }
 
+  function reopened(registration: PanelRegistration, entry: PanelEntry, result: RegistrationResult) {
+    if (!result.ok) return setFeedback({ ok: false, title: result.error, lines: [] })
+    // Se eligen de nuevo: las fichas que se habían elegido acá tampoco valen.
+    setPicked((prev) => ({ ...prev, [registration.id]: null, [entry.id]: null }))
+    setFeedback({
+      ok: true,
+      title: `${entry.names}: volvió a pendiente`,
+      lines: [categoryById.get(entry.categoryId)!.name, ...(result.notice ? [result.notice] : [])],
+    })
+  }
+
   const groups = categories
     .map((category) => ({
       category,
@@ -258,6 +270,23 @@ export function RegistrationsList({ event, model, players: initialPlayers }: Pro
                     expanded={openId === entry.id}
                     onToggle={() => setOpenId(openId === entry.id ? null : entry.id)}
                     onPaid={(paid) => setPaid(entry, paid)}
+                    undo={
+                      entry.status === "confirmed" &&
+                      actions.reopen && (
+                        <ActionButton
+                          label="Volver a pendiente"
+                          about={`la inscripción de ${entry.names} en ${category.name}`}
+                          pendingLabel="Guardando..."
+                          variant="outline"
+                          confirmText={`${entry.names}, ${category.name}. Se borra con qué ficha se confirmó y hay que elegirla de nuevo en Pendientes. El contacto, «Pagó» y los resultados no cambian.`}
+                          run={() => {
+                            setFeedback(null)
+                            return actions.reopen!(entry.id)
+                          }}
+                          onResult={(result) => reopened(registration, entry, result)}
+                        />
+                      )
+                    }
                   />
                   {entry.status === "pending" && openId === entry.id && (
                     <div id={`revisar-${entry.id}`} className="border-t border-border p-3.5 sm:p-4">
@@ -310,6 +339,7 @@ function EntryRow({
   expanded,
   onToggle,
   onPaid,
+  undo,
 }: {
   entry: PanelEntry
   registration: PanelRegistration
@@ -317,6 +347,7 @@ function EntryRow({
   expanded: boolean
   onToggle: () => void
   onPaid: (paid: boolean) => void
+  undo: React.ReactNode
 }) {
   const badge = STATUSES.find((s) => s.key === entry.status)!
   return (
@@ -346,7 +377,8 @@ function EntryRow({
         )}
         <PromotionNotice names={entry.promoted} />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {/* La confirmación de «Volver a pendiente» ocupa el ancho de la fila. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:has-[[role=group]]:col-span-full">
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 font-semibold">
           <input
             type="checkbox"
@@ -371,6 +403,7 @@ function EntryRow({
             <ChevronDown className={cn("size-4 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} aria-hidden />
           </Button>
         )}
+        {undo}
       </div>
     </div>
   )

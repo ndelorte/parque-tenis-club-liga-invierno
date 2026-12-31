@@ -14,10 +14,11 @@ import {
   confirmAmericanoRegistrationEntry,
   confirmCircuitoRegistrationEntry,
   rejectCircuitoRegistrationEntry,
+  reopenAmericanoRegistrationEntry,
   setCircuitoRegistrationPaid,
   type RegistrationWriteResult,
 } from "@/lib/data/circuito/registrations"
-import { revalidateCategory, revalidateRegistration } from "@/lib/data/circuito/revalidate"
+import { revalidateAmericanos, revalidateCategory, revalidateRegistration } from "@/lib/data/circuito/revalidate"
 import { isDateOnly } from "@/lib/dates/dateOnly"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
@@ -162,6 +163,16 @@ export async function rejectAmericanoEntryAction(entryId: string, americanoId: s
   if (!input.success) return INVALID
   const result = await guarded("Rechazar una inscripción", () => rejectCircuitoRegistrationEntry(input.data.entryId))
   revalidatePath(americanoPanel(input.data.americanoId))
+  return result
+}
+
+/** Deshace una confirmación: vuelve a pendiente y se eligen de nuevo las fichas. */
+export async function reopenAmericanoEntryAction(entryId: string): Promise<RegistrationWriteResult> {
+  if (!(await isRequestFromAdmin())) return UNAUTHORIZED
+  const input = uuid.safeParse(entryId)
+  if (!input.success) return INVALID
+  const result = await guarded("Deshacer una confirmación", () => reopenAmericanoRegistrationEntry(input.data))
+  revalidateAmericanos()
   return result
 }
 
