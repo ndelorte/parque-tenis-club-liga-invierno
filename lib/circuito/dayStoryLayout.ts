@@ -18,6 +18,8 @@ const HOUR_WIDTH = LIST.x - LIST.hourX - 12
  */
 export const MIN_NAME_SIZE = 40
 export const NAME_LINE = 0.9 // alto de renglón de los nombres
+/** Dónde va la base en ese renglón, y cuánto suben la tilde de una mayúscula y baja una "g" (medido en la tipografía). */
+export const NAME_INK = { base: 0.75, up: 0.844, down: 0.203 } as const
 
 // Con 4 partidos o menos, cada nombre en su renglón y todo más grande.
 const FEW = { matches: 4, name: 74, hour: 86, text: 30, gap: 12, maxRow: 250 }
@@ -25,7 +27,8 @@ const NORMAL = { name: 60, hour: 78, text: 27, gap: 9, maxRow: 190 }
 
 export const VENUE = { size: 27, padX: 12, padTop: 6, padBottom: 3, border: 2, gap: 16 } as const
 const VENUE_HEIGHT = VENUE.size + VENUE.padTop + VENUE.padBottom + 2 * VENUE.border
-const ROW_AIR = 5 // la línea que separa (2 px) y un respiro: con 8 partidos entran nombres de 60 px
+export const ROW_LINE = 2 // la línea que separa los partidos
+const ROW_AIR = 5 // esa línea y un respiro: con 8 partidos entran nombres de 60 px
 
 export interface NameRun {
   text: string
@@ -44,6 +47,7 @@ export interface StoryRow {
   height: number
   hour: { lines: string[]; size: number } | null // null: la misma que el de arriba
   names: NameLine[]
+  drop: number // cuánto bajan los nombres, dentro de `gap`, para que una tilde no pise la línea de arriba
   gap: number // entre los nombres y los datos
   detail: { venue: StoryMatch["venue"]; text: string; textSize: number; scale: number; height: number }
 }
@@ -101,6 +105,14 @@ export function shareHeight(needs: readonly number[], available: number, max: nu
 const sum = (numbers: readonly number[]) => numbers.reduce((total, n) => total + n, 0)
 const namesHeight = (names: readonly NameLine[]) => sum(names.map((l) => l.size * NAME_LINE))
 
+/** Con el renglón justo, centra lo dibujado (de la tilde a la "g") entre la línea y los datos. Con lugar, no lo mueve. */
+function namesDrop(names: readonly NameLine[], gap: number, height: number, detailHeight: number): number {
+  const above = (height - ROW_LINE - namesHeight(names) - gap - detailHeight) / 2
+  const accent = (NAME_INK.up - NAME_INK.base) * names[0].size
+  const descender = (NAME_INK.base + NAME_INK.down - NAME_LINE) * names[names.length - 1].size
+  return Math.max(0, (accent - above + gap - descender) / 2)
+}
+
 const NO_HOUR = ["Hora a", "confirmar"]
 
 /** Los partidos de una imagen, de a hasta 8 (storyPages). */
@@ -132,6 +144,7 @@ export function layoutStory(matches: readonly StoryMatch[], measure: Measure): S
     const lines = match.time ? [match.time] : NO_HOUR
     const repeated = i > 0 && matches[i - 1].time === match.time
     const scale = details[i].scale * shrink
+    const detailHeight = VENUE_HEIGHT * scale
     return {
       top: LIST.top + sum(heights.slice(0, i)),
       height: heights[i],
@@ -145,8 +158,9 @@ export function layoutStory(matches: readonly StoryMatch[], measure: Measure): S
             ),
           },
       names: names[i],
+      drop: namesDrop(names[i], gap * shrink, heights[i], detailHeight),
       gap: gap * shrink,
-      detail: { venue: match.venue, text: details[i].text, textSize: textSize * scale, scale, height: VENUE_HEIGHT * scale },
+      detail: { venue: match.venue, text: details[i].text, textSize: textSize * scale, scale, height: detailHeight },
     }
   })
 }

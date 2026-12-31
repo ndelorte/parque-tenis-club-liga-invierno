@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { StoryMatch } from "../dayStory"
-import { fitSize, layoutStory, LIST, MIN_NAME_SIZE, NAME_LINE, shareHeight, type Measure, type StoryRow } from "../dayStoryLayout"
+import { fitSize, layoutStory, LIST, MIN_NAME_SIZE, NAME_INK, NAME_LINE, ROW_LINE, shareHeight, type Measure, type StoryRow } from "../dayStoryLayout"
 
 // Anchos parecidos a los reales: la condensada es angosta.
 const EM = { name: 0.4, seed: 0.38, accent: 0.5, hour: 0.42, venue: 0.42, text: 0.5 }
@@ -27,6 +27,17 @@ function expectInside(rows: StoryRow[]) {
   })
   const last = rows.at(-1)!
   expect(last.top + last.height).toBeLessThanOrEqual(LIST.bottom + 0.01)
+}
+/** Lugar que queda, en px, entre la línea de arriba y la tilde de una mayúscula, y entre una "g" y los datos (como en drawRow). */
+function inkRoom({ top, height, names, drop, gap, detail }: StoryRow) {
+  const total = names.reduce((sum, l) => sum + l.size * NAME_LINE, 0)
+  const start = top + ROW_LINE + (height - ROW_LINE - total - gap - detail.height) / 2
+  const [first, last] = [names[0].size, names[names.length - 1].size]
+  const base = (size: number, y: number) => Math.floor(y + drop + size * NAME_INK.base)
+  return {
+    above: base(first, start) - first * NAME_INK.up - (Math.round(top) + ROW_LINE),
+    below: start + total + gap - (base(last, start + total - last * NAME_LINE) + last * NAME_INK.down),
+  }
 }
 const text = (row: StoryRow) => row.names.map((l) => l.runs.map((r) => r.text).join("")).join("|")
 
@@ -76,6 +87,22 @@ describe("layoutStory", () => {
     // Primero ceden los nombres de un renglón; los datos, recién cuando no alcanza.
     expect(rows[0].detail.scale === 1).toBe(split <= 4)
     expectInside(rows)
+  })
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])("%i partidos con tildes en mayúscula: no pisan la línea de arriba ni la \"g\" pisa la sede", (n) => {
+    const short = () => match("Ángel Ñíguez", "Júñiga Óscar")
+    const long = () => match("Ángeles Goyeneche / Ñíguez Paz", "Óscar Yrigoyen / Ávila Prieto")
+    for (let split = 0; split <= n; split++) {
+      for (const row of layoutStory(many(n, (i) => (i < split ? long() : short())), measure)) {
+        expect(inkRoom(row).above).toBeGreaterThan(0)
+        expect(inkRoom(row).below).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it("los nombres bajan solo cuando el renglón está justo", () => {
+    expect(layoutStory(many(8), measure)[0].drop).toBeGreaterThan(3)
+    expect(layoutStory(many(5), measure)[0].drop).toBe(0)
   })
 
   it("los datos largos se achican junto con la etiqueta de la sede; sin sede no se reserva lugar", () => {
