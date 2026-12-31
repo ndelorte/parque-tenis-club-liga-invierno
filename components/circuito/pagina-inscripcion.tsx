@@ -1,6 +1,4 @@
-import type { CSSProperties } from "react"
 import Link from "next/link"
-import { displayWidthEm } from "@/lib/circuito/displayText"
 import type { RankedCategory } from "@/lib/circuito/fixedCategories"
 import { AMERICANOS_PATH, TORNEOS_PATH } from "@/lib/circuito/navigation"
 import type { OpenRegistrationRow } from "@/lib/circuito/openRegistrations"
@@ -10,6 +8,7 @@ import type { RegistrationTarget } from "@/lib/circuito/registration/types"
 import { Cabecera } from "./cabecera"
 import { ClubConfirma } from "./inscripcion-confirma"
 import { InscripcionForm } from "./inscripcion-form"
+import { NombreLista } from "./nombre-lista"
 
 function Cierre({ text, type = "monthly" }: { text: string; type?: RegistrationTarget["type"] }) {
   return (
@@ -97,9 +96,7 @@ export function PaginaInscripciones({ rows }: { rows: OpenRegistrationRow[] }) {
             <li key={row.id}>
               <Link href={row.href}>
                 <span className="cdp-i-cuando">{row.when}</span>{" "}
-                <span className="cdp-i-que" style={{ "--ancho": displayWidthEm(row.name) } as CSSProperties}>
-                  <b>{row.name}</b> <span>{row.detail}</span>
-                </span>{" "}
+                <NombreLista name={row.name}>{row.detail}</NombreLista>{" "}
                 <span className="cdp-i-ir">Inscribirme</span>
               </Link>
             </li>

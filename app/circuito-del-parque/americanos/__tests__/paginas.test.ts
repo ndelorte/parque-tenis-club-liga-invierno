@@ -63,11 +63,32 @@ describe("la temporada", () => {
     expect(html).not.toMatch(/inscriptos|\$\s?\d|mínimo/i)
   })
 
-  it("una fecha que pasó sin resultados no dice que está por venir", async () => {
+  it("una fecha que pasó sin resultados es solo la fecha y la modalidad, sin un elemento vacío", async () => {
     use("en-juego", "2027-04-01")
     const html = await list()
-    expect(html.match(/Sin resultados/g)).toHaveLength(2)
+    const past = '<div class="cdp-am-renglon"><span class="cdp-am-dia">24 mar</span> <span class="cdp-am-mod">Doble</span> </div>'
+    expect(html).toContain(past)
+    expect(html).not.toContain("Sin resultados")
     expect(html.match(/Próximamente/g)).toHaveLength(7)
+  })
+
+  it("una página guardada antes no muestra «Próximamente» en una fecha que ya pasó", async () => {
+    use("en-juego", "2027-03-24")
+    const html = await list()
+    expect(html.match(/data-pendiente="/g)).toHaveLength(9)
+    const run = (now: string) => {
+      vi.setSystemTime(new Date(now))
+      const elements = [...html.split("<script>")[0].matchAll(/data-pendiente="([^"]+)"/g)].map(([, date]) => ({
+        date,
+        hidden: false,
+        getAttribute: () => date,
+      }))
+      new Function("document", html.match(/<script>([^]*?)<\/script>/)![1])({ querySelectorAll: () => elements })
+      return elements.filter((e) => e.hidden).map((e) => e.date)
+    }
+    expect(run("2027-03-24T23:59:00-03:00")).toEqual([])
+    expect(run("2027-03-25T00:00:00-03:00")).toEqual(["2027-03-24"])
+    expect(run("2027-04-02T12:00:00-03:00")).toEqual(["2027-03-24", "2027-03-26"])
   })
 
   it("uno que cambió de fecha se ve solo en la nueva; su dirección vieja lleva a la lista", async () => {

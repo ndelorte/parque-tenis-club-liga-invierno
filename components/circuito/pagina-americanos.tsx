@@ -1,12 +1,12 @@
-import type { CSSProperties, ReactNode } from "react"
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { AMERICANOS_THAT_COUNT } from "@/lib/circuito/americanoPoints"
 import type { AmericanoDateRow, OpenAmericanoRow } from "@/lib/circuito/americanoPages"
 import { AMERICANO_STEPS } from "@/lib/circuito/americanos"
-import { balancedLines, displayWidthEm } from "@/lib/circuito/displayText"
 import { plural } from "@/lib/circuito/tournamentLanding"
-import { AmericanoPendiente } from "./americano-pendiente"
+import { AmericanoPendiente, OcultarPasados } from "./americano-pendiente"
 import { Cabecera } from "./cabecera"
+import { NombreLista } from "./nombre-lista"
 
 function Abiertos({ rows }: { rows: OpenAmericanoRow[] }) {
   return (
@@ -15,43 +15,33 @@ function Abiertos({ rows }: { rows: OpenAmericanoRow[] }) {
         Inscripción abierta
       </h2>
       <ul className="cdp-i-lista">
-        {rows.map((row) => {
-          const lines = balancedLines(row.name)
-          const style = {
-            "--ancho": displayWidthEm(row.name),
-            "--ancho-celular": Math.max(...lines.map(displayWidthEm)),
-          } as CSSProperties
-          return (
-            <li key={row.id}>
-              <Link href={row.href}>
-                <span className="cdp-i-cuando">
-                  <span>
-                    <span>{row.weekday}</span> <span>{row.day}</span>
-                  </span>
-                </span>{" "}
-                <span className="cdp-i-que" style={style}>
-                  <b>
-                    {lines.map((line, i) => (
-                      <span key={line}>{i > 0 ? ` ${line}` : line}</span>
-                    ))}
-                  </b>{" "}
-                  <span>{row.detail}</span>
-                </span>{" "}
-                <span className="cdp-i-ir">Ver e inscribirme</span>
-              </Link>
-            </li>
-          )
-        })}
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Link href={row.href}>
+              <span className="cdp-i-cuando">
+                <span>
+                  <span>{row.weekday}</span> <span>{row.day}</span>
+                </span>
+              </span>{" "}
+              <NombreLista name={row.name}>{row.detail}</NombreLista>{" "}
+              <span className="cdp-i-ir">Ver e inscribirme</span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   )
 }
 
-function Renglon({ row, children }: { row: AmericanoDateRow; children: ReactNode }) {
+function Renglon({ row, today }: { row: AmericanoDateRow; today: string }) {
   const content = (
     <>
       <span className="cdp-am-dia">{row.day}</span> <span className="cdp-am-mod">{row.name}</span>{" "}
-      <span className="cdp-am-estado">{children}</span>
+      {row.state === "upcoming" ? (
+        <AmericanoPendiente date={row.date} today={today} />
+      ) : (
+        <span className="cdp-am-estado">{estado(row.state)}</span>
+      )}
       {row.winner && <span className="cdp-am-ganador"> Equipo ganador: {row.winner}</span>}
     </>
   )
@@ -68,8 +58,8 @@ function Renglon({ row, children }: { row: AmericanoDateRow; children: ReactNode
   )
 }
 
-function estado(row: AmericanoDateRow, today: string): ReactNode {
-  switch (row.state) {
+function estado(state: Exclude<AmericanoDateRow["state"], "upcoming">): ReactNode {
+  switch (state) {
     case "finished":
       return (
         <>
@@ -84,8 +74,6 @@ function estado(row: AmericanoDateRow, today: string): ReactNode {
           <b>Por equipos</b> <span>No suma puntos</span>
         </>
       )
-    case "upcoming":
-      return <AmericanoPendiente date={row.date} today={today} />
   }
 }
 
@@ -117,11 +105,10 @@ export function PaginaAmericanos({
         <h2 id="t-fechas">Las fechas</h2>
         <ol>
           {dates.map((row) => (
-            <Renglon key={row.key} row={row}>
-              {estado(row, today)}
-            </Renglon>
+            <Renglon key={row.key} row={row} today={today} />
           ))}
         </ol>
+        <OcultarPasados />
       </section>
       <section className="cdp-am-puntos" aria-labelledby="t-puntos">
         <h2 id="t-puntos">Los puntos</h2>

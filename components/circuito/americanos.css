@@ -29,13 +29,6 @@
   .cdp-i-cuando > span > span {
     display: block;
   }
-  .cdp-i-que b > span {
-    display: inline;
-    margin: 0;
-    font-size: 1em;
-    color: inherit;
-    white-space: pre;
-  }
 
   /* ── Las fechas del año, en orden y en una sola columna ── */
   .cdp-am-fechas {
