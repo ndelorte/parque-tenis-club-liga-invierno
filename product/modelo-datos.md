@@ -930,6 +930,43 @@ publicado, `finished` = terminado.
 
 Las migraciones 019 y 020 omiten (con `NOTICE`) un índice si hay duplicados que lo impidan.
 
+### Parque Coin (migración 038, a mano)
+
+Reglas en `reglas-parque-coin.md`, decisión en ADR-010. Las dos tablas son **solo-agregar**: un disparador rechaza editar,
+borrar y vaciar, también con la service role. RLS activada sin ninguna policy y sin permisos para `anon` ni `authenticated`.
+Las toca solo `lib/data/parque-coin/index.ts`. **El saldo no se guarda**: sale de recorrer los movimientos en orden de `id`
+(`coinBalance`, `lib/parque-coin/balance.ts`).
+
+**parque_coin_rules**: cuántas monedas da cada cosa. Los valores están solo acá: cambiar uno es sumar una fila.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | bigint PK | |
+| concept | text | Qué premia (`monthly_play`, `streak_2`, `master_champion`...). `streak_N` es lo que se suma a `monthly_play` en el N.º mes seguido |
+| coins | integer | 0 o más |
+| valid_from | date | Desde qué día vale. Única con `concept` |
+| created_at | timestamptz | |
+
+**parque_coin_movements**: el libro. Única por (`player_id`, `reason`, `reference`, `revision`).
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | bigint PK | El orden del libro |
+| player_id | uuid FK → players | La ficha con la que se anotó. Si después se unió a otra, cuenta para la vigente por `player_redirects` |
+| amount | integer | Con signo, distinto de 0 |
+| reason | text | `play`, `streak`, `podium`, `repechage`, `interparque_win`, `interparque_champion`, `adjustment`, `redemption` (canje) o `correction` |
+| reference | text | El hecho: `circuito-categoria:<id>`, `circuito-mes:AAAA-MM`, `master-categoria:<id>`, `americano-categoria:<id>`, `interparque-partido:<id>` o `interparque-edicion:<id>`. En una corrección, el id que revierte |
+| revision | integer | 1; sube cuando el mismo hecho se corrigió y se vuelve a acreditar |
+| rule_id | bigint FK → parque_coin_rules | La regla aplicada. Solo en lo ganado |
+| reverses_id | bigint FK → parque_coin_movements | Único. Solo en una corrección, que es la inversa exacta y va en la misma ficha (`player_id`) que ese movimiento |
+| credited_at | timestamptz | |
+| expires_on | date | Último día en que valen, inclusive. Solo en los ingresos |
+| detail | text | Obligatorio en un ajuste |
+| created_by | text | Quién lo hizo. Obligatorio en un ajuste y en un canje |
+
+**parque_coin_redeem** (función, solo service role): la única entrada de un canje. Bloquea al jugador y rechaza si el libro no
+es el que se leyó para calcular el saldo o si el canje lo supera.
+
 ---
 
 ## Previsto (no implementado)
@@ -944,8 +981,7 @@ columnas que faltan se definen en la migración de cada etapa (`plan-circuito-20
 | `interparque_players.player_id` | Nueva columna, vínculo con `players` | ADR-008 |
 | `mid_master_participants.player_id` / `player_2_id` | Ya existen (migración 018); falta completarlas para el Mid Master | ADR-008 |
 | Vínculo cuenta ↔ jugador | Tabla nueva, con aprobación del club | ADR-009 |
-| Libro de movimientos de Parque Coin | Tabla nueva, solo-agregar, única por jugador + motivo + referencia; escribe solo el servidor | ADR-010 |
-| Reglas de acreditación con vigencia | Tabla nueva | ADR-010 |
+| Marca de W.O. en `interparque_matches` | Columna nueva (16.2): un partido ganado por W.O. no da monedas | ADR-010 |
 
 El plan suma además la migración de creación de las tablas `mid_master_*`
 (`plan-circuito-2027.md`, PR 1.1). El catálogo y los pedidos de canje ya no van (D51, D56).

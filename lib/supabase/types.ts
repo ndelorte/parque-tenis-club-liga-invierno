@@ -1,3 +1,5 @@
+import type { CoinConcept, CoinReason } from "@/lib/parque-coin/types"
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -1097,9 +1099,66 @@ export type Database = {
         }
         Update: Record<string, never>
       }
+      // Migración 038: solo-agregar, sin Update. Solo service role (lib/data/parque-coin).
+      parque_coin_rules: {
+        Row: {
+          id: number
+          concept: CoinConcept
+          coins: number
+          valid_from: string
+          created_at: string
+        }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+      }
+      parque_coin_movements: {
+        Row: {
+          id: number
+          player_id: string
+          amount: number
+          reason: CoinReason
+          reference: string
+          revision: number
+          rule_id: number | null
+          reverses_id: number | null
+          credited_at: string
+          expires_on: string | null
+          detail: string | null
+          created_by: string | null
+        }
+        Insert: {
+          player_id: string
+          amount: number
+          reason: CoinReason
+          reference: string
+          revision?: number
+          rule_id?: number | null
+          reverses_id?: number | null
+          credited_at?: string
+          expires_on?: string | null
+          detail?: string | null
+          created_by?: string | null
+        }
+        Update: Record<string, never>
+      }
     }
     Views: { [_ in never]: never }
-    Functions: { [_ in never]: never }
+    Functions: {
+      // Migración 038. Devuelve el id del movimiento.
+      parque_coin_redeem: {
+        Args: {
+          p_player_id: string
+          p_coins: number
+          p_reference: string
+          p_detail: string | null
+          p_created_by: string
+          p_balance: number
+          p_movements_read: number
+          p_day: string
+        }
+        Returns: number
+      }
+    }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }
   }

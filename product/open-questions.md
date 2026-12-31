@@ -13,13 +13,6 @@ El plan asume que sí (D1), pero falta confirmarlo.
 
 ---
 
-### OQ-49: Parque Coin — ¿el campeón de repechaje recibe monedas?
-
-Mid Master, Final Master e Interparque ya tienen valores (D53). La tabla no nombra el repechaje. No acreditarlo sin
-respuesta.
-
----
-
 ### OQ-52: Perfil — ¿ganar el repechaje cuenta como título en el palmarés?
 
 D5 define que los partidos de repechaje cuentan en el récord, pero D10 (títulos y finales) no dice si el repechaje es un título.
@@ -53,12 +46,16 @@ estar en el plantel para llevar el título, o hace falta haber jugado?
 El reglamento registra el WO como "6-0 6-0" y el modelo no tiene marca de WO, así que no se puede distinguir de un partido
 ganado 6-0 6-0. **Mientras tanto**: todos cuentan como jugados. Haría falta una marca en el panel.
 
+Para Parque Coin está decidido que un partido ganado por W.O. no da monedas (M11): la marca se agrega en la 16.2, con su migración.
+
 ---
 
 ### OQ-57: Historial — ¿en un todos contra todos sin final (5 inscriptos) el 2.º cuenta como finalista?
 
 El ranking le da los puntos de finalista, pero no se juega ninguna final. **Mientras tanto**: solo se lista el campeón; el
 2.º no figura en finales.
+
+En Parque Coin ya está definido: el 2.º cobra como finalista.
 
 ---
 
@@ -142,14 +139,6 @@ mes y año del torneo, como hoy. El historial (`lib/players/history/adapters/cir
 
 Hay que verificar si la cuenta y los permisos de Meta lo permiten. **Mientras tanto** un botón del panel genera la imagen y
 se sube a mano (D48, `operacion.md`, "Historia del día del Circuito").
-
----
-
-### OQ-70: Parque Coin — ¿qué se acumula y qué pasa con la participación en los Master?
-
-La tabla de D53 no dice si el campeón o el finalista cobran además las monedas por jugar (en torneos mensuales y en
-americanos), ni si jugar un Master sin llegar a la final da monedas (la regla anterior sí las daba). Tampoco si un partido
-de Interparque ganado por W.O. cuenta como ganado (relacionada: OQ-56).
 
 ---
 
@@ -597,6 +586,50 @@ general.
 **Contexto**: El PRD dice "el fixture ya existe hecho a mano y debe digitalizarse", y define un importador CSV.
 
 **Preguntar**: ¿El fixture está en Excel, papel, WhatsApp? ¿Hay que digitalizarlo primero o se puede exportar directamente a CSV?
+
+---
+
+### OQ-90: Parque Coin — lo que las reglas no dicen
+
+El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar por Nico, **mientras tanto**:
+
+- **Interparque desde cuándo**: los partidos con fecha desde el 2027-01-01 y los campeones de ediciones cuyo último domingo es
+  desde ese día. Un partido ganado **sin fecha cargada** no se acredita ni se corrige hasta que la tenga.
+- **Jugar una categoría en juego**: corresponde desde el primer partido jugado, sin esperar a que termine. Cuándo corre la
+  acreditación se define en la 16.2.
+- **Podio sin haber entrado a la cancha** (llegó a la final solo por W.O.): cobra el podio y no cobra por jugar.
+- **Repechaje**: sus partidos no cuentan como "haber jugado", igual que en el Ranking. Quien faltó a su primer partido no cobra
+  el premio del repechaje aunque lo gane. Ganar por W.O. la final del repechaje da el premio.
+- **W.O. en un Master**: como no se guarda cuál fue el primer partido de la zona, cobra por jugar quien jugó al menos uno de la
+  categoría. En los americanos no se cargan partidos: cobra todo el que tiene resultado.
+- **Mes sin torneo, o con una final que nunca se cargó**: no corta la racha.
+- **Master en borrador y americano sin publicar**: no dan monedas. Si se despublica uno ya acreditado, la siguiente
+  conciliación las revierte, y al publicarlo de nuevo se vuelven a acreditar.
+- **Cambio de un valor**: cada torneo usa el vigente el día 1 de su mes; un americano y un partido de Interparque, el de su
+  fecha; el campeón de Interparque, el del último domingo.
+- **Volver a acreditar un hecho corregido**: los 12 meses se cuentan de nuevo desde ese día. Si el jugador ya había gastado
+  monedas de ese mismo premio y no se le pudieron descontar, cuentan como entregadas: si no, corregir un resultado y volver
+  atrás las regalaría dos veces.
+- **Corregir un premio ya vencido sin usar**: no descuenta de otras monedas.
+- **Anular un canje**: es como si no se hubiera hecho. Las monedas vuelven con su vencimiento original; las que ya vencieron no
+  se pueden usar.
+- **Ajuste a mano**: el que suma vence a los 12 meses como cualquier ingreso; el que resta gasta lo más viejo y no baja de 0.
+
+---
+
+## Resueltas — 2026-12-31 (Parque Coin)
+
+### ~~OQ-49~~: Parque Coin — ¿el campeón de repechaje recibe monedas?
+
+**Respuesta** (Nico, 2026-12-30, M11): sí, 2 además de las de jugar, a cada integrante.
+
+---
+
+### ~~OQ-70~~: Parque Coin — ¿qué se acumula y qué pasa con la participación en los Master?
+
+**Respuesta** (Nico, 2026-12-30, M10 y M11): el podio se suma a jugar en los torneos mensuales (27 en el primer mes), en los
+americanos (12 y 7) y en los Master (55 y 25). Jugar un Master da 5, sin racha. Un partido de Interparque ganado por W.O. no da
+monedas. Los casos del cálculo (M12, 2026-12-31) están en `reglas-parque-coin.md`; lo que falta, en OQ-90.
 
 ---
 

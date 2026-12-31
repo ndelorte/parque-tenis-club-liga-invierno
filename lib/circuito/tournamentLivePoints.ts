@@ -8,7 +8,13 @@
 // No es livePoints.ts, la excepción de octubre y noviembre de 2026: esa también
 // da puntos por el pase libre, y sus torneos conservan lo que ya tienen guardado.
 
-import { calculateRankingPoints } from "./calculateRankingPoints"
+import {
+  calculateRankingPoints,
+  categoryAttendance,
+  type CalculateRankingPointsInput,
+  type CategoryAttendance,
+  type Rules2027,
+} from "./calculateRankingPoints"
 import { categoryStatus, type CategoryStatusMatch } from "./categoryStatus"
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
 import { selectDrawRule } from "./generateBracket"
@@ -53,20 +59,33 @@ function categoryProgress({ year, drawSize, matches, tieChoices, savedPoints }: 
   return categoryStatus(drawSize ?? 0, [...matches], {}, { year, tieChoices }).kind === "finished" ? "finished" : "in_play"
 }
 
+type DrawnCategory = Omit<CategoryPointsInput, "savedPoints">
+
 /** Puntos por jugador con la regla de 2027 (calculateRankingPoints.ts), en juego o terminada. */
-export function pointsUnder2027Rules({
+export function pointsUnder2027Rules(category: DrawnCategory): Map<string, number> {
+  const input = toRules2027Input(category)
+  return input ? pointsByPlayer(category.participants, calculateRankingPoints(input)) : new Map()
+}
+
+/** Qué inscriptos jugaron la categoría y cuáles no se presentaron a su primer partido (S3). */
+export function attendanceUnder2027Rules(category: DrawnCategory): CategoryAttendance {
+  const input = toRules2027Input(category)
+  return input ? categoryAttendance(input) : { played: new Set(), noShows: new Set() }
+}
+
+function toRules2027Input({
   year,
   month,
   drawSize,
   participants,
   matches,
   tieChoices,
-}: Omit<CategoryPointsInput, "savedPoints">): Map<string, number> {
+}: DrawnCategory): (CalculateRankingPointsInput & { rules2027: Rules2027 }) | null {
   const zones = { year, tieChoices }
   const format = selectDrawRule(drawSize ?? 0, CIRCUITO_FORMAT_SPEC)?.format
-  if (!format) return new Map()
+  if (!format) return null
 
-  const reached = calculateRankingPoints({
+  return {
     format,
     participants: participants.map((p) => ({ id: p.id, seed: p.seed ?? null })),
     matches: matches.map((m) => ({
@@ -88,6 +107,5 @@ export function pointsUnder2027Rules({
       withoutPlayer: new Set(participants.filter((p) => !p.player_id && !p.player_2_id).map((p) => p.id)),
       zones,
     },
-  })
-  return pointsByPlayer(participants, reached)
+  }
 }

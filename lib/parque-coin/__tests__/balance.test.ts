@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest"
+import { isAmericanoInWindow } from "@/lib/circuito/americanoPoints"
+import { coinBalance, lastValidDay, redemptionProblem } from "../balance"
+import { reversalOf } from "../reconcile"
+import type { CoinMovement } from "../types"
+import { Ledger } from "./helpers"
+
+const at = (day: string) => new Date(`${day}T15:00:00Z`)
+const available = (ledger: Ledger, today: string) => coinBalance(ledger.movements, today).available
+const undo = (ledger: Ledger, movement: CoinMovement, day: string) => ledger.add([reversalOf(movement, at(day))])
+
+describe("vencimiento (M5, M12)", () => {
+  it("vale hasta el día en que cumple 12 meses, inclusive", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-03-24", 5, "podium", "a", { expiresOn: lastValidDay("2027-03-24") })
+    expect(available(ledger, "2028-03-24")).toBe(5)
+    expect(available(ledger, "2028-03-25")).toBe(0)
+  })
+
+  it("las de un 29 de febrero, hasta el 28 del año siguiente", () => {
+    expect(lastValidDay("2028-02-29")).toBe("2029-02-28")
+    expect(lastValidDay("2027-02-28")).toBe("2028-02-28")
+  })
+
+  it("es el criterio de los americanos en el Ranking, día por día", () => {
+    for (let t = Date.UTC(2027, 0, 1); t < Date.UTC(2029, 0, 1); t += 86_400_000) {
+      const day = new Date(t).toISOString().slice(0, 10)
+      const last = lastValidDay(day)
+      const next = new Date(Date.parse(last) + 86_400_000).toISOString().slice(0, 10)
+      expect([isAmericanoInWindow(day, last), isAmericanoInWindow(day, next)], day).toEqual([true, false])
+    }
+  })
+})
+
+describe("canje: primero las más viejas (M5)", () => {
+  it("gasta lo que vence antes, sin lo ya vencido", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-01-10", 4, "podium", "vencida")
+    ledger.put("2027-05-01", 5, "podium", "vieja")
+    ledger.put("2027-08-01", 5, "podium", "nueva")
+    ledger.put("2028-02-01", -6, "redemption", "c1")
+    expect(coinBalance(ledger.movements, "2028-02-01")).toEqual({ available: 4, lots: [{ movementId: 3, remaining: 4, expiresOn: "2028-08-01" }] })
+  })
+
+  it("el día del canje es el de Argentina: a las 23 h del último día todavía valen", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-05-01", 5, "podium", "a")
+    ledger.put("2028-05-01", -5, "redemption", "c1", { creditedAt: "2028-05-02T02:00:00Z" })
+    ledger.put("2028-05-02", 3, "podium", "b")
+    expect(available(ledger, "2028-05-02")).toBe(3)
+  })
+
+  it("se recorre en el orden del libro aunque llegue desordenado", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-05-01", 5, "podium", "a")
+    ledger.put("2027-06-01", -5, "redemption", "c1")
+    ledger.put("2027-07-01", 7, "podium", "b")
+    expect(coinBalance(ledger.movements.toReversed(), "2027-07-01").available).toBe(7)
+  })
+
+  it("no puede superar el saldo ni ser 0, negativo o con decimales", () => {
+    expect(redemptionProblem(10, 10)).toBeNull()
+    expect(redemptionProblem(11, 10)).toMatch(/disponible es de 10/)
+    for (const coins of [0, -1, 1.5, NaN]) expect(redemptionProblem(coins, 10)).toMatch(/entero mayor a 0/)
+  })
+
+  it("anularlo devuelve las monedas con su vencimiento", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-05-01", 5, "podium", "a")
+    const redemption = ledger.put("2027-06-01", -5, "redemption", "c1")
+    undo(ledger, redemption, "2028-04-30")
+    expect(coinBalance(ledger.movements, "2028-05-01").lots).toEqual([{ movementId: 1, remaining: 5, expiresOn: "2028-05-01" }])
+    expect(available(ledger, "2028-05-02")).toBe(0)
+  })
+})
+
+describe("correcciones y ajustes: el saldo nunca baja de 0 (M12)", () => {
+  it("sin gastar, descuenta de ese premio y no toca los demás", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-01-10", 4, "play", "vieja")
+    undo(ledger, ledger.put("2027-02-01", 25, "podium", "a"), "2027-02-05")
+    expect(coinBalance(ledger.movements, "2027-02-05").lots).toEqual([{ movementId: 1, remaining: 4, expiresOn: "2028-01-10" }])
+  })
+
+  it("lo ya gastado sale de lo más viejo hasta donde alcance, y un ingreso posterior no lo paga", () => {
+    const ledger = new Ledger()
+    const podium = ledger.put("2027-02-01", 25, "podium", "a")
+    ledger.put("2027-02-02", -20, "redemption", "c1")
+    ledger.put("2027-02-03", 10, "podium", "b")
+    undo(ledger, podium, "2027-02-05") // quedan 5 de ese premio y 10 de otro; faltan 20
+    expect(available(ledger, "2027-02-05")).toBe(0)
+    ledger.put("2027-03-01", 7, "podium", "c")
+    expect(available(ledger, "2027-03-01")).toBe(7)
+  })
+
+  it("lo que venció sin usar de ese premio no se descuenta de otros", () => {
+    const ledger = new Ledger()
+    const podium = ledger.put("2027-02-01", 25, "podium", "a")
+    ledger.put("2028-01-01", 10, "podium", "b")
+    undo(ledger, podium, "2028-03-01")
+    expect(available(ledger, "2028-03-01")).toBe(10)
+  })
+
+  it("corregir y volver atrás deja el saldo como si no hubiera pasado, también con monedas gastadas", () => {
+    const ledger = new Ledger()
+    const first = ledger.put("2027-02-01", 25, "podium", "a")
+    ledger.put("2027-02-02", -25, "redemption", "c1")
+    undo(ledger, first, "2027-02-03")
+    ledger.put("2027-02-04", 25, "podium", "a", { revision: 2 })
+    expect(available(ledger, "2027-02-04")).toBe(0)
+    ledger.put("2027-02-05", 3, "podium", "b")
+    expect(available(ledger, "2027-02-05")).toBe(3)
+  })
+
+  it("de campeón a finalista con las 25 gastadas, queda en 0", () => {
+    const ledger = new Ledger()
+    const champion = ledger.put("2027-02-01", 25, "podium", "a")
+    ledger.put("2027-02-02", -25, "redemption", "c1")
+    undo(ledger, champion, "2027-02-03")
+    ledger.put("2027-02-03", 10, "podium", "a", { revision: 2 })
+    expect(available(ledger, "2027-02-03")).toBe(0)
+  })
+
+  it("si después se anula el canje que las gastó, no vuelven monedas de un premio corregido", () => {
+    const ledger = new Ledger()
+    const podium = ledger.put("2027-02-01", 25, "podium", "a")
+    const redemption = ledger.put("2027-02-02", -25, "redemption", "c1")
+    ledger.put("2027-02-03", 10, "podium", "b")
+    undo(ledger, podium, "2027-02-04")
+    undo(ledger, redemption, "2027-02-05")
+    expect(available(ledger, "2027-02-05")).toBe(10)
+  })
+
+  it("un ajuste suma o resta, sin pasar de 0", () => {
+    const ledger = new Ledger()
+    ledger.put("2027-02-01", 5, "adjustment", "x1")
+    ledger.put("2027-02-02", -8, "adjustment", "x2")
+    ledger.put("2027-02-03", 4, "adjustment", "x3")
+    expect(available(ledger, "2027-02-03")).toBe(4)
+  })
+
+  it("si falta el movimiento corregido, lanza en vez de inventar un saldo", () => {
+    const ledger = new Ledger()
+    undo(ledger, ledger.put("2027-02-01", 5, "podium", "a"), "2027-02-02")
+    expect(() => coinBalance(ledger.movements.slice(1), "2027-02-02")).toThrow(/falta el movimiento 1/)
+  })
+})

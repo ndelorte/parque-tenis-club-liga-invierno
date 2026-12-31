@@ -25,3 +25,6 @@ export const MIGRATION_035_MESSAGE = "Falta correr la migración 035 en Supabase
 // La 036 guarda las fichas de una inscripción a un americano y el ganador del Aniversario.
 export const MIGRATION_036_MESSAGE =
   "Falta correr la migración 036 en Supabase para confirmar inscripciones de los americanos y guardar el equipo ganador del Aniversario."
+
+// La 038 crea el libro y las reglas de Parque Coin. Sin ella no hay movimientos ni reglas.
+export const MIGRATION_038_MESSAGE = "Falta correr la migración 038 en Supabase para usar Parque Coin."

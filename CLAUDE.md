@@ -138,6 +138,10 @@ Si falta una regla deportiva, **no inventarla**. Agregar a `/product/open-questi
 Nunca editar puntos manualmente en `standings_snapshot`. Siempre recalcular desde `series` y `court_matches`.
 Esta regla está reforzada por un test (`lib/data/__tests__/standings-write-boundary.test.ts`): solo `lib/data/standings.ts` puede escribir esa tabla.
 
+### Parque Coin: el saldo se deriva, el libro no se edita
+
+El saldo sale siempre de los movimientos (`coinBalance`, `lib/parque-coin/balance.ts`) y no se guarda. El libro (`parque_coin_movements`, migración 038, a mano) es solo-agregar: un error se corrige con la inversa, nunca con `update` o `delete`. Lo escribe solo `lib/data/parque-coin/index.ts` y un canje entra solo por `redeemCoins`. Los valores están solo en `parque_coin_rules`: cambiar uno es sumar una fila. Es privado: nada público lo importa ni lo nombra (`lib/data/parque-coin/__tests__/boundary.test.ts`).
+
 ### Lógica en `/lib/tournament/`, nunca en componentes
 
 ### Admin invisible
