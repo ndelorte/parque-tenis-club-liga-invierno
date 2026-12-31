@@ -183,7 +183,7 @@
     grid-column: 1;
   }
   .cdp-q-caja[data-programado] .cdp-q-lado:not([data-falta]) .cdp-q-nombre > span {
-    --dos: max(98cqi / var(--ancho), (var(--fila) - 4px) / 1.9);
+    --dos: max(98cqi / var(--ancho), min((var(--fila) - 4px) / 1.9, 160cqi / var(--ancho)));
     font-size: max(14px, min(var(--letra), 98cqi / var(--palabra), var(--dos)));
   }
   .cdp-q-cuando {
