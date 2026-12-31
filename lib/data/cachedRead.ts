@@ -7,7 +7,6 @@ import { getFixtureScenario } from "@/lib/fixtures/mode"
  * guardado. No anidar: adentro de otra lectura guardada no guarda nada.
  */
 export function cachedRead<A extends (string | number | undefined)[], T>(key: string, read: (...args: A) => Promise<T>): (...args: A) => Promise<T> {
-  const saved = unstable_cache(read, [key], { revalidate: 3600 })
   // Los datos de ejemplo cambian con la fecha y el escenario: no se guardan.
-  return (...args) => (getFixtureScenario() ? read(...args) : saved(...args))
+  return (...args) => (getFixtureScenario() ? read(...args) : unstable_cache(read, [key], { revalidate: 3600 })(...args))
 }

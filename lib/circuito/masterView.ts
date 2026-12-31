@@ -10,6 +10,7 @@ import { PARTNER_TBD_LABEL } from "@/lib/final-master/partner"
 import { FINAL_MASTER_CATEGORIES } from "@/lib/final-master/categories"
 import { sortZoneMatches } from "@/lib/mid-master/sortZoneMatches"
 import type { MmCategory, MmKnockoutMatch, MmMatch, MmParticipant, MmZone } from "@/lib/mid-master/types"
+import { nameLinks, type NameLinks } from "@/lib/players/profiles/links"
 import type { AnnualRanking } from "./buildAnnualRanking"
 import { isCompactCategoryList, mostAdvancedCategories } from "./categoryRound"
 import { displayWidthEm, titleLines } from "./displayText"
@@ -56,6 +57,7 @@ export interface QualifierRow {
   id: string
   position: number | null // null: la base no guardó el orden de entrada
   parts: string[] // un renglón por jugador en dobles
+  links?: NameLinks // uno por renglón
   widthEm: number
   longestWordEm: number
   mark: string | null // "Campeón"; "A definir" si empata en el corte
@@ -69,7 +71,7 @@ export interface QualifierGroup {
   notes: string[]
 }
 
-function qualifierRow(id: string, name: string, over: Pick<QualifierRow, "position" | "mark" | "isChampion">): QualifierRow {
+function qualifierRow(id: string, name: string, over: Pick<QualifierRow, "position" | "mark" | "isChampion" | "links">): QualifierRow {
   const names = name.split("/").map((part) => part.trim())
   const parts = names.map((part, i) => (i < names.length - 1 ? `${part} /` : part))
   return {
@@ -98,6 +100,7 @@ function savedQualifiers(category: MmCategory): QualifierGroup {
         position: ranked ? p.seed! : null,
         mark: isChampion ? masterChampionWord(category) : null,
         isChampion,
+        links: nameLinks(p.displayName, p.profiles),
       })
     }),
   }
@@ -226,6 +229,7 @@ function participantMap(category: MmCategory): Participants {
         player_id: null,
         player_2_id: null,
         display_name: p.displayName,
+        profiles: p.profiles,
         shownName: shownName(p.displayName, category.type),
       },
     ]),
@@ -286,11 +290,12 @@ function zoneView(zone: MmZone, participants: Participants, advanced: ReadonlySe
     leader: zone.standings.length > 0 && !undefinedFirst ? (closed ? "closed" : "open") : null,
     cut: cut(),
     rows: zone.standings.map(({ participantId, position, played, won, lost, setsWon, setsLost }) => {
-      const { shownName: name, seed } = participants.get(participantId)!
+      const { shownName: name, seed, profiles } = participants.get(participantId)!
       return {
         id: participantId,
         position: unclear.includes(participantId) ? null : position,
         name,
+        links: nameLinks(name, profiles),
         seed: shownSeed(seed),
         known: name !== PARTNER_TBD_LABEL,
         longestWordEm: Math.max(...name.split(/\s+/).map(displayWidthEm)),
@@ -344,7 +349,7 @@ export function buildMasterCategoryPage(
           zones: category.zones.map((zone) => zoneView(zone, participants, advanced)),
           semifinals: [semifinal(semifinal1, zoneA, zoneB, data), semifinal(semifinal2, zoneB, zoneA, data)],
           final: masterMatch(final, data, ["Ganador de la semifinal 1", "Ganador de la semifinal 2"]),
-          champion: { name: champion?.name ?? null },
+          champion: { name: champion?.name ?? null, links: champion?.links },
           groups: category.zones
             .filter((zone) => zone.matches.length > 0)
             .map((zone) => ({

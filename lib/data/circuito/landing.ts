@@ -1,4 +1,6 @@
 import type { LandingCategoryInput } from "@/lib/circuito/tournamentLanding"
+import { getProfileDirectory } from "@/lib/data/players/directory"
+import { withProfiles } from "@/lib/players/profiles/links"
 import { getCircuitoCategoriesForEdition } from "./categories"
 import { getCircuitoMatches } from "./matches"
 import { getCircuitoParticipants, getParticipantShownNames } from "./participants"
@@ -6,16 +8,17 @@ import type { CircuitoCategoryRow, CircuitoEditionRow } from "./types"
 import { mayHaveTies, readTieChoices } from "./zoneTies"
 
 async function loadCategory(category: CircuitoCategoryRow): Promise<Omit<LandingCategoryInput, "tieChoices">> {
-  const [participants, matches] = await Promise.all([
+  const [participants, matches, directory] = await Promise.all([
     getCircuitoParticipants(category.id),
     getCircuitoMatches(category.id),
+    getProfileDirectory(),
   ])
   return {
     name: category.name,
     slug: category.slug,
     type: category.type,
     drawSize: category.draw_size,
-    participants,
+    participants: withProfiles(participants, directory, category.type === "dobles"),
     matches,
     shownNames: await getParticipantShownNames(participants, category.type),
   }

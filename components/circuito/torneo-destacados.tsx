@@ -1,6 +1,7 @@
 import { Fragment, type CSSProperties } from "react"
 import Link from "next/link"
 import { Carrusel } from "./carrusel"
+import { NombreJugador } from "./nombre-jugador"
 import { SedeEnlace } from "./sedes"
 import { displayWidthEm, needsLongFlag, titleLines } from "@/lib/circuito/displayText"
 import { TOP_SEED_LABEL } from "@/lib/circuito/featuredMatches"
@@ -42,7 +43,7 @@ function Flag({ label }: { label: string }) {
 function Side({ side }: { side: LandingSide }) {
   return (
     <span className="cdp-lado" data-falta={!side.known || undefined}>
-      {side.name}
+      <NombreJugador name={side.name} links={side.links} />
       {side.seed && (
         <>
           {" "}
@@ -167,7 +168,7 @@ export function TorneoCampeones({
                     {parts.map((part, i) => (
                       <Fragment key={part}>
                         <span className="cdp-lado">
-                          {part}
+                          <NombreJugador name={part} links={champion.links?.slice(i, i + 1)} />
                           {i < parts.length - 1 && " /"}
                         </span>{" "}
                       </Fragment>
@@ -175,7 +176,9 @@ export function TorneoCampeones({
                   </p>
                   {champion.final && (
                     <p className="cdp-final">
-                      <i>le ganó a</i> <span>{champion.final.opponent}</span>{" "}
+                      <i>le ganó a</i> <span>
+                        <NombreJugador name={champion.final.opponent} links={champion.final.opponentLinks} />
+                      </span>{" "}
                       {champion.final.sets.map((set, i) => (
                         <Fragment key={i}>
                           <b>{set}</b>{" "}

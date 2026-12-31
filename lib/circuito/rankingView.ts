@@ -16,6 +16,7 @@ import { CIRCUITO_FIRST_YEAR, resolveRankingYear, type RankingTab } from "./rank
 import { RULES_2027_FROM_YEAR } from "./season"
 import { MONTH_NAMES } from "./seasonCalendar"
 import { dateParts } from "@/lib/dates/dateOnly"
+import type { NameLinks } from "@/lib/players/profiles/links"
 
 export interface RankingParams {
   categoria?: string | string[]
@@ -80,6 +81,7 @@ export interface RankingAmericano {
 export interface RankingRow {
   id: string
   name: string
+  links?: NameLinks
   longestWordEm: number
   position: number
   // Según el puesto y no según la fila: dos jugadores empatados se ven iguales.

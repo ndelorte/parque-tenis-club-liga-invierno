@@ -209,6 +209,11 @@
     margin-left: auto;
     cursor: pointer;
   }
+  /* El nombre queda por encima del botón, que cubre la fila entera. */
+  .cdp-k-jugador .cdp-perfil {
+    position: relative;
+    z-index: 1;
+  }
   .cdp-k-abrir button::after {
     content: "";
     position: absolute;

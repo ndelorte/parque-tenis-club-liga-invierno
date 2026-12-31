@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react"
 import type { QualifierGroup } from "@/lib/circuito/masterView"
+import { NombreJugador } from "./nombre-jugador"
 
 /** Los clasificados de una categoría, con el selector para cambiarla. */
 export function MasterClasificados({
@@ -33,7 +34,9 @@ export function MasterClasificados({
               <span className="cdp-m-nombre" data-dobles={row.parts.length > 1 || undefined}>
                 <span style={{ "--ancho": row.widthEm, "--palabra": row.longestWordEm } as CSSProperties}>
                   {row.parts.map((part, i) => (
-                    <span key={i}>{part} </span>
+                    <span key={i}>
+                      <NombreJugador name={part} links={row.links?.slice(i, i + 1)} />{" "}
+                    </span>
                   ))}
                 </span>
               </span>{" "}

@@ -4,6 +4,7 @@
 // solo la fecha y la modalidad.
 
 import { dateParts, isDateOnly } from "@/lib/dates/dateOnly"
+import type { NameLinks } from "@/lib/players/profiles/links"
 import {
   americanoCategories,
   AMERICANO_STEPS,
@@ -177,6 +178,7 @@ export interface PublicAmericanoResult {
   categoryId: string
   step: AmericanoStep
   players: string[]
+  links?: NameLinks // uno por jugador
 }
 
 export interface AmericanoStepRow {
@@ -184,6 +186,7 @@ export interface AmericanoStepRow {
   label: string
   points: number
   entrants: string[][] // cada uno, sus jugadores
+  links?: NameLinks[] // los de cada uno
 }
 
 export interface AmericanoCategoryResults {
@@ -233,11 +236,12 @@ function categoryResults(
       level: label,
       championPoints: champions.length > 1 ? `puntos a cada ${women ? "una" : "uno"}` : "puntos",
       steps: AMERICANO_STEPS.flatMap(({ id: step, points }) => {
-        const entrants = own
+        const reached = own
           .filter((r) => r.step === step)
-          .map((r) => r.players)
-          .sort((a, b) => a.join(" ").localeCompare(b.join(" "), "es"))
-        return entrants.length > 0 ? [{ step, points, entrants, label: stepLabel(step, entrants.flat().length, women) }] : []
+          .sort((a, b) => a.players.join(" ").localeCompare(b.players.join(" "), "es"))
+        const entrants = reached.map((r) => r.players)
+        const links = reached.map((r) => r.links)
+        return entrants.length > 0 ? [{ step, points, entrants, links, label: stepLabel(step, entrants.flat().length, women) }] : []
       }),
     },
   ]

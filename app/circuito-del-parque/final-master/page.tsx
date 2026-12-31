@@ -15,8 +15,10 @@ import { selectRankingCategory } from "@/lib/circuito/rankingView"
 import { STATUS_TEXT, categoryFullName } from "@/lib/circuito/tournamentLanding"
 import { getPlayedCategories, getRace } from "@/lib/data/circuito/rankingPage"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
+import { getProfileDirectory } from "@/lib/data/players/directory"
 import { getArgentinaYear } from "@/lib/dates/argentina"
 import { getFinalMasterYear } from "@/lib/final-master/year"
+import { withRowLinks } from "@/lib/players/profiles/links"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 export const metadata: Metadata = pageMetadata({
@@ -52,7 +54,7 @@ export default async function CircuitoFinalMasterPage({
       {group ? (
         <MasterClasificados
           title="Clasificación provisoria"
-          group={group}
+          group={{ ...group, rows: withRowLinks(group.rows, await getProfileDirectory()) }}
           selector={
             <CuadroSelector
               options={categories.map((c) => ({ href: `${PATH}?categoria=${c.slug}`, name: categoryFullName(c) }))}

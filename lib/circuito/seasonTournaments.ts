@@ -3,6 +3,7 @@
 // juego, cuál es el próximo, cuál fue el último y con qué texto se muestran.
 // Junta los torneos mensuales con el Mid Master y el Final Master.
 
+import { nameLinks } from "@/lib/players/profiles/links"
 import { isFinalMasterSlug } from "@/lib/final-master/categories"
 import type { MmCategory, MmKnockoutMatch } from "@/lib/mid-master/types"
 import type { PublicAmericano } from "./americanoPages"
@@ -316,13 +317,20 @@ export function masterChampions(categories: readonly MmCategory[]): LandingChamp
     const walkover = final.isWalkover || final.status === "walkover"
     // Un W.O. se guarda con un 6-0 6-0 que no se jugó: va solo la marca.
     const sets = walkover ? [] : scoreFromWinnerSide(final.score, side).split(/\s+/).filter(Boolean)
-    const hasOpponent = !!(side === "a" ? final.participantBId : final.participantAId)
+    const opponentId = side === "a" ? final.participantBId : final.participantAId
+    const hasOpponent = !!opponentId
+    const entrants = category.zones.flatMap((z) => z.participants)
+    const linksOf = (shown: string, id: string | undefined) => nameLinks(shown, entrants.find((p) => p.id === id)?.profiles)
     return [
       {
         categorySlug: category.slug,
         categoryText: categoryFullName({ name: category.name, type: category.type === "singles" ? "single" : "dobles" }),
         name,
-        final: hasOpponent && (walkover || sets.length > 0) ? { opponent, sets, ending: walkover ? "W.O." : null } : null,
+        links: linksOf(name, final.winnerId),
+        final:
+          hasOpponent && (walkover || sets.length > 0)
+            ? { opponent, opponentLinks: linksOf(opponent, opponentId), sets, ending: walkover ? "W.O." : null }
+            : null,
         linkText: "Ver cuadro",
       },
     ]

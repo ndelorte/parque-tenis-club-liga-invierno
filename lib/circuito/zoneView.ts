@@ -7,6 +7,7 @@
 // un primero o un segundo empatado queda "a definir" hasta que lo carga el organizador,
 // y los lugares de semifinal o final que salen de ese puesto no muestran a nadie.
 
+import { nameLinks, type NameLinks } from "@/lib/players/profiles/links"
 import { calculateZoneStandings } from "./calculateZoneStandings"
 import { formatLabel } from "./categoryStatus"
 import { displayWidthEm, titleLines } from "./displayText"
@@ -38,6 +39,7 @@ export interface ZoneRow {
   // null: el orden depende de un marcador que no se puede contar.
   position: number | null
   name: string
+  links?: NameLinks
   seed: number | null // solo los primeros 8
   known: boolean // false: "A confirmar"
   longestWordEm: number
@@ -64,7 +66,7 @@ export interface ZoneBody {
   semifinals: DrawMatch[]
   final: DrawMatch | null
   // Lugar del campeón; null si no se sabe cuál es la final.
-  champion: { name: string | null } | null
+  champion: { name: string | null; links?: NameLinks } | null
   groups: { title: string | null; matches: DrawMatch[] }[]
 }
 
@@ -149,6 +151,7 @@ function toZoneView(
         id,
         position: pending.has(id) ? null : position,
         name: participant.shownName,
+        links: nameLinks(participant.shownName, participant.profiles),
         seed: shownSeed(participant.seed),
         known: !isToConfirmParticipant(participant),
         longestWordEm: Math.max(...participant.shownName.split(/\s+/).map(displayWidthEm)),
@@ -299,7 +302,8 @@ function buildBody(
       ? [{ semifinal: 1 }, { semifinal: 2 }]
       : [from(0, true), from(0, false)]
 
-  const champion = outcome.championId ? (participants.get(outcome.championId)?.display_name ?? null) : null
+  const winner = outcome.championId ? participants.get(outcome.championId) : undefined
+  const champion = winner?.display_name ?? null
   const toGroup = (title: string | null, rows: Row[]) => ({
     title,
     matches: rows
@@ -315,7 +319,7 @@ function buildBody(
     semifinals: semis.map((row, i) => knockoutMatch(row, semiSources[i] ?? [], participants, slots)),
     final: finalRow && knockoutMatch(finalRow, finalSources, participants, slots),
     // En campeones, nombre completo también en dobles.
-    champion: finalRow || !hasFinal || champion ? { name: champion } : null,
+    champion: finalRow || !hasFinal || champion ? { name: champion, links: nameLinks(champion ?? "", winner?.profiles) } : null,
     groups: readable
       ? zones.map((zone) => toGroup(zones.length > 1 ? zone.name : null, zone.rows))
       : [toGroup(null, main)],

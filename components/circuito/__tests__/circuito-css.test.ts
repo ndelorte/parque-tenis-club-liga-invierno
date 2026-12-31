@@ -45,6 +45,7 @@ const reglamento = rules(read("reglamento.css"))
 const inscripcion = rules(read("inscripcion.css"))
 const americanos = rules(read("americanos.css"))
 const paginaMaster = rules(read("pagina-master.css"))
+const perfil = rules(read("perfil.css"))
 const pie = rules(read("pie.css"))
 
 function tokens(selector: string, source = all): Record<string, string> {
@@ -81,8 +82,9 @@ describe("circuito.css", () => {
     expect(inscripcion.length).toBeGreaterThan(0)
     expect(americanos.length).toBeGreaterThan(0)
     expect(paginaMaster.length).toBeGreaterThan(0)
+    expect(perfil.length).toBeGreaterThan(0)
     expect(pie.length).toBeGreaterThan(0)
-    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento, ...inscripcion, ...americanos, ...paginaMaster, ...pie].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
+    const loose = [...all, ...torneo, ...cuadro, ...zonas, ...ranking, ...master, ...reglamento, ...inscripcion, ...americanos, ...paginaMaster, ...perfil, ...pie].flatMap((r) => r.selector.split(",")).filter((s) => !s.includes(SCOPE))
     expect(loose).toEqual([])
   })
 
@@ -227,6 +229,21 @@ describe("circuito.css", () => {
         for (const fg of ["--cdp-tinta", "--foreground", "--muted-foreground"]) expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5)
         for (const fg of ["--accent", "--ring"]) expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(3)
       }
+    }
+  })
+
+  it("perfil: textos 4,5:1 en los dos modos; el foco sobre el partido ganado, 3:1", () => {
+    const own = tokens(SCOPE, torneo)
+    for (const t of [light, dark]) {
+      expect(contrast(t["--accent"], t["--background"])).toBeGreaterThanOrEqual(3) // récord total: texto grande
+      // Filtro elegido, y el otro sobre su plano.
+      expect(contrast(t["--background"], t["--cdp-tinta"])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(t["--foreground"], t["--surface"])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(own["--cdp-noche"], t["--clay"])).toBeGreaterThanOrEqual(4.5) // "Campeón"
+      for (const fg of ["#ffffff", own["--cdp-suave"]])
+        for (const bg of ["--brand", "--board"]) expect(contrast(fg, t[bg])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast("#ffffff", t["--accent"])).toBeGreaterThanOrEqual(4.5) // "Ganó"
+      expect(contrast("#d4e04a", t["--brand"])).toBeGreaterThanOrEqual(3)
     }
   })
 

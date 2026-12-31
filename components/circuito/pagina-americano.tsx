@@ -4,6 +4,7 @@ import type { AmericanoCategoryResults, AmericanoPage, AmericanoStepRow } from "
 import { displayWidthEm } from "@/lib/circuito/displayText"
 import { AMERICANOS_PATH } from "@/lib/circuito/navigation"
 import { Cabecera } from "./cabecera"
+import { NombreJugador } from "./nombre-jugador"
 
 function Escalon({ row, championPoints }: { row: AmericanoStepRow; championPoints: string }) {
   const champion = row.step === "champion"
@@ -11,7 +12,7 @@ function Escalon({ row, championPoints }: { row: AmericanoStepRow; championPoint
     <li data-campeon={champion || undefined}>
       <span className="cdp-am-escalon">{row.label}</span>{" "}
       <span className="cdp-am-quien">
-        {row.entrants.map((players) => {
+        {row.entrants.map((players, entrant) => {
           const longest = Math.max(...players.flatMap((name) => name.split(/\s+/)).map(displayWidthEm))
           return (
             <b key={players.join(" y ")} style={{ "--palabra": longest } as CSSProperties}>
@@ -23,7 +24,7 @@ function Escalon({ row, championPoints }: { row: AmericanoStepRow; championPoint
                       <i>y</i>{" "}
                     </>
                   )}
-                  {name}
+                  <NombreJugador name={name} links={row.links?.[entrant]?.slice(i, i + 1)} />
                 </Fragment>
               ))}
             </b>

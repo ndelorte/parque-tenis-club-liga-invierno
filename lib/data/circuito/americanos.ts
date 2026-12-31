@@ -20,6 +20,7 @@ import {
 import { AMERICANOS_CALENDAR_2027 } from "@/lib/circuito/calendar2027"
 import { MIGRATION_035_MESSAGE, MIGRATION_036_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { usesRules2027 } from "@/lib/circuito/season"
+import { getProfileDirectory } from "@/lib/data/players/directory"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { getArgentinaDateKey } from "@/lib/dates/argentina"
 import { isDateOnly } from "@/lib/dates/dateOnly"
@@ -27,6 +28,7 @@ import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createPublicClient } from "@/lib/supabase/public"
+import { withRowLinks } from "@/lib/players/profiles/links"
 import type { Database } from "@/lib/supabase/types"
 
 // Americanos del Circuito (migración 035). Los resultados de uno sin terminar no se
@@ -197,8 +199,16 @@ export async function getPublicAmericanoBySlug(slug: string): Promise<PublicAmer
 /** Los resultados de uno ya publicado; de otro no se piden. */
 export async function getPublicAmericanoResults(americano: PublicAmericano): Promise<PublicAmericanoResult[]> {
   if (americano.status !== "finished") return []
-  const results = await readEntrantResults(createPublicClient(), americano.categories.map((c) => c.id))
-  return results.map(({ categoryId, step, players }) => ({ categoryId, step, players: players.map((p) => p.displayName) }))
+  const [results, directory] = await Promise.all([
+    readEntrantResults(createPublicClient(), americano.categories.map((c) => c.id)),
+    getProfileDirectory(),
+  ])
+  return results.map(({ categoryId, step, players }) => ({
+    categoryId,
+    step,
+    players: players.map((p) => p.displayName),
+    ...(directory && { links: withRowLinks(players, directory).map((p) => p.links?.[0] ?? null) }),
+  }))
 }
 
 /** Resultados de esas categorías, un renglón por jugador o por pareja. */
