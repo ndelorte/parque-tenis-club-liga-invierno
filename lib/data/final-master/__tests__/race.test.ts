@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const state = vi.hoisted(() => ({ excluded: [] as string[], fails: "" }))
+const state = vi.hoisted(() => ({ excluded: [] as string[], fails: "", americanos: [] as object[] }))
 const points: Record<string, number> = { ana: 100, bea: 300, cata: 200 }
 
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => ({}) }))
 vi.mock("@/lib/data/circuito/ranking12Months", () => ({
-  getCategoryTournaments: async (slug: string) => {
+  getCategoryScores: async (slug: string) => {
     if (state.fails === "torneos") throw new Error("sin datos")
-    return [
+    const tournaments = [
       {
         editionId: "e", editionName: "Argentina Open", month: 2, year: 2027, slug,
         points: Object.entries(points).map(([playerId, p]) => ({ playerId, playerName: playerId, points: p })),
@@ -15,6 +15,7 @@ vi.mock("@/lib/data/circuito/ranking12Months", () => ({
       // El año anterior no cuenta en la Carrera.
       { editionId: "v", editionName: "Paris Open", month: 11, year: 2026, points: [{ playerId: "ana", playerName: "ana", points: 900 }] },
     ]
+    return { tournaments, americanos: state.americanos }
   },
 }))
 vi.mock("@/lib/data/circuito/raceExclusions", () => ({
@@ -34,11 +35,17 @@ const entrants = ["ana", "bea", "cata"].map((id, i) => ({
 }))
 const order = async (year: number) => (await rankFinalMasterEntries(entrants, "damas-primera-single", year)).map((e) => [e.name, e.rankingPoints])
 
-beforeEach(() => Object.assign(state, { excluded: [], fails: "" }))
+beforeEach(() => Object.assign(state, { excluded: [], fails: "", americanos: [] }))
 
 describe("orden de los inscriptos de un Master (S8)", () => {
   it("desde 2027 sale de la Carrera del año", async () => {
     expect(await order(2027)).toEqual([["bea", 300], ["cata", 200], ["ana", 100]])
+  })
+
+  it("también cuentan los americanos de ese año", async () => {
+    const results = [{ playerId: "ana", playerName: "ana", step: "champion" }]
+    state.americanos = ["2027-03-26", "2026-10-11"].map((date) => ({ americanoId: date, date, kind: "single", results }))
+    expect(await order(2027)).toEqual([["ana", 350], ["bea", 300], ["cata", 200]])
   })
 
   it("no cuentan los puntos de quien el organizador sacó de la Carrera", async () => {

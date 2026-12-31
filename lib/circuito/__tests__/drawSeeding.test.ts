@@ -10,6 +10,7 @@ import {
   type DrawEntrant,
   type SeedChoice,
 } from "../drawSeeding"
+import type { CategoryAmericano } from "../americanoPoints"
 import type { CategoryTournament } from "../ranking12Months"
 
 const single = (id: string): DrawEntrant => ({ playerId: id, player2Id: null, name: id.toUpperCase() })
@@ -35,24 +36,34 @@ describe("Ranking justo antes del sorteo (S1)", () => {
     tournament(2026, 6, { ana: 1000, bea: 50 }),
     tournament(2027, 1, { ana: 200, bea: 800 }),
   ]
-  const today = { year: 2027, month: 3 }
+  const today = { year: 2027, month: 3, day: 1 }
+  const before = (tournaments: CategoryTournament[], editionId: string, americanos: CategoryAmericano[] = []) =>
+    positionsBeforeDraw({ tournaments, americanos }, editionId, today)
 
   it("usa el Ranking de 12 meses y no el anual: el orden de Ana y Bea se da vuelta", () => {
     const annual = buildAnnualRanking(
       list.filter((t) => t.year === 2027).flatMap((t) => t.points.map((p) => ({ ...p, editionId: t.editionId, editionName: "", month: t.month }))),
     )
     expect(annual.entries.map((e) => e.playerId)).toEqual(["bea", "ana"])
-    const positions = positionsBeforeDraw(list, "2027-3", today)
+    const positions = before(list, "2027-3")
     expect(seeding(["ana", "bea", "caro", "dana"].map(single), positions).seeds).toEqual(["ana", "bea", "caro"])
   })
 
   it("los puntos del mismo mes del año anterior todavía cuentan, también al rehacerlo", () => {
-    const before = positionsBeforeDraw([...list, tournament(2027, 3, {}, "not_drawn")], "2027-3", today)
-    const redo = positionsBeforeDraw([...list, tournament(2027, 3, {}, "in_play")], "2027-3", today)
-    expect(before).toEqual({ ana: 1, bea: 2, caro: 3 })
-    expect(redo).toEqual(before)
+    const first = before([...list, tournament(2027, 3, {}, "not_drawn")], "2027-3")
+    const redo = before([...list, tournament(2027, 3, {}, "in_play")], "2027-3")
+    expect(first).toEqual({ ana: 1, bea: 2, caro: 3 })
+    expect(redo).toEqual(first)
     // Para cualquier otro torneo, con el de marzo ya sorteado, esos puntos salieron.
-    expect(positionsBeforeDraw([...list, tournament(2027, 3, {}, "in_play")], "2027-4", today)).toEqual({ ana: 1, bea: 2 })
+    expect(before([...list, tournament(2027, 3, {}, "in_play")], "2027-4")).toEqual({ ana: 1, bea: 2 })
+  })
+
+  it("los americanos vigentes ese día también cuentan", () => {
+    const americano = (date: string): CategoryAmericano => ({
+      americanoId: date, date, kind: "single", results: [{ playerId: "dana", playerName: "dana", step: "champion" }],
+    })
+    expect(before(list, "2027-3", [americano("2026-03-01")])).toEqual({ ana: 1, bea: 2, caro: 3, dana: 4 })
+    expect(before(list, "2027-3", [americano("2026-02-28")])).toEqual({ ana: 1, bea: 2, caro: 3 })
   })
 })
 

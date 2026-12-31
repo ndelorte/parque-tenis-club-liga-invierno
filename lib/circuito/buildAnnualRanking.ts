@@ -1,3 +1,4 @@
+import type { AmericanoTotal, PlayerAmericano } from "./americanoPoints"
 import { isGrandSlamMonth, pointsForInstance } from "./pointsTable"
 
 // Una fila de circuito_ranking_points: los puntos de un jugador en UN torneo
@@ -18,6 +19,7 @@ export interface AnnualRankingEntry {
   tournamentsPlayed: number
   tournamentsWon: number
   pointsByEdition: Record<string, number> // editionId → puntos en ese torneo
+  americanos?: PlayerAmericano[] // los de esta tabla, cuenten o no por el tope; falta si no jugó ninguno
 }
 
 // Un torneo mensual que se jugó en la categoría (alguien sumó puntos).
@@ -44,7 +46,13 @@ export interface AnnualRanking {
 // `tournaments` son las columnas de la tabla: solo los torneos en los que
 // alguien sumó puntos en la categoría — si la categoría no se jugó ese mes,
 // ese torneo no aparece.
-export function buildAnnualRanking(rows: AnnualRankingRow[]): AnnualRanking {
+//
+// Los americanos (D49) solo suman puntos: no son torneos jugados ni ganados, ni
+// columnas. Quien nada más tiene puntos de americanos figura con 0 torneos.
+export function buildAnnualRanking(
+  rows: AnnualRankingRow[],
+  americanos: readonly AmericanoTotal[] = [],
+): AnnualRanking {
   const byPlayer = new Map<string, Omit<AnnualRankingEntry, "tournamentsPlayed">>()
   const tournaments = new Map<string, AnnualRankingTournament>()
 
@@ -62,6 +70,11 @@ export function buildAnnualRanking(rows: AnnualRankingRow[]): AnnualRanking {
     tournaments.set(row.editionId, { editionId: row.editionId, name: row.editionName, month: row.month })
     if (row.points === pointsForInstance("champion", isGrandSlamMonth(row.month))) entry.tournamentsWon++
     byPlayer.set(row.playerId, entry)
+  }
+
+  for (const { playerId, playerName, points, americanos: played } of americanos) {
+    const entry = byPlayer.get(playerId) ?? { playerId, playerName, points: 0, tournamentsWon: 0, pointsByEdition: {} }
+    byPlayer.set(playerId, { ...entry, points: entry.points + points, americanos: played })
   }
 
   const entries = [...byPlayer.values()]

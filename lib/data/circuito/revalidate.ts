@@ -32,6 +32,16 @@ export function revalidateCategory(editionSlug: string, categorySlug: string) {
 }
 
 /**
+ * Cualquier cambio en un americano: sus puntos cuentan en el Ranking, la Carrera y la
+ * clasificación provisoria del Final Master, y la landing de cada torneo dice cuántas
+ * categorías tiene el Ranking.
+ */
+export function revalidateAmericanos() {
+  revalidatePath("/circuito-del-parque/torneos/[edition]", "page")
+  revalidateTournamentPages()
+}
+
+/**
  * Abrir o cerrar la inscripción de un torneo, o cambiar su fecha: la anuncia la
  * franja de la landing de cualquier torneo en juego, no solo la del que cambió.
  */

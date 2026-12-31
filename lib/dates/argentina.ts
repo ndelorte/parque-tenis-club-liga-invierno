@@ -25,6 +25,23 @@ export function getArgentinaDateKey(now: Date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
+export interface CalendarDay {
+  year: number
+  month: number // 1-12
+  day: number
+}
+
+/** El día de `now` en Argentina, en números. */
+export function getArgentinaDay(now: Date = new Date()): CalendarDay {
+  const { year, month, day } = argentinaParts(now)
+  return { year: Number(year), month: Number(month), day: Number(day) }
+}
+
+/** Clave "YYYY-MM-DD" de un día. */
+export function dateKeyOf({ year, month, day }: CalendarDay): string {
+  return [String(year).padStart(4, "0"), String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-")
+}
+
 /** Año calendario en Argentina. */
 export function getArgentinaYear(now: Date = new Date()): number {
   return Number(argentinaParts(now).year)

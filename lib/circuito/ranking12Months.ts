@@ -2,10 +2,12 @@
 // (reglas-circuito-del-parque.md, "Ranking y Carrera", D43). La Carrera, que
 // define a los 8 de cada Master, sale de los mismos torneos contados desde enero.
 //
-// Los puntos son por jugador. Los americanos no están incluidos (OQ-69). Quien no
-// tiene puntos en la ventana no aparece: ahí los preclasificados los elige el
-// organizador. Lo que falta definir está en OQ-63 y OQ-86.
+// Los puntos son por jugador. Los americanos suman en las dos tablas y no cuentan como
+// torneo (americanoPoints.ts). Quien no tiene puntos en la ventana no aparece: ahí los
+// preclasificados los elige el organizador. Lo que falta definir está en OQ-63 y OQ-86.
 
+import { dateKeyOf, type CalendarDay } from "@/lib/dates/argentina"
+import { americanoTotals, isAmericanoInWindow, type CategoryAmericano } from "./americanoPoints"
 import {
   buildAnnualRanking,
   type AnnualRanking,
@@ -23,6 +25,15 @@ export interface CategoryTournament extends YearMonth {
   editionName: string
   progress: CategoryProgress
   points: readonly { playerId: string; playerName: string; points: number }[]
+}
+
+/**
+ * Todo lo que suma en una categoría. Van juntos para que ninguna tabla se arme sin los
+ * americanos: se leen con getCategoryScores (lib/data/circuito/ranking12Months.ts).
+ */
+export interface CategoryScores {
+  tournaments: readonly CategoryTournament[]
+  americanos: readonly CategoryAmericano[]
 }
 
 export interface TwelveMonthEntry extends AnnualRankingEntry {
@@ -43,12 +54,13 @@ const monthIndex = (t: YearMonth) => t.year * 12 + t.month
 const replacesLastYear = (progress: CategoryProgress) => progress !== "not_drawn"
 
 /**
- * Ranking de una categoría al mes `today` (hora argentina). No reconstruye
- * rankings pasados: de cada torneo toma cómo está ahora.
+ * Ranking de una categoría al día `today` (hora argentina). No reconstruye rankings
+ * pasados: de cada torneo toma cómo está ahora. Los torneos mensuales entran y salen
+ * por mes; el día es solo para los americanos.
  */
 export function buildTwelveMonthRanking(
-  tournaments: readonly CategoryTournament[],
-  today: YearMonth,
+  { tournaments, americanos }: CategoryScores,
+  today: CalendarDay,
 ): TwelveMonthRanking {
   const now = monthIndex(today)
   // Un torneo se puede sortear unos días antes de su mes. Más adelante no hay
@@ -58,7 +70,10 @@ export function buildTwelveMonthRanking(
   // Sin torneo que los saque, caen al terminar el mes en que cumplen un año.
   const counted = known.filter((t) => monthIndex(t) + 12 >= now && !replaced.has(monthIndex(t)))
 
-  const ranking = buildAnnualRanking(toRows(counted))
+  const day = dateKeyOf(today)
+  const inWindow = americanos.filter((a) => isAmericanoInWindow(a.date, day))
+
+  const ranking = buildAnnualRanking(toRows(counted), americanoTotals(inWindow))
   const entries: TwelveMonthEntry[] = []
   for (const [i, entry] of ranking.entries.entries()) {
     const previous = entries[i - 1]
@@ -75,8 +90,9 @@ export function buildTwelveMonthRanking(
 }
 
 /** Carrera: los puntos del año desde enero, también los del torneo en juego. */
-export function buildRace(tournaments: readonly CategoryTournament[], year: number): AnnualRanking {
-  return buildAnnualRanking(toRows(tournaments.filter((t) => t.year === year)))
+export function buildRace({ tournaments, americanos }: CategoryScores, year: number): AnnualRanking {
+  const ofYear = americanos.filter((a) => Number(a.date.slice(0, 4)) === year)
+  return buildAnnualRanking(toRows(tournaments.filter((t) => t.year === year)), americanoTotals(ofYear))
 }
 
 function toRows(tournaments: readonly CategoryTournament[]) {

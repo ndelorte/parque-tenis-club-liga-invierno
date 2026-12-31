@@ -21,7 +21,7 @@ import type { DrawFormatKind } from "@/lib/circuito/types"
 import { getDrawSeedingStatus } from "@/lib/data/circuito/drawSeeding"
 import { getMonthlyTitles } from "@/lib/data/circuito/monthlyTitles"
 import { getRaceExclusions } from "@/lib/data/circuito/raceExclusions"
-import { getCategoryTournaments } from "@/lib/data/circuito/ranking12Months"
+import { getCategoryScores } from "@/lib/data/circuito/ranking12Months"
 import type { CircuitoEditionRow } from "@/lib/data/circuito/types"
 import { getVenues } from "@/lib/data/circuito/venues"
 import { isTieMigrationMissing, mayHaveTies, readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
@@ -46,15 +46,15 @@ const ZONE_PRIZES: Partial<Record<DrawFormatKind, [string, string]>> = {
 
 async function loadSeason(edition: CircuitoEditionRow, categorySlug: string) {
   const raceSlug = rankingCategorySlug(categorySlug, edition.year)
-  const [titles, tournaments, excluded] = await Promise.all([
+  const [titles, scores, excluded] = await Promise.all([
     getMonthlyTitles(edition, [categorySlug]),
-    getCategoryTournaments(raceSlug, edition),
+    getCategoryScores(raceSlug, edition),
     getRaceExclusions(raceSlug, edition.year),
   ])
   return {
     raceSlug,
     promotionIds: playersToPromote(titles, categorySlug, [...(titles.get(categorySlug)?.keys() ?? [])]),
-    race: buildRaceControl(buildRace(tournaments, edition.year), excluded),
+    race: buildRaceControl(buildRace(scores, edition.year), excluded),
   }
 }
 

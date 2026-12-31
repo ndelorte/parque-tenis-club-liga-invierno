@@ -1,8 +1,9 @@
-import { rankingCategorySlug, type CategoryTournament } from "@/lib/circuito/ranking12Months"
+import { rankingCategorySlug, type CategoryScores, type CategoryTournament } from "@/lib/circuito/ranking12Months"
 import type { YearMonth } from "@/lib/circuito/seasonTournaments"
 import { categoryPoints } from "@/lib/circuito/tournamentLivePoints"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { createPublicClient } from "@/lib/supabase/public"
+import { getCategoryAmericanos } from "./americanos"
 import type { CircuitoCategoryRow, CircuitoEditionRow, CircuitoMatchRow, CircuitoParticipantRow } from "./types"
 import { mayHaveTies, readTieChoices } from "./zoneTies"
 
@@ -35,9 +36,19 @@ function groupByCategory<T extends { category_id: string }>(rows: readonly T[]):
 }
 
 /**
- * Torneos de una categoría, con sus puntos, para buildTwelveMonthRanking y
- * buildRace: los del año de `today`, el anterior y el siguiente. Solo lee.
+ * Lo que suma en una categoría, para buildTwelveMonthRanking y buildRace: torneos mensuales
+ * y americanos del año de `today`, el anterior y el siguiente. Solo lee. Es la única
+ * entrada: el Ranking, la Carrera, el sorteo y los Master cuentan lo mismo.
  */
+export async function getCategoryScores(categorySlug: string, today: YearMonth): Promise<CategoryScores> {
+  const [tournaments, americanos] = await Promise.all([
+    getCategoryTournaments(categorySlug, today),
+    getCategoryAmericanos(categorySlug, today.year - 1, today.year + 1),
+  ])
+  return { tournaments, americanos }
+}
+
+/** Los torneos mensuales, con sus puntos. Para una tabla, getCategoryScores. */
 export async function getCategoryTournaments(categorySlug: string, today: YearMonth): Promise<CategoryTournament[]> {
   const supabase = createPublicClient()
   const inWindow = await readAll<CategoryWithEdition>("las categorías", (from, to) =>

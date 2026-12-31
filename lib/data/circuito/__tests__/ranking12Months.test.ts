@@ -14,9 +14,9 @@ vi.mock("@/lib/supabase/public", () => ({
   }),
 }))
 
-import { getCategoryTournaments } from "../ranking12Months"
+import { getCategoryScores, getCategoryTournaments } from "../ranking12Months"
 
-const TODAY = { year: 2027, month: 3 }
+const TODAY = { year: 2027, month: 3, day: 10 }
 const PLUS_50 = "caballeros-mas50-primera-single"
 
 // Categoría con cuadro de 8: `played` partidos de primera ronda, gana siempre el A.
@@ -63,7 +63,7 @@ beforeEach(() => {
 })
 
 const ranking = async (slug: string) =>
-  buildTwelveMonthRanking(await getCategoryTournaments(slug, TODAY), TODAY).entries.map((e) => [e.playerName, e.points])
+  buildTwelveMonthRanking(await getCategoryScores(slug, TODAY), TODAY).entries.map((e) => [e.playerName, e.points])
 
 describe("getCategoryTournaments", () => {
   it("+50: junta los puntos de 2026 con los del torneo en juego, sin contar dos veces los guardados", async () => {
