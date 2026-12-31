@@ -13,6 +13,9 @@ const TABLE_CODES = {
   mid_master_participants: "000a",
   mid_master_matches: "000b",
   circuito_zone_tie_choices: "000c",
+  circuito_americanos: "000d",
+  circuito_americano_categories: "000e",
+  circuito_americano_results: "000f",
 } as const
 
 export type IdFactory = (table: keyof typeof TABLE_CODES) => string
