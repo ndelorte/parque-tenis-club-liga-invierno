@@ -33,6 +33,7 @@ describe("lo que manda el panel", () => {
     expect(messageOf({ date: "2027-02-30" })).toMatch(/día/)
     expect(messageOf({ date: "05/02/2027" })).toMatch(/día/)
     expect(messageOf({ date: "" })).toMatch(/día/)
+    for (const year of ["0027", "0202", "1927", "2207"]) expect(messageOf({ date: `${year}-02-05` })).toMatch(/año/)
     expect(messageOf({ time: "24:00" })).toMatch(/hora/)
     expect(messageOf({ time: "9:00" })).toMatch(/hora/)
   })
