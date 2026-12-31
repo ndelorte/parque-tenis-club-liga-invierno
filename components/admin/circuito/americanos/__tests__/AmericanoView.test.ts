@@ -38,7 +38,7 @@ describe("un americano", () => {
     expect(html).toContain("Faltan las categorías: elegilas y guardalas antes de abrir la inscripción.")
     expect(button(html, "Abrir la inscripción")).toContain('aria-disabled="true"')
     expect(html).toContain("Todavía no hay categorías")
-    expect(button(html, "Publicar resultados")).toMatch(/ disabled/)
+    expect(button(html, "Publicar resultados")).toMatch(/ disabled=""/)
   })
 
   it("con la inscripción abierta: pendientes con su contacto y la posible repetida, sin aviso de ascenso ni de pocos", () => {
@@ -64,7 +64,9 @@ describe("un americano", () => {
     expect(html).toContain("8 de 30 con escalón")
     expect(html).toContain("Campeón: 250 puntos")
     expect(html).toContain("No hay ningún campeón. Es solo un aviso")
-    expect(html).toContain("Faltan resultados: cargá los de todas las categorías antes de publicar.")
+    // La otra categoría no tiene resultados: no impide publicar.
+    expect(html).not.toContain("Faltan resultados")
+    expect(button(html, "Publicar resultados")).not.toMatch(/ disabled=""/)
   })
 
   it("publicado: se corrigen los resultados, no la fecha ni las categorías", () => {

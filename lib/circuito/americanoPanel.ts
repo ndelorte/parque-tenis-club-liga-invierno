@@ -207,6 +207,15 @@ export function championWarning(rows: readonly ResultRow[]): string | null {
   return champions === 0 ? "No hay ningún campeón." : `Hay ${champions} campeones.`
 }
 
+/** Lo que conviene mirar antes de publicar, por categoría. Ninguno lo impide. */
+export function publishWarnings(categories: readonly { name: string; rows: readonly ResultRow[] }[]): string[] {
+  return categories.flatMap(({ name, rows }) => {
+    if (rows.every((r) => !r.step)) return [`${name}: sin resultados, no suma nadie.`]
+    const warning = championWarning(rows)
+    return warning ? [`${name}: ${warning[0].toLowerCase()}${warning.slice(1)}`] : []
+  })
+}
+
 /** Los que figuran en más de un renglón con escalón: no se puede guardar. */
 export function repeatedPlayers(rows: readonly ResultRow[]): string[] {
   const seen = new Set<string>()

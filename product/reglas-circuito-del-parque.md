@@ -467,7 +467,8 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 
 - Los puntos suman a **las dos tablas**, en la categoría del americano. En dobles, a cada jugador. Valen también para todo lo
   que sale de ellas: preclasificados del sorteo y clasificados a los Master.
-- Suman cuando los resultados están publicados; mientras se cargan, no (provisorio, OQ-89).
+- Suman cuando los resultados están publicados; mientras se cargan, no. Una categoría que no se jugó queda sin resultados y no
+  impide publicar las demás (provisorio, OQ-89).
 - **No cuentan como torneo** (Nico, 2026-12-31): la columna "Torneos" y el desempate (menos torneos jugados, después más
   torneos ganados) siguen contando solo los torneos mensuales. Quien solo tiene puntos de americanos figura con 0 torneos.
 - **Desempate con 0 torneos** (Nico, 2026-12-31): a igualdad de puntos, quien no jugó ningún torneo mensual va **después** de

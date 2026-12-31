@@ -371,8 +371,12 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
 - **¿Desde cuándo suman?** Desde que el organizador publica los resultados (el americano queda terminado). Mientras se
-  cargan no suman ni se pueden leer desde la web. Se publica desde el día de su fecha y con resultados en todas sus
-  categorías; publicado, se pueden corregir y el cambio vale enseguida.
+  cargan no suman ni se pueden leer desde la web. Se publica desde el día de su fecha y con resultados en al menos
+  una categoría; publicado, se pueden corregir y el cambio vale enseguida.
+- **Categoría que no se jugó** (por ejemplo, con menos de 4 confirmados): si tiene inscripciones, aunque sean rechazadas, no
+  se puede sacar del americano. Queda sin resultados y no impide publicar las demás: el panel lo avisa en la confirmación, y
+  en esa categoría no suma nadie. En la página pública (12.3) no va a figurar entre los resultados, y no se explica por qué:
+  el mínimo de inscriptos no se comunica (I8). ¿Está bien así, o tiene que decir que no se jugó?
 - **Categoría con puntos solo de americanos**: aparece en el selector del Ranking y de la Carrera, y en la cantidad de
   categorías que anuncian otras páginas. No es una "categoría jugada" para los Master.
 - **Jugador con puntos solo de americanos**: figura con 0 torneos.

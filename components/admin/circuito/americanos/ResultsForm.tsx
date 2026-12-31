@@ -12,6 +12,7 @@ import {
   championWarning,
   EMPTY_DRAFT,
   hasUnsavedResults,
+  publishWarnings,
   repeatedPlayers,
   resultRow,
   STEP_OPTIONS,
@@ -99,16 +100,11 @@ export function ResultsForm({ americano, today, categories, players: initialPlay
             ? "Hay resultados sin guardar: guardalos o descartalos antes de publicar."
             : publishProblem({ kind, date, categories: categories.length, withResults }, today)
         }
-        warnings={categories.flatMap((c) => {
-          const warning = championWarning(c.rows)
-          return warning ? [`${c.name}: ${lowerFirst(warning)}`] : []
-        })}
+        warnings={publishWarnings(categories)}
       />
     </>
   )
 }
-
-const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1)
 
 function CategoryResults({
   category,

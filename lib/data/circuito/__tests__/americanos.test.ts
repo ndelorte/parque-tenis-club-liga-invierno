@@ -336,17 +336,29 @@ describe("guardar resultados", () => {
 })
 
 describe("publicar e inscripción", () => {
-  it("no se publica antes de su fecha ni con una categoría sin resultados", async () => {
+  it("no se publica antes de su fecha ni sin ningún resultado", async () => {
     const id = await given("2027-03-27", "single", SEGUNDA, "damas-segunda-single")
-    await saveAmericanoResults(categoryId(SEGUNDA), single({ ana: "champion" }))
     // 26/3 a las 23:30 en Argentina: en UTC ya es 27.
     vi.setSystemTime(new Date("2027-03-27T02:30:00Z"))
     expect(await setAmericanoPublished(id, true)).toEqual({ ok: false, error: expect.stringContaining("Todavía no se jugó") })
     vi.setSystemTime(new Date("2027-03-27T03:00:00Z"))
     expect(await setAmericanoPublished(id, true)).toEqual({ ok: false, error: expect.stringContaining("Faltan resultados") })
     expect(table("s")[0].status).toBe("upcoming")
-    await saveAmericanoResults(categoryId("damas-segunda-single"), single({ bea: "champion" }))
+    await saveAmericanoResults(categoryId(SEGUNDA), single({ ana: "champion" }))
     expect(await setAmericanoPublished(id, true)).toEqual({ ok: true })
+  })
+
+  it("una categoría que no se jugó y no se puede sacar no impide publicar: en ella no suma nadie", async () => {
+    const DAMAS = "damas-segunda-single"
+    const id = await given("2027-03-26", "single", SEGUNDA, DAMAS)
+    await saveAmericanoResults(categoryId(SEGUNDA), single({ ana: "champion" }))
+    // Tiene inscripciones: la base no deja borrarla.
+    Object.assign(state, { failWrite: "delete circuito_americano_categories", code: "23503" })
+    expect(await setAmericanoCategories(id, [SEGUNDA])).toMatchObject({ ok: false })
+    expect(await setAmericanoPublished(id, true)).toEqual({ ok: true })
+    expect(await getCategoryAmericanos(SEGUNDA, 2027, 2027)).toHaveLength(1)
+    expect(await getCategoryAmericanos(DAMAS, 2027, 2027)).toEqual([])
+    expect(await getAmericanoCategorySlugs(2027, 2027)).toEqual([SEGUNDA])
   })
 
   it("ya publicado se pueden corregir los resultados, no borrarlos todos", async () => {

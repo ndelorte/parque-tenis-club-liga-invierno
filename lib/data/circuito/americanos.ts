@@ -257,8 +257,8 @@ export async function setAmericanoDate(americanoId: string, date: string): Promi
 /**
  * Deja al americano con exactamente esas categorías, elegidas entre las de su modalidad.
  * Las que ya estaban conservan sus inscripciones y resultados; una que los tenga no se
- * puede quitar (lo impide la base). A uno publicado no se le agregan: quedarían terminadas
- * sin resultados.
+ * puede quitar (lo impide la base). A uno publicado no se le agregan: primero se vuelve
+ * atrás la publicación.
  */
 export async function setAmericanoCategories(americanoId: string, slugs: readonly string[]): Promise<AmericanoWriteResult> {
   const supabase = createAdminClient()
@@ -358,8 +358,9 @@ export async function saveAmericanoResults(
 
 /**
  * Publica los resultados: el americano queda terminado y desde ahí suma. Hace falta que ya
- * se haya jugado y que todas sus categorías tengan resultados (el Aniversario no las tiene,
- * y se publica con o sin ganador). `published: false` lo vuelve a dejar sin publicar.
+ * se haya jugado y que alguna de sus categorías tenga resultados (el Aniversario no las tiene,
+ * y se publica con o sin ganador). En las que no tienen, no suma nadie. `published: false` lo
+ * vuelve a dejar sin publicar.
  */
 export async function setAmericanoPublished(americanoId: string, published: boolean): Promise<AmericanoWriteResult> {
   const supabase = createAdminClient()

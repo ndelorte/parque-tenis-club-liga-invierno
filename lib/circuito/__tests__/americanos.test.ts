@@ -73,11 +73,12 @@ describe("abrir la inscripción y publicar", () => {
     expect(open("aniversario", "upcoming", 0)).toContain("no lleva inscripción")
   })
 
-  it("se publica jugado y con resultados en todas; el Aniversario, solo jugado", () => {
+  it("se publica jugado y con resultados en alguna categoría; el Aniversario, solo jugado", () => {
     const publish = (kind: "single" | "aniversario", categories: number, withResults: number, today = "2027-03-26") =>
       publishProblem({ kind, date: "2027-03-26", categories, withResults }, today)
     expect(publish("single", 2, 2)).toBeNull()
-    expect(publish("single", 2, 1)).toContain("Faltan resultados")
+    expect(publish("single", 2, 1)).toBeNull()
+    expect(publish("single", 2, 0)).toContain("Faltan resultados")
     expect(publish("single", 0, 0)).toContain("Faltan las categorías")
     expect(publish("aniversario", 0, 0)).toBeNull()
     for (const kind of ["single", "aniversario"] as const)

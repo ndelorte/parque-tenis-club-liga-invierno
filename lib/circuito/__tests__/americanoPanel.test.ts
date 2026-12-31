@@ -8,6 +8,7 @@ import {
   championWarning,
   EMPTY_DRAFT,
   hasUnsavedResults,
+  publishWarnings,
   repeatedPlayers,
   resultRow,
   resultRows,
@@ -138,6 +139,23 @@ describe("resultados", () => {
     expect(warning(null, null)).toBeNull()
     expect(warning("participant")).toBe("No hay ningún campeón.")
     expect(warning("champion", "champion")).toBe("Hay 2 campeones.")
+  })
+
+  it("antes de publicar avisa qué categorías quedaron sin resultados, también con confirmados", () => {
+    const champion = resultRow([player("p1")], { step: "champion" })
+    const confirmed = resultRow([player("p2")], { registered: true })
+    expect(
+      publishWarnings([
+        { name: "Caballeros", rows: [champion, confirmed] },
+        { name: "Damas", rows: [confirmed] },
+        { name: "Mixto", rows: [] },
+        { name: "Quinta", rows: [resultRow([player("p3")], { step: "participant" })] },
+      ]),
+    ).toEqual([
+      "Damas: sin resultados, no suma nadie.",
+      "Mixto: sin resultados, no suma nadie.",
+      "Quinta: no hay ningún campeón.",
+    ])
   })
 
   it("nombra a quien figura en dos parejas con escalón", () => {

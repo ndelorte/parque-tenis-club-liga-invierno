@@ -222,6 +222,7 @@ lo avisa. Si también falta la 035, el panel avisa esa primero.
 
 Cada americano, en orden: crearlo desde la lista (están las fechas del calendario), elegir sus categorías, abrir la
 inscripción, confirmar o rechazar, cerrarla, cargar hasta dónde llegó cada uno y publicar. Los puntos suman recién al publicar.
+Una categoría que no se jugó se deja sin resultados: no impide publicar y no suma nadie (provisorio, OQ-89).
 El formulario público de los americanos todavía no existe.
 
 ---

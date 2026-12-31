@@ -80,7 +80,11 @@ export function openRegistrationProblem(americano: {
   return null
 }
 
-/** Por qué todavía no se puede publicar un americano, o null si se puede. */
+/**
+ * Por qué todavía no se puede publicar un americano, o null si se puede. Alcanza con una
+ * categoría con resultados: una con inscripciones no se puede quitar aunque no se haya jugado,
+ * y sin resultados no suma nadie (provisorio, OQ-89).
+ */
 export function publishProblem(
   americano: { kind: AmericanoKind; date: string; categories: number; withResults: number },
   today: string,
@@ -88,7 +92,6 @@ export function publishProblem(
   if (americano.date > today) return "Todavía no se jugó: se publica desde el día de su fecha."
   if (!awardsPoints(americano.kind)) return null
   if (americano.categories === 0) return "Faltan las categorías y sus resultados."
-  if (americano.withResults < americano.categories)
-    return "Faltan resultados: cargá los de todas las categorías antes de publicar."
+  if (americano.withResults === 0) return "Faltan resultados: cargá los de al menos una categoría antes de publicar."
   return null
 }
