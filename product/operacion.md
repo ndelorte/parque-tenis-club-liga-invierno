@@ -37,7 +37,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `034`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `035`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
@@ -193,6 +193,20 @@ values ('nombre-corto', 'Nombre', 'Dirección, Localidad', 'https://...', 3);
 El `id` va en minúsculas y con guiones, y no se cambia después: es lo que guardan los partidos. La sede aparece enseguida en
 los selectores del panel; en el pie de las páginas públicas, hasta una hora después. Una sede con partidos no se puede borrar. Los datos de Parque Tenis salen de `lib/site.ts` y
 `lib/circuito/venues.ts`.
+
+---
+
+## Americanos del Circuito (migración 035)
+
+`035_circuito_americanos.sql` se corre a mano en el editor SQL de Supabase, después de la 034:
+
+1. Pegar el archivo entero y ejecutarlo. Va en una sola transacción: si algo falla, no queda nada a medias. Se puede correr
+   más de una vez.
+2. Correr la consulta de verificación que está en el encabezado del archivo y comparar con el resultado que indica.
+3. Revisar que el panel de una edición mensual siga mostrando sus inscripciones.
+
+No crea ningún americano ni cambia las inscripciones que ya hay. Sin ella el sitio y el panel andan igual que antes; cargar
+un americano avisa que falta. Todavía no hay pantalla para cargarlos.
 
 ---
 

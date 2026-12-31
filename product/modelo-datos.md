@@ -764,7 +764,8 @@ de inscriptos, solo para el panel (`minimum.ts`), aviso de ascenso (`promotion.t
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
 | id | uuid PK | |
-| edition_id | uuid FK → circuito_editions (cascade) | Los americanos todavía no tienen tabla (OQ-85) |
+| edition_id | uuid FK → circuito_editions (cascade), nullable | Torneo mensual. Va esta o la siguiente, exactamente una (migración 035) |
+| americano_id | uuid FK → circuito_americanos (cascade), nullable | Americano (migración 035) |
 | player_name | text | Nombre y apellido como los escribió. Máx. 80 |
 | contact_phone | text | **Privado.** 8 a 30 caracteres |
 | created_at | timestamptz | |
@@ -775,7 +776,8 @@ de inscriptos, solo para el panel (`minimum.ts`), aviso de ascenso (`promotion.t
 |-------|------|-------------|
 | id | uuid PK | |
 | registration_id | uuid FK → circuito_registrations (cascade) | |
-| category_id | uuid FK → circuito_categories (cascade) | Única por envío. Que sea de la misma edición lo valida el servidor |
+| category_id | uuid FK → circuito_categories (cascade), nullable | Única por envío. Que sea de la misma edición lo valida el servidor. Va esta o la siguiente, exactamente una (migración 035) |
+| americano_category_id | uuid FK → circuito_americano_categories, nullable | Única por envío (migración 035). Que sea del mismo americano que el envío lo tiene que validar el servidor |
 | partner_name | text nullable | Compañero, obligatorio en `dobles` (lo valida el servidor); `null` en `single`. Máx. 80 |
 | status | text | `pending` (default), `confirmed`, `rejected` |
 | paid | boolean | Default `false`. "Pagó", en el club. No es público ni condiciona nada |
@@ -848,6 +850,50 @@ Para mostrar un partido mensual (web, imagen, cronograma) se usa `shownSchedule`
 `null` en un pase libre aunque su fila tenga algo cargado. En las páginas públicas, `categoryWhen` (`lib/circuito/matchWhen.ts`) ya lo
 aplica, con las sedes de `getPublicVenues`.
 Escritura: `saveMatchSchedules` (`lib/data/circuito/matchSchedule.ts`).
+
+### Americanos del Circuito (migración 035, a mano)
+
+Tres tablas de lectura pública y escritura solo con la service role (`lib/data/circuito/americanos.ts`). Los **resultados** se
+pueden leer con la clave pública recién con el americano terminado. Los puntos no se guardan: salen del escalón
+(`lib/circuito/americanos.ts`) y se suman al armar cada tabla (`lib/circuito/americanoPoints.ts`), nunca en
+`circuito_ranking_points`, que es de los torneos mensuales. Sin la migración no hay americanos y los rankings salen igual.
+
+**circuito_americanos**
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| date | date | Desde 2027. Única junto con `kind` |
+| kind | text | `single`, `doble`, `mixto` o `aniversario` (por equipos) |
+| awards_points | boolean | Si suma puntos. El Aniversario no puede |
+| status | text | `upcoming` (default) o `finished`: terminado, con los resultados publicados |
+| registration_open | boolean | Inscripción abierta. Se abre y se cierra a mano |
+| registration_closes_on | date nullable | Fecha de cierre. Solo informa |
+| created_at | timestamptz | |
+
+**circuito_americano_categories**
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| americano_id | uuid FK → circuito_americanos (cascade) | |
+| category_slug | text | La categoría en el Ranking. Única por americano. Con resultados o inscripciones no se puede borrar |
+| created_at | timestamptz | |
+
+**circuito_americano_results**: una fila por jugador.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| id | uuid PK | |
+| category_id | uuid FK → circuito_americano_categories | |
+| player_id | uuid FK → players | Único por categoría |
+| step | text | `champion`, `runner_up`, `semifinal`, `quarterfinal`, `round_of_16` o `participant`. Se puede compartir |
+| pair_id | uuid nullable | El mismo en las dos filas de una pareja; `null` en single |
+| pair_order | smallint nullable | 1 o 2: a quién se nombra primero |
+| created_at | timestamptz | |
+
+Todo lo que suma en una categoría se lee con `getCategoryScores` (`lib/data/circuito/ranking12Months.ts`): lo usan el Ranking,
+la Carrera, el sorteo, los Master y el panel.
 
 ### Límite de envíos de formularios públicos (migración 030, a mano)
 
