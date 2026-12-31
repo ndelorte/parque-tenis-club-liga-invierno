@@ -417,8 +417,14 @@
       display: block;
     }
   }
+  /* Primero se juntan las cinco entradas del menú. */
+  @media (max-width: 1100px) {
+    .cdp-links {
+      gap: 22px;
+    }
+  }
   /* El nombre pasa a dos renglones antes de chocar con el menú. */
-  @media (max-width: 940px) {
+  @media (max-width: 1020px) {
     .cdp-circuito {
       gap: 12px;
     }
@@ -428,6 +434,26 @@
     }
     .cdp-links {
       gap: 18px;
+    }
+  }
+  /* Y acá el menú se achica para que el nombre no pase de dos. */
+  @media (max-width: 880px) {
+    .cdp-banda {
+      gap: 16px;
+    }
+    .cdp-logo {
+      padding-right: 28px;
+    }
+    .cdp-logo img {
+      width: 52px;
+      height: 52px;
+    }
+    .cdp-links {
+      gap: 14px;
+    }
+    .cdp-links a {
+      font-size: 1.25rem;
+      letter-spacing: 0.02em;
     }
   }
   @media (max-width: 760px) {

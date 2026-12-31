@@ -59,7 +59,7 @@
   .cdp-ma-nombre {
     margin: auto 0 18px -3px;
     padding-top: 60px;
-    font: 900 min(150px, 14.5vw) / 0.8 var(--font-sofia-condensed), sans-serif;
+    font: 900 min(150px, 13.1vw) / 0.8 var(--font-sofia-condensed), sans-serif;
     letter-spacing: -0.01em;
     text-transform: uppercase;
   }

@@ -32,6 +32,7 @@
   .cdp-i-que b > span {
     display: inline;
     margin: 0;
+    font-size: 1em;
     color: inherit;
     white-space: pre;
   }
@@ -206,7 +207,6 @@
   }
   .cdp-am-abierto li {
     padding: 26px 26px 30px 0;
-    border-bottom: 1px solid var(--border);
   }
   .cdp-am-abierto h2 {
     font-size: 58px;
@@ -215,7 +215,7 @@
     color: var(--cdp-tinta);
   }
   .cdp-am-nota {
-    margin-top: 34px;
+    margin-top: 14px;
     font-size: 1rem;
     color: var(--muted-foreground);
   }
@@ -367,7 +367,7 @@
       white-space: normal;
     }
     .cdp-i-que b {
-      font-size: min(54px, 100cqi / var(--ancho-celular));
+      font-size: min(15vw, 100cqi / var(--ancho-celular));
     }
     .cdp-am-fechas {
       padding-top: 48px;
@@ -451,6 +451,10 @@
     }
     .cdp-am-abierto li {
       padding-block: 20px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .cdp-am-nota {
+      margin-top: 24px;
     }
     .cdp-am-abierto h2 {
       font-size: 46px;
@@ -509,6 +513,19 @@
     [data-campeon] .cdp-am-pts {
       padding-top: 6px;
       font-size: 40px;
+    }
+  }
+
+  @media (max-width: 350px) {
+    .cdp-am-renglon {
+      grid-template-columns: calc(var(--cdp-margen) + 62px) minmax(0, 1fr) auto;
+      column-gap: 8px;
+    }
+    .cdp-am-dia {
+      padding-right: 6px;
+    }
+    [data-estado="anniversary"] .cdp-am-mod {
+      font-size: 22px;
     }
   }
 }
