@@ -6,7 +6,7 @@
 import { buildBracketTree, type BracketTree } from "./bracketTree"
 import { categoryProgress, eliminationProgress, type CategoryMatchRow, type CategoryRound } from "./categoryRound"
 import { formatLabel } from "./categoryStatus"
-import { displayWidthEm, titleLines } from "./displayText"
+import { displayWidthEm, titleLines, twoLinesWidthEm } from "./displayText"
 import type { EditionStatus } from "./editionStatus"
 import { orderRankedCategories, type RankedCategory } from "./fixedCategories"
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
@@ -32,6 +32,7 @@ export interface DrawSide {
   result: "won" | "lost" | null
   longestWordEm: number // para que la palabra más larga entre en su caja
   widthEm: number // el nombre entero, con su número de preclasificado
+  twoLinesEm: number // lo mismo, repartido en dos renglones
 }
 
 export interface DrawCell {
@@ -120,10 +121,14 @@ function setWinner([a, b]: [string, string], index: number, retired: boolean): 0
 
 export type Participants = ReadonlyMap<string, DrawParticipantInput & { shownName: string }>
 
-const nameWidths = (name: string, seed: number | null) => ({
-  longestWordEm: Math.max(...name.split(/\s+/).map(displayWidthEm)),
-  widthEm: displayWidthEm(seed ? `${name} (${seed})` : name),
-})
+const nameWidths = (name: string, seed: number | null) => {
+  const whole = seed ? `${name} (${seed})` : name
+  return {
+    longestWordEm: Math.max(...name.split(/\s+/).map(displayWidthEm)),
+    widthEm: displayWidthEm(whole),
+    twoLinesEm: twoLinesWidthEm(whole),
+  }
+}
 
 /** El mismo lugar con otro texto, por ejemplo de dónde sale quien falta. */
 export const renamedSide = (side: DrawSide, name: string): DrawSide => ({ ...side, name, ...nameWidths(name, side.seed) })

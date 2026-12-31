@@ -87,7 +87,7 @@ function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
       aria-hidden="true"
     >
       <span className="cdp-q-nombre">
-        <span style={{ "--palabra": side.longestWordEm, "--ancho": side.widthEm } as CSSProperties}>
+        <span style={{ "--palabra": side.longestWordEm, "--ancho": side.widthEm, "--dos-renglones": side.twoLinesEm } as CSSProperties}>
           {side.name}
           {side.seed && (
             <>

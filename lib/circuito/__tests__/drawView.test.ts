@@ -190,7 +190,7 @@ describe("día, hora y sede", () => {
 
   it("el ancho del nombre cuenta el número de preclasificado: con él, el CSS sabe si entra al lado del horario", () => {
     const [seeded] = firstMatch(when).sides
-    expect(seeded).toMatchObject({ seed: 1, widthEm: displayWidthEm("Jugador 1 (1)") })
+    expect(seeded).toMatchObject({ seed: 1, widthEm: displayWidthEm("Jugador 1 (1)"), twoLinesEm: displayWidthEm("Jugador") })
     const [unseeded] = matchesOf(page([row("x", 1, 0, "p9", "p10"), ...drawn(16).slice(1)], { size: 16 }).main, 0)[0].sides
     expect(unseeded).toMatchObject({ seed: null, widthEm: displayWidthEm("Jugador 9") })
   })

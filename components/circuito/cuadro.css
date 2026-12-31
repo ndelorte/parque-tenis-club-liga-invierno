@@ -196,10 +196,11 @@
     min-height: auto;
   }
   /* El nombre que no entra en un renglón se achica hasta el tamaño en que dos entran
-     en la fila, y recién ahí baja al segundo. */
+     en la fila, y recién ahí baja al segundo. --dos-renglones ya sabe en qué palabra
+     conviene cortar: así no pasa a un tercero. */
   .cdp-q-lados .cdp-q-nombre > span {
-    --dos: max(98cqi / var(--ancho), min((var(--fila) - 4px) / 1.9, 160cqi / var(--ancho)));
-    font-size: max(14px, min(var(--letra), 98cqi / var(--palabra), var(--dos)));
+    --dos: max(98cqi / var(--ancho), min((var(--fila) - 4px) / 1.9, 98cqi / var(--dos-renglones)));
+    font-size: max(14px, min(var(--letra), var(--dos)));
   }
   .cdp-q-cuando {
     display: flex;
@@ -267,7 +268,7 @@
   }
   .cdp-q-lados > .cdp-q-lado[data-falta] .cdp-q-nombre > span {
     --em: calc(var(--ancho) * 1.24);
-    --dos: max(98cqi / var(--em), min((var(--fila) - 4px) / 2.15, 138cqi / var(--em)));
+    --dos: max(98cqi / var(--em), min((var(--fila) - 4px) / 2.15, 98cqi / (var(--dos-renglones) * 1.24)));
     font-size: max(14px, min(var(--letra) * 0.74, var(--dos)));
   }
   .cdp-q-partido[data-estado="ready"] .cdp-q-caja {
