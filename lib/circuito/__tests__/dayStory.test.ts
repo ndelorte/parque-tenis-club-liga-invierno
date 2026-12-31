@@ -89,8 +89,9 @@ describe("los partidos de una categoría por eliminación", () => {
     expect(monthly(8, [row("a")], { venues: null })[0].venue).toBeNull()
     expect(monthly(8, [row("a", { venue_id: "otra" })])[0].venue).toBeNull()
     // Sin la migración 034 la columna no viene: la de siempre, como en la web.
-    const { venue_id: _, ...old } = row("a")
-    expect(monthly(8, [old as Row], { venues: venueList([]) })[0].venue).toEqual({ name: "Parque Tenis", other: false })
+    const old = row("a")
+    delete old.venue_id
+    expect(monthly(8, [old], { venues: venueList([]) })[0].venue).toEqual({ name: "Parque Tenis", other: false })
   })
 })
 
