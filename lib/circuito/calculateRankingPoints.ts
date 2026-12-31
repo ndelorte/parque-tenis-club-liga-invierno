@@ -99,11 +99,7 @@ function pointsUnder2027(
   instances: Map<string, CircuitoInstance>,
 ): Map<string, number> {
   const valueOf = (instance: CircuitoInstance | undefined) => (instance ? pointsForInstance(instance, isGrandSlam) : 0)
-  // En una zona los partidos no tienen orden: solo cuenta haber jugado alguno (OQ-86).
-  const noShows = format === "single_elimination" ? firstMatchNoShows(participants, mainMatches, withoutPlayer) : new Set<string>()
-  const played = new Set(
-    mainMatches.filter((m) => loserOf(m) !== null && !m.isWalkover).flatMap((m) => [m.participantAId, m.participantBId]),
-  )
+  const { played, noShows } = attendanceOf(format, participants, mainMatches, withoutPlayer)
   const adds = (id: string) => played.has(id) && !noShows.has(id)
 
   if (!inPlay) {
@@ -120,6 +116,39 @@ function pointsUnder2027(
       return [p.id, played.has(p.id) && reached.has(p.id) ? Math.max(valueOf(reached.get(p.id)), valueOf(instances.get(p.id))) : 0]
     }),
   )
+}
+
+/** Quiénes jugaron algún partido y quiénes no se presentaron al primero (S3). */
+export interface CategoryAttendance {
+  played: ReadonlySet<string>
+  noShows: ReadonlySet<string>
+}
+
+/** El criterio de pointsUnder2027, para quien necesita saber quién jugó y no los puntos (Parque Coin). */
+export function categoryAttendance({
+  format,
+  participants,
+  matches,
+  rules2027,
+}: Pick<CalculateRankingPointsInput, "format" | "participants" | "matches"> & { rules2027: Rules2027 }): CategoryAttendance {
+  const mainMatches = normalizeZoneMatches(format, matches).filter((m) => m.bracket === "main")
+  return attendanceOf(format, participants, mainMatches, rules2027.withoutPlayer)
+}
+
+function attendanceOf(
+  format: DrawFormatKind,
+  participants: CircuitoParticipant[],
+  mainMatches: CircuitoBracketMatchResult[],
+  withoutPlayer: ReadonlySet<string>,
+): CategoryAttendance {
+  const played = mainMatches
+    .filter((m) => loserOf(m) !== null && !m.isWalkover)
+    .flatMap((m) => [m.participantAId!, m.participantBId!])
+  return {
+    played: new Set(played),
+    // En una zona los partidos no tienen orden: solo cuenta haber jugado alguno (OQ-86).
+    noShows: format === "single_elimination" ? firstMatchNoShows(participants, mainMatches, withoutPlayer) : new Set(),
+  }
 }
 
 // Quiénes quedaron afuera en la zona: nadie, hasta que las semifinales (o la final, con
