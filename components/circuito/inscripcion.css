@@ -419,6 +419,13 @@
     margin-top: 9px;
     color: var(--muted-foreground);
   }
+  .cdp-i-que b > span {
+    display: inline;
+    margin: 0;
+    font-size: 1em;
+    color: inherit;
+    white-space: pre;
+  }
   .cdp-i-ir {
     font-size: 1.1875rem;
     font-weight: 700;
@@ -454,6 +461,17 @@
     }
     .cdp-i-que b {
       font-size: min(64px, 100cqi / var(--ancho));
+    }
+  }
+
+  /* La columna del nombre es angosta: en un renglón quedaría más chico que en celular. */
+  @media (min-width: 761px) and (max-width: 1000px) {
+    .cdp-i-que b {
+      font-size: min(64px, 100cqi / var(--ancho-celular));
+    }
+    .cdp-i-que b > span {
+      display: block;
+      white-space: normal;
     }
   }
 

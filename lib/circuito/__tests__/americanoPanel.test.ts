@@ -16,7 +16,7 @@ import {
   toResults,
   withDraft,
 } from "../americanoPanel"
-import { americanoList } from "../americanoSeason"
+import { americanoList, moveAmericano } from "../americanoSeason"
 import { AMERICANOS_CALENDAR_2027 } from "../calendar2027"
 
 const player = (id: string, displayName = id.toUpperCase()) => ({ id, displayName })
@@ -42,6 +42,61 @@ describe("lista del año", () => {
       ["2027-03-28", "upcoming", true],
       ["2027-04-02", "not_created", false],
     ])
+  })
+
+  // Qué queda en la lista: con id los creados, y del calendario los que faltan crear.
+  const rowsAt = (...americanos: ReturnType<typeof created>[]) => {
+    const rows = americanoList(AMERICANOS_CALENDAR_2027, americanos)
+    const at = (date: string) => rows.filter((r) => r.date === date).map((r) => r.id !== null)
+    return { total: rows.length, at }
+  }
+  const DOBLE = "2027-03-24"
+  const OTHER = "2027-05-25" // otro doble del calendario
+
+  it("uno que cambió de fecha se ve solo en la nueva, y el total no cambia", () => {
+    const { total, at } = rowsAt(created("2027-03-31", "doble", { calendar_date: DOBLE }))
+    expect([total, at("2027-03-31"), at(DOBLE)]).toEqual([10, [true], []])
+    const back = rowsAt(created(DOBLE, "doble", { calendar_date: DOBLE }))
+    expect([back.total, back.at(DOBLE)]).toEqual([10, [true]])
+  })
+
+  it("en el lugar que dejó otro no se repite ninguno", () => {
+    const { total, at } = rowsAt(
+      created(OTHER, "doble", { calendar_date: DOBLE }),
+      created("2027-06-01", "doble", { calendar_date: OTHER }),
+    )
+    expect([total, at(DOBLE), at(OTHER), at("2027-06-01")]).toEqual([10, [], [true], [true]])
+  })
+
+  it("uno a mano en la fecha que dejó libre el movido es uno más", () => {
+    const { total, at } = rowsAt(
+      created("2027-03-31", "doble", { calendar_date: DOBLE }),
+      created(DOBLE, "doble", { calendar_date: null }),
+    )
+    expect([total, at(DOBLE)]).toEqual([11, [true]])
+  })
+
+  it("sin la migración 037 la fecha original vuelve a figurar sin crear", () => {
+    const { total, at } = rowsAt(created("2027-03-31", "doble"))
+    expect([total, at(DOBLE)]).toEqual([11, [false]])
+  })
+
+  it("al mover, conserva su fecha original; el que no es del calendario toma la que esté libre", () => {
+    const move = (from: string, calendar_date: string | null, to: string, ...others: ReturnType<typeof created>[]) =>
+      moveAmericano(AMERICANOS_CALENDAR_2027, { date: from, kind: "doble", calendar_date }, others, to)
+    const kept = { ok: true, calendarDate: DOBLE }
+    expect(move(DOBLE, DOBLE, "2027-03-31")).toEqual(kept)
+    expect(move("2027-03-31", DOBLE, "2027-04-07")).toEqual(kept)
+    expect(move("2027-03-31", DOBLE, DOBLE)).toEqual(kept)
+    expect(move(DOBLE, null, "2027-03-31")).toEqual(kept) // creado antes de guardar el dato
+    // A la fecha de otro del calendario: no, salvo que ese ya se haya creado y movido.
+    expect(move(DOBLE, DOBLE, OTHER)).toEqual({ ok: false, error: expect.stringContaining("todavía sin crear") })
+    expect(move(DOBLE, DOBLE, OTHER, created("2027-06-01", "doble", { calendar_date: OTHER }))).toEqual(kept)
+    expect(move(DOBLE, DOBLE, "2027-06-20")).toEqual(kept) // ahí hay un single
+    // Uno cargado a mano.
+    expect(move("2027-03-31", null, "2027-04-07")).toEqual({ ok: true, calendarDate: null })
+    expect(move("2027-03-31", null, OTHER)).toEqual({ ok: true, calendarDate: OTHER })
+    expect(move("2027-03-31", null, DOBLE, created("2027-04-07", "doble", { calendar_date: DOBLE }))).toEqual({ ok: true, calendarDate: null })
   })
 
   it("textos", () => {

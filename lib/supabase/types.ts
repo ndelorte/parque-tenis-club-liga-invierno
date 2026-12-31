@@ -1015,6 +1015,7 @@ export type Database = {
           registration_open: boolean
           registration_closes_on: string | null
           winner_team?: string | null // migración 036: falta si no se corrió
+          calendar_date?: string | null // migración 037: falta si no se corrió
           created_at: string
         }
         Insert: {
@@ -1026,6 +1027,7 @@ export type Database = {
           registration_open?: boolean
           registration_closes_on?: string | null
           winner_team?: string | null
+          calendar_date?: string | null
           created_at?: string
         }
         Update: {
@@ -1034,6 +1036,7 @@ export type Database = {
           registration_open?: boolean
           registration_closes_on?: string | null
           winner_team?: string | null
+          calendar_date?: string | null
         }
       }
       circuito_americano_categories: {

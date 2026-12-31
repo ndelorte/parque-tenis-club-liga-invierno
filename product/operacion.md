@@ -37,7 +37,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `036`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `037`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
@@ -220,9 +220,26 @@ No cambia ninguna fila. Sin ella se pueden crear americanos, elegir sus categor�
 "pagó" y cargar y publicar resultados; no se puede confirmar una inscripción ni guardar el ganador del Aniversario, y el panel
 lo avisa. Si también falta la 035, el panel avisa esa primero.
 
+### Americano que cambia de fecha (migración 037)
+
+`037_circuito_americanos_fecha_original.sql` se corre a mano, después de la 036 y antes de mover la fecha de un americano:
+
+1. Pegar el archivo entero y ejecutarlo. Va en una sola transacción y se puede correr más de una vez.
+2. Correr la consulta de verificación del encabezado. Tiene que devolver una fila: `1, 1, 0, false`.
+
+Guarda de qué fecha del calendario viene cada americano, y la completa en los ya creados que siguen en la suya. Así, al mover
+uno se ve solo la fecha nueva. Sin ella todo anda igual, pero la fecha original vuelve a figurar sin crear. Si uno se movió antes de
+correrla, se arregla desde el panel: pasarlo a su fecha original, guardar, y volver a pasarlo a la nueva.
+
+### Cómo se carga un americano
+
 Cada americano, en orden: crearlo desde la lista (están las fechas del calendario), elegir sus categorías, abrir la
 inscripción, confirmar o rechazar, cerrarla, cargar hasta dónde llegó cada uno y publicar. Los puntos suman recién al publicar.
-Una categoría que no se jugó se deja sin resultados: no impide publicar y no suma nadie (provisorio, OQ-89).
+Una categoría que no se jugó se deja sin resultados: no impide publicar (provisorio, OQ-89), no suma nadie y en la
+web no aparece.
+Si una inscripción se confirmó con la ficha equivocada, en Confirmadas está "Volver a pendiente": borra las fichas vinculadas y se
+eligen de nuevo. No borra "pagó" ni los resultados; si ya tenía uno cargado, hay que corregirlo en Resultados. Con el americano
+publicado, primero se vuelve atrás la publicación (provisorio, OQ-89).
 En la web, las fechas del calendario se ven siempre en `/circuito-del-parque/americanos`. Al abrir la inscripción aparecen la
 página del americano, su formulario y el anuncio en el Circuito; al cerrarla se van hasta que se publican los resultados.
 

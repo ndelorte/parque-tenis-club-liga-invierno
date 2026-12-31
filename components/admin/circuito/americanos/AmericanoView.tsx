@@ -3,6 +3,7 @@ import { RegistrationSettings } from "@/components/admin/circuito/registrations/
 import { RegistrationsList } from "@/components/admin/circuito/registrations/RegistrationsList"
 import { Notice } from "@/components/admin/states"
 import { americanoEntrants, categoryOptions, entrantId, resultRows } from "@/lib/circuito/americanoPanel"
+import { americanoSlug } from "@/lib/circuito/americanoPages"
 import { americanoCategories, awardsPoints, openRegistrationProblem } from "@/lib/circuito/americanos"
 import { MIGRATION_036_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { categoriesBelowMinimum } from "@/lib/circuito/registration/minimum"
@@ -53,6 +54,7 @@ export function AmericanoView({ americano, registrations, players, today }: Amer
     )
   }
 
+  const event = { type: "americano" as const, id, slug: americanoSlug({ date, kind }) }
   const type = kind === "single" ? ("single" as const) : ("dobles" as const)
   // Sin cuadro, en el orden de las categorías del Circuito.
   const categories = americanoCategories(kind, Number(date.slice(0, 4))).flatMap(({ slug, name }) => {
@@ -99,7 +101,7 @@ export function AmericanoView({ americano, registrations, players, today }: Amer
 
       <Section id="inscripciones" title="Inscripciones">
         <RegistrationSettings
-          event={{ type: "americano", id }}
+          event={event}
           open={registrationOpen}
           closesOn={closesOn}
           finished={published}
@@ -115,7 +117,7 @@ export function AmericanoView({ americano, registrations, players, today }: Amer
                 counted="Cuentan las inscripciones confirmadas."
               />
             )}
-            <RegistrationsList event={{ type: "americano", id }} model={model} players={players} />
+            <RegistrationsList event={event} model={model} players={players} />
           </>
         ) : (
           <Notice variant="error" title="No se pudieron leer las inscripciones">

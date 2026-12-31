@@ -871,6 +871,7 @@ pueden leer con la clave pública recién con el americano terminado. Los puntos
 | registration_open | boolean | Inscripción abierta. Se abre y se cierra a mano |
 | registration_closes_on | date nullable | Fecha de cierre. Solo informa |
 | winner_team | text nullable | Equipo ganador del Aniversario, escrito por el organizador (migración 036). Máx. 80; `null` en los demás |
+| calendar_date | date nullable | Su fecha original en el calendario 2027, que no cambia al moverlo (migración 037). Única junto con `kind`; `null` si no es del calendario |
 | created_at | timestamptz | |
 
 **circuito_americano_categories**

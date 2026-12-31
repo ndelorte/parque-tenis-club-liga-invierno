@@ -1,9 +1,11 @@
 import {
+  isPlannedAmericano,
   parseAmericanoSlug,
   type PublicAmericano,
   type PublicAmericanoResult,
 } from "@/lib/circuito/americanoPages"
 import type { CategoryAmericano } from "@/lib/circuito/americanoPoints"
+import { moveAmericano } from "@/lib/circuito/americanoSeason"
 import {
   americanoCategories,
   americanoResultsProblem,
@@ -15,6 +17,7 @@ import {
   type AmericanoResult,
   type AmericanoStep,
 } from "@/lib/circuito/americanos"
+import { AMERICANOS_CALENDAR_2027 } from "@/lib/circuito/calendar2027"
 import { MIGRATION_035_MESSAGE, MIGRATION_036_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { usesRules2027 } from "@/lib/circuito/season"
 import { fetchAllRows } from "@/lib/data/fetchAll"
@@ -110,7 +113,7 @@ export async function getAmericanoCategorySlugs(from: number, to: number): Promi
 // ── Lecturas de la sección pública ───────────────────────────────────────────
 
 function toPublicAmericano(row: AmericanoRow, categories: readonly { id: string; category_slug: string }[]): PublicAmericano {
-  const { id, date, kind, status, registration_open, registration_closes_on, winner_team } = row
+  const { id, date, kind, status, registration_open, registration_closes_on, winner_team, calendar_date } = row
   return {
     id,
     date,
@@ -120,6 +123,7 @@ function toPublicAmericano(row: AmericanoRow, categories: readonly { id: string;
     registration_closes_on,
     // Antes de publicar, el equipo ganador no sale de acá. Sin la migración 036 no llega.
     winner_team: status === "finished" && !awardsPoints(kind) ? (winner_team ?? null) : null,
+    calendar_date,
     categories: categories.map((c) => ({ id: c.id, slug: c.category_slug })),
   }
 }
@@ -229,11 +233,11 @@ async function readEntrantResults(
 
 /** Todos, por fecha; null si falta la migración 035. */
 export async function getAmericanosForPanel(): Promise<
-  Pick<AmericanoRow, "id" | "date" | "kind" | "status" | "registration_open">[] | null
+  Pick<AmericanoRow, "id" | "date" | "kind" | "status" | "registration_open" | "calendar_date">[] | null
 > {
   const { data, error } = await createAdminClient()
     .from("circuito_americanos")
-    .select("id, date, kind, status, registration_open")
+    .select("*") // calendar_date llega solo si se corrió la migración 037
     .order("date")
     .order("kind")
   if (isMissingTableError(error)) return null
@@ -316,42 +320,58 @@ const INVALID_DATE = "Elegí una fecha válida, desde 2027."
 const REPEATED = "Ya hay un americano de esa modalidad en esa fecha."
 const isAmericanoDate = (date: string) => isDateOnly(date) && usesRules2027(Number(date.slice(0, 4)))
 
-/** Crea un americano sin categorías y con la inscripción cerrada. */
+/**
+ * Crea un americano sin categorías y con la inscripción cerrada. En una fecha y modalidad del
+ * calendario es el de esa fecha, también si se cargó a mano.
+ */
 export async function createAmericano(input: {
   date: string
   kind: AmericanoKind
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (!isAmericanoDate(input.date)) return fail(INVALID_DATE)
-  const { data, error } = await createAdminClient()
-    .from("circuito_americanos")
-    .insert({ date: input.date, kind: input.kind, awards_points: awardsPoints(input.kind) })
-    .select("id")
-    .single()
+  const insert = (place: { calendar_date?: string }) =>
+    createAdminClient()
+      .from("circuito_americanos")
+      .insert({ date: input.date, kind: input.kind, awards_points: awardsPoints(input.kind), ...place })
+      .select("id")
+      .single()
+  const planned = isPlannedAmericano(input)
+  let { data, error } = await insert(planned ? { calendar_date: input.date } : {})
+  // Falta la migración 037, o ese lugar del calendario es de uno que se movió: se crea sin él.
+  if (planned && error && (isMissingColumnError(error) || isUniqueViolation(error))) ({ data, error } = await insert({}))
   if (error && isUniqueViolation(error)) return fail(REPEATED)
-  if (error) return writeFailed("No se creó un americano", error)
+  if (error || !data) return writeFailed("No se creó un americano", error ?? {})
   return { ok: true, id: data.id }
 }
 
 /**
  * Corrige la fecha, con las mismas reglas que al crearlo. Publicado no se puede: cambiaría
- * desde cuándo y hasta cuándo suman sus puntos.
+ * desde cuándo y hasta cuándo suman sus puntos. Guarda de qué fecha del calendario viene
+ * (migración 037): sin ella se corrige igual, y la original vuelve a figurar sin crear.
  */
 export async function setAmericanoDate(americanoId: string, date: string): Promise<AmericanoWriteResult> {
   if (!isAmericanoDate(date)) return fail(INVALID_DATE)
   const supabase = createAdminClient()
   const what = "No se cambió la fecha de un americano"
-  const { data, error } = await supabase
-    .from("circuito_americanos")
-    .update({ date })
-    .eq("id", americanoId)
-    .eq("status", "upcoming")
-    .select("id")
+  const PUBLISHED = fail("Este americano ya está publicado: volvé atrás la publicación para corregir la fecha.")
+  const table = () => supabase.from("circuito_americanos")
+  const { data: americano, error: readError } = await table().select("*").eq("id", americanoId).maybeSingle()
+  if (readError) return writeFailed(what, readError)
+  if (!americano) return NOT_FOUND
+  if (americano.status === "finished") return PUBLISHED
+
+  const values: Tables["circuito_americanos"]["Update"] = { date }
+  if (americano.calendar_date !== undefined) {
+    const { data: sameKind, error: othersError } = await table().select("*").eq("kind", americano.kind)
+    if (othersError) return writeFailed(what, othersError)
+    const moved = moveAmericano(AMERICANOS_CALENDAR_2027, americano, sameKind.filter((a) => a.id !== americanoId), date)
+    if (!moved.ok) return moved
+    values.calendar_date = moved.calendarDate
+  }
+  const { data, error } = await table().update(values).eq("id", americanoId).eq("status", "upcoming").select("id")
   if (error && isUniqueViolation(error)) return fail(REPEATED)
   if (error) return writeFailed(what, error)
-  if (data.length > 0) return { ok: true }
-  const { data: americano, error: readError } = await readAmericano(supabase, americanoId)
-  if (readError) return writeFailed(what, readError)
-  return americano ? fail("Este americano ya está publicado: volvé atrás la publicación para corregir la fecha.") : NOT_FOUND
+  return data.length > 0 ? { ok: true } : PUBLISHED // se publicó mientras tanto
 }
 
 /**

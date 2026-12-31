@@ -441,6 +441,66 @@ export async function confirmAmericanoRegistrationEntry(input: {
     : { ok: true }
 }
 
+/**
+ * Vuelve a pendiente una inscripción confirmada a un americano: borra sus fichas, para elegirlas
+ * de nuevo, en una sola escritura (A2). No toca el contacto, "pagó" ni los resultados: si la ficha
+ * ya tenía uno en esa categoría, lo avisa. Una mensual no: ahí confirmar crea un inscripto.
+ */
+export async function reopenAmericanoRegistrationEntry(entryId: string): Promise<RegistrationWriteResult> {
+  const supabase = createAdminClient()
+  const { data, error } = await entriesTable(supabase)
+    .select("id, status, americano_category_id, player_id, player_2_id, circuito_americano_categories(circuito_americanos(status))")
+    .eq("id", entryId)
+    .maybeSingle()
+  if (isMissingColumnError(error)) return { ok: false, error: MIGRATION_036_MESSAGE }
+  if (error) {
+    logWriteError("No se pudo leer una inscripción a un americano", error)
+    return WRITE_FAILED
+  }
+  if (!data) return { ok: false, error: "No se encontró la inscripción." }
+  const entry = data as unknown as {
+    status: RegistrationStatus
+    americano_category_id: string | null
+    player_id: string | null
+    player_2_id: string | null
+    circuito_americano_categories: { circuito_americanos: { status: "upcoming" | "finished" } | null } | null
+  }
+  const categoryId = entry.americano_category_id
+  const americano = entry.circuito_americano_categories?.circuito_americanos
+  if (!categoryId || !americano)
+    return { ok: false, error: "Esta inscripción es de un torneo mensual: ya creó un inscripto y no se puede volver a pendiente." }
+  if (entry.status !== "confirmed") return { ok: false, error: ALREADY_RESOLVED }
+  if (americano.status === "finished")
+    return { ok: false, error: "Este americano ya está publicado: volvé atrás la publicación para deshacer una confirmación." }
+
+  const playerIds = [entry.player_id, entry.player_2_id].filter((id) => typeof id === "string")
+  const { data: results, error: resultsError } = await supabase
+    .from("circuito_americano_results")
+    .select("id")
+    .eq("category_id", categoryId)
+    .in("player_id", playerIds)
+  if (resultsError) {
+    logWriteError("No se pudieron leer los resultados de un americano", resultsError)
+    return WRITE_FAILED
+  }
+
+  const update: EntryUpdate = { status: "pending", player_id: null, player_2_id: null, updated_at: now() }
+  const { data: saved, error: saveError } = await entriesTable(supabase)
+    .update(update)
+    .eq("id", entryId)
+    .eq("status", "confirmed")
+    .select("id")
+  if (isMissingColumnError(saveError)) return { ok: false, error: MIGRATION_036_MESSAGE }
+  if (saveError) {
+    logWriteError("No se volvió a pendiente una inscripción a un americano", saveError)
+    return WRITE_FAILED
+  }
+  if (saved.length === 0) return { ok: false, error: ALREADY_RESOLVED }
+  return results.length > 0
+    ? { ok: true, notice: "Ya tenía un resultado en esta categoría y sigue cargado: corregilo en Resultados." }
+    : { ok: true }
+}
+
 const reasonOf = (e: unknown) => (e instanceof Error ? e.message : "No se pudo inscribir.")
 
 async function releaseEntry(supabase: AdminClient, entryId: string, cause: unknown): Promise<RegistrationWriteResult> {

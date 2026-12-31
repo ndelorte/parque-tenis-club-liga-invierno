@@ -22,25 +22,14 @@ interface Props {
   problem?: string | null // por qué no se puede abrir, además de que haya terminado
 }
 
-const COPY = {
-  monthly: {
-    finished: "El torneo terminó: la web no recibe inscripciones.",
-    open: "La web la anuncia y recibe inscripciones hasta que la cierres acá.",
-    closed: "Abrila para que la web la anuncie y reciba inscripciones.",
-    closesOn: "Solo informa: se muestra en la web y no cierra nada sola. Sin fecha no se muestra nada.",
-  },
-  americano: {
-    finished: "El americano ya está publicado: no recibe inscripciones.",
-    open: "Recibe inscripciones hasta que la cierres acá.",
-    closed: "Está cerrada: no recibe inscripciones.",
-    closesOn: "Solo informa: la inscripción se cierra a mano. Sin fecha no se informa ninguna.",
-  },
+const FINISHED = {
+  monthly: "El torneo terminó: la web no recibe inscripciones.",
+  americano: "El americano ya está publicado: no recibe inscripciones.",
 }
 
 /** Abrir y cerrar la inscripción a mano, y la fecha de cierre, que solo informa. */
 export function RegistrationSettings({ event, open, closesOn, finished, problem = null }: Props) {
   const actions = registrationActions(event)
-  const copy = COPY[event.type]
   const [date, setDate] = useState(closesOn ?? "")
   const [busy, setBusy] = useState<"open" | "date" | null>(null)
   const [error, setError] = useState<{ about: "open" | "date"; text: string } | null>(null)
@@ -81,10 +70,10 @@ export function RegistrationSettings({ event, open, closesOn, finished, problem 
         <div className="grid content-start gap-2">
           <p className="text-sm text-muted-foreground">
             {finished
-              ? copy.finished
+              ? FINISHED[event.type]
               : isOpen
-                ? copy.open
-                : (problem ?? copy.closed)}
+                ? "La web la anuncia y recibe inscripciones hasta que la cierres acá."
+                : (problem ?? "Abrila para que la web la anuncie y reciba inscripciones.")}
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
@@ -98,7 +87,7 @@ export function RegistrationSettings({ event, open, closesOn, finished, problem 
               {busy === "open" && <Loader2 className="animate-spin" size={16} aria-hidden />}
               {isOpen ? "Cerrar la inscripción" : "Abrir la inscripción"}
             </Button>
-            {accepting && event.type === "monthly" && (
+            {accepting && (
               <Link
                 href={registrationFormHref(event)}
                 className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
@@ -148,7 +137,7 @@ export function RegistrationSettings({ event, open, closesOn, finished, problem 
             </p>
           </div>
           <p id="circuito-registration-closes-hint" className="text-sm text-muted-foreground">
-            {copy.closesOn}
+            Solo informa: se muestra en la web y no cierra nada sola. Sin fecha no se muestra nada.
           </p>
           {closesOn === undefined && <InlineError>{MIGRATION_031_DATE_MESSAGE}</InlineError>}
           {error?.about === "date" && <InlineError>{error.text}</InlineError>}

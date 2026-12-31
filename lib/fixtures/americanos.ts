@@ -18,6 +18,7 @@ interface AmericanoPlan {
   state: "published" | "loading" | "registration_open" | "upcoming"
   withoutWinner?: boolean // Aniversario publicado sin el equipo ganador
   withoutClosingDate?: boolean
+  movedFrom?: string // su fecha original en el calendario 2027
 }
 
 const SINGLE = "caballeros-segunda-single"
@@ -35,7 +36,7 @@ const EVERY_STATE: AmericanoPlan[] = [
   { days: -30, kind: "single", categories: [SINGLE], state: "published" },
   { days: -1, kind: "single", categories: [SINGLE], state: "loading" },
   { days: 20, kind: "doble", categories: ["caballeros-intermedia-dobles", "damas-segunda-dobles"], state: "registration_open" },
-  { days: 60, kind: "mixto", categories: [], state: "upcoming" },
+  { days: 60, kind: "mixto", categories: [], state: "upcoming", movedFrom: "2027-07-09" },
 ]
 
 // Tres abiertos a la vez, dos el mismo día, en las tres modalidades.
@@ -83,6 +84,7 @@ export function buildAmericanos(
       registration_open: state === "registration_open",
       registration_closes_on: state === "registration_open" && !plan.withoutClosingDate ? addDays(date, -3) : null,
       winner_team: kind === "aniversario" && state === "published" && !plan.withoutWinner ? "Los Lapachos del Fondo" : null,
+      calendar_date: plan.movedFrom ?? null,
       created_at,
     })
     for (const slug of categories) {

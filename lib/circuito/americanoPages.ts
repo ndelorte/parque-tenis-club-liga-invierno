@@ -27,6 +27,7 @@ export interface PublicAmericano extends SeasonAmericano {
   registration_open: boolean
   registration_closes_on: string | null
   winner_team: string | null // solo del Aniversario ya publicado
+  calendar_date?: string | null // su fecha original en el calendario (americanoSeason.ts)
   categories: { id: string; slug: string }[]
 }
 
@@ -68,7 +69,7 @@ export function parseAmericanoSlug(slug: string): SeasonAmericano | null {
   return null
 }
 
-/** ¿Es una fecha del calendario, aunque no se haya creado? */
+/** ¿Es una fecha del calendario, aunque no se haya creado o se haya pasado a otro día? */
 export const isPlannedAmericano = ({ date, kind }: SeasonAmericano) =>
   AMERICANOS_CALENDAR_2027.some((a) => a.date === date && a.kind === kind)
 
@@ -221,7 +222,7 @@ function categoryResults(
   results: readonly PublicAmericanoResult[],
 ): AmericanoCategoryResults[] {
   const own = results.filter((r) => r.categoryId === id)
-  // Una categoría sin resultados no figura, y no se explica por qué (OQ-89).
+  // Una categoría sin resultados no figura, y no se explica por qué (A2).
   if (own.length === 0) return []
   const women = /damas/i.test(group)
   const champions = own.filter((r) => r.step === "champion").flatMap((r) => r.players)

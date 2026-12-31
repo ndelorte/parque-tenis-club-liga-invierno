@@ -125,10 +125,11 @@ export function buildAmericanoPanelExamples(): Record<string, AmericanoPanelExam
   }
 }
 
-/** Lo que se ve en la lista: uno de cada estado, más los del calendario sin crear. */
+/** Lo que se ve en la lista: uno de cada estado, uno que cambió de fecha y los del calendario sin crear. */
 export const EXAMPLE_AMERICANOS = [
   { id: id(3, 1), date: "2027-03-24", kind: "doble", status: "finished", registration_open: false },
   { id: id(3, 2), date: "2027-03-26", kind: "single", status: "upcoming", registration_open: false },
   { id: id(3, 3), date: "2027-04-02", kind: "mixto", status: "upcoming", registration_open: true },
   { id: id(3, 4), date: "2027-04-17", kind: "single", status: "upcoming", registration_open: false },
+  { id: id(3, 5), date: "2027-05-30", kind: "doble", status: "upcoming", registration_open: false, calendar_date: "2027-05-25" },
 ] as const

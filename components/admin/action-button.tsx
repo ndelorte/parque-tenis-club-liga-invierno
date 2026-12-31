@@ -6,7 +6,7 @@ import { FOCUS } from "@/components/admin/focus"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
 
-type Result = { ok: true } | { ok: false; error: string }
+type Result = { ok: true; notice?: string } | { ok: false; error: string }
 
 // Botón que corre una action, muestra el error y refresca la página. Si tiene
 // confirmación (confirmText / confirmContent), se pide dentro de la página, sin
@@ -20,6 +20,8 @@ export function ActionButton({
   confirmLabel,
   variant = "default",
   disabled = false,
+  about,
+  onResult,
 }: {
   label: string
   pendingLabel: string
@@ -29,6 +31,9 @@ export function ActionButton({
   confirmLabel?: string
   variant?: "default" | "outline"
   disabled?: boolean
+  about?: string // de qué se trata, para el lector de pantalla, si el botón se repite en una lista
+  // Para un botón que desaparece con el cambio: el resultado y el foco van a otra parte de la página.
+  onResult?: (result: Result) => void
 }) {
   const router = useRouter()
   const titleId = useId()
@@ -43,9 +48,14 @@ export function ActionButton({
     setError("")
     const result = await run().catch(() => ({ ok: false as const, error: "No se pudo guardar el cambio. Probá de nuevo." }))
     setLoading(false)
-    backToTrigger()
+    if (onResult) {
+      setConfirming(false)
+      onResult(result)
+    } else {
+      backToTrigger()
+      if (!result.ok) setError(result.error)
+    }
     if (result.ok) router.refresh()
-    else setError(result.error)
   }
 
   function handle() {
@@ -108,6 +118,7 @@ export function ActionButton({
         className={`press min-h-11 h-auto px-4 text-[15px] font-bold ${FOCUS}`}
       >
         {loading ? pendingLabel : label}
+        {about && <span className="sr-only"> {about}</span>}
       </Button>
       {error && <InlineError>{error}</InlineError>}
     </div>
