@@ -614,6 +614,7 @@ export type Database = {
           score: string | null
           status: "scheduled" | "completed"
           winner_player_id: string | null
+          is_walkover?: boolean // migración 039
           games_a: number
           games_b: number
           points_a: number
@@ -631,6 +632,7 @@ export type Database = {
           score?: string | null
           status?: "scheduled" | "completed"
           winner_player_id?: string | null
+          is_walkover?: boolean
           games_a?: number
           games_b?: number
           points_a?: number
@@ -648,6 +650,7 @@ export type Database = {
           score?: string | null
           status?: "scheduled" | "completed"
           winner_player_id?: string | null
+          is_walkover?: boolean
           games_a?: number
           games_b?: number
           points_a?: number
@@ -1141,10 +1144,20 @@ export type Database = {
         }
         Update: Record<string, never>
       }
+      // Migración 039: una sola fila, desde que Parque Coin empieza.
+      parque_coin_start: {
+        Row: {
+          only_row: true
+          started_at: string
+          started_by: string
+        }
+        Insert: { started_by: string }
+        Update: Record<string, never>
+      }
     }
     Views: { [_ in never]: never }
     Functions: {
-      // Migración 038. Devuelve el id del movimiento.
+      // Migraciones 038 y 039. Devuelve el id del movimiento.
       parque_coin_redeem: {
         Args: {
           p_player_id: string

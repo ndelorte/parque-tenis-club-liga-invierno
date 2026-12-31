@@ -17,16 +17,17 @@ const using = (pattern: RegExp) => sources.filter((file) => pattern.test(code(fi
 describe("Parque Coin: solo servidor", () => {
   it("un solo archivo toca las tablas, siempre con la service role", () => {
     expect(using(/parque_coin_/)).toEqual([MODULE, "lib/supabase/types.ts"])
-    expect(code(MODULE)).not.toMatch(/createPublicClient|supabase\/(server|client|public)"/)
+    for (const file of sources.filter((f) => f.startsWith("lib/data/parque-coin/")))
+      expect(code(file), file).not.toMatch(/createPublicClient|supabase\/(server|client|public)"/)
   })
 
   it("ese archivo no edita ni borra, y el canje entra solo por la función de la base", () => {
     expect(code(MODULE)).not.toMatch(/\.(update|delete)\(/)
-    expect(code(MODULE).match(/\.(insert|upsert|rpc)\(/g)).toEqual([".upsert(", ".rpc("])
+    expect(code(MODULE).match(/\.(insert|upsert|rpc)\(/g)).toEqual([".insert(", ".upsert(", ".rpc("])
     expect(code(MODULE)).toContain("ignoreDuplicates: true")
   })
 
-  // Cuando la 16.2 y la 16.3 lo usen: solo el panel, las actions y la cuenta de cada jugador.
+  // Cuando la 16.3 lo use, se suma la cuenta de cada jugador.
   it("nada fuera del panel y las actions importa la lectura del libro", () => {
     const allowed = /^app\/(actions|panel-circuito)\//
     const importers = using(/data\/parque-coin/)
@@ -42,7 +43,7 @@ describe("Parque Coin: solo servidor", () => {
 
   it("la lógica es pura", () => {
     const pure = sources.filter((file) => file.startsWith("lib/parque-coin/"))
-    expect(pure).toHaveLength(4)
+    expect(pure).toHaveLength(5)
     for (const file of pure) expect(code(file), file).not.toMatch(/supabase|server-only|@\/lib\/data/)
   })
 })

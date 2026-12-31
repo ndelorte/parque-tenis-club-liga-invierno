@@ -1,9 +1,9 @@
 // Cuántas monedas le corresponden a cada jugador por lo que jugó, con los resultados tal
-// como están cargados (product/reglas-parque-coin.md). Puro: no mira el libro. Qué falta
-// acreditar o corregir lo dice reconcile.ts.
+// como están cargados (product/reglas-parque-coin.md). Puro. Qué falta acreditar o corregir lo
+// dice reconcile.ts.
 //
-// Quien llama pasa solo lo que leyó completo. Si no pudo leer algo, no lo pasa (y en un torneo
-// mensual o en los partidos de Interparque lo avisa): así nadie pierde monedas por una lectura que falló.
+// Quien llama pasa solo lo que leyó completo; lo que no pudo leer, no lo evalúa: así nadie
+// pierde monedas por una lectura que falló.
 //
 // Vale la regla vigente el día del hecho: el 1 del mes en los torneos (provisorio, OQ-90).
 
@@ -72,57 +72,69 @@ export interface MonthlyTournament {
   year: number
   month: number
   categories: MonthlyCategory[]
-  // Alguna de sus categorías no se pudo leer y no está en la lista: desde ese mes no se
-  // sabe la racha de nadie.
-  hasUnreadCategories: boolean
 }
 
 const MAX_STREAK = 5
 const STREAK_CONCEPTS: Record<number, CoinConcept> = { 2: "streak_2", 3: "streak_3", 4: "streak_4", 5: "streak_5" }
 
 /**
- * Torneos mensuales (M2, M3, M4, M10, M11). Tienen que estar todos los que hay desde enero de
- * 2027: la racha de un mes depende de los anteriores.
+ * Torneos mensuales (M2, M3, M4, M10, M11, M13). Tienen que estar todos los que hay desde enero
+ * de 2027: la racha de un mes depende de los anteriores.
  *
- * Cada categoría jugada da lo mismo y la racha va aparte, una vez por mes y por la diferencia:
- * así no importa cuál terminó primero ni cuál es "la de la racha".
+ * Una categoría se acredita al terminar. Cada una jugada da lo mismo y la racha va aparte, una
+ * vez por mes y por la diferencia: así no importa cuál terminó primero ni cuál es "la de la
+ * racha".
+ *
+ * Una que ya se acreditó y dejó de estar terminada (se reabrió para corregir un resultado o se
+ * deshizo su cuadro) queda como estaba hasta que vuelva a terminar. Para eso hace falta
+ * `ledger`: quién la había cobrado, que en la racha sigue contando.
  */
-export function monthlyAwards(tournaments: readonly MonthlyTournament[], rules: readonly CoinRule[]): CoinAwards {
+export function monthlyAwards(
+  tournaments: readonly MonthlyTournament[],
+  rules: readonly CoinRule[],
+  ledger: readonly CoinMovement[],
+): CoinAwards {
   const { awards, give } = awardsWith(rules)
   const evaluated: string[] = []
-  const months = new Map<string, { players: Set<string>; finished: boolean; unread: boolean }>()
+  const months = new Map<string, { players: Set<string>; settled: boolean }>()
 
-  for (const { year, month, categories, hasUnreadCategories } of tournaments) {
+  for (const { year, month, categories } of tournaments) {
     const monthKey = `${year}-${String(month).padStart(2, "0")}`
     const day = `${monthKey}-01`
     if (day < COINS_FROM) continue
-    const ofMonth = months.get(monthKey) ?? { players: new Set(), finished: true, unread: false }
-    ofMonth.unread ||= hasUnreadCategories
-    const drawn = categories.filter((c) => c.matches.some((m) => m.bracket === "main"))
-    if (drawn.length === 0) ofMonth.finished = false
+    const ofMonth = months.get(monthKey) ?? { players: new Set(), settled: true }
+    let anyDrawn = false
 
     for (const category of categories) {
       const reference = `circuito-categoria:${category.id}`
+      const outcome = monthlyOutcome(category, year, month)
+      if (!outcome.finished) {
+        const credited = creditedPlayers(ledger, reference)
+        const drawn = category.matches.some((m) => m.bracket === "main")
+        for (const id of credited) ofMonth.players.add(id)
+        if (drawn && credited.length === 0) ofMonth.settled = false
+        anyDrawn ||= drawn || credited.length > 0
+        continue
+      }
+      const { played, champion, runnerUp, repechageWinner } = outcome
       evaluated.push(reference)
-      if (!drawn.includes(category)) continue
-      const { played, champion, runnerUp, repechageWinner, finished } = monthlyOutcome(category, year, month)
       give(played, "play", "monthly_play", reference, day)
       give(champion, "podium", "monthly_champion", reference, day)
       give(without(runnerUp, champion), "podium", "monthly_runner_up", reference, day)
       give(repechageWinner, "repechage", "monthly_repechage", reference, day)
       for (const id of played) ofMonth.players.add(id)
-      ofMonth.finished &&= finished
+      anyDrawn = true
     }
+    ofMonth.settled &&= anyDrawn
     months.set(monthKey, ofMonth)
   }
 
   const streaks = new Map<string, number>()
-  for (const [monthKey, { players, finished, unread }] of [...months].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    if (unread) break
+  for (const [monthKey, { players, settled }] of [...months].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const reference = `circuito-mes:${monthKey}`
     evaluated.push(reference)
     // Corta solo un mes terminado: en uno en juego, o sin torneo, todavía no se sabe.
-    if (finished) for (const id of streaks.keys()) if (!players.has(id)) streaks.delete(id)
+    if (settled) for (const id of streaks.keys()) if (!players.has(id)) streaks.delete(id)
     for (const id of players) {
       const streak = Math.min((streaks.get(id) ?? 0) + 1, MAX_STREAK)
       streaks.set(id, streak)
@@ -130,6 +142,12 @@ export function monthlyAwards(tournaments: readonly MonthlyTournament[], rules: 
     }
   }
   return { awards, evaluated }
+}
+
+/** Quiénes tienen acreditado haber jugado esa categoría. */
+function creditedPlayers(ledger: readonly CoinMovement[], reference: string): string[] {
+  const reversed = new Set(ledger.map((m) => m.reversesId))
+  return ledger.filter((m) => m.reason === "play" && m.reference === reference && !reversed.has(m.id)).map((m) => m.playerId)
 }
 
 // Quién jugó sale del criterio del Ranking (S3); el podio y el repechaje, del que usa el
@@ -140,13 +158,15 @@ function monthlyOutcome({ drawSize, participants, matches, tieChoices }: Monthly
   const { campeonId, finalistaId, campeonRepechajeId } = circuitoRondas(drawSize, matches, participants, zones)
   const runnerUpId = finalistaId ?? (campeonId && isSingleZone(drawSize) ? secondOfZone(matches, zones) : null)
   // Faltar al primer partido quita todas las monedas de la categoría, también las del
-  // repechaje (M4). No haber entrado nunca a la cancha quita solo las de jugar (M12, OQ-90).
+  // repechaje (M4). No haber entrado nunca a la cancha, tampoco en la final, quita las de jugar
+  // y el podio (M12, M13).
   const players = (ids: (string | null)[]) => playersOf(participants, new Set(ids.filter((id) => id && !noShows.has(id))))
+  const ifPlayed = (id: string | null) => (id && played.has(id) ? id : null)
 
   return {
     played: players([...played]),
-    champion: players([campeonId]),
-    runnerUp: players([runnerUpId]),
+    champion: players([ifPlayed(campeonId)]),
+    runnerUp: players([ifPlayed(runnerUpId)]),
     repechageWinner: players([campeonRepechajeId]),
     finished: categoryStatus(drawSize ?? 0, matches, {}, zones).kind === "finished",
   }
@@ -186,7 +206,10 @@ const masterDay = (kind: MasterKind, year: number) => {
   return `${year}-${String(month).padStart(2, "0")}-01`
 }
 
-/** Mid Master y Final Master (M2, M11): por categoría jugada, sin racha, más el podio. */
+/**
+ * Mid Master y Final Master (M2, M11, M13): por categoría jugada, sin racha, más el podio. Se
+ * acredita con la final jugada: una categoría sin terminar no se toca. En borrador no da nada.
+ */
 export function masterAwards(categories: readonly MasterCategory[], rules: readonly CoinRule[]): CoinAwards {
   const { awards, give } = awardsWith(rules)
   const evaluated: string[] = []
@@ -194,21 +217,25 @@ export function masterAwards(categories: readonly MasterCategory[], rules: reado
     const day = masterDay(kind, year)
     if (day < COINS_FROM) continue
     const reference = `master-categoria:${id}`
-    evaluated.push(reference)
-    if (!published) continue
+    if (!published) {
+      evaluated.push(reference)
+      continue
+    }
 
     const decided = matches.flatMap((m) => {
       const [a, b, winner] = [m.participant_1_id, m.participant_2_id, m.winner_participant_id]
       if (!a || !b || (winner !== a && winner !== b)) return []
       return [{ winner, loser: winner === a ? b : a, isFinal: m.phase === "final", walkover: m.is_walkover === true || m.status === "walkover" }]
     })
-    // No se guarda cuál fue el primer partido de la zona: juega quien jugó alguno (OQ-90).
-    const played = decided.filter((m) => !m.walkover).flatMap((m) => [m.winner, m.loser])
     const final = decided.find((m) => m.isFinal)
-    const champion = playersOf(participants, new Set([final?.winner ?? null]))
+    if (!final) continue
+    evaluated.push(reference)
+    // Juega quien jugó al menos un partido, aunque haya faltado a otro (M13).
+    const played = decided.filter((m) => !m.walkover).flatMap((m) => [m.winner, m.loser])
+    const champion = playersOf(participants, new Set([final.winner]))
     give(playersOf(participants, new Set(played)), "play", "master_play", reference, day)
     give(champion, "podium", "master_champion", reference, day)
-    give(without(playersOf(participants, new Set([final?.loser ?? null])), champion), "podium", "master_runner_up", reference, day)
+    give(without(playersOf(participants, new Set([final.loser])), champion), "podium", "master_runner_up", reference, day)
   }
   return { awards, evaluated }
 }
@@ -247,21 +274,22 @@ export interface InterparqueResults {
   players: { id: string; edition_id: string; player_id?: string | null; is_champion: boolean }[]
   matches: {
     id: string
+    edition_id: string
     match_date: string | null
     status: string
     player_a_id: string
     player_b_id: string
     winner_player_id: string | null
-    isWalkover: boolean // la marca va en el panel (16.2): del marcador no se puede deducir (OQ-56)
+    is_walkover: boolean // la marca del panel (migración 039): del marcador no se puede deducir (OQ-56)
   }[]
-  // `matches` no trae todos los partidos de todas las ediciones: no se sabe si uno que falta se borró.
-  hasUnreadMatches: boolean
 }
 
 const MATCH_REFERENCE = "interparque-partido:"
 
 /**
- * Interparque (M2, M11): por partido ganado, no por W.O., y al campeón de la edición.
+ * Interparque (M2, M11, M13): por partido ganado, no por W.O., y al campeón. Solo las ediciones
+ * que empiezan en 2027 o después: una de 2026 no da nada aunque termine en 2027. El partido se
+ * acredita al cargar el resultado y el campeón al marcarlo (provisorio, OQ-90).
  *
  * El panel borra partidos. Uno que ya no existe no aparece en la lectura, así que se busca en el
  * libro: si está acreditado y no está entre los partidos, se evalúa y no le corresponde nada.
@@ -269,36 +297,41 @@ const MATCH_REFERENCE = "interparque-partido:"
  * entre las dos lecturas parecería borrado.
  */
 export function interparqueAwards(
-  { editions, players, matches, hasUnreadMatches }: InterparqueResults,
+  { editions, players, matches }: InterparqueResults,
   rules: readonly CoinRule[],
   ledger: readonly CoinMovement[],
 ): CoinAwards {
   const { awards, give } = awardsWith(rules)
-  const evaluated: string[] = []
-
-  if (!hasUnreadMatches) {
-    const existing = new Set(matches.map((m) => MATCH_REFERENCE + m.id))
-    const credited = new Set(ledger.map((m) => m.reference).filter((r) => r.startsWith(MATCH_REFERENCE)))
-    evaluated.push(...[...credited].filter((r) => !existing.has(r)))
-  }
-
-  for (const m of matches) {
-    const won = m.status === "completed" && (m.winner_player_id === m.player_a_id || m.winner_player_id === m.player_b_id)
-    // Sin fecha no se sabe si es de 2027: no se acredita ni se corrige (OQ-90).
-    if (won && !m.match_date) continue
-    const reference = MATCH_REFERENCE + m.id
-    evaluated.push(reference)
-    if (!won || m.isWalkover || m.match_date! < COINS_FROM) continue
-    give(playersOf(players, new Set([m.winner_player_id])), "interparque_win", "interparque_win", reference, m.match_date!)
-  }
+  const existing = new Set(matches.map((m) => MATCH_REFERENCE + m.id))
+  const credited = new Set(ledger.map((m) => m.reference).filter((r) => r.startsWith(MATCH_REFERENCE)))
+  const evaluated = [...credited].filter((r) => !existing.has(r))
 
   for (const edition of editions) {
+    const counts = edition.start_date >= COINS_FROM
+    for (const m of matches.filter((m) => m.edition_id === edition.id)) {
+      const reference = MATCH_REFERENCE + m.id
+      evaluated.push(reference)
+      const won = m.status === "completed" && (m.winner_player_id === m.player_a_id || m.winner_player_id === m.player_b_id)
+      if (!counts || !won || m.is_walkover) continue
+      // La regla de la fecha del partido. Sin fecha, o con una anterior a la edición (un error de
+      // tipeo), la del inicio.
+      const day = m.match_date && m.match_date > edition.start_date ? m.match_date : edition.start_date
+      give(playersOf(players, new Set([m.winner_player_id])), "interparque_win", "interparque_win", reference, day)
+    }
+
     const reference = `interparque-edicion:${edition.id}`
     evaluated.push(reference)
-    const day = editionLastSunday(edition)
-    if (day < COINS_FROM) continue
+    if (!counts) continue
     const champions = players.filter((p) => p.edition_id === edition.id && p.is_champion)
-    give(playersOf(champions, new Set(champions.map((p) => p.id))), "interparque_champion", "interparque_champion", reference, day)
+    give(playersOf(champions, new Set(champions.map((p) => p.id))), "interparque_champion", "interparque_champion", reference, editionLastSunday(edition))
   }
   return { awards, evaluated }
+}
+
+/** Cuántos jugadores no tienen ficha, y por eso no cobran, en cada edición que da monedas. */
+export function interparqueWithoutProfile({ editions, players }: Pick<InterparqueResults, "editions" | "players">): { editionId: string; players: number }[] {
+  return editions
+    .filter((e) => e.start_date >= COINS_FROM)
+    .map((e) => ({ editionId: e.id, players: players.filter((p) => p.edition_id === e.id && !p.player_id).length }))
+    .filter((e) => e.players > 0)
 }

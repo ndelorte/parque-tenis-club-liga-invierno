@@ -19,7 +19,7 @@ const available = (ledger: Ledger, playerId: string) =>
 
 describe("conciliación (M1, M6)", () => {
   it("acredita lo que falta con su regla y su vencimiento, y la segunda vez no agrega nada", () => {
-    const awards = monthlyAwards([tournament(1, [new Draw(8, "a").finish()]), tournament(2, [new Draw(8, "b").finish()])], RULES)
+    const awards = monthlyAwards([tournament(1, [new Draw(8, "a").finish()]), tournament(2, [new Draw(8, "b").finish()])], RULES, [])
     const ledger = new Ledger()
     reconcile(ledger, awards)
     expect(ledger.movements).toHaveLength(awards.awards.length)
@@ -60,9 +60,9 @@ describe("conciliación (M1, M6)", () => {
   it("una categoría corregida atrás cambia la racha de los meses siguientes", () => {
     const full = (m: number) => tournament(m, [new Draw(8, `c${m}`).finish()])
     const ledger = new Ledger()
-    reconcile(ledger, monthlyAwards([full(1), full(2)], RULES))
+    reconcile(ledger, monthlyAwards([full(1), full(2)], RULES, []))
     const january = new Draw(8, "c1").win("p1", { rival: "p8", walkover: true }).finish() // j8 no se presentó
-    expect(reconcile(ledger, monthlyAwards([tournament(1, [january]), full(2)], RULES))).toEqual([
+    expect(reconcile(ledger, monthlyAwards([tournament(1, [january]), full(2)], RULES, []))).toEqual([
       ["j8", "correction", -2, 1], ["j8", "correction", -1, 1],
     ])
   })
