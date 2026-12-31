@@ -590,7 +590,6 @@ Día y hora de un cruce de la fase final antes de que se conozcan los rivales. S
 | match_number | integer | 1 a 4 |
 | scheduled_date | date nullable | |
 | scheduled_time | time nullable | |
-| venue_id | text FK → circuito_venues, nullable | Sede. `null` = Parque Tenis (migración 034, a mano) |
 | created_at / updated_at | timestamptz | |
 
 `unique (category_id, phase, match_number)`. **Clave del cruce**: cuartos usa el `matchNumber` de `bracket.quarterfinals` (1 a 4), semifinal el de `bracket.semifinals` (1 o 2), final y 3.er puesto siempre 1 (`lib/playoffs/slotSchedule.ts`).

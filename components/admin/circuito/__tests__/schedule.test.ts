@@ -14,7 +14,6 @@ import { VenueCounts } from "../VenueCounts"
 const DUCILO = { id: "ducilo", name: "Ducilo", address: "Calle 151 esquina 5, Berazategui", mapUrl: "https://share.google/x" }
 const venues = venueList([DUCILO])
 const group = {
-  key: "f",
   label: "Final",
   matches: [{ id: "m", title: "Por definir vs Por definir", played: false, saved: { date: "", time: "", venueId: DEFAULT_VENUE.id } }],
 }
