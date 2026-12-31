@@ -6,6 +6,7 @@
 // no tienen policies para anon/authenticated.
 
 import { revalidatePath } from "next/cache"
+import { revalidateLigaPages } from "@/lib/data/players/revalidate"
 import { z } from "zod"
 import { isRequestFromAdmin, requireAdminActor } from "@/lib/auth/requireAdmin"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -98,7 +99,7 @@ export async function updateRegistrationSettings(input: z.input<typeof settingsS
   if (error) return { success: false, error: "No se pudo guardar la configuración" }
 
   revalidatePath("/panel-liga")
-  revalidatePath("/ligas-invierno-verano", "layout")
+  revalidateLigaPages()
   // El tablero "En juego" de la home también depende de la etapa de la edición.
   revalidatePath("/")
   return { success: true }
@@ -463,7 +464,7 @@ export async function approveRegistration(
   if (error) return { success: false, error: error.message || "No se pudo aprobar la inscripción" }
 
   revalidatePath("/panel-liga")
-  revalidatePath("/ligas-invierno-verano", "layout")
+  revalidateLigaPages()
   revalidatePath("/")
   return { success: true, teamId: data as string }
 }
@@ -572,7 +573,7 @@ export async function saveTeamMedals(
     if (error) return { success: false, error: "No se pudieron guardar las medallas" }
   }
 
-  revalidatePath("/ligas-invierno-verano", "layout")
+  revalidateLigaPages()
   revalidatePath("/")
   return { success: true }
 }

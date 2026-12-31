@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { revalidatePlayerProfiles } from "@/lib/data/players/revalidate"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { redirect } from "next/navigation"
@@ -23,6 +24,7 @@ const MIGRATION_024_PROFILE_MESSAGE = "Falta correr la migración 024 en Supabas
 // Layout: cubre /interparque, /interparque/[n], /panel-interparque y /panel-interparque/[n].
 function revalidateInterparque() {
   revalidatePath("/interparque", "layout")
+  revalidatePlayerProfiles()
   revalidatePath("/panel-interparque", "layout")
   revalidatePath("/")
 }
