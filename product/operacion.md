@@ -37,7 +37,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `037`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `038`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
@@ -242,6 +242,24 @@ eligen de nuevo. No borra "pagó" ni los resultados; si ya tenía uno cargado, h
 publicado, primero se vuelve atrás la publicación (provisorio, OQ-89).
 En la web, las fechas del calendario se ven siempre en `/circuito-del-parque/americanos`. Al abrir la inscripción aparecen la
 página del americano, su formulario y el anuncio en el Circuito; al cerrarla se van hasta que se publican los resultados.
+
+---
+
+## Parque Coin (migración 038)
+
+`038_parque_coin.sql` se corre a mano, después de la 037. Necesita la 024: si falta, se detiene y no crea nada.
+
+1. Pegar el archivo entero y ejecutarlo. Va en una sola transacción y se puede correr más de una vez.
+2. Correr la consulta de verificación del encabezado. Tiene que devolver una fila:
+   `2, 0, 3, 16, false, false, true, false, false, true, 0`.
+
+Crea el libro vacío y carga las reglas de 2027. No acredita nada y no cambia ninguna pantalla: la acreditación y el panel van en
+la 16.2. Sin ella el sitio y el panel andan igual.
+
+**Cambiar un valor** es sumar una fila desde el editor SQL, con la fecha desde la que vale (las filas no se editan ni se
+borran). Por ejemplo, 30 monedas al campeón de un torneo mensual desde julio:
+`insert into public.parque_coin_rules (concept, coins, valid_from) values ('monthly_champion', 30, '2027-07-01');`.
+Con una fecha pasada, los torneos desde ese día se corrigen en la siguiente conciliación.
 
 ---
 
