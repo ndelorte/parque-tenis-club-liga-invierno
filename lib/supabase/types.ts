@@ -771,6 +771,7 @@ export type Database = {
           status: "pending" | "scheduled" | "played" | "walkover"
           scheduled_date: string | null
           scheduled_time: string | null
+          venue_id?: string | null // migración 034: ídem
           created_at: string
           updated_at: string
         }
@@ -791,6 +792,7 @@ export type Database = {
           status?: "pending" | "scheduled" | "played" | "walkover"
           scheduled_date?: string | null
           scheduled_time?: string | null
+          venue_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -811,6 +813,7 @@ export type Database = {
           status?: "pending" | "scheduled" | "played" | "walkover"
           scheduled_date?: string | null
           scheduled_time?: string | null
+          venue_id?: string | null
           updated_at?: string
         }
       }
@@ -963,6 +966,31 @@ export type Database = {
           tied_ids?: string[]
           picked_ids?: string[]
           updated_at?: string
+        }
+      }
+      // Migración 034. Se carga por SQL: no hay pantalla para agregar o cambiar una sede.
+      circuito_venues: {
+        Row: {
+          id: string
+          name: string
+          address: string
+          map_url: string
+          display_order: number
+          created_at: string
+        }
+        Insert: {
+          id: string
+          name: string
+          address: string
+          map_url: string
+          display_order?: number
+          created_at?: string
+        }
+        Update: {
+          name?: string
+          address?: string
+          map_url?: string
+          display_order?: number
         }
       }
       // Migración 030.
