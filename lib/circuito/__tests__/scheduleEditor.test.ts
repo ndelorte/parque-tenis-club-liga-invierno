@@ -1,5 +1,6 @@
+import { TIME_WITHOUT_DAY } from "../matchSchedule"
 import { describe, expect, it } from "vitest"
-import { isFreePass, isTimeWithoutDay, pendingLabel, sameFields, scheduleGroups, toFields, toInput, type MatchSlotRow } from "../scheduleEditor"
+import { fieldsError, isFreePass, pendingLabel, sameFields, scheduleGroups, shownSchedule, toFields, toInput, type MatchSlotRow } from "../scheduleEditor"
 
 const row = (over: Partial<MatchSlotRow>): MatchSlotRow => ({
   id: "m",
@@ -26,12 +27,28 @@ describe("campos del panel", () => {
     const saved = toFields({ date: null, time: null, venueId: null })
     expect(sameFields(saved, { ...saved })).toBe(true)
     expect(sameFields(saved, { ...saved, venueId: "ducilo" })).toBe(false)
-    expect(isTimeWithoutDay({ ...saved, time: "18:00" })).toBe(true)
+    expect(fieldsError(saved)).toBeNull()
+    expect(fieldsError({ ...saved, time: "18:00" })).toBe(TIME_WITHOUT_DAY)
     expect([0, 1, 2].map(pendingLabel)).toEqual([
       "Sin cambios pendientes",
       "1 partido con cambios sin guardar",
       "2 partidos con cambios sin guardar",
     ])
+  })
+})
+
+describe("escrito a medias", () => {
+  const saved = toFields({ date: null, time: null, venueId: null })
+  it("cuenta como cambio pendiente y no se puede guardar", () => {
+    const day = { ...saved, incomplete: { date: true } }
+    expect(sameFields(day, saved)).toBe(false)
+    expect(fieldsError({ ...day, time: "18:00" })).toContain("Completá el día")
+    expect(fieldsError({ ...saved, date: "2027-02-05", incomplete: { time: true } })).toContain("Completá la hora")
+  })
+  it("al completarlo o borrarlo deja de contar", () => {
+    const fixed = { ...saved, incomplete: { date: false, time: false } }
+    expect(sameFields(fixed, saved)).toBe(true)
+    expect(fieldsError(fixed)).toBeNull()
   })
 })
 
@@ -48,6 +65,20 @@ describe("pases libres", () => {
     const next = row({ id: "n", bracket: "repechaje", round_number: 2, participant_a_id: "a", participant_b_id: null })
     expect(isFreePass(first, [first, { ...next, participant_a_id: null }])).toBe(false)
     expect(isFreePass(first, [first, next])).toBe(true)
+  })
+})
+
+describe("un pase libre que ya estaba programado", () => {
+  const bye = row({ participant_b_id: null, scheduled_date: "2027-02-05" })
+  it("queda en el editor, marcado, para poder vaciarlo", () => {
+    expect(scheduleGroups([bye], "single_elimination", names)[0].matches).toMatchObject([{ freePass: true, saved: { date: "2027-02-05" } }])
+    expect(scheduleGroups([{ ...bye, scheduled_date: null, venue_id: "ducilo" }], "single_elimination", names)).toHaveLength(1)
+    expect(scheduleGroups([{ ...bye, scheduled_date: null }], "single_elimination", names)).toEqual([])
+  })
+  it("no se muestra como programado", () => {
+    expect(shownSchedule(bye, [bye])).toBeNull()
+    const match = row({ scheduled_date: "2027-02-05", scheduled_time: "18:00:00" })
+    expect(shownSchedule(match, [match])).toEqual({ date: "2027-02-05", time: "18:00", venueId: null })
   })
 })
 
@@ -72,6 +103,7 @@ describe("partidos para programar", () => {
       id: "semi",
       title: "Ana vs Bea",
       played: true,
+      freePass: false,
       saved: { date: "2027-02-05", time: "18:00", venueId: "parque-tenis" },
     })
     expect(groups[1].matches[0]).toMatchObject({ title: "Por definir vs Caro", saved: { venueId: "ducilo" } })

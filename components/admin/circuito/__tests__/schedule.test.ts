@@ -15,7 +15,7 @@ const DUCILO = { id: "ducilo", name: "Ducilo", address: "Calle 151 esquina 5, Be
 const venues = venueList([DUCILO])
 const group = {
   label: "Final",
-  matches: [{ id: "m", title: "Por definir vs Por definir", played: false, saved: { date: "", time: "", venueId: DEFAULT_VENUE.id } }],
+  matches: [{ id: "m", title: "Por definir vs Por definir", played: false, freePass: false, saved: { date: "", time: "", venueId: DEFAULT_VENUE.id } }],
 }
 const section = (props: Partial<Parameters<typeof ScheduleSection>[0]> = {}) =>
   renderToStaticMarkup(
@@ -49,6 +49,14 @@ it("sin la migración 034 avisa y deja cargar día y hora; si falla la lectura, 
   const failed = section({ venues: null })
   expect(failed).toContain("No se pudieron leer las sedes")
   expect(failed).not.toContain('type="date"')
+})
+
+it("un pase libre con algo cargado se ve marcado, y no cuenta como partido con día (H2)", () => {
+  const saved = { date: "2027-02-05", time: "18:00", venueId: DEFAULT_VENUE.id }
+  const freePass = { id: "p", title: "Ana vs Por definir", played: false, freePass: true, saved }
+  const html = section({ groups: [{ ...group, matches: [...group.matches, freePass] }] })
+  expect(html).toContain("Pase libre, no se juega")
+  expect(html).toMatch(/0 de 1 con día.*1 pase libre con algo cargado/)
 })
 
 it("la cuenta por sede dice qué cuenta (H4)", async () => {

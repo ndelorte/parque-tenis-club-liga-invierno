@@ -74,14 +74,14 @@ export default async function PanelMasterCategoryPage({ params }: Props) {
       <section className="mb-8">
         <h2 className="mb-3 font-heading text-xl font-bold uppercase">Fase de zonas</h2>
         <div className="grid gap-6 lg:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-sm font-semibold text-muted-foreground">{groupA.group.name}</p>
               <RecalcButton />
             </div>
             <ZoneAdmin data={groupA} zone={zones?.A ?? null} venues={venues} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-sm font-semibold text-muted-foreground">{groupB.group.name}</p>
               <RecalcButton />

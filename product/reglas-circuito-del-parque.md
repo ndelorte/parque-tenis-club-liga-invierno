@@ -414,6 +414,8 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - Cargarlos no cambia participantes, resultados, puntos ni el cuadro, y cargar un resultado no los borra. Si rehacer el
   cuadro o el repechaje, deshacer los cuadros de un Master o un resultado que achica el repechaje borra partidos ya
   programados, el panel avisa antes.
+- Un partido del repechaje ya programado puede terminar en pase libre: sigue en el panel, marcado, para poder vaciarlo, y
+  nunca se muestra como programado.
 - El panel muestra cuántos partidos hay en cada sede por torneo y por Master (qué cuenta: OQ-87).
 - Se van a mostrar en la web pública en cuadro, zonas y destacados. La sede se muestra **siempre**. Un partido sin programar
   no muestra nada. Diseño en `circuito-2027-diseno.md`, "Día, hora y sede".

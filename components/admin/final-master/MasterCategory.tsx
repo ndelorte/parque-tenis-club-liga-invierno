@@ -199,11 +199,11 @@ export async function MasterCategory({ kind, edition, slug }: { kind: MasterKind
           <section className="mb-8">
             <h2 className="mb-3 font-heading text-xl font-bold uppercase">Fase de zonas</h2>
             <div className="grid gap-6 lg:grid-cols-2">
-              <div data-testid="zone-A">
+              <div data-testid="zone-A" className="min-w-0">
                 <p className="mb-2 text-sm font-semibold text-muted-foreground">{groupA.group.name}</p>
                 <ZoneAdmin data={groupA} zone={zones?.A ?? null} allowAddParticipant={false} venues={venues} />
               </div>
-              <div data-testid="zone-B">
+              <div data-testid="zone-B" className="min-w-0">
                 <p className="mb-2 text-sm font-semibold text-muted-foreground">{groupB.group.name}</p>
                 <ZoneAdmin data={groupB} zone={zones?.B ?? null} allowAddParticipant={false} venues={venues} />
               </div>

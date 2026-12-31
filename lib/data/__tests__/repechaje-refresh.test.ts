@@ -51,6 +51,7 @@ import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { repechajeSyncState } from "@/lib/circuito/repechajeSync"
 import { ensureRepechajeStructure, insertCircuitoBracket, syncCircuitoBracketSlots, toBracketSlotMatch } from "../circuito/bracket"
 import { LostScheduleError } from "@/lib/circuito/matchSchedule"
+import { isFreePass, scheduleGroups, shownSchedule, type MatchSlotRow } from "@/lib/circuito/scheduleEditor"
 import { rebuildCircuitoRepechaje, refreshRepechajeStructure, submitCircuitoMatchResult } from "../circuito/matches"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -222,6 +223,23 @@ describe("las acciones dejan el repechaje al día", () => {
       }
     }
     if (n === 9) expect(warned).toBeGreaterThan(0)
+  })
+
+  // Con el repechaje programado de antemano, los primeros partidos dejan pases libres en él.
+  it("10 inscriptos: lo programado en un pase libre sigue en el panel y no se muestra como partido", async () => {
+    await draw(10)
+    scheduleAll()
+    const firstMatches = () => matches().filter((m) => m.bracket === "main" && m.participant_a_id && m.participant_b_id && !m.winner_id && m.round_number <= 2)
+    for (let next = firstMatches()[0]; next; next = firstMatches()[0]) await submitCircuitoMatchResult(next.id, "6-0 6-0", false, true)
+
+    const rows = matches() as MatchSlotRow[]
+    const scheduled = rows.filter((m) => m.scheduled_date)
+    const freePasses = scheduled.filter((m) => isFreePass(m, rows))
+    expect(freePasses.length).toBeGreaterThan(0)
+    const items = scheduleGroups(rows, "single_elimination", {}).flatMap((g) => g.matches)
+    expect(items.map((i) => i.id)).toEqual(expect.arrayContaining(scheduled.map((m) => m.id)))
+    expect(items.filter((i) => i.freePass).map((i) => i.id).sort()).toEqual(freePasses.map((m) => m.id).sort())
+    expect(freePasses.map((m) => shownSchedule(m, rows))).toEqual(freePasses.map(() => null))
   })
 
   it("la final del repechaje conserva su día cuando el cuadro se achica", async () => {

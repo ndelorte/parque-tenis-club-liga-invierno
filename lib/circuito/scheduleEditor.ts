@@ -1,7 +1,7 @@
 // Carga de día, hora y sede de muchos partidos juntos en el panel: qué partidos se
 // ofrecen y qué cambios quedan sin guardar. Lógica pura: el componente solo la muestra.
 
-import { readSchedule, type MatchSchedule, type ScheduleRow } from "./matchSchedule"
+import { hasSchedule, readSchedule, TIME_WITHOUT_DAY, type MatchSchedule, type ScheduleRow } from "./matchSchedule"
 import type { MatchScheduleInput } from "./matchScheduleSchema"
 import { roundLabel } from "./roundLabel"
 import type { DrawFormatKind } from "./types"
@@ -12,6 +12,8 @@ export interface ScheduleFields {
   date: string
   time: string
   venueId: string
+  /** Escrito a medias con el teclado ("15/02", sin el año): el campo se lee vacío, pero no lo está. */
+  incomplete?: { date?: boolean; time?: boolean }
 }
 
 export const SAVE_FAILED = "No se pudo guardar. Revisá la conexión y probá de nuevo."
@@ -32,9 +34,18 @@ export const toInput = (matchId: string, { date, time, venueId }: ScheduleFields
 })
 
 export const sameFields = (a: ScheduleFields, b: ScheduleFields) =>
-  a.date === b.date && a.time === b.time && a.venueId === b.venueId
+  a.date === b.date &&
+  a.time === b.time &&
+  a.venueId === b.venueId &&
+  !a.incomplete?.date === !b.incomplete?.date &&
+  !a.incomplete?.time === !b.incomplete?.time
 
-export const isTimeWithoutDay = ({ date, time }: ScheduleFields) => !!time && !date
+/** Por qué no se puede guardar, si no se puede. */
+export function fieldsError({ date, time, incomplete }: ScheduleFields): string | null {
+  if (incomplete?.date) return "Completá el día, o borralo."
+  if (incomplete?.time) return "Completá la hora, o borrala."
+  return time && !date ? TIME_WITHOUT_DAY : null
+}
 
 export function pendingLabel(count: number): string {
   if (count === 0) return "Sin cambios pendientes"
@@ -72,10 +83,19 @@ export function isFreePass(match: MatchSlotRow, matches: readonly MatchSlotRow[]
   )
 }
 
+/**
+ * El día, la hora y la sede para mostrar de un partido mensual (web, imagen y cronograma).
+ * null: es un pase libre, que nunca se muestra como programado aunque tenga algo cargado de
+ * cuando no se sabía quiénes jugaban.
+ */
+export const shownSchedule = (match: MatchSlotRow, matches: readonly MatchSlotRow[]): MatchSchedule | null =>
+  isFreePass(match, matches) ? null : readSchedule(match)
+
 export interface ScheduleItem {
   id: string
   title: string // "Ana vs Por definir"
   played: boolean
+  freePass: boolean // no se juega: está solo para poder vaciarlo
   saved: ScheduleFields
 }
 
@@ -84,7 +104,10 @@ export interface ScheduleGroup {
   matches: ScheduleItem[]
 }
 
-/** Los partidos por ronda (y zona), también los que no tienen rivales todavía. Sin los pases libres. */
+/**
+ * Los partidos por ronda (y zona), también los que no tienen rivales todavía. Los pases libres
+ * no van, salvo los que ya tenían algo cargado: hay que poder vaciarlos.
+ */
 export function scheduleGroups(
   matches: readonly MatchSlotRow[],
   format: DrawFormatKind | null,
@@ -94,7 +117,8 @@ export function scheduleGroups(
   const name = (id: string | null) => (id && names[id]) || "Por definir"
   const totalRounds = (bracket: string) => Math.max(...matches.filter((m) => m.bracket === bracket).map((m) => m.round_number))
   const ordered = matches
-    .filter((m) => !isFreePass(m, matches))
+    .map((m) => ({ ...m, freePass: isFreePass(m, matches) }))
+    .filter((m) => !m.freePass || hasSchedule(readSchedule(m)))
     .sort(
       (a, b) =>
         a.bracket.localeCompare(b.bracket) || // "main" antes que "repechaje"
@@ -110,6 +134,7 @@ export function scheduleGroups(
       id: m.id,
       title: `${name(m.participant_a_id)} vs ${name(m.participant_b_id)}`,
       played: !!m.winner_id || !!m.score,
+      freePass: m.freePass,
       saved: toFields(readSchedule(m)),
     })
   }

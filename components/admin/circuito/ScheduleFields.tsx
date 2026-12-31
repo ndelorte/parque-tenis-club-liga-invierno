@@ -1,10 +1,9 @@
 "use client"
 
-import { useId } from "react"
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
-import { TIME_WITHOUT_DAY } from "@/lib/circuito/matchSchedule"
-import { EMPTY_FIELDS, isTimeWithoutDay, sameFields, type ScheduleFields as Fields } from "@/lib/circuito/scheduleEditor"
+import { EMPTY_FIELDS, fieldsError, sameFields, type ScheduleFields as Fields } from "@/lib/circuito/scheduleEditor"
 import type { Venue } from "@/lib/circuito/venues"
 
 const LABEL = "mb-1 block text-sm font-semibold text-muted-foreground"
@@ -27,6 +26,46 @@ export function ScheduleFields({
   disabled?: boolean
 }) {
   const id = useId()
+  const [typing, setTyping] = useState<"date" | "time" | null>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const timeRef = useRef<HTMLInputElement>(null)
+  const { date: dateIncomplete = false, time: timeIncomplete = false } = value.incomplete ?? {}
+
+  // Al vaciar o descartar, lo escrito a medias sigue en pantalla: para React el campo ya estaba vacío.
+  useEffect(() => {
+    if (!dateIncomplete && dateRef.current?.validity.badInput) dateRef.current.value = ""
+  }, [dateIncomplete])
+  useEffect(() => {
+    if (!timeIncomplete && timeRef.current?.validity.badInput) timeRef.current.value = ""
+  }, [timeIncomplete])
+
+  // Escribir una fecha a medias no dispara onChange: se mira también al soltar cada tecla y al salir.
+  function read(field: "date" | "time", { currentTarget }: SyntheticEvent<HTMLInputElement>) {
+    const next = {
+      ...value,
+      [field]: currentTarget.value,
+      incomplete: { ...value.incomplete, [field]: currentTarget.validity.badInput },
+    }
+    if (!sameFields(next, value)) onChange(next)
+  }
+  const inputProps = (field: "date" | "time") => ({
+    id: `${id}-${field}`,
+    type: field,
+    value: value[field],
+    disabled,
+    onChange: (e: SyntheticEvent<HTMLInputElement>) => read(field, e),
+    onKeyUp: (e: SyntheticEvent<HTMLInputElement>) => read(field, e),
+    onFocus: () => setTyping(field),
+    onBlur: (e: SyntheticEvent<HTMLInputElement>) => {
+      setTyping(null)
+      read(field, e)
+    },
+    className: FIELD,
+  })
+
+  // Lo que se está escribiendo todavía no es un error.
+  const error = typing && value.incomplete?.[typing] ? null : fieldsError(value)
+
   return (
     <div className="@container grid gap-2">
       <div className="grid grid-cols-2 gap-2 @xl:grid-cols-[1fr_1fr_1.3fr_auto]">
@@ -34,27 +73,13 @@ export function ScheduleFields({
           <label htmlFor={`${id}-date`} className={LABEL}>
             Día<span className="sr-only"> de {matchTitle}</span>
           </label>
-          <input
-            id={`${id}-date`}
-            type="date"
-            value={value.date}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...value, date: e.target.value })}
-            className={FIELD}
-          />
+          <input ref={dateRef} {...inputProps("date")} />
         </div>
         <div className="min-w-0">
           <label htmlFor={`${id}-time`} className={LABEL}>
             Hora<span className="sr-only"> de {matchTitle}</span>
           </label>
-          <input
-            id={`${id}-time`}
-            type="time"
-            value={value.time}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...value, time: e.target.value })}
-            className={FIELD}
-          />
+          <input ref={timeRef} {...inputProps("time")} />
         </div>
         <div className="min-w-0">
           <label htmlFor={`${id}-venue`} className={LABEL}>
@@ -84,7 +109,7 @@ export function ScheduleFields({
           Vaciar<span className="sr-only"> día, hora y sede de {matchTitle}</span>
         </Button>
       </div>
-      {isTimeWithoutDay(value) && <InlineError>{TIME_WITHOUT_DAY}</InlineError>}
+      {error && <InlineError>{error}</InlineError>}
     </div>
   )
 }

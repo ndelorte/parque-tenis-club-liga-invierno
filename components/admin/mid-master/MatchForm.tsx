@@ -12,7 +12,7 @@ import { LostResultsWarning } from "@/components/admin/circuito/LostResultsWarni
 import { ScheduleFields } from "@/components/admin/circuito/ScheduleFields"
 import { useUnsavedWarning } from "@/components/admin/circuito/useUnsavedWarning"
 import { readSchedule } from "@/lib/circuito/matchSchedule"
-import { isTimeWithoutDay, sameFields, SAVE_FAILED, toFields, toInput, type ScheduleFields as Fields } from "@/lib/circuito/scheduleEditor"
+import { fieldsError, sameFields, SAVE_FAILED, toFields, toInput, type ScheduleFields as Fields } from "@/lib/circuito/scheduleEditor"
 import type { VenuesRead } from "@/lib/data/circuito/venues"
 import type { DbMmMatch, DbMmParticipant } from "@/lib/data/mid-master/types"
 
@@ -277,7 +277,7 @@ export function MatchForm({ match, participants, isFinal = false, venues }: Prop
                   />
                   <button
                     onClick={handleSchedule}
-                    disabled={loading || !unsaved || isTimeWithoutDay(schedule)}
+                    disabled={loading || !unsaved || !!fieldsError(schedule)}
                     className="min-h-11 w-full rounded bg-primary py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   >
                     {loading ? "Guardando..." : "Guardar fecha"}

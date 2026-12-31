@@ -5,9 +5,8 @@ import { ChevronDown } from "lucide-react"
 import { saveCircuitoSchedulesAction } from "@/app/actions/circuito"
 import { InlineError } from "@/components/admin/states"
 import { Button } from "@/components/ui/button"
-import { TIME_WITHOUT_DAY } from "@/lib/circuito/matchSchedule"
 import {
-  isTimeWithoutDay,
+  fieldsError,
   pendingLabel,
   sameFields,
   SAVE_FAILED,
@@ -52,8 +51,9 @@ export function ScheduleEditor({
   }
 
   async function save() {
-    if (pending.some((m) => isTimeWithoutDay(edits[m.id]))) {
-      setError(TIME_WITHOUT_DAY)
+    const invalid = pending.map((m) => fieldsError(edits[m.id])).find(Boolean)
+    if (invalid) {
+      setError(invalid)
       return
     }
     setSaving(true)
@@ -74,14 +74,17 @@ export function ScheduleEditor({
     <div className="grid gap-3">
       {groups.map((group, i) => {
         const pendingHere = group.matches.filter((m) => pending.includes(m)).length
-        const scheduled = group.matches.filter((m) => m.saved.date).length
+        const playable = group.matches.filter((m) => !m.freePass)
+        const scheduled = playable.filter((m) => m.saved.date).length
+        const freePasses = group.matches.length - playable.length
         return (
           <details key={group.label} open={i === 0} className="group rounded-lg border border-border bg-card">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="block font-bold">{group.label}</span>
                 <span className="block text-sm text-muted-foreground">
-                  {scheduled} de {group.matches.length} con día
+                  {scheduled} de {playable.length} con día
+                  {freePasses > 0 && ` · ${freePasses === 1 ? "1 pase libre" : `${freePasses} pases libres`} con algo cargado`}
                   {pendingHere > 0 && <strong className="text-foreground"> · {pendingHere} sin guardar</strong>}
                 </span>
               </span>
@@ -96,6 +99,7 @@ export function ScheduleEditor({
                       {[
                         group.matches.length > 1 && `Partido ${n + 1}`,
                         match.played && "Jugado",
+                        match.freePass && "Pase libre, no se juega: vacialo",
                         pending.includes(match) && "Sin guardar",
                       ]
                         .filter(Boolean)
