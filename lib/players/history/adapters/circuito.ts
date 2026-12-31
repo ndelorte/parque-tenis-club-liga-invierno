@@ -8,7 +8,7 @@ import { categoryStatus } from "@/lib/circuito/categoryStatus"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { nextPowerOfTwo, selectDrawRule } from "@/lib/circuito/generateBracket"
 import type { ZoneRules, ZoneTieChoice } from "@/lib/circuito/zoneTable"
-import type { Contexto, HistorialJugador, Instancia, Logro, Modalidad, TipoInstancia } from "../types"
+import type { Contexto, Fecha, HistorialJugador, Instancia, Logro, Modalidad, TipoInstancia } from "../types"
 import {
   PRIMER_ANIO,
   SIN_DETERMINAR,
@@ -58,6 +58,7 @@ export interface CircuitoMatchInput {
   is_walkover: boolean
   is_retirement?: boolean
   third_set_is_super_tiebreak?: boolean | null
+  scheduled_date?: string | null
 }
 
 export interface CircuitoRows {
@@ -261,6 +262,20 @@ export function circuitoRondas(
   }
 }
 
+// Un partido con día cargado (desde 2027) lleva ese día. Los demás, el mes de la edición
+// (R7, OQ-67); si otros de la categoría tienen día, se ordenan junto al último hasta su
+// instancia: una final sin día no queda debajo de una semifinal con día.
+function fechaDe(m: CircuitoMatchInput, matches: CircuitoMatchInput[], instancias: CircuitoRondas["instancias"], mes: Fecha): Fecha {
+  if (m.scheduled_date) return { valor: m.scheduled_date.slice(0, 10), precision: "dia" }
+  const fechados = matches.filter((x) => x.scheduled_date)
+  const delCuadro = fechados.filter((x) => x.bracket === m.bracket)
+  const referencia = delCuadro.length > 0 ? delCuadro : fechados
+  const avance = (x: CircuitoMatchInput) => (instancias.get(x.id) ?? SIN_DETERMINAR).avance
+  const dias = (lista: CircuitoMatchInput[]) => lista.map((x) => x.scheduled_date!.slice(0, 10)).sort()
+  const orden = dias(referencia.filter((x) => avance(x) <= avance(m))).at(-1) ?? dias(referencia)[0]
+  return orden ? { ...mes, orden } : mes
+}
+
 export function adaptCircuito(rows: CircuitoRows, playerId: string): HistorialJugador {
   const out = historialVacio()
   const nombres = new Map(rows.players.map((p) => [p.id, p.display_name]))
@@ -291,7 +306,7 @@ export function adaptCircuito(rows: CircuitoRows, playerId: string): HistorialJu
       modalidad,
       torneo: { id: edition.id, nombre: edition.name, anio: edition.year },
       categoria: { id: category.id, nombre: category.name },
-      // R7: el Circuito no fecha partidos, va el mes de la edición.
+      // R7: el mes de la edición; el de cada partido, en fechaDe.
       fecha: { valor: `${edition.year}-${String(edition.month).padStart(2, "0")}`, precision: "mes" as const },
     }
 
@@ -303,6 +318,7 @@ export function adaptCircuito(rows: CircuitoRows, playerId: string): HistorialJu
         ...base,
         cuadro: m.bracket === "repechaje" ? "repechaje" : "principal",
         instancia: rondas.instancias.get(m.id) ?? SIN_DETERMINAR,
+        fecha: fechaDe(m, matches, rondas.instancias, base.fecha),
       }
       out.rondas.push(contexto)
 

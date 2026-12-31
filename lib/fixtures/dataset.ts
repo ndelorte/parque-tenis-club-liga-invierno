@@ -26,6 +26,7 @@ import { addMaster, type MasterTables } from "./master"
 import type { FixtureRow, FixtureTables } from "./memoryClient"
 import type { FixtureScenario } from "./mode"
 import { pick, seededRandom } from "./random"
+import { FIXTURE_VENUES, scheduleDraw } from "./schedule"
 
 type PlayerRow = Database["public"]["Tables"]["players"]["Row"]
 type ZoneTieChoiceRow = Database["public"]["Tables"]["circuito_zone_tie_choices"]["Row"]
@@ -183,6 +184,8 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     const year = getArgentinaYear(now)
     const month = getArgentinaMonth(now)
     const nextId = createIdFactory()
+    const today = getArgentinaDateKey(now)
+    const upcomingDays = [0, 1, 2].map((days) => addDays(today, days))
     const history: (AnnualRankingRow & { year: number; categorySlug: string })[] = []
 
     for (const name of FIXTURE_PLAYER_NAMES) {
@@ -262,6 +265,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         withRetirement: plan.withRetirement,
         zoneTie: plan.zoneTie,
       })
+      if (edition.status === "active") scheduleDraw(drawn, upcomingDays, order)
       matches.push(...drawn)
       for (const { zone, tiedIds, pickedIds } of resolved) {
         tieChoices.push({
@@ -342,7 +346,6 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
       FIXTURE_CATEGORIES.forEach((source, order) => addCategory(edition, source, order, planned.plan[source.slug]))
     }
 
-    const today = getArgentinaDateKey(now)
     const seasonPoints = (seasonYear: number, untilMonth: number) => {
       const bySlug = new Map<string, Map<string, number>>()
       for (const h of history) {
@@ -361,7 +364,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
         year: specialYear,
         status,
         createdAt: firstDayOf(specialYear, kind === "mid" ? MID_MASTER_MONTH : 12),
-        upcomingDays: [0, 1, 2].map((days) => addDays(today, days)),
+        upcomingDays,
         points: seasonPoints(specialYear, kind === "mid" ? MID_MASTER_MONTH - 1 : 12),
         playerIds: players.map((p) => p.id),
         random: seededRandom(slug),
@@ -400,6 +403,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     circuito_matches: matches,
     circuito_ranking_points: rankingPoints,
     circuito_zone_tie_choices: tieChoices,
+    circuito_venues: scenario === "vacio" ? [] : FIXTURE_VENUES,
     mid_master_editions: master.editions,
     mid_master_categories: master.categories,
     mid_master_groups: master.groups,

@@ -19,12 +19,14 @@ import { orderRankedCategories, type RankedCategory } from "./fixedCategories"
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
 import { selectDrawRule } from "./generateBracket"
 import { matchEndingMark, winnerSideOf } from "./matchTally"
+import { categoryWhen, type MatchWhen } from "./matchWhen"
 import { circuitoNavLinks } from "./navigation"
 import { openRegistrations, registrationStrip, type RegistrationStrip } from "./openRegistrations"
 import { scoreFromWinnerSide } from "./scoreFromWinnerSide"
 import { usesRules2027 } from "./season"
 import { buildSeasonCalendar, MONTH_NAMES } from "./seasonCalendar"
 import { isToConfirmParticipant, type MaybeToConfirm } from "./toConfirm"
+import type { Venue } from "./venues"
 import { buildZoneTable, decidedPlaces, type ZoneTieChoice } from "./zoneTable"
 
 const TOURNAMENTS_PER_YEAR = CIRCUITO_CALENDAR_2027.filter((t) => t.kind === "monthly").length
@@ -59,6 +61,7 @@ export interface LandingFeatured {
   label: string
   sides: [LandingSide, LandingSide]
   isDoubles: boolean
+  schedule: MatchWhen | null // null: sin programar
   categoryText: string
   categorySlug: string
   linkText: string
@@ -220,12 +223,17 @@ function toSide(category: LandingCategoryInput, id: string | null): LandingSide 
   }
 }
 
-function toFeatured(categories: readonly LandingCategoryInput[], year: number): LandingFeatured[] {
+function toFeatured(
+  categories: readonly LandingCategoryInput[],
+  year: number,
+  venues: readonly Venue[] | null,
+): LandingFeatured[] {
   return selectFeaturedMatches(categories, year).map(({ category, match, round, label }) => ({
     id: match.id,
     label,
     sides: [toSide(category, match.participant_a_id), toSide(category, match.participant_b_id)],
     isDoubles: category.type === "dobles",
+    schedule: categoryWhen(category.matches, venues).get(match.id) ?? null,
     // Con "Primer preclasificado" en la bandera, la ronda del partido va acá.
     categoryText: categoryFullName(category) + (label === TOP_SEED_LABEL ? `, ${lowerFirst(round.label)}` : ""),
     categorySlug: category.slug,
@@ -301,6 +309,8 @@ export const tournamentOfYear = ({ month }: { month: number }) => `Torneo ${mont
 export function buildTournamentLanding(
   edition: LandingEditionInput,
   categories: readonly LandingCategoryInput[],
+  // null: no se pudieron leer, o no hacen falta porque solo se miran los campeones.
+  venues: readonly Venue[] | null = null,
 ): TournamentLanding {
   const { year } = edition
   const listed = orderRankedCategories(categories.filter(isPlayedThisMonth), year)
@@ -324,7 +334,7 @@ export function buildTournamentLanding(
       `${MONTH_NAMES[edition.month - 1]} ${year}`,
       ...(listed.length > 0 ? [plural(listed.length, "categoría", "categorías")] : []),
     ],
-    featured: status === "finished" ? [] : toFeatured(listed, year),
+    featured: status === "finished" ? [] : toFeatured(listed, year, venues),
     champions: status === "finished" ? prepared.map((p) => toChampion(p, year)).filter((c) => c !== null) : [],
     rows: prepared.map((p) => ({
       slug: p.category.slug,

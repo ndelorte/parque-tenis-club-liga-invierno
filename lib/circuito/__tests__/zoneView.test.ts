@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { displayWidthEm } from "../displayText"
 import type { FeaturedMatchRow } from "../featuredMatches"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
 import { generateBracket } from "../generateBracket"
 import { computeSlotUpdates } from "../syncBracketSlots"
+import { venueList, type Venue } from "../venues"
 import type { ZoneTieChoice } from "../zoneTable"
 import { buildZonePage, type ZoneBody } from "../zoneView"
 
@@ -11,6 +13,8 @@ type Result = Partial<Pick<Row, "score" | "is_walkover" | "is_retirement" | "thi
 
 const SEGUNDA = { name: "Caballeros Segunda", slug: "caballeros-segunda-single", type: "single" as const }
 const DOBLE = { name: "Doble Damas Segunda", slug: "damas-segunda-dobles", type: "dobles" as const }
+
+const VENUES = venueList([{ id: "ducilo", name: "Ducilo", address: "Calle 151 esquina 5", mapUrl: "https://mapa.test/ducilo" }])
 
 const people = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -97,9 +101,10 @@ interface Options extends Rules {
   participants?: ReturnType<typeof people>
   category?: typeof SEGUNDA | typeof DOBLE
   shownNames?: Record<string, string>
+  venues?: Venue[] | null
 }
-const page = (size: number, matches: Row[], { year = 2027, tieChoices = [], participants = people(size), category = SEGUNDA, shownNames = {} }: Options = {}) =>
-  buildZonePage({ month: 12, year, status: "active" }, category, { drawSize: size, participants, shownNames, matches, tieChoices })
+const page = (size: number, matches: Row[], { year = 2027, tieChoices = [], participants = people(size), category = SEGUNDA, shownNames = {}, venues = VENUES }: Options = {}) =>
+  buildZonePage({ month: 12, year, status: "active" }, category, { drawSize: size, participants, shownNames, matches, tieChoices, venues })
 
 function body(...args: Parameters<typeof page>): ZoneBody {
   const { main } = page(...args)
@@ -203,6 +208,9 @@ describe("empate en el primer puesto", () => {
     expect(b.zones[0]).toMatchObject({ leader: null, cut: { after: 3, label: "Empate, a definir" } })
     expect(order(b).map(([position]) => position)).toEqual([1, 1, 1, 4])
     expect(names(b.final)).toEqual(["Empate en la Zona única, a definir", "Empate en la Zona única, a definir"])
+    // El tamaño de letra sale del texto que se ve, no de "Por definir".
+    expect(b.final!.sides[0].widthEm).toBe(displayWidthEm("Empate en la Zona única, a definir"))
+    expect(b.final!.sides[0].longestWordEm).toBe(displayWidthEm("Empate"))
     expect(b.final!.state).toBe("waiting")
     expect(b.champion).toEqual({ name: null })
     expect(page(4, rows).round).toBe("Zonas")
@@ -410,6 +418,31 @@ describe("partidos", () => {
     Object.assign(participants[3], { player_id: null, display_name: "A confirmar" })
     const b = body(4, drawn(4), { participants })
     expect(b.zones[0].rows.find((r) => r.id === "p4")).toMatchObject({ name: "A confirmar", known: false })
+  })
+})
+
+describe("día, hora y sede", () => {
+  const when = { scheduled_date: "2027-12-11", scheduled_time: "10:00:00", venue_id: "ducilo" }
+
+  it("partidos de zona, semifinales y final, aunque no tengan rivales", () => {
+    const rows = drawn(6).map((m, i) => (i % 2 === 0 || m.round_number > 1 ? { ...m, ...when } : m))
+    const b = body(6, rows)
+    for (const match of [...b.semifinals, b.final!]) expect(match.schedule).toMatchObject({ shortDay: "Sáb 11", venue: { name: "Ducilo" } })
+    expect(b.semifinals[0].story).toBe("1.º de la Zona A contra 2.º de la Zona B. Sábado 11 de diciembre, 10:00, en Ducilo.")
+    const zone = b.groups.flatMap((g) => g.matches)
+    expect(zone.filter((m) => m.schedule).map((m) => m.id).sort()).toEqual(rows.filter((m) => m.round_number === 1 && m.scheduled_date).map((m) => m.id).sort())
+  })
+
+  it("la final que todavía no está cargada no toma el horario de otro partido", () => {
+    const rows = drawn(4).filter((m) => m.round_number === 1).map((m) => ({ ...m, ...when }))
+    expect(body(4, rows).final).toMatchObject({ id: "final", schedule: null })
+  })
+
+  it("jugado, va el resultado", () => {
+    const rows = playRound(4, drawn(4).map((m) => ({ ...m, ...when })), 1)
+    const b = body(4, rows)
+    expect(b.groups[0].matches.every((m) => m.schedule === null)).toBe(true)
+    expect(b.final!.schedule).not.toBeNull()
   })
 })
 

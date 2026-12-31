@@ -3,6 +3,8 @@
 // la sede de un partido, con venueOf.
 
 import { CLUB } from "@/lib/site"
+import type { EditionStatus } from "./editionStatus"
+import { usesRules2027 } from "./season"
 
 export interface Venue {
   id: string
@@ -30,6 +32,31 @@ export function venueOf(venues: readonly Venue[], venueId: string | null | undef
   const venue = venues.find((v) => v.id === venueId)
   if (!venue) throw new Error(`La sede «${venueId}» de un partido no está en la lista.`)
   return venue
+}
+
+/**
+ * La sede para mostrar en la web. null: no se pudieron leer las sedes, o la del partido no
+ * está en la lista; no se afirma una que no se sabe, y la página se ve igual.
+ */
+export function shownVenue(venues: readonly Venue[] | null, venueId: string | null | undefined): Venue | null {
+  if (!venues) return null
+  try {
+    return venueOf(venues, venueId)
+  } catch (error) {
+    console.error("[Circuito]", error)
+    return null
+  }
+}
+
+/**
+ * Sedes con su dirección al pie de las páginas de un torneo o un Master. Los de 2026 ya
+ * jugados quedan como estaban.
+ */
+export function footerVenues(
+  venues: readonly Venue[] | null,
+  { year, status }: { year: number; status: EditionStatus },
+): readonly Venue[] {
+  return usesRules2027(year) || status !== "finished" ? (venues ?? []) : []
 }
 
 export interface VenueCount {

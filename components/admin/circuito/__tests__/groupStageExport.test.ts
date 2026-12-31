@@ -236,7 +236,7 @@ describe("buildGroupStageExport — empates", () => {
       { month: 3, year: 2027, status: "active" },
       { name: "Caballeros Segunda", slug: "caballeros-segunda-single", type: "single" },
       {
-        drawSize: n, participants: entrants, shownNames: {}, tieChoices,
+        drawSize: n, participants: entrants, shownNames: {}, tieChoices, venues: null,
         matches: matches.map((x) => ({ ...x, bracket: "main", scheduled_date: null, scheduled_time: null })),
       },
     )

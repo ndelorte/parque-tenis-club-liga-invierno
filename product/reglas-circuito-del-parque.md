@@ -417,7 +417,7 @@ Vale para el Mid Master y el Final Master. Las categorías, desde 2027.
 - Un partido del repechaje ya programado puede terminar en pase libre: sigue en el panel, marcado, para poder vaciarlo, y
   nunca se muestra como programado.
 - El panel muestra cuántos partidos hay en cada sede por torneo y por Master (qué cuenta: OQ-87).
-- Se van a mostrar en la web pública en cuadro, zonas y destacados. La sede se muestra **siempre**. Un partido sin programar
+- Se muestran en la web pública en cuadro, zonas y destacados. La sede se muestra **siempre**. Un partido sin programar
   no muestra nada. Diseño en `circuito-2027-diseno.md`, "Día, hora y sede".
 
 ### Cronograma diario para Instagram (D48)

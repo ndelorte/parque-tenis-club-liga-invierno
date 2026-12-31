@@ -89,6 +89,7 @@ export function buildDraw(input: DrawInput): Draw {
     status: "pending",
     scheduled_date: null,
     scheduled_time: null,
+    venue_id: null,
     created_at: input.createdAt,
     updated_at: input.createdAt,
     ...slots,

@@ -15,6 +15,7 @@ import {
   type LandingCategoryInput,
   type LandingEditionInput,
 } from "../tournamentLanding"
+import { venueList } from "../venues"
 import type { DrawInput } from "@/lib/fixtures/circuitoDraw"
 import { drawCategory } from "./drawCategory"
 
@@ -27,6 +28,8 @@ const edition = (over: Partial<LandingEditionInput> = {}): LandingEditionInput =
   status: "active",
   ...over,
 })
+
+const VENUES = venueList([{ id: "ducilo", name: "Ducilo", address: "Calle 151 esquina 5", mapUrl: "https://mapa.test/ducilo" }])
 
 const base = (slug: string) => CIRCUITO_CATEGORIES_2027.find((c) => c.slug === slug)!
 
@@ -136,6 +139,20 @@ describe("buildTournamentLanding: destacados", () => {
     const [final] = buildTournamentLanding(edition(), [{ ...c, shownNames }]).featured
     expect(final.isDoubles).toBe(true)
     expect(final.sides.every((s) => s.name.startsWith("Apellidos"))).toBe(true)
+  })
+
+  it("día, hora y sede del que está programado, sin cambiar cuáles son ni su orden", () => {
+    const c = category(PRIMERA, 8, 2, 0)
+    const before = buildTournamentLanding(edition(), [c], VENUES).featured
+    expect(before.map((f) => f.schedule)).toEqual([null, null])
+    const matches = c.matches.map((m) => {
+      if (m.id === before[0].id) return { ...m, scheduled_date: null, venue_id: "ducilo" }
+      return m.id === before[1].id ? { ...m, scheduled_date: "2027-06-12", scheduled_time: "10:00:00", venue_id: "ducilo" } : m
+    })
+    const { featured } = buildTournamentLanding(edition(), [{ ...c, matches }], VENUES)
+    expect(featured.map((f) => f.id)).toEqual(before.map((f) => f.id))
+    expect(featured[0].schedule).toBeNull()
+    expect(featured[1].schedule).toMatchObject({ day: "Sábado 12", time: "10:00", venue: { name: "Ducilo" } })
   })
 
   it("antes de semifinales, el primer preclasificado y la ronda de su partido", () => {

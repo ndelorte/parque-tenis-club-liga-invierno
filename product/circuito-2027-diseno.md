@@ -98,13 +98,20 @@ oscuro).
 
 ## Día, hora y sede
 
-Va después del rediseño, con la carga en el panel (D47).
+Se cargan en el panel (D47). Implementado: `lib/circuito/matchWhen.ts` (qué se muestra y con qué texto), un solo formato
+para los torneos mensuales y los Master.
 
 - **Cuadro y zonas**: día, hora y sede a la derecha de la caja, en el lugar de los casilleros de sets del partido sin
-  jugar. No cambia el alto del cuadro. Cuando se juega, ahí va el resultado.
+  jugar. La caja mide lo mismo que sin programar. El nombre que no entra en un renglón se achica un poco, hasta 14 px como
+  mínimo, y recién después baja a dos; lo mismo un texto como "Empate en la Zona única, a definir". Cuando se juega, ahí
+  va el resultado.
 - **Destacados**: renglón arriba de los nombres ("Sábado 9 · 10:00", en polvo).
-- **Sede**: siempre visible. Etiqueta polvo para la otra sede; etiqueta neutra "Parque" para la local.
-- Un partido sin programar no muestra nada.
+- **Sede**: siempre visible. Etiqueta polvo para la otra sede; etiqueta neutra "Parque Tenis" para la local. Las dos son
+  links al mapa de esa sede. La dirección completa de cada una va una sola vez, al pie de las páginas del torneo.
+- Un partido sin programar no muestra nada. Programado es que tiene día: sin hora se ven el día y la sede; una sede sin
+  día no se muestra.
+- Si no se pueden leer las sedes se ven día y hora, sin etiqueta ni direcciones. Sin la migración 034, todo es en Parque
+  Tenis.
 - Descartadas: franja bajo los nombres y agenda aparte.
 
 ## Páginas

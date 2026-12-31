@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest"
-import { displayWidthEm, needsLongFlag, titleLayout, titleLines, roundLines } from "../displayText"
+import { displayWidthEm, needsLongFlag, titleLayout, titleLines, twoLinesWidthEm, roundLines } from "../displayText"
+
+describe("twoLinesWidthEm", () => {
+  it("toma el corte que deja el renglón más largo lo más corto posible", () => {
+    expect(twoLinesWidthEm("Tala Ana")).toBe(displayWidthEm("Tala"))
+    // Las palabras se reparten 2+1: la mitad del ancho total no alcanza.
+    const name = "Tala Guayacanes Algarrobo"
+    expect(twoLinesWidthEm(name)).toBe(displayWidthEm("Tala Guayacanes"))
+    expect(twoLinesWidthEm(name)).toBeGreaterThan(displayWidthEm(name) / 2)
+  })
+
+  it("con una sola palabra es el ancho entero", () => {
+    expect(twoLinesWidthEm("Guayacán")).toBe(displayWidthEm("Guayacán"))
+  })
+})
 
 describe("displayWidthEm", () => {
   it("suma el ancho de cada letra, sin distinguir mayúsculas ni tildes", () => {

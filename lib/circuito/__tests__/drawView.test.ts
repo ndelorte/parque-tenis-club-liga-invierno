@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { CategoryMatchRow } from "../categoryRound"
+import { displayWidthEm } from "../displayText"
 import { buildDrawPage, categoryOptions, type DrawBody, type DrawMatch, type DrawParticipantInput } from "../drawView"
 import { CIRCUITO_FORMAT_SPEC } from "../formatSpec"
 import { generateBracket } from "../generateBracket"
 import type { BracketSlotMatch } from "../syncBracketSlots"
+import { venueList, type Venue } from "../venues"
 import { emptyRepechaje, participants as inscriptos, play, sync, toRows } from "./bracketTestUtils"
 
 type Row = CategoryMatchRow
@@ -11,6 +13,8 @@ type Tree = Extract<DrawBody, { kind: "tree" }>
 
 const EDITION = { month: 12, year: 2027, status: "active" as const }
 const TERCERA = { name: "Caballeros Tercera", slug: "caballeros-tercera-single", type: "single" as const }
+
+const VENUES = venueList([{ id: "ducilo", name: "Ducilo", address: "Calle 151 esquina 5", mapUrl: "https://mapa.test/ducilo" }])
 
 const people = (n: number): DrawParticipantInput[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -40,8 +44,8 @@ const drawn = (n: number): Row[] =>
     round.map((m, i) => row(`r${r + 1}-${i}`, r + 1, i, m.participantA?.id ?? null, m.participantB?.id ?? null)),
   )
 
-function page(matches: Row[], { size = 8, participants = people(size), category = TERCERA as typeof TERCERA | { name: string; slug: string; type: "dobles" }, shownNames = {} } = {}) {
-  return buildDrawPage(EDITION, category, { drawSize: size, participants, shownNames, matches })
+function page(matches: Row[], { size = 8, participants = people(size), category = TERCERA as typeof TERCERA | { name: string; slug: string; type: "dobles" }, shownNames = {}, venues = VENUES as Venue[] | null } = {}) {
+  return buildDrawPage(EDITION, category, { drawSize: size, participants, shownNames, matches, venues })
 }
 function tree(body: DrawBody): Tree {
   if (body.kind !== "tree") throw new Error(`no es un árbol: ${body.kind}`)
@@ -167,6 +171,73 @@ describe("partido", () => {
     Object.assign(participants[7], { player_id: null, display_name: "A confirmar", seed: null })
     const [match] = matchesOf(page(drawn(8), { participants }).main, 0)
     expect(match).toMatchObject({ state: "waiting", sides: [{ known: true }, { name: "A confirmar", known: false }] })
+  })
+})
+
+describe("día, hora y sede", () => {
+  const when = { scheduled_date: "2027-12-11", scheduled_time: "10:00:00" }
+
+  it("el que falta jugar los muestra y los dice; jugado, va el resultado", () => {
+    expect(firstMatch({ ...when, venue_id: "ducilo" })).toMatchObject({
+      state: "ready",
+      schedule: { shortDay: "Sáb 11", time: "10:00", venue: { name: "Ducilo" } },
+      story: "Por jugarse: Jugador 1, preclasificado 1 contra Jugador 8, preclasificado 8. Sábado 11 de diciembre, 10:00, en Ducilo.",
+    })
+    const played = firstMatch({ ...when, winner_id: "p1", score: "6-0 6-0" })
+    expect(played.schedule).toBeNull()
+    expect(played.story).not.toContain("Sábado")
+  })
+
+  it("el ancho del nombre cuenta el número de preclasificado: con él, el CSS sabe si entra al lado del horario", () => {
+    const [seeded] = firstMatch(when).sides
+    expect(seeded).toMatchObject({ seed: 1, widthEm: displayWidthEm("Jugador 1 (1)"), twoLinesEm: displayWidthEm("Jugador") })
+    const [unseeded] = matchesOf(page([row("x", 1, 0, "p9", "p10"), ...drawn(16).slice(1)], { size: 16 }).main, 0)[0].sides
+    expect(unseeded).toMatchObject({ seed: null, widthEm: displayWidthEm("Jugador 9") })
+  })
+
+  it("sin día no muestra nada, tampoco la sede elegida", () => {
+    expect(firstMatch({}).schedule).toBeNull()
+    expect(firstMatch({ venue_id: "ducilo" })).toMatchObject({ schedule: null, story: expect.not.stringContaining("Ducilo") })
+  })
+
+  it("una semifinal programada sin rivales también", () => {
+    const rows = drawn(8)
+    Object.assign(rows[4], when)
+    expect(matchesOf(page(rows).main, 1)[0]).toMatchObject({
+      state: "waiting",
+      schedule: { shortDay: "Sáb 11" },
+      story: "Semifinal 1. Por definir. Sábado 11 de diciembre, 10:00, en Parque Tenis.",
+    })
+  })
+
+  it("un pase libre con día cargado no", () => {
+    const rows = drawn(9)
+    const bye = rows.find((m) => m.round_number === 1 && !m.participant_b_id)!
+    Object.assign(bye, when)
+    const shown = matchesOf(page(rows, { size: 9 }).main, 0).find((m) => m.id === bye.id)!
+    expect(shown).toMatchObject({ state: "bye", schedule: null, story: expect.stringMatching(/pase libre\.$/) })
+  })
+
+  it("un pase libre del repechaje tampoco, y el partido siguiente sí", () => {
+    const rep = (id: string, round: number, position: number, a: string | null, b: string | null) =>
+      row(id, round, position, a, b, { bracket: "repechaje", ...when })
+    const { repechaje } = page([...drawn(8), rep("x", 1, 0, "p5", "p8"), rep("y", 1, 1, null, "p6"), rep("z", 2, 0, null, "p6")])
+    expect(matchesOf(repechaje!, 0).map((m) => [m.state, m.schedule?.shortDay])).toEqual([["ready", "Sáb 11"], ["bye", undefined]])
+    expect(matchesOf(repechaje!, 1)[0].schedule?.shortDay).toBe("Sáb 11")
+  })
+
+  it("un cuadro importado que se ve por rondas también los muestra", () => {
+    const { main } = page([row("x", 1, 3, "p1", "p2", when), row("y", 1, 5, "p3", "p4")])
+    if (main.kind !== "list") throw new Error(main.kind)
+    expect(main.sections.flatMap((s) => s.matches).map((m) => m.schedule?.time)).toEqual(["10:00", undefined])
+  })
+
+  it("si no se pudieron leer las sedes, día y hora sin sede", () => {
+    const rows = drawn(8)
+    Object.assign(rows[0], when, { venue_id: "ducilo" })
+    const [match] = matchesOf(page(rows, { venues: null }).main, 0)
+    expect(match.schedule).toMatchObject({ shortDay: "Sáb 11", time: "10:00", venue: null })
+    expect(match.story).toMatch(/Sábado 11 de diciembre, 10:00\.$/)
   })
 })
 

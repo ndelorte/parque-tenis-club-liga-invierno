@@ -169,6 +169,23 @@ describe("circuito.css", () => {
     expect(contrast("#ffffff", "#1c3a2a")).toBeGreaterThanOrEqual(4.5)
   })
 
+  it("día, hora y sede: textos 4,5:1, el renglón en polvo (texto grande) y los bordes 3:1", () => {
+    const own = tokens(SCOPE, torneo)
+    for (const t of [light, dark]) {
+      expect(contrast(own["--cdp-noche"], t["--clay"])).toBeGreaterThanOrEqual(4.5) // otra sede
+      expect(contrast(t["--foreground"], t["--surface"])).toBeGreaterThanOrEqual(4.5) // Parque Tenis
+      expect(contrast(t["--draw-line"], t["--surface"])).toBeGreaterThanOrEqual(3)
+    }
+    // Destacados, sobre el zócalo de cada modo. 3:1 vale desde 18,66 px en negrita.
+    for (const bg of [own["--cdp-zocalo"], tokens(`.dark ${SCOPE}`, torneo)["--cdp-zocalo"]]) {
+      expect(contrast(darkBlock["--clay"], bg)).toBeGreaterThanOrEqual(3)
+      expect(contrast(darkBlock["--muted-foreground"], bg)).toBeGreaterThanOrEqual(3)
+    }
+    const sizes = [...read("torneo.css").matchAll(/\.cdp-cuando \{[^}]*?font(?:-size)?: (?:(\d+) )?(\d+)px/g)]
+    expect(sizes.map((m) => Number(m[2]))).toEqual([26, 20])
+    expect(sizes[0][1]).toBe("800")
+  })
+
   it("ranking: textos 4,5:1; flechas, barras y foco 3:1 en los dos modos", () => {
     const own = tokens(SCOPE, torneo)
     const leader = tokens(`${SCOPE} .cdp-torneo.cdp-k`, ranking)["--cdp-lider"]

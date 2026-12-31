@@ -32,6 +32,19 @@ export async function getVenues(): Promise<VenuesRead> {
   }
 }
 
+/**
+ * Las sedes para las páginas públicas. null: no se pudieron leer; el día y la hora se
+ * muestran igual, sin sede, y la falla queda en el log.
+ */
+export async function getPublicVenues(): Promise<Venue[] | null> {
+  try {
+    return (await getVenues()).venues
+  } catch (error) {
+    console.error("[Circuito] páginas públicas sin sedes:", error)
+    return null
+  }
+}
+
 // Los ids van en la dirección de la consulta: de a pocos, para no pasar el largo máximo.
 const CHUNK = 40
 

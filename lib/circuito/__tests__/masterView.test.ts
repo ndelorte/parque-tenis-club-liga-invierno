@@ -3,6 +3,7 @@ import type { MmCategory, MmKnockoutMatch, MmMatch, MmParticipant, MmZone } from
 import type { AnnualRanking } from "../buildAnnualRanking"
 import { displayWidthEm } from "../displayText"
 import type { RankedCategory } from "../fixedCategories"
+import { venueList } from "../venues"
 import {
   buildMasterCategoryPage,
   buildMasterLanding,
@@ -12,6 +13,7 @@ import {
   type MasterEdition,
 } from "../masterView"
 
+const VENUES = venueList([{ id: "ducilo", name: "Ducilo", address: "Calle 151 esquina 5", mapUrl: "https://mapa.test/ducilo" }])
 const edition: MasterEdition = { name: "Final Master", year: 2026, status: "active" }
 
 const row = (participantId: string, i: number) => ({
@@ -110,7 +112,7 @@ describe("página de una edición", () => {
 
 describe("página de una categoría", () => {
   const body = (c: MmCategory) => {
-    const { main } = buildMasterCategoryPage(edition, c)
+    const { main } = buildMasterCategoryPage(edition, c, VENUES)
     if (main.kind !== "zones") throw new Error(main.kind)
     return main
   }
@@ -141,11 +143,21 @@ describe("página de una categoría", () => {
     expect(zones[0].rows.map((r) => r.id)).toEqual(["p4", "p3", "p2", "p1"])
     expect(zones.map((z) => z.leader)).toEqual(["open", "closed"])
     expect(zones[0].cut).toEqual({ after: 2, label: "Los dos primeros pasan a semifinales" })
-    // Primero lo que falta jugar, con su día y hora.
+    // Primero lo que falta jugar, con su día, hora y sede.
     expect(groups[0].matches.map((m) => m.id)).toEqual(["m2", "m1"])
-    expect(groups[0].matches[0].schedule?.lines).toEqual(["Sáb 5 dic", "18:30 h"])
-    expect(groups[0].matches[0].story).toContain("Sábado 5 de diciembre, 18:30 h.")
-    expect(groups[0].matches[1].schedule).toBeUndefined()
+    expect(groups[0].matches[0].schedule).toMatchObject({ shortDay: "Sáb 5", time: "18:30", venue: { name: "Parque Tenis" } })
+    expect(groups[0].matches[0].story).toContain("Sábado 5 de diciembre, 18:30, en Parque Tenis.")
+    expect(groups[0].matches[1].schedule).toBeNull()
+  })
+
+  it("semifinales y final programadas sin rivales, en cualquier sede; jugadas, sin horario", () => {
+    const when = { scheduledDate: "2026-12-05", venueId: "ducilo" }
+    const knockout = { semifinal1: ko("s1", when), semifinal2: ko("s2", { venueId: "ducilo" }), final: ko("f", { ...when, scheduledTime: "09:00" }) }
+    const { semifinals, final } = body(category({ knockout }))
+    expect(semifinals.map((m) => m.schedule && [m.schedule.shortDay, m.schedule.time, m.schedule.venue?.name])).toEqual([["Sáb 5", null, "Ducilo"], null])
+    expect(final!.story).toBe("Ganador de la semifinal 1 contra Ganador de la semifinal 2. Sábado 5 de diciembre, 9:00, en Ducilo.")
+    const played = { ...when, participantAId: "p1", participantBId: "p2", status: "played" as const, score: "6-0 6-0", winnerId: "p1" }
+    expect(body(category({}, played)).final!.schedule).toBeNull()
   })
 
   it("dobles: apellidos, sin perder al compañero a confirmar ni un nombre sin separar", () => {
@@ -158,7 +170,7 @@ describe("página de una categoría", () => {
   })
 
   it("sin inscriptos: sin sortear", () => {
-    const page = buildMasterCategoryPage(edition, category({ zones: [zone("Zona A", []), zone("Zona B", [])] }))
+    const page = buildMasterCategoryPage(edition, category({ zones: [zone("Zona A", []), zone("Zona B", [])] }), VENUES)
     expect(page.main).toEqual({ kind: "not_drawn" })
     expect(page.round).toBeNull()
   })
@@ -232,6 +244,7 @@ describe("empate de zona a definir, desde 2027 (S5)", () => {
     const page = buildMasterCategoryPage(
       edition2027,
       category({ zones, knockout: { semifinal1: ko("s1", semi), semifinal2: ko("s2"), final: ko("f") } }),
+      VENUES,
     )
     if (page.main.kind !== "zones") throw new Error("sin zonas")
     return { ...page.main, round: page.round }

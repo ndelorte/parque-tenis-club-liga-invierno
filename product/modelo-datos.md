@@ -845,7 +845,8 @@ dirección y el mapa de Parque Tenis salen del código (`DEFAULT_VENUE`, `lib/ci
 partidos anteriores. Sin la migración se cargan día y hora, y el panel avisa que falta para elegir la sede. Lecturas:
 `getVenues` y `getVenueCounts` (`lib/data/circuito/venues.ts`), `readSchedule` (`lib/circuito/matchSchedule.ts`) y `venueOf`.
 Para mostrar un partido mensual (web, imagen, cronograma) se usa `shownSchedule` (`lib/circuito/scheduleEditor.ts`), que da
-`null` en un pase libre aunque su fila tenga algo cargado.
+`null` en un pase libre aunque su fila tenga algo cargado. En las páginas públicas, `categoryWhen` (`lib/circuito/matchWhen.ts`) ya lo
+aplica, con las sedes de `getPublicVenues`.
 Escritura: `saveMatchSchedules` (`lib/data/circuito/matchSchedule.ts`).
 
 ### Límite de envíos de formularios públicos (migración 030, a mano)

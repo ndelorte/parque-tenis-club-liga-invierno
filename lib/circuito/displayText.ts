@@ -19,6 +19,19 @@ export function displayWidthEm(text: string): number {
   return Math.round(total) / 1000
 }
 
+/**
+ * Lo más angosta que puede ser una caja para que el texto entre en dos renglones,
+ * en em: el mejor corte entre palabras, que no siempre cae cerca de la mitad.
+ */
+export function twoLinesWidthEm(text: string): number {
+  const words = text.trim().split(/\s+/)
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1), words.slice(i + 1)])
+  return Math.min(
+    displayWidthEm(words.join(" ")),
+    ...cuts.map((lines) => Math.max(...lines.map((line) => displayWidthEm(line.join(" "))))),
+  )
+}
+
 // "Belgrado Open" → ["Belgrado", "Open"]: la última palabra va en el segundo
 // renglón. Un nombre de una sola palabra queda en uno.
 export function titleLines(name: string): [string] | [string, string] {

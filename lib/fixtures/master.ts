@@ -11,6 +11,7 @@ import { buildMasterZone } from "@/lib/mid-master/masterZones"
 import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES, type FixtureCategory } from "./categories"
 import type { IdFactory } from "./ids"
 import type { Random } from "./random"
+import { scheduleSlot } from "./schedule"
 import { randomScore, walkoverScore } from "./scores"
 
 export interface MasterTables {
@@ -141,8 +142,7 @@ export function addMaster(tables: MasterTables, input: MasterInput): void {
         participant_1_id: p1,
         participant_2_id: p2,
         winner_participant_id: played ? (winnerIsFirst ? p1 : p2) : null,
-        scheduled_date: played ? null : input.upcomingDays[slot % input.upcomingDays.length],
-        scheduled_time: played ? null : `${18 + (slot % 4)}:00:00`,
+        ...(played ? { scheduled_date: null, scheduled_time: null, venue_id: null } : scheduleSlot(index + slot, input.upcomingDays)),
         score: !played ? null : tieWinner ? (winnerIsFirst ? "6-4 6-4" : "4-6 4-6") : result === "wo" ? walkoverScore(winnerIsFirst) : randomScore(random, winnerIsFirst, phase === "final"),
         // Un WO del Master conserva "played" (migración 025).
         status: played ? "played" : "scheduled",

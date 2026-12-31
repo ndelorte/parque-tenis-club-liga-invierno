@@ -11,13 +11,14 @@
 import { bracketRoundLabel } from "./bracketTree"
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
 import { selectDrawRule } from "./generateBracket"
+import type { ScheduleRow } from "./matchSchedule"
 import type { PlayedMatchRow } from "./matchTally"
 import { normalizeZoneMatches } from "./normalizeZoneMatches"
 import { usesRules2027 } from "./season"
 import { buildZoneTable, type ZoneRules, type ZoneTieChoice } from "./zoneTable"
 
 // Forma de una fila de circuito_matches.
-export interface CategoryMatchRow extends PlayedMatchRow {
+export interface CategoryMatchRow extends PlayedMatchRow, ScheduleRow {
   id: string
   bracket: "main" | "repechaje"
   round_number: number

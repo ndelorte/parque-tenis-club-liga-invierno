@@ -3,12 +3,15 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { CuadroEncabezado } from "@/components/circuito/cuadro"
 import { MasterSponsors } from "@/components/circuito/master-sponsors"
+import { SedesPie } from "@/components/circuito/sedes"
 import { Zonas } from "@/components/circuito/zonas"
 import "@/components/circuito/torneo.css"
 import "@/components/circuito/cuadro.css"
 import "@/components/circuito/zonas.css"
 import "@/components/circuito/master.css"
 import { buildMasterCategoryPage, buildMasterLanding, masterChampionWord } from "@/lib/circuito/masterView"
+import { footerVenues } from "@/lib/circuito/venues"
+import { getPublicVenues } from "@/lib/data/circuito/venues"
 import {
   getMmCategories,
   getMmCategoriesForPublic,
@@ -66,7 +69,8 @@ export default async function CategoryPage({ params }: Props) {
   if (!found) notFound()
 
   const { edition: ed, categories, category } = found
-  const page = buildMasterCategoryPage(ed, category)
+  const venues = await getPublicVenues()
+  const page = buildMasterCategoryPage(ed, category, venues)
   const listed = categories.includes(category) ? categories : [...categories, category]
   const base = `/circuito-del-parque/especiales/${ed.slug}`
 
@@ -82,6 +86,7 @@ export default async function CategoryPage({ params }: Props) {
       />
       <Zonas body={page.main} championLabel={masterChampionWord(category)} />
       <MasterSponsors slug={ed.slug} />
+      <SedesPie venues={footerVenues(venues, ed)} />
     </main>
   )
 }

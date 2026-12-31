@@ -134,7 +134,7 @@ en el código.
 ### OQ-67: Perfil — ¿qué fecha se muestra en los partidos del Circuito que no tienen día cargado?
 
 D47 reemplaza a D11 y agrega día, hora y sede por partido, pero los torneos ya jugados no los tienen. **Mientras tanto**:
-mes y año del torneo, como hoy.
+mes y año del torneo, como hoy. El historial (`lib/players/history/adapters/circuito.ts`) ya usa el día de los que lo tienen.
 
 ---
 
@@ -357,7 +357,10 @@ La base no guarda cuándo terminó ni cuándo empieza un torneo: solo año y mes
 - **Repechaje que cambia de tamaño**: el día, la hora y la sede siguen al mismo lugar contado desde la final (la final
   conserva los suyos), aunque cambien los jugadores. Los de la ronda que desaparece se pierden, con aviso previo.
 - **Destacados de los torneos mensuales**: ya tenían en cuenta el día y la hora para elegir qué partido mostrar primero, así
-  que cargarlos puede cambiar el orden aunque todavía no se muestren.
+  que cargarlos puede cambiar el orden.
+- **Direcciones de las sedes al pie**: la regla dice "la dirección completa de cada una" y no aclara si van también cuando el torneo no juega
+  en las dos. **Mientras tanto** van todas las sedes cargadas, también antes de programar partidos. En los torneos y
+  Master de 2026 ya finalizados no van, para que se vean igual que siempre.
 
 ### OQ-V3-02: Liga — ¿cómo se carga una cancha abandonada con sets 1-1, y el tercer set puede anotarse como super tie-break?
 
