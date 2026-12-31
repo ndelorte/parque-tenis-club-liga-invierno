@@ -37,7 +37,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `038`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `039`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
@@ -245,7 +245,7 @@ página del americano, su formulario y el anuncio en el Circuito; al cerrarla se
 
 ---
 
-## Parque Coin (migración 038)
+## Parque Coin (migraciones 038 y 039)
 
 `038_parque_coin.sql` se corre a mano, después de la 037. Necesita la 024: si falta, se detiene y no crea nada.
 
@@ -253,8 +253,22 @@ página del americano, su formulario y el anuncio en el Circuito; al cerrarla se
 2. Correr la consulta de verificación del encabezado. Tiene que devolver una fila:
    `2, 0, 3, 16, false, false, true, false, false, true, 0`.
 
-Crea el libro vacío y carga las reglas de 2027. No acredita nada y no cambia ninguna pantalla: la acreditación y el panel van en
-la 16.2. Sin ella el sitio y el panel andan igual.
+Crea el libro vacío y carga las reglas de 2027. No acredita nada. Sin ella el sitio y el panel andan igual.
+
+Después, `039_parque_coin_panel.sql`, del mismo modo. Su verificación tiene que devolver
+`1, true, 0, 1, false, false, true, false, true, false, true, 0`. **Si más adelante se vuelve a correr la 038, hay que correr
+otra vez la 039**: la 038 repone la función de canje vieja.
+
+**Empezar** (una sola vez, no se puede deshacer):
+
+1. En `/panel-interparque/[edición]`, sección Fichas, elegir la ficha de cada jugador de las ediciones de 2027 y marcar los W.O. ya
+   cargados. También se puede hacer después: se acredita o se corrige solo.
+2. En `/panel-circuito/parque-coin`, revisar cuántas monedas se van a acreditar y a cuántos jugadores.
+3. Tocar "Empezar a acreditar" y confirmar.
+
+Desde ahí se acredita solo después de cada cambio en el panel. La sección Parque Coin compara cada vez los resultados con el libro: si algo
+quedó sin acreditar (falló la última vez, o se cambiaron datos con un script o desde Supabase), lo avisa y ofrece "Volver a
+acreditar". Correrla de más no duplica nada.
 
 **Cambiar un valor** es sumar una fila desde el editor SQL, con la fecha desde la que vale (las filas no se editan ni se
 borran). Por ejemplo, 30 monedas al campeón de un torneo mensual desde julio:

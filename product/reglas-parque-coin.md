@@ -2,12 +2,12 @@
 
 > Documento canónico de la moneda del club. Fuente: decisiones D14–D32 y D35 (2026-12-23) y D51–D56 (2026-12-29)
 > de `investigacion-circuito-2027.md`. Las del 2026-12-29 **reemplazan** los valores, el catálogo, el canje y el
-> vencimiento anteriores. Lo que faltaba lo respondió Nico el 2026-12-30 (M10 y M11) y el 2026-12-31 (M12).
+> vencimiento anteriores. Lo que faltaba lo respondió Nico el 2026-12-30 (M10 y M11) y el 2026-12-31 (M12 y M13).
 >
 > **Hecho** (16.1): el libro de movimientos, las reglas con vigencia, el cálculo de lo que corresponde, la conciliación y
-> el saldo (`lib/parque-coin/`, `lib/data/parque-coin/`, migración 038). **Falta**: el panel, la acreditación automática y la
-> marca de W.O. de Interparque (16.2); la página del jugador y las bases y condiciones (16.3). Hasta entonces nadie acredita
-> ni se ve nada.
+> el saldo (`lib/parque-coin/`, `lib/data/parque-coin/`, migración 038); (16.2) la acreditación automática, la sección del
+> panel y la marca de W.O. de Interparque (migración 039). **Falta** (16.3): la página del jugador y las bases y condiciones.
+> Los jugadores todavía no ven nada: Parque Coin no se nombra en ninguna página pública (X1).
 >
 > Cada regla cita su decisión. Lo que no está decidido vive en `open-questions.md`, no acá.
 
@@ -24,8 +24,20 @@
 
 - Arranca **en cero con el Australia Open 2027** (D52). No se acredita lo jugado antes.
 - Se acredita **desde enero** aunque no se vea; el saldo se ve cuando existan las cuentas de jugador (D52).
-- Interparque no es un torneo mensual: cuentan los partidos con fecha desde el 2027-01-01 y los campeones de ediciones que
-  terminan desde ese día (provisorio, OQ-90).
+- **Nada se acredita hasta que el organizador toque "Empezar a acreditar"** en el panel (M13). En ese momento se acredita todo
+  lo jugado desde enero, y desde ahí es automático. Los 12 meses de esas monedas corren desde ese día. No se puede deshacer.
+- **Interparque**: cuentan solo las ediciones que **empiezan** en 2027 o después, para los partidos ganados y para el campeón.
+  Una que empezó en 2026 no da monedas aunque termine en 2027 (M13).
+
+## Cuándo se acredita (M6, M13)
+
+| Qué | Cuándo |
+|---|---|
+| Torneo mensual, Mid Master y Final Master | Al terminar cada categoría, con la final definida. Mientras se juega no se suma ni se descuenta |
+| Racha del mes | Al terminar la primera categoría de ese mes que jugó |
+| Americano | Al publicar los resultados |
+| Interparque, partido ganado | Al cargar el resultado, sin esperar a que termine la edición. También si no tiene fecha |
+| Interparque, campeón | Al marcarlo en el panel (provisorio, OQ-90) |
 
 ## Cómo se gana
 
@@ -45,6 +57,10 @@
   americano, 12 y 7. El repechaje también se suma.
 - **Con 5 inscriptos** no hay final: el segundo de la tabla es subcampeón y cobra como finalista.
 - **El podio se cobra con la final definida.** Con un empate de zona a definir, todavía no.
+- **Podio sin haber jugado, en un torneo mensual** (M13): quien no entró a la cancha en toda la categoría, final incluida, no
+  cobra nada, tampoco el podio. Si juega la final cobra las de jugar y el podio, aunque haya llegado solo por W.O. Quien jugó
+  algún partido cobra el podio aunque la final sea por W.O.
+- **Jugar un Master** (M13): las 5 son de quien jugó al menos un partido de la categoría, aunque haya faltado a otro.
 - **Dos categorías en el mismo americano** dan 4 por participar (M12). El Aniversario no da monedas.
 
 - **Grand Slam**: mismo podio, 25 / 10. No se duplica (D53).
@@ -71,7 +87,8 @@
 - Quien **nunca entró a la cancha** (ganó el primero por W.O. y perdió el siguiente también por W.O.) no cobra por jugar esa
   categoría ni le cuenta para la racha, igual que en el Ranking (M12).
 - En una **zona** no se guarda cuál fue el primer partido: juega quien jugó al menos uno, igual que en el Ranking (S3).
-- Un partido de **Interparque** ganado por W.O. no da monedas (M11). La marca para distinguirlo va en la 16.2.
+- Un partido de **Interparque** ganado por W.O. no da monedas (M11). Lo dice la marca del panel, no el marcador:
+  un 6-0 6-0 también se puede jugar.
 
 ## Vencimiento
 
@@ -92,7 +109,8 @@
 
 Un canje no puede superar el saldo disponible. En dos pasos (D56):
 
-1. La web acredita y guarda los saldos, y **el admin descuenta a mano** en el panel.
+1. La web acredita y guarda los saldos, y **el admin descuenta a mano** en el panel. Un canje se puede anular con un motivo: las
+   monedas vuelven con el vencimiento que tenían. También hay un ajuste a mano, que suma o resta, con motivo obligatorio.
 2. Proyecto aparte, en `organizador-turnos`: base compartida con la web, Parque Coin como medio de pago con descuento
    automático, y saldo visible en "clientes".
 

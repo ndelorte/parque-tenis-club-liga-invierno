@@ -112,6 +112,10 @@ walkover y el partido se registra como **6-0 6-0** para el rival. Con el
 puntaje normal eso da 15 puntos al ganador (12 games + 3 de bonus por ganar)
 y 0 al ausente.
 
+El panel guarda además la **marca de W.O.** (migración 039): la ponen los botones "WO a favor de..." o la casilla que aparece con un
+6-0 6-0, también en un partido ya cargado, y se saca sola si se escribe otro marcador. No cambia los puntos, la tabla ni la
+página pública. Los partidos cargados antes de la 039 no la tienen (OQ-56).
+
 ---
 
 ## Participantes
@@ -123,6 +127,8 @@ y 0 al ausente.
   Interparque no se mezcla con la de otras áreas). Ver ADR-006.
 - Se cargan con nombre y apellido desde el panel admin, y quedan disponibles
   para cargarles partidos durante toda la competencia.
+- En el panel se puede elegir **qué ficha del club** (`players`) es cada jugador de una edición, o quitarla. La elige siempre una
+  persona, no se deduce del nombre, y una ficha no puede ser la de dos jugadores de la misma edición.
 
 ---
 

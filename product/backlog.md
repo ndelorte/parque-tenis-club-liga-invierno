@@ -345,7 +345,7 @@ Rediseño del Circuito, inscripción, horarios y sede, americanos, perfil, cuent
 - [ ] Etapa 5 — Cuentas de jugador
 - [ ] Etapa 6 — Parque Coin
   - [x] 16.1: libro, reglas con vigencia, cálculo, conciliación y saldo (migración 038, a mano; provisorios en OQ-90)
-  - [ ] 16.2: panel, acreditación automática y marca de W.O. de Interparque
+  - [x] 16.2: panel, acreditación automática, fichas y marca de W.O. de Interparque (migración 039, a mano; provisorios en OQ-90)
   - [ ] 16.3: `/mi-cuenta/parque-coin` y bases y condiciones
 - [ ] Etapa M — Mejoras independientes
 

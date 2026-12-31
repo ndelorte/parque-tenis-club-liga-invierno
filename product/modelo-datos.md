@@ -437,7 +437,7 @@ fila por edición.
 | first_name | text | |
 | last_name | text | |
 | active | boolean | Default true |
-| player_id | uuid FK → players nullable | Misma persona en `players` (migración 024, `on delete set null`). Todavía sin cargar |
+| player_id | uuid FK → players nullable | Misma persona en `players` (migración 024, `on delete set null`). Se elige en el panel de la edición |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
 
@@ -453,6 +453,7 @@ fila por edición.
 | score | text nullable | Ej: `"6-2 6-7 10-8"` — 2 sets + super tie-break opcional de score variable |
 | status | text | `scheduled`, `completed` |
 | winner_player_id | uuid FK → interparque_players nullable | |
+| is_walkover | boolean | Se ganó por W.O. (migración 039, `false` por defecto). La marca el panel; no cambia los puntos |
 | games_a | integer | Games de jugador A en sets 1-2 (sin contar el super TB) |
 | games_b | integer | Games de jugador B en sets 1-2 |
 | points_a | integer | Puntos calculados de jugador A (ver `reglas-interparque.md`) |
@@ -930,9 +931,9 @@ publicado, `finished` = terminado.
 
 Las migraciones 019 y 020 omiten (con `NOTICE`) un índice si hay duplicados que lo impidan.
 
-### Parque Coin (migración 038, a mano)
+### Parque Coin (migraciones 038 y 039, a mano)
 
-Reglas en `reglas-parque-coin.md`, decisión en ADR-010. Las dos tablas son **solo-agregar**: un disparador rechaza editar,
+Reglas en `reglas-parque-coin.md`, decisión en ADR-010. Las tablas son **solo-agregar**: un disparador rechaza editar,
 borrar y vaciar, también con la service role. RLS activada sin ninguna policy y sin permisos para `anon` ni `authenticated`.
 Las toca solo `lib/data/parque-coin/index.ts`. **El saldo no se guarda**: sale de recorrer los movimientos en orden de `id`
 (`coinBalance`, `lib/parque-coin/balance.ts`).
@@ -965,7 +966,16 @@ Las toca solo `lib/data/parque-coin/index.ts`. **El saldo no se guarda**: sale d
 | created_by | text | Quién lo hizo. Obligatorio en un ajuste y en un canje |
 
 **parque_coin_redeem** (función, solo service role): la única entrada de un canje. Bloquea al jugador y rechaza si el libro no
-es el que se leyó para calcular el saldo o si el canje lo supera.
+es el que se leyó para calcular el saldo o si el canje lo supera. Desde la 039, repetir un pedido ya anulado da el error `PC003` y
+repetirlo por otra cantidad, `PC004`.
+
+**parque_coin_start** (migración 039): si Parque Coin empezó. Una sola fila posible; vacía, no se acredita nada.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| only_row | boolean PK | Siempre `true`: impide una segunda fila |
+| started_at | timestamptz | Cuándo se tocó "Empezar a acreditar" |
+| started_by | text | Quién |
 
 ---
 
@@ -981,7 +991,6 @@ columnas que faltan se definen en la migración de cada etapa (`plan-circuito-20
 | `interparque_players.player_id` | Nueva columna, vínculo con `players` | ADR-008 |
 | `mid_master_participants.player_id` / `player_2_id` | Ya existen (migración 018); falta completarlas para el Mid Master | ADR-008 |
 | Vínculo cuenta ↔ jugador | Tabla nueva, con aprobación del club | ADR-009 |
-| Marca de W.O. en `interparque_matches` | Columna nueva (16.2): un partido ganado por W.O. no da monedas | ADR-010 |
 
 El plan suma además la migración de creación de las tablas `mid_master_*`
 (`plan-circuito-2027.md`, PR 1.1). El catálogo y los pedidos de canje ya no van (D51, D56).
