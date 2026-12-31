@@ -10,7 +10,6 @@ import { requireAdminActor } from "@/lib/auth/requireAdmin"
 import { adjustCoins, annulRedemption, getCoinStart, redeemCoins, saveCoinStart } from "@/lib/data/parque-coin"
 import { creditCoins } from "@/lib/data/parque-coin/credit"
 import { MAX_COINS_BY_HAND, MAX_COIN_DETAIL, coinsText } from "@/lib/parque-coin/statement"
-import { joinList } from "@/lib/circuito/tournamentLanding"
 
 type ActionResult = { ok: true; notice?: string } | { ok: false; error: string }
 
@@ -46,7 +45,7 @@ async function byHand<Input>(schema: z.ZodType<Input>, input: unknown, write: (i
 async function credit(): Promise<ActionResult> {
   const result = await creditCoins()
   if (!result.ok) return result
-  if (result.unread.length > 0) return { ok: false, error: `No se pudieron leer ${joinList(result.unread)}. Lo demás se acreditó: probá de nuevo.` }
+  if (result.unread.length > 0) return { ok: false, error: `No se pudo leer: ${result.unread.join(", ")}. Lo demás se acreditó: probá de nuevo.` }
   return { ok: true, notice: result.added > 0 ? "Listo: se acreditó lo que faltaba." : "No faltaba acreditar nada." }
 }
 

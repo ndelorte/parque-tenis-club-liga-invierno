@@ -103,17 +103,19 @@ export function CoinForm({ kind, playerId, available }: { kind: "redeem" | "adju
                 : "El motivo es obligatorio y queda en el historial. Las monedas que se suman vencen a los 12 meses.")}
         </p>
       </div>
-      <ActionButton
-        label={isRedemption ? "Canjear" : "Guardar el ajuste"}
-        pendingLabel="Guardando..."
-        disabled={!ready}
-        confirmText={
-          ready
-            ? `${isRedemption ? "Se descuentan" : adds ? "Se suman" : "Se restan"} ${coinsText(coins)} (${coinsInPesos(coins)}). El saldo queda en ${coinsText(available + (subtracts ? -coins : coins))}.`
-            : "Completá los datos."
-        }
-        run={save}
-      />
+      <div className="flex">
+        <ActionButton
+          label={isRedemption ? "Canjear" : "Guardar el ajuste"}
+          pendingLabel="Guardando..."
+          disabled={!ready}
+          confirmText={
+            ready
+              ? `${isRedemption ? "Se descuentan" : adds ? "Se suman" : "Se restan"} ${coinsText(coins)} (${coinsInPesos(coins)}). El saldo queda en ${coinsText(available + (subtracts ? -coins : coins))}.`
+              : "Completá los datos."
+          }
+          run={save}
+        />
+      </div>
       <p role="status" className="text-sm font-semibold empty:hidden">
         {saved}
       </p>

@@ -35,6 +35,11 @@ describe("Parque Coin: solo servidor", () => {
     expect(importers.filter((file) => /^\s*["']use client["']/.test(code(file)))).toEqual([])
   })
 
+  it("solo una action acredita: las páginas leen y no escriben", () => {
+    const writes = /\b(creditCoins|creditCoinsLater|addCoinMovements|saveCoinStart|redeemCoins|adjustCoins|annulRedemption)\b/
+    expect(using(writes).filter((file) => !/^(app\/actions|lib\/data\/parque-coin)\//.test(file))).toEqual([])
+  })
+
   it("ninguna página ni componente público lo nombra", () => {
     const isPanel = (file: string) => /^(app\/panel-|app\/actions\/|components\/admin\/)/.test(file)
     const named = using(/parque[ -]?coin/i).filter((file) => /^(app|components)\//.test(file))

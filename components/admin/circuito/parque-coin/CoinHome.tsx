@@ -2,7 +2,7 @@ import Link from "next/link"
 import { creditCoinsAction, startCoinsAction } from "@/app/actions/parque-coin"
 import { ActionButton } from "@/components/admin/action-button"
 import { EmptyState, Notice } from "@/components/admin/states"
-import { joinList, plural } from "@/lib/circuito/tournamentLanding"
+import { plural } from "@/lib/circuito/tournamentLanding"
 import type { CoinReport } from "@/lib/parque-coin/balance"
 import { coinNumber, coinsInPesos, coinsText } from "@/lib/parque-coin/statement"
 import { CoinPlayers, type CoinPlayerRow } from "./CoinPlayers"
@@ -53,12 +53,12 @@ export function CoinHome({ start, pending, withoutProfile, players, report }: Co
   )
 }
 
-const couldNotRead = (unread: string[]) => `No se pudieron leer ${joinList(unread)}.`
+const couldNotRead = (unread: string[]) => `No se pudo leer: ${unread.join(", ")}.`
 
 function StartCoins({ players, coins, unread }: CoinHomeProps["pending"]) {
   return (
     <CoinSection id="empezar" title="Todavía no empezó">
-      <div className="grid gap-4 rounded-lg border border-border bg-card p-4 sm:p-5">
+      <div className="grid justify-items-start gap-4 rounded-lg border border-border bg-card p-4 sm:p-5">
         <p className="max-w-[65ch]">
           Al empezar se acredita todo lo jugado desde enero de 2027
           {coins > 0 ? (
@@ -108,7 +108,9 @@ function PendingCoins({ movements, players, unread }: CoinHomeProps["pending"]) 
           : "Mientras tanto no se acredita ni se descuenta nada de eso."}
         {movements > 0 && unread.length > 0 && ` ${couldNotRead(unread)}`}
       </p>
-      <ActionButton label="Volver a acreditar" pendingLabel="Acreditando..." variant="outline" run={creditCoinsAction} />
+      <div className="flex">
+        <ActionButton label="Volver a acreditar" pendingLabel="Acreditando..." variant="outline" run={creditCoinsAction} />
+      </div>
     </Notice>
   )
 }

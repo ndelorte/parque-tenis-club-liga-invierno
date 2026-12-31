@@ -47,6 +47,10 @@ export function CoinPlayer({ playerId, balance: { available, lots }, rows }: Coi
         )}
       </CoinSection>
 
+      <CoinSection id="ajuste" title="Ajuste a mano">
+        <CoinForm kind="adjust" playerId={playerId} available={available} />
+      </CoinSection>
+
       <CoinSection id="movimientos" title="Movimientos">
         {rows.length === 0 ? (
           <EmptyState title="Todavía no tiene movimientos">Aparecen cuando gana monedas o cuando cargás un ajuste.</EmptyState>
@@ -73,10 +77,6 @@ export function CoinPlayer({ playerId, balance: { available, lots }, rows }: Coi
             ))}
           </ul>
         )}
-      </CoinSection>
-
-      <CoinSection id="ajuste" title="Ajuste a mano">
-        <CoinForm kind="adjust" playerId={playerId} available={available} />
       </CoinSection>
     </>
   )
