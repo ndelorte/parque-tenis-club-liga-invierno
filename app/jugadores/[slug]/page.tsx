@@ -9,6 +9,7 @@ import { findPlayer, getCachedPlayerHistory, getRankingPlaces } from "@/lib/data
 import { getProfileVisibility } from "@/lib/data/players/visibility"
 import { getArgentinaYear } from "@/lib/dates/argentina"
 import { profilesEnabled } from "@/lib/players/profiles/enabled"
+import { rivalSearchPath } from "@/lib/players/profiles/links"
 import {
   bestRankingPlace,
   matchGroups,
@@ -66,9 +67,10 @@ export default async function JugadorPage({ params, searchParams }: Props) {
       ranking={bestRankingPlace(places, getArgentinaYear())}
       record={visible.record ? recordRows(history.partidos) : null}
       titles={visible.titles ? titlesSection(history) : null}
-      rivals={rivalRows(history.partidos, directory)}
+      rivals={rivalRows(history.partidos, player, directory)}
+      rivalSearch={rivalSearchPath(player.slug)}
       filters={profileFilters(player.slug, filter)}
-      history={matchGroups(history.partidos, player.id, filter, directory)}
+      history={matchGroups(history.partidos, player, filter, directory)}
     />
   )
 }

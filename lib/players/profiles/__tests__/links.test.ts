@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { nameLinks, withProfiles, withRowLinks, type ProfileDirectory } from "../links"
+import { nameLinks, rivalSearchPath, withProfiles, withRowLinks, type ProfileDirectory } from "../links"
 
 const ana = { slug: "alamo-ana", name: "Álamo Ana" }
 const bea = { slug: "del-boldo-bea", name: "Del Boldo Bea" }
@@ -49,6 +49,11 @@ describe("enlaces de los nombres (J4)", () => {
     expect(nameLinks("Ceibo / Drago", [ana, bea])).toBeUndefined()
     // Pareja importada sin separar: no se sabe quién es quién.
     expect(nameLinks("Álamo Boldo", [ana, undefined])).toBeUndefined()
+  })
+
+  it("buscador del cara a cara: lo escrito va en la dirección", () => {
+    expect(rivalSearchPath("alamo-ana")).toBe("/jugadores/alamo-ana/vs")
+    expect(rivalSearchPath("alamo-ana", "ñire & co")).toBe("/jugadores/alamo-ana/vs?rival=%C3%B1ire+%26+co")
   })
 
   it("filas del Ranking: por el id del jugador", () => {

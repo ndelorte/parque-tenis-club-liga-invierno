@@ -2,6 +2,13 @@
 
 export const profilePath = (slug: string) => `/jugadores/${slug}`
 
+/** El cara a cara, visto desde el primero (J3). */
+export const headToHeadPath = (slug: string, rivalSlug: string) => `${profilePath(slug)}/vs/${rivalSlug}`
+
+/** La página que busca al rival: recibe en `rival` lo escrito en el buscador. */
+export const rivalSearchPath = (slug: string, query = "") =>
+  `${profilePath(slug)}/vs${query && `?${new URLSearchParams({ rival: query })}`}`
+
 export interface ProfileName {
   slug: string
   name: string // display_name: el apellido primero, como lo muestra el Circuito
