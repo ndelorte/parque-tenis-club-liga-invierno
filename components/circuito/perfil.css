@@ -9,6 +9,10 @@
     padding-bottom: 0;
     border-bottom: 0;
   }
+  /* En dos renglones, la tilde del segundo no toca las letras del primero. */
+  h1 span + span {
+    margin-top: 0.15em;
+  }
   .cdp-j-ranking {
     margin-top: 20px;
   }
@@ -118,7 +122,7 @@
     text-align: right;
   }
   .cdp-j-titulos li[data-titulo] {
-    background: var(--board);
+    background: #1c3a2a; /* tablero, en los dos modos */
   }
   .cdp-j-titulos li[data-titulo] > :first-child {
     background: var(--clay);
@@ -450,12 +454,15 @@
       padding: 0;
       font-size: 28px;
     }
-    /* Más alto para el dedo, sin separar la "a" de un nombre que ocupa dos renglones. */
-    .cdp-j-quien {
-      line-height: 1.35;
+    /* 44 px para el dedo: cada rival ocupa ese alto y el enlace lo cubre entero. */
+    .cdp-j-quien > span {
+      position: relative;
+      padding-block: 8px;
     }
-    .cdp-j-quien a {
-      padding-block: 6px;
+    .cdp-j-quien a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
     }
     .cdp-j-quien small {
       margin: 0 0 3px;

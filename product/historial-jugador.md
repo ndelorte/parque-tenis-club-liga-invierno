@@ -105,6 +105,7 @@ Nunca se adivina una ronda ni un campeón.
 
 Resuelto el 2026-12-30: ganar el repechaje no es título y se lista aparte; los abandonados cuentan; los campeones de la Liga
 cargados como texto no dan título; el 2.º de un todos contra todos de 5 es `subcampeon` y figura entre las finales.
+Ese 2.º sale de la misma tabla que el campeón: hasta 2026 `calculateZoneStandings`, desde 2027 `buildZoneTable`.
 
 ## Informe de implementación (medido en producción el 2026-12-23)
 

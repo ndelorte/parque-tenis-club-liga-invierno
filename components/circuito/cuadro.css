@@ -778,6 +778,10 @@
     .cdp-q-pestanas button {
       font-size: 23px;
     }
+    /* El alto de toque de cada nombre ya deja el aire. */
+    .cdp-q-campeon strong:has(.cdp-perfil + .cdp-perfil) {
+      padding-block: 0;
+    }
     /* Con cuatro o cinco, cada pestaña mide según su nombre. */
     .cdp-q-pestanas:has(:nth-child(4)) button {
       flex: auto;

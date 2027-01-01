@@ -79,16 +79,18 @@
       height: max(44px, 100%);
       transform: translateY(-50%);
     }
-    /* Una pareja puede quedar en dos renglones pegados, así que no llega a 44: cada nombre crece
-       hacia su lado y poco, para no tapar al otro ni a la fila de al lado. */
-    .cdp-perfil:has(+ .cdp-perfil)::after,
-    .cdp-perfil + .cdp-perfil::after {
-      inset: auto 0 0;
-      height: max(34px, 100%);
-      transform: none;
+    /* En una pareja, cada nombre ocupa sus 44 px: en un renglón entran en la fila; en dos, la fila
+       crece, porque si no uno taparía al otro. */
+    .cdp-perfil:has(+ .cdp-perfil),
+    .cdp-perfil + .cdp-perfil {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
     }
-    .cdp-perfil + .cdp-perfil::after {
-      inset: 0 0 auto;
+    /* La preclasificación que baja sola de renglón no toca el borde de la fila. */
+    .cdp-perfil + .cdp-perfil ~ .cdp-pre {
+      display: inline-block;
+      padding-bottom: 5px;
     }
   }
 
