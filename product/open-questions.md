@@ -574,7 +574,7 @@ El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar p
 
 ### OQ-91: Perfil de jugador — lo que las reglas no dicen
 
-El perfil está hecho y apagado (14.1). Como decisión provisoria a confirmar por Nico, **mientras tanto**:
+El perfil (14.1) y el cara a cara (14.2) están hechos y apagados. Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
 - **Posición en el Ranking de quien figura en varias categorías**: se muestra una sola, la de mejor puesto; a igual puesto, la de más puntos.
 - **Categorías del encabezado**: las del Circuito y los Master de sus últimos 12 meses con actividad, de la más reciente a la más
@@ -589,6 +589,14 @@ El perfil está hecho y apagado (14.1). Como decisión provisoria a confirmar po
   jugó mixto sale en masculino: el sitio no guarda el género y no se agregó ese dato. ¿Alcanza, o se usa otra palabra?
 - **Nombres en el celular** (a confirmar antes de prender): con los perfiles prendidos cada nombre ocupa 44 px de alto, para el
   dedo. Las parejas de dobles que van en dos renglones quedan más separadas que hoy en los cuadros.
+- **Cara a cara, frase de resumen**: nombra a quien ganó más, sea el primero o el segundo ("X ganó 3 de los 4 cruces.", "X ganó
+  los 4 cruces.", "X ganó el único cruce."); si van igual, "Están iguales: 2 cruces ganados cada uno."
+- **Cara a cara, cada cruce**: dice "Salas ganó" o "Salas perdió", siempre por el primero. Si los dos tienen el mismo apellido, va
+  el nombre. Una modalidad en la que no se cruzaron muestra "0 a 0".
+- **Cara a cara, dirección principal**: las dos andan; para los buscadores, la principal es la que empieza por el que va primero
+  en orden alfabético.
+- **Buscador del cara a cara**: muestra hasta 20 coincidencias y avisa si hay más. Ofrece también las fichas dadas de baja que no
+  se unieron con otra, porque tienen perfil.
 
 ---
 

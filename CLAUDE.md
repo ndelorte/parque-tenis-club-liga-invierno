@@ -215,6 +215,7 @@ Next combina los metadatos de layout y página de forma superficial: el `openGra
 | `/circuito-del-parque/especiales/[edition]` | Torneo especial (Mid Master, Final Master, ...) — zonas + semis + final |
 | `/circuito-del-parque/especiales/[edition]/categorias/[slug]` | Zonas, fixture y cuadro final de una categoría de esa edición |
 | `/jugadores/[slug]` | Perfil de jugador (récord, títulos y finales, rivales, historial con filtros `?mod=` y `?comp=`). **Apagado: da 404** y ningún nombre lleva a él, hasta revisar los datos (13.1). El único interruptor es `PROFILES_PUBLISHED` (`lib/players/profiles/enabled.ts`): todo lo que lo muestre o enlace pregunta `profilesEnabled()`. Reglas en `product/reglas-perfil-jugador.md` |
+| `/jugadores/[slug]/vs/[slug]` | Cara a cara entre dos jugadores, visto desde el primero (`lib/players/profiles/headToHead.ts`). `/jugadores/[slug]/vs?rival=` resuelve el buscador en el servidor: con una sola coincidencia redirige; si no, lista para elegir. **Apagados: dan 404**, con el mismo interruptor |
 
 Las rutas `/circuito-del-parque/especiales/[edition]` (y sus categorías) dan 404 para cualquier edición especial en `upcoming` (borrador), no solo el Final Master.
 

@@ -3,9 +3,9 @@
 > Documento canónico del perfil de jugador (Circuito 2027). Fuente: decisiones D1–D13 (2026-12-23), D47 y
 > D50 (2026-12-29) de `investigacion-circuito-2027.md`, y las respuestas de Nico del 2026-12-30 y 2026-12-31.
 >
-> **Estado**: el perfil está hecho y **apagado** (corrida 14.1): `/jugadores/[slug]` da 404 y ningún nombre lleva a él. Se
-> prende cuando Nico haya revisado los datos (13.1). Cómo: `operacion.md`, "Perfil de jugador". Faltan la página del cara a
-> cara (14.2), las imágenes para compartir y el sitemap (14.3), y las cuentas (15.x).
+> **Estado**: el perfil (corrida 14.1) y el cara a cara con su buscador (14.2) están hechos y **apagados**: todo lo que está en
+> `/jugadores` da 404 y ningún nombre lleva ahí. Se prenden juntos cuando Nico haya revisado los datos (13.1). Cómo:
+> `operacion.md`, "Perfil de jugador". Faltan las imágenes para compartir y el sitemap (14.3), y las cuentas (15.x).
 >
 > Cada regla cita su decisión. Lo que no está decidido vive en `open-questions.md`, no acá.
 > Las reglas deportivas de cada competencia siguen en sus propios documentos (`reglas-*.md`).
@@ -45,6 +45,12 @@
 
 - El cara a cara es **por persona**: cuenta cada vez que dos jugadores estuvieron en lados opuestos, con cualquier compañero (D3).
 - En dobles, cada cruce muestra quién fue el compañero de cada uno (D3).
+- Los partidos que jugaron como compañeros no son cara a cara (D3).
+- Página `/jugadores/[slug]/vs/[slug]`, vista desde el primero: total, single, dobles, último cruce y todos los cruces, del más
+  nuevo al más viejo. Si nunca se enfrentaron, "Primer cruce" (J3). Cada rival del perfil lleva ahí (J1).
+- Es **público siempre**: que alguien oculte su récord o sus títulos no lo cambia (D9). Ahí no se muestra el récord general de
+  ninguno de los dos.
+- Sin simulador de probabilidad por ahora (Nico, 2026-12-30).
 
 ## Récord
 
