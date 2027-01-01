@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { calculateZoneStandings } from "@/lib/circuito/calculateZoneStandings"
 import { adaptCircuito, circuitoRondas, type CircuitoMatchInput, type CircuitoRows } from "../adapters/circuito"
 import { adaptInterparque, type InterparqueRows } from "../adapters/interparque"
 import { adaptLiga, type LigaRows } from "../adapters/liga"
@@ -483,6 +484,44 @@ describe("circuito: respuestas de Nico (J2)", () => {
     expect(calcularPalmares(adaptCircuito(circuito(liguilla, {}, 5), "bea")).finales).toHaveLength(1)
     // Falta un partido: todavía no hay campeón ni segundo.
     expect(logros("bea", liguilla.map((x) => (x.id === "pd-pe" ? { ...x, winner_id: null, score: null, status: "pending" } : x)))).toEqual([])
+  })
+
+  // Hasta 2026 la página, el Ranking y el campeón usan calculateZoneStandings: el segundo también.
+  // "X>Y" es X le ganó a Y; los que no se nombran son los de `liguilla`.
+  const conResultados = (ganadores: string[], extra: Record<string, Partial<CircuitoMatchInput>> = {}) =>
+    liguilla.map((x) => {
+      const [a, b] = [x.participant_a_id!, x.participant_b_id!]
+      const winner = ganadores.includes(`${b}>${a}`) ? b : a
+      return { ...m(x.id, 1, a, b, winner), ...extra[x.id] }
+    })
+  it.each([
+    ["triple empate en los tres primeros", conResultados(["pc>pa"]), { pc: 1, pa: 2, pb: 3 }, "pc", "pa"],
+    ["triple empate del segundo al cuarto", conResultados(["pd>pb"]), { pd: 1, pb: 2, pc: 3 }, "pa", "pd"],
+    [
+      "marcador ilegible entre dos con los mismos ganados",
+      conResultados(["pc>pb", "pe>pc"], { "pc-pd": { score: "abandono" } }),
+      {},
+      "pa",
+      "pb",
+    ],
+    [
+      "retiro que da vuelta la tabla de 2027",
+      conResultados(["pd>pa"], { "pa-pe": { score: "6-0 3-0", is_retirement: true } }),
+      {},
+      "pa",
+      "pb",
+    ],
+  ] as [string, CircuitoMatchInput[], Record<string, number>, string, string][])("en 2026, %s", (_, matches, seeds, campeon, segundo) => {
+    const participants = cinco.map((id) => ({ ...participant(id, `ficha-${id}`, id), seed: seeds[id] ?? null }))
+    const tabla = calculateZoneStandings(
+      participants,
+      matches.map((x) => ({ participantAId: x.participant_a_id!, participantBId: x.participant_b_id!, winnerId: x.winner_id!, score: x.score! })),
+    ).map((p) => p.id)
+    expect(tabla.slice(0, 2)).toEqual([campeon, segundo])
+    for (const id of cinco) {
+      const logros = adaptCircuito(circuito(matches, { participants }, 5), `ficha-${id}`).logros.map((l) => l.tipo)
+      expect(logros, id).toEqual(id === campeon ? ["campeon"] : id === segundo ? ["subcampeon"] : [])
+    }
   })
 })
 

@@ -4,9 +4,10 @@
 
 import { classifyMainBracketSections, type DisplayMatch } from "@/lib/circuito/bracketDisplay"
 import { bracketRoundLabel, buildBracketTree } from "@/lib/circuito/bracketTree"
-import { categoryStatus } from "@/lib/circuito/categoryStatus"
+import { categoryStatus, pureStandingsUntil2026 } from "@/lib/circuito/categoryStatus"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { nextPowerOfTwo, selectDrawRule } from "@/lib/circuito/generateBracket"
+import { usesRules2027 } from "@/lib/circuito/season"
 import { buildZoneTable, decidedPlaces, type ZoneRules, type ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import type { Contexto, Fecha, HistorialJugador, Instancia, Logro, Modalidad, TipoInstancia } from "../types"
 import {
@@ -137,6 +138,14 @@ function eliminacion(matches: CircuitoMatchInput[], fromPanel: boolean, rondasEs
   return armar(total, finales[0], finales[0].winner_id)
 }
 
+// categoryStatus nombra al campeón: con el id como nombre, devuelve su id.
+const porParticipante = (participants: CircuitoParticipantInput[]) =>
+  Object.fromEntries(participants.map((p) => [p.id, { name: p.id, seed: p.seed }]))
+
+// El campeón y el segundo salen de la misma tabla, con los partidos en el mismo orden.
+const enOrden = (matches: CircuitoMatchInput[]) =>
+  matches.toSorted((a, b) => a.round_number - b.round_number || a.position - b.position)
+
 const par = (m: CircuitoMatchInput) => [m.participant_a_id, m.participant_b_id].sort().join("|")
 
 // Formatos con zona (4 a 7 inscriptos).
@@ -147,8 +156,7 @@ function conZona(
   participants: CircuitoParticipantInput[],
   rules?: ZoneRules,
 ): Eliminacion {
-  const porId = Object.fromEntries(participants.map((p) => [p.id, { name: p.id, seed: p.seed }]))
-  const estado = categoryStatus(drawSize, matches, porId, rules)
+  const estado = categoryStatus(drawSize, matches, porParticipante(participants), rules)
   let campeonId = estado.kind === "finished" ? estado.champion : null
   const instancias = new Map<string, Instancia>()
   const todas = (i: Instancia, lista = matches) => lista.forEach((m) => instancias.set(m.id, i))
@@ -236,7 +244,7 @@ export function circuitoRondas(
   participants: CircuitoParticipantInput[],
   rules?: ZoneRules,
 ): CircuitoRondas {
-  const ordenados = [...matches].sort((a, b) => a.round_number - b.round_number || a.position - b.position)
+  const ordenados = enOrden(matches)
   const main = ordenados.filter((m) => m.bracket === "main")
   const rep = ordenados.filter((m) => m.bracket === "repechaje")
   const rule = drawSize ? selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC) : null
@@ -264,10 +272,16 @@ export function circuitoRondas(
 
 // Con 5 inscriptos no hay final y el 2.º de la tabla es el subcampeón
 // (reglas-circuito-del-parque.md, "Formato del torneo"; J2). null en los demás formatos y con
-// un empate sin definir.
-export function segundoSinFinal(drawSize: number | null, matches: CircuitoMatchInput[], rules: ZoneRules): string | null {
+// un empate sin definir. Hasta 2026 decide la tabla de esos años, igual que en la página y el Ranking.
+export function segundoSinFinal(
+  drawSize: number | null,
+  matches: CircuitoMatchInput[],
+  participants: CircuitoParticipantInput[],
+  rules: ZoneRules,
+): string | null {
   if (selectDrawRule(drawSize ?? 0, CIRCUITO_FORMAT_SPEC)?.format !== "round_robin_pure") return null
-  const main = matches.filter((m) => m.bracket === "main")
+  const main = enOrden(matches).filter((m) => m.bracket === "main")
+  if (!usesRules2027(rules.year)) return pureStandingsUntil2026(main, porParticipante(participants))[1]?.id ?? null
   const ids = new Set(main.flatMap((m) => [m.participant_a_id, m.participant_b_id]).filter((id): id is string => !!id))
   return decidedPlaces(buildZoneTable([...ids], main, rules))[1]
 }
@@ -354,7 +368,7 @@ export function adaptCircuito(rows: CircuitoRows, playerId: string): HistorialJu
     logro("campeon", rondas.campeonId)
     logro("finalista", rondas.finalistaId)
     // Con el campeón definido: antes de eso la tabla todavía puede cambiar.
-    if (rondas.campeonId) logro("subcampeon", segundoSinFinal(category.draw_size, matches, reglas))
+    if (rondas.campeonId) logro("subcampeon", segundoSinFinal(category.draw_size, matches, participants, reglas))
     logro("campeon_repechaje", rondas.campeonRepechajeId)
   }
 

@@ -154,7 +154,7 @@ function monthlyOutcome({ drawSize, participants, matches, tieChoices }: Monthly
   const zones = { year, tieChoices }
   const { played, noShows } = attendanceUnder2027Rules({ year, month, drawSize, participants, matches, tieChoices })
   const { campeonId, finalistaId, campeonRepechajeId } = circuitoRondas(drawSize, matches, participants, zones)
-  const runnerUpId = finalistaId ?? (campeonId ? segundoSinFinal(drawSize, matches, zones) : null)
+  const runnerUpId = finalistaId ?? (campeonId ? segundoSinFinal(drawSize, matches, participants, zones) : null)
   // Faltar al primer partido quita todas las monedas de la categoría, también las del
   // repechaje (M4). No haber entrado nunca a la cancha, tampoco en la final, quita las de jugar
   // y el podio (M12, M13).
