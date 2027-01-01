@@ -591,8 +591,8 @@ El perfil (14.1) y el cara a cara (14.2) están hechos y apagados. Como decisió
   dedo. Las parejas de dobles que van en dos renglones quedan más separadas que hoy en los cuadros.
 - **Cara a cara, frase de resumen**: nombra a quien ganó más, sea el primero o el segundo ("X ganó 3 de los 4 cruces.", "X ganó
   los 4 cruces.", "X ganó el único cruce."); si van igual, "Están iguales: 2 cruces ganados cada uno."
-- **Cara a cara, cada cruce**: dice "Salas ganó" o "Salas perdió", siempre por el primero. Si los dos tienen el mismo apellido, va
-  el nombre. Una modalidad en la que no se cruzaron muestra "0 a 0".
+- **Cara a cara, cada cruce**: dice "Salas ganó" o "Salas perdió", siempre por el primero. Si los dos tienen el mismo apellido, o uno
+  contiene al otro (García y García López), va el nombre. Una modalidad en la que no se cruzaron muestra "0 a 0".
 - **Cara a cara, dirección principal**: las dos andan; para los buscadores, la principal es la que empieza por el que va primero
   en orden alfabético.
 - **Buscador del cara a cara**: muestra hasta 20 coincidencias y avisa si hay más. Ofrece también las fichas dadas de baja que no

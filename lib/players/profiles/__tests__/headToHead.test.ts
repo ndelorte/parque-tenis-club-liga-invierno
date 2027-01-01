@@ -109,6 +109,14 @@ describe("cara a cara (J3)", () => {
     expect(view([match("1")]).meetings[0].label).toBe("Aromo ganó")
   })
 
+  it("si un apellido contiene al otro por palabras completas, la etiqueta lleva el nombre", () => {
+    const label = (own: string, other: string) =>
+      view([match("1")], contender("a", own, "Ana"), contender("b", other, "Bea")).meetings[0].label
+    expect(label("Aromo", "Aromo Monteagudo")).toBe("Ana ganó")
+    expect(label("García López", "GARCIA")).toBe("Ana ganó")
+    expect(label("Aromo", "Aromos")).toBe("Aromo ganó")
+  })
+
   it("las dos direcciones tienen la misma principal", () => {
     expect(canonicalHeadToHead("b", "a")).toBe("/jugadores/a/vs/b")
     expect(canonicalHeadToHead("a", "b")).toBe("/jugadores/a/vs/b")

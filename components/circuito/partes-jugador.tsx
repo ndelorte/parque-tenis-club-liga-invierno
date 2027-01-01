@@ -25,7 +25,7 @@ export function Seccion({ id, title, aside, children }: { id: string; title: str
 type Score = Pick<RecordRow, "won" | "lost">
 
 /** Ancho de "34 a 18", en em: las dos cifras, más la "a" y sus espacios. */
-export const markWidthEm = ({ won, lost }: Score) => displayWidthEm(`${won}${lost}`) + 0.5
+export const markWidthEm = ({ won, lost }: Score) => displayWidthEm(`${won}${lost}`) + 0.4
 
 /** Con el ancho de la más larga, el CSS elige un tamaño que entra en todas las columnas. */
 export const recordStyle = (rows: Score[]) => ({ "--ancho": Math.max(...rows.map(markWidthEm)) }) as CSSProperties

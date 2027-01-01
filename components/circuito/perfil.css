@@ -79,6 +79,11 @@
   .cdp-j-record .cdp-j-marca {
     font: 900 min(150px, (100cqi / 3 - var(--aire)) / var(--ancho)) / 0.84 var(--font-sofia-condensed), sans-serif;
   }
+  /* Los espacios alrededor de la "a" miden lo que la cifra: se achican, sin quitarlos del texto. */
+  .cdp-j-record .cdp-j-marca,
+  .cdp-j-tablero {
+    word-spacing: -0.06em;
+  }
   .cdp-j-record .cdp-j-marca i,
   .cdp-j-tablero i {
     margin: 0;
@@ -491,6 +496,7 @@
   }
   .cdp-j-partes .cdp-j-marca {
     font-size: min(110px, (100cqi / 3 - var(--aire)) / var(--ancho));
+    word-spacing: -0.04em;
   }
   .cdp-j-partes .cdp-j-marca i {
     font-size: 0.4em;
@@ -506,10 +512,14 @@
   /* La etiqueta lleva el apellido: la columna mide lo que la más larga, hasta un tope. */
   .cdp-j-cruces li {
     grid-template-columns: calc(var(--cdp-margen) + min(240px, max(150px, var(--etiqueta)))) minmax(0, 1fr) auto 340px;
+    padding-block: 8px;
   }
   .cdp-j-cruces .cdp-j-resultado {
     line-height: 1.1;
     overflow-wrap: anywhere;
+  }
+  .cdp-j-primer {
+    padding-top: 0;
   }
   .cdp-j-primer p:first-child {
     font-size: min(190px, 15vw);
@@ -597,9 +607,6 @@
     .cdp-j-ultimo {
       padding-top: 10px;
       font-size: min(7vw, (100cqi / 3 - var(--aire)) / var(--ancho-celular));
-    }
-    .cdp-j-primer p + p {
-      font-size: 1.0625rem;
     }
     .cdp-j-record li {
       gap: 8px;

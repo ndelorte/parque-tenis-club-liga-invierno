@@ -161,7 +161,7 @@ describe("cara a cara prendido", () => {
   it("solo lee, de tablas públicas, y con el historial de uno solo", async () => {
     const before = structuredClone(db.tables)
     const html = renderToStaticMarkup(await versus(ciro, largo))
-    for (const text of ["Aguaribay Ciro contra Aguaribay Monteagudo María de los Ángeles", "Aguaribay Ciro ganó 2 de los 3 cruces.", "Los cruces", "Octubre 2026", "Aguaribay perdió", "con Tarumá Lisandro contra"]) {
+    for (const text of ["Aguaribay Ciro contra Aguaribay Monteagudo María de los Ángeles", "Aguaribay Ciro ganó 2 de los 3 cruces.", "Los cruces", "Octubre 2026", "Ciro perdió", "con Tarumá Lisandro contra"]) {
       expect(html).toContain(text)
     }
     expect(html).toContain(`href="/jugadores/${ciro}"`)

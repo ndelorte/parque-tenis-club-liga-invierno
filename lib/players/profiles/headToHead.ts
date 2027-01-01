@@ -58,9 +58,10 @@ export function headToHead(partidos: readonly Partido[], player: Contender, riva
   }
 }
 
-// El apellido; si los dos tienen el mismo, el nombre.
+// El apellido; si es el mismo, o uno contiene al otro ("García" y "García López"), el nombre.
 function shortName(player: Contender, rival: Contender): string {
-  const same = normalizeForSearch(player.last_name) === normalizeForSearch(rival.last_name)
+  const [own, other] = [player, rival].map(({ last_name }) => ` ${normalizeForSearch(last_name)} `)
+  const same = own.includes(other) || other.includes(own)
   return (same ? player.first_name : player.last_name).trim() || player.display_name
 }
 
