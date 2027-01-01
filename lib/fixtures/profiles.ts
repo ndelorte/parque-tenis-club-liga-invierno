@@ -12,6 +12,14 @@ import type { FixtureRow } from "./memoryClient"
 //   /jugadores/ejemplo-taruma-lisandro   ocultó el récord y los títulos
 //   /jugadores/ejemplo-nombre-largo
 //   /jugadores/ejemplo-ficha-unida       lleva al primero
+//
+// Y los cara a cara (/jugadores/<uno>/vs/<otro>, sin el "ejemplo-"):
+//
+//   aguaribay-ciro/vs/nombre-largo       cruces en single y en dobles, nombres largos
+//   aguaribay-ciro/vs/nuevo              iguales
+//   nombre-largo/vs/mburucuya-ulises     un solo cruce
+//   aguaribay-ciro/vs/sin-partidos       primer cruce
+//   arrayan-jacinta/vs/nire-ramona       muchos cruces
 
 interface Person {
   id: string
