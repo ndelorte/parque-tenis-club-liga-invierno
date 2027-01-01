@@ -47,13 +47,16 @@
   }
 
   /* ── Récord ── */
+  /* Las tres cifras van al mismo tamaño: el que entra en la columna más angosta, que es un tercio
+     menos sus márgenes (--aire). */
   .cdp-j-record {
+    --aire: 47px;
+    container-type: inline-size;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border-top: 6px solid var(--cdp-tinta);
   }
   .cdp-j-record li {
-    container-type: inline-size;
     display: grid;
     align-content: start;
     gap: 10px;
@@ -71,7 +74,7 @@
     text-transform: uppercase;
   }
   .cdp-j-record .cdp-j-marca {
-    font: 900 min(150px, 100cqi / var(--ancho)) / 0.84 var(--font-sofia-condensed), sans-serif;
+    font: 900 min(150px, (100cqi / 3 - var(--aire)) / var(--ancho)) / 0.84 var(--font-sofia-condensed), sans-serif;
   }
   .cdp-j-record .cdp-j-marca i {
     margin: 0;
@@ -369,6 +372,9 @@
     h2 {
       margin-bottom: 16px;
       font-size: 54px;
+    }
+    .cdp-j-record {
+      --aire: 19px;
     }
     .cdp-j-record li {
       gap: 8px;

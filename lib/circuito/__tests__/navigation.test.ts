@@ -87,6 +87,14 @@ describe("clubNavLinks", () => {
     expect(clubNavLinks("/circuito-del-parque").find((l) => l.current)?.current).toBe("page")
   })
 
+  it("los perfiles de jugador son parte del Circuito", () => {
+    for (const path of ["/jugadores/ejemplo", "/jugadores/ejemplo/vs/otro"]) {
+      expect(clubNavLinks(path).filter((l) => l.current)).toEqual([
+        { label: "Circuito del Parque", href: "/circuito-del-parque", current: "true" },
+      ])
+    }
+  })
+
   it("los links a partes de la home nunca son la página actual", () => {
     expect(clubNavLinks("/").every((l) => l.current === undefined)).toBe(true)
   })

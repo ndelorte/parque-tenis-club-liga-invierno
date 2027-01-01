@@ -37,11 +37,15 @@ import { getCircuitoParticipants } from "@/lib/data/circuito/participants"
 import { getAnnualCircuitRanking } from "@/lib/data/circuito/ranking"
 import type { CircuitoMatchRow } from "@/lib/data/circuito/types"
 import { readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
+import { getCategoriesForTournament } from "@/lib/data/categories"
 import { getCurrentFinalMasterEdition } from "@/lib/data/final-master"
 import { getEnJuego } from "@/lib/data/home"
 import { getMmActiveEdition, getMmCategoriesForPublic, getMmEditions } from "@/lib/data/mid-master"
 import { getPlayerBySlug } from "@/lib/data/players"
 import { getPlayerHistory } from "@/lib/data/players/history"
+import { getRoundsWithSeries } from "@/lib/data/series"
+import { getTeamsWithPlayersByCategory } from "@/lib/data/teams"
+import { getTournamentBySlug } from "@/lib/data/tournaments"
 import { isUuid } from "@/lib/uuid"
 import { FIXTURE_CATEGORIES, FIXTURE_PLAYER_NAMES } from "../categories"
 import { buildFixtureTables } from "../dataset"
@@ -510,5 +514,17 @@ describe("páginas", () => {
     expect(found?.player.display_name).toBe("Quebracho Tadeo")
     const history = await getPlayerHistory(found!.player.id)
     expect(history.partidos.length).toBeGreaterThan(0)
+  })
+
+  it("perfiles: un retiro en el tercer set y una Liga con sus series y planteles", async () => {
+    use("perfiles")
+    const { player } = (await getPlayerBySlug("ejemplo-aguaribay-ciro"))!
+    const retired = (await getPlayerHistory(player.id)).partidos.filter((p) => p.conRetiro)
+    expect(retired.map((p) => p.marcador)).toEqual(["6-4 3-6 3-1"])
+    const tournament = await getTournamentBySlug("ejemplo-liga-invierno-2026")
+    const [category] = await getCategoriesForTournament(tournament!.id)
+    const [first] = await getRoundsWithSeries(category.id)
+    expect(first.series[0]).toMatchObject({ home_team: { name: "Los Talas" }, court_matches: [{ home_player_1: { display_name: "Aguaribay Ciro" } }] })
+    expect((await getTeamsWithPlayersByCategory(category.id)).map((t) => t.players.length)).toEqual([2, 2, 2])
   })
 })

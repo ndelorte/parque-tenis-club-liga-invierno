@@ -585,6 +585,10 @@ El perfil está hecho y apagado (14.1). Como decisión provisoria a confirmar po
 - **Americanos**: no figuran en el historial ni en el palmarés. No se cargan sus partidos, y las reglas del perfil no los nombran.
 - **Rivales más frecuentes**: los cuatro primeros, sin los que no tienen ficha.
 - **Ocultar el récord**: no oculta los resultados del historial ni el cara a cara, que son públicos siempre (D9).
+- **"Campeona" o "Campeón"**: una persona sale igual en todo su perfil, en femenino si jugó alguna categoría de Damas. Quien solo
+  jugó mixto sale en masculino: el sitio no guarda el género y no se agregó ese dato. ¿Alcanza, o se usa otra palabra?
+- **Nombres en el celular** (a confirmar antes de prender): con los perfiles prendidos cada nombre ocupa 44 px de alto, para el
+  dedo. Las parejas de dobles que van en dos renglones quedan más separadas que hoy en los cuadros.
 
 ---
 

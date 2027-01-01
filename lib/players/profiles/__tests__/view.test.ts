@@ -107,6 +107,16 @@ describe("títulos y finales", () => {
     expect(section.rows.filter((r) => r.isTitle)).toHaveLength(1)
   })
 
+  it("una persona sale igual en todas las filas: femenino si jugó alguna categoría de Damas", () => {
+    const mixed = { categoria: { id: "mx", nombre: "Mixto Intermedia" }, modalidad: "dobles" as const }
+    const logros = [title("campeon", mixed), title("subcampeon", mixed), title("campeon_repechaje", mixed)]
+    const labels = (over: Partial<HistorialJugador>) => titlesSection(history({ logros, ...over }))!.rows.map((r) => r.label)
+    const womens = ["Campeona", "Subcampeona", "Ganadora del repechaje"]
+    expect(labels({ partidos: [match("1")] })).toEqual(womens)
+    expect(labels({ rondas: [base] })).toEqual(womens)
+    expect(labels({ partidos: [match("1", mixed)] })).toEqual(["Campeón", "Subcampeón", "Ganador del repechaje"])
+  })
+
   it("el año no se repite si ya está en el nombre", () => {
     const { rows } = titlesSection(history({ logros: [title("campeon", liga), title("finalista", interparque)] }))!
     expect(rows.map((r) => [r.name, r.year, r.category])).toEqual([

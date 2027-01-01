@@ -24,7 +24,7 @@ export function PaginaJugador({ name, categories, ranking, record, titles, rival
         <Cabecera flag="Jugador" title={name} facts={categories}>
           {ranking && (
             <p className="cdp-j-ranking">
-              <Link href={ranking.href} className="cdp-enlace">
+              <Link href={ranking.href} prefetch={false} className="cdp-enlace">
                 {ranking.text}
               </Link>
             </p>
@@ -120,7 +120,7 @@ function Filtro({ label, options }: { label: string; options: FilterOption[] }) 
   return (
     <nav aria-label={label}>
       {options.map(({ label, href, current }) => (
-        <Link key={label} href={href} scroll={false} aria-current={current || undefined}>
+        <Link key={label} href={href} prefetch={false} scroll={false} aria-current={current || undefined}>
           {label}
         </Link>
       ))}
@@ -153,7 +153,7 @@ function Partido({ match }: { match: MatchRow }) {
         {rivals.map(({ name, href }, i) => (
           <Fragment key={i}>
             <span>
-              <i>{i === 0 ? "a" : "y"}</i> {href ? <Link href={href}>{name}</Link> : name}
+              <i>{i === 0 ? "a" : "y"}</i> {href ? <Link href={href} prefetch={false}>{name}</Link> : name}
             </span>{" "}
           </Fragment>
         ))}

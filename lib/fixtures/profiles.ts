@@ -1,3 +1,4 @@
+import type { CircuitoMatchRow, CircuitoParticipantRow } from "@/lib/data/circuito/types"
 import type { IdFactory } from "./ids"
 import type { FixtureRow } from "./memoryClient"
 
@@ -17,7 +18,26 @@ interface Person {
   slug: string
 }
 
-export function buildProfileExamples(people: readonly Person[], year: number, nextId: IdFactory) {
+interface CircuitoRows {
+  participants: readonly CircuitoParticipantRow[]
+  matches: readonly CircuitoMatchRow[]
+}
+
+/**
+ * El último partido de eliminación de esa persona en un torneo terminado pasa a ser por retiro, en el
+ * tercer set. El ganador no cambia, así que tampoco el cuadro ni los puntos.
+ */
+function addRetirement(playerId: string, { participants, matches }: CircuitoRows) {
+  const own = new Set(participants.filter((p) => p.player_id === playerId || p.player_2_id === playerId).map((p) => p.id))
+  const match = matches.findLast(
+    (m) => m.status === "played" && !m.zone && !m.scheduled_date && [m.participant_a_id, m.participant_b_id].some((id) => id && own.has(id)),
+  )
+  if (!match) return
+  match.is_retirement = true
+  match.score = match.winner_id === match.participant_a_id ? "6-4 3-6 3-1" : "4-6 6-3 1-3"
+}
+
+export function buildProfileExamples(people: readonly Person[], year: number, nextId: IdFactory, circuito: CircuitoRows) {
   const last = year - 1
   const created_at = `${last}-01-01T12:00:00.000Z`
   const stamp = { created_at, updated_at: created_at }
@@ -30,6 +50,7 @@ export function buildProfileExamples(people: readonly Person[], year: number, ne
   const long = player("nombre-largo", "Aguaribay Monteagudo", "María de los Ángeles")
   const merged = { ...player("ficha-unida", "Aguaribay", "Ciro B"), active: false }
   const [ciro, lisandro, evaristo, ulises] = ["aguaribay-ciro", "taruma-lisandro", "anacahuita-evaristo", "mburucuya-ulises"].map(idOf)
+  addRetirement(ciro, circuito)
 
   // ── Liga ──
   const tournament = {

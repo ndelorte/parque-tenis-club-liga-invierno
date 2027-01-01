@@ -34,11 +34,26 @@ const RELATIONS: Record<string, Record<string, string>> = {
   circuito_participants: { circuito_categories: "category_id" },
   circuito_matches: { circuito_categories: "category_id" },
   circuito_americano_results: { players: "player_id", circuito_americano_categories: "category_id" },
+  team_players: { players: "player_id" },
+}
+// Y las de uno a muchos: la columna está en la tabla relacionada, y el resultado es una lista.
+const CHILDREN: Record<string, Record<string, string>> = {
+  rounds: { series: "round_id" },
+  series: { court_matches: "series_id" },
+  teams: { team_players: "team_id" },
 }
 
 interface Selection {
   columns: string[] // "*" = todas
-  embeds: { name: string; inner: boolean; selection: Selection }[]
+  embeds: Embed[]
+}
+// "alias:tabla!columna!inner(...)". La columna dice por cuál se llega si hay varias a la misma tabla.
+interface Embed {
+  alias: string
+  name: string
+  foreignKey?: string
+  inner: boolean
+  selection: Selection
 }
 
 class MissingColumn extends Error {}
@@ -63,9 +78,11 @@ function splitTopLevel(text: string): string[] {
 function parseSelection(text: string): Selection {
   const selection: Selection = { columns: [], embeds: [] }
   for (const part of splitTopLevel(text)) {
-    const embed = /^(\w+)(!inner)?\(([\s\S]*)\)$/.exec(part)
-    if (embed) selection.embeds.push({ name: embed[1], inner: !!embed[2], selection: parseSelection(embed[3]) })
-    else if (part === "*" || /^\w+$/.test(part)) selection.columns.push(part)
+    const embed = /^(?:(\w+):)?(\w+)(?:!(?!inner\b)(\w+))?(!inner)?\(([\s\S]*)\)$/.exec(part)
+    if (embed) {
+      const [, alias, name, foreignKey, inner, columns] = embed
+      selection.embeds.push({ alias: alias ?? name, name, foreignKey, inner: !!inner, selection: parseSelection(columns) })
+    } else if (part === "*" || /^\w+$/.test(part)) selection.columns.push(part)
     else throw new Error(`[fixtures] select no soportado: "${part}"`)
   }
   return selection
@@ -244,8 +261,7 @@ class FixtureQuery implements PromiseLike<QueryResult> {
     return related ? readColumn(relation, related, column) : null
   }
 
-  private related(table: string, row: FixtureRow, relation: string): FixtureRow | null {
-    const foreignKey = RELATIONS[table]?.[relation]
+  private related(table: string, row: FixtureRow, relation: string, foreignKey = RELATIONS[table]?.[relation]): FixtureRow | null {
     if (!foreignKey) throw new Error(`[fixtures] relación no soportada: ${table} → ${relation}`)
     return findById(this.tables[relation] ?? [], row[foreignKey])
   }
@@ -257,10 +273,16 @@ class FixtureQuery implements PromiseLike<QueryResult> {
       else out[column] = readColumn(table, row, column)
     }
     for (const embed of selection.embeds) {
-      const related = this.related(table, row, embed.name)
+      const childKey = CHILDREN[table]?.[embed.name]
+      if (childKey) {
+        const children = (this.tables[embed.name] ?? []).filter((child) => child[childKey] === row.id)
+        out[embed.alias] = children.map((child) => this.project(embed.name, child, embed.selection)).filter((child) => child !== null)
+        continue
+      }
+      const related = this.related(table, row, embed.name, embed.foreignKey)
       const projected = related && this.project(embed.name, related, embed.selection)
       if (!projected && embed.inner) return null
-      out[embed.name] = projected
+      out[embed.alias] = projected
     }
     return out
   }

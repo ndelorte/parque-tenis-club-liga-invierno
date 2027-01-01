@@ -20,20 +20,16 @@ export interface PlayerBySlug {
 
 const COLUMNS = "id, slug, first_name, last_name, display_name, active"
 
-function logError(error: unknown) {
-  console.error("[players] getPlayerBySlug:", JSON.stringify(error))
-}
+const readError = (error: { code?: string }) => new Error(`No se pudo leer el jugador (${error.code || "sin código"}).`)
 
-// null si no existe o si falta la migración 024.
+// null si no existe o si falta la migración 024. Una falla de lectura lanza: con null, la página
+// respondería que el jugador no existe.
 export async function getPlayerBySlug(slug: string): Promise<PlayerBySlug | null> {
   const supabase = createPublicClient()
 
   // La redirección va primero: la ficha unida sigue existiendo con su slug.
   const redirect = await supabase.from("player_redirects").select("new_player_id").eq("old_slug", slug).maybeSingle()
-  if (redirect.error && !isMissingTableError(redirect.error)) {
-    logError(redirect.error)
-    return null
-  }
+  if (redirect.error && !isMissingTableError(redirect.error)) throw readError(redirect.error)
 
   // Los tipos a mano no infieren columnas sueltas: se tipa acá.
   const target = redirect.data as { new_player_id: string } | null
@@ -43,9 +39,7 @@ export async function getPlayerBySlug(slug: string): Promise<PlayerBySlug | null
     : query.eq("slug", slug)
   ).maybeSingle()
 
-  if (error) {
-    if (!isMissingColumnError(error)) logError(error)
-    return null
-  }
+  if (isMissingColumnError(error)) return null
+  if (error) throw readError(error)
   return data ? { player: data as PlayerBySlug["player"], redirected: !!target } : null
 }

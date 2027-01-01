@@ -403,7 +403,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     }
     if (hasAmericanos(scenario)) americanos = buildAmericanos(scenario, today, players.map((p) => p.id), nextId, addDays)
     if (scenario === "perfiles") {
-      const examples = buildProfileExamples(players, year, nextId)
+      const examples = buildProfileExamples(players, year, nextId, { participants, matches })
       players.push(...examples.people)
       profileTables = examples.tables
     }

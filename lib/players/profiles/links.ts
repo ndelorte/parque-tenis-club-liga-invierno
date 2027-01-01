@@ -63,14 +63,22 @@ function names(part: string, profile: ProfileName | undefined): boolean {
 
 /**
  * En dobles, cada nombre va al suyo: el texto guardado de una pareja puede no estar en el orden
- * de sus fichas, así que se comprueba contra el nombre de cada una. El que no coincide con
- * ninguna no enlaza: es preferible a llevar a otra persona.
+ * de sus fichas, así que se prueban los dos órdenes. Si ninguno cierra, enlaza solo el nombre que
+ * coincide con una única ficha, y esa ficha con ningún otro: es preferible a llevar a otra persona.
  */
+function pairProfiles(parts: string[], profiles: EntrantProfiles): EntrantProfiles {
+  const order = [profiles, profiles.toReversed()].find((o) => parts.length === o.length && parts.every((part, i) => names(part, o[i])))
+  if (order) return order
+  return parts.map((part) => {
+    const matching = profiles.filter((p) => names(part, p))
+    const alone = matching.length === 1 && parts.filter((other) => names(other, matching[0])).length === 1
+    return alone ? matching[0] : undefined
+  })
+}
+
 export function nameLinks(text: string, profiles: EntrantProfiles | undefined): NameLinks {
   if (!profiles) return undefined
-  const links = text.split("/").map((part, i) => {
-    const profile = profiles.length === 1 ? profiles[0] : [profiles[i], profiles[1 - i]].find((p) => names(part, p))
-    return profile ? profilePath(profile.slug) : null
-  })
-  return links.some(Boolean) ? links : undefined
+  const parts = text.split("/")
+  const own = profiles.length === 1 ? parts.map(() => profiles[0]) : pairProfiles(parts, profiles)
+  return own.some(Boolean) ? own.map((p) => (p ? profilePath(p.slug) : null)) : undefined
 }

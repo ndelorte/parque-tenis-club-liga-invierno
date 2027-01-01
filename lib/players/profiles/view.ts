@@ -144,8 +144,14 @@ export interface TitlesSection {
   rows: TitleRow[]
 }
 
-function titleLabel({ tipo, categoria }: Logro): string {
-  const women = /damas/i.test(categoria?.nombre ?? "")
+/**
+ * "Campeona" o "Campeón", igual en todo el perfil: femenino si jugó alguna categoría de Damas. Quien
+ * solo jugó mixto queda en masculino, porque no se guarda el género (provisorio, OQ-91).
+ */
+const playedWomens = ({ partidos, logros, rondas }: HistorialJugador) =>
+  [...partidos, ...logros, ...rondas].some(({ categoria }) => /\bdamas\b/i.test(categoria?.nombre ?? ""))
+
+function titleLabel(tipo: Logro["tipo"], women: boolean): string {
   switch (tipo) {
     case "campeon":
       return women ? "Campeona" : "Campeón"
@@ -163,8 +169,9 @@ export function titlesSection(history: HistorialJugador): TitlesSection | null {
   // "Fecha 3" o "Sin determinar" no son una ronda a la que se llega.
   const rondas = history.rondas.filter((r) => r.instancia.tipo !== "fecha" && r.instancia.tipo !== "sin_determinar")
   const { titulos, finales, campeonRepechaje, mejorRonda } = calcularPalmares({ ...history, rondas })
+  const women = playedWomens(history)
   const row = (logro: Logro): TitleRow => ({
-    label: titleLabel(logro),
+    label: titleLabel(logro.tipo, women),
     ...tournamentOf(logro),
     category: categoryOf(logro),
     isTitle: logro.tipo === "campeon",

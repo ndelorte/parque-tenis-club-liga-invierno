@@ -59,6 +59,21 @@ describe("cliente en memoria", () => {
     ])
   })
 
+  it("embebe listas, alias y la relación que dice la columna", async () => {
+    const liga = createMemoryClient({
+      teams: [{ id: "t1", name: "Uno" }, { id: "t2", name: "Dos" }],
+      rounds: [{ id: "f1" }, { id: "f2" }],
+      series: [{ id: "s1", round_id: "f1", home_team_id: "t1", away_team_id: "t2" }],
+    })
+    const { data } = await liga
+      .from("rounds")
+      .select("id, series(id, home_team:teams!home_team_id(name), away_team:teams!away_team_id(name), court_matches(id))")
+    expect(data).toEqual([
+      { id: "f1", series: [{ id: "s1", home_team: { name: "Uno" }, away_team: { name: "Dos" }, court_matches: [] }] },
+      { id: "f2", series: [] },
+    ])
+  })
+
   it("single y maybeSingle", async () => {
     const editions = () => db.from("circuito_editions").select("id")
     expect(await editions().eq("id", "e1").maybeSingle()).toMatchObject({ data: { id: "e1" }, error: null })
