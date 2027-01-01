@@ -401,18 +401,34 @@
     gap: 20px 40px;
     margin-top: 34px;
   }
-  /* Nombres que lado a lado quedarían más chicos que un h2: uno debajo del otro. */
+  /* Nombres que lado a lado quedarían más chicos que un h2: uno debajo del otro hasta el corte que
+     les toca (stackedUntil, en pagina-cara-a-cara.tsx). */
   .cdp-j-duelo[data-apilado="siempre"] {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 20px;
+  }
+  @media (min-width: 761px) and (max-width: 930px) {
+    .cdp-j-duelo[data-apilado="930"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 761px) and (max-width: 1040px) {
+    .cdp-j-duelo[data-apilado="1040"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 761px) and (max-width: 1210px) {
+    .cdp-j-duelo[data-apilado="1210"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   @media (min-width: 761px) and (max-width: 1320px) {
     .cdp-j-duelo[data-apilado="1320"] {
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  @media (min-width: 761px) and (max-width: 1040px) {
-    .cdp-j-duelo[data-apilado] {
+  @media (min-width: 761px) and (max-width: 1439px) {
+    .cdp-j-duelo[data-apilado="1439"] {
       grid-template-columns: minmax(0, 1fr);
     }
   }
