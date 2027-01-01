@@ -6,7 +6,7 @@ import { createMemoryClient, type FixtureTables } from "@/lib/fixtures/memoryCli
 // El perfil de jugador, el cara a cara, su buscador y los nombres que llevan a ellos, prendidos y
 // apagados: solo lee, con la clave pública y solo de tablas que el sitio ya publica (X1).
 
-const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, reads: [] as string[], fail: "", on: true }))
+const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, reads: [] as string[], fail: "", failCode: "PGRST205", on: true }))
 vi.mock("@/lib/players/profiles/enabled", () => ({ profilesEnabled: () => db.on }))
 vi.mock("@/lib/supabase/public", () => ({
   createPublicClient: () => ({
@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/public", () => ({
     from(table: string) {
       db.reads.push(table)
       const query = createMemoryClient(db.tables).from(table)
-      if (table === db.fail) query.then = (ok) => Promise.resolve({ data: null, error: { code: "PGRST205", message: "no existe" }, count: null }).then(ok)
+      if (table === db.fail) query.then = (ok) => Promise.resolve({ data: null, error: { code: db.failCode, message: "no existe" }, count: null }).then(ok)
       return query
     },
   }),
@@ -61,6 +61,7 @@ beforeEach(() => {
   db.tables = buildFixtureTables("perfiles", NOW) as FixtureTables
   db.reads = []
   db.fail = ""
+  db.failCode = "PGRST205"
   db.on = true
   vi.mocked(revalidatePath).mockClear()
   return () => vi.useRealTimers()
@@ -192,6 +193,13 @@ describe("cara a cara prendido", () => {
     expect((await metadata(largo, ciro)).alternates).toEqual({ canonical: `/jugadores/${ciro}/vs/${largo}` })
   })
 
+  it("con cruces se puede indexar; un primer cruce y el buscador, no", async () => {
+    const robots = async (rival: string) => (await headToHeadMetadata({ params: Promise.resolve({ slug: ciro, rival }) })).robots
+    expect(await robots(largo)).toBeUndefined()
+    expect(await robots("ejemplo-sin-partidos")).toEqual({ index: false })
+    expect(searchMetadata().robots).toEqual({ index: false })
+  })
+
   it("quien ocultó su récord tiene cara a cara igual, y ahí no sale su récord general (D9)", async () => {
     const { props } = await versus("ejemplo-taruma-lisandro", largo)
     expect(props.total).toEqual({ label: "Total", won: 1, lost: 1 })
@@ -253,6 +261,39 @@ describe("cara a cara prendido", () => {
   })
 })
 
+describe("sitemap (J4)", () => {
+  const urls = async () => (await sitemap()).map((entry) => new URL(entry.url).pathname)
+  const profiles = async () => (await urls()).filter((path) => path.startsWith("/jugadores"))
+
+  it("prendido: todos los perfiles vigentes, sin las fichas unidas ni los cara a cara", async () => {
+    const current = db.tables.players.map((p) => `/jugadores/${p.slug}`).filter((path) => path !== "/jugadores/ejemplo-ficha-unida")
+    expect((await profiles()).sort()).toEqual(current.sort())
+    expect(db.reads.filter((table) => !published.test(table))).toEqual([])
+  })
+
+  it("apagado: igual que sin perfiles, y sin leer jugadores", async () => {
+    const on = await sitemap()
+    db.on = false
+    db.reads = []
+    expect(await sitemap()).toEqual(on.filter((entry) => !entry.url.includes("/jugadores/")))
+    expect(db.reads.filter((table) => /^player/.test(table))).toEqual([])
+  })
+
+  it("si no se pueden leer los jugadores, sale sin ellos y no falla", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    const before = (await urls()).filter((path) => !path.startsWith("/jugadores"))
+    db.fail = "players"
+    expect(await urls()).toEqual(before)
+    db.fail = "player_redirects"
+    db.failCode = "XX000" // no se sabe cuáles están unidas: no va ninguna
+    expect(await profiles()).toEqual([])
+    db.failCode = "PGRST205" // sin la migración 024 no hay ninguna unida
+    expect((await profiles()).length).toBeGreaterThan(0)
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+})
+
 describe("perfil apagado", () => {
   beforeEach(() => {
     db.on = false
@@ -289,8 +330,7 @@ describe("perfil apagado", () => {
     expect([await ranking(), await landing()].map(unlinked)).toEqual(off)
   })
 
-  it("no figura en el sitemap y no rearma nada", async () => {
-    expect(JSON.stringify(await sitemap())).not.toContain("/jugadores")
+  it("no rearma nada", () => {
     revalidatePlayerProfiles()
     expect(revalidatePath).not.toHaveBeenCalled()
   })

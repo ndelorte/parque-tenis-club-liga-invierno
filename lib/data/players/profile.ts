@@ -12,8 +12,8 @@ import { getPlayerBySlug } from "./index"
 /** Una sola lectura por visita: la usan los metadatos y la página. */
 export const findPlayer = cache(getPlayerBySlug)
 
-// Unas 25 consultas. Las renueva revalidatePlayerProfiles().
-export const getCachedPlayerHistory = cachedRead("jugador-historial", getPlayerHistory)
+/** Unas 25 consultas, también una vez por visita. Las renueva revalidatePlayerProfiles(). */
+export const getCachedPlayerHistory = cache(cachedRead("jugador-historial", getPlayerHistory))
 
 /** Su puesto en el Ranking de 12 meses de cada categoría donde figura. */
 export async function getRankingPlaces(playerId: string): Promise<RankingPlace[]> {

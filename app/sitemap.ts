@@ -7,16 +7,19 @@ import { getAmericanosOrNone } from "@/lib/data/circuito/americanos"
 import { getCircuitoEditions } from "@/lib/data/circuito/editions"
 import { getInterparqueEditions } from "@/lib/data/interparque"
 import { getMmEditions } from "@/lib/data/mid-master"
+import { getSitemapProfiles } from "@/lib/data/players/directory"
+import { profilePath } from "@/lib/players/profiles/links"
 
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [tournaments, circuito, interparque, especiales, americanos] = await Promise.all([
+  const [tournaments, circuito, interparque, especiales, americanos, profiles] = await Promise.all([
     getAllTournaments(),
     getCircuitoEditions(),
     getInterparqueEditions(),
     getMmEditions(),
     getAmericanosOrNone(),
+    getSitemapProfiles(),
   ])
   const url = (path: string) => `${CLUB.url}${path}`
 
@@ -42,5 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .map((e) => ({ url: url(`/circuito-del-parque/especiales/${e.slug}`), changeFrequency: "daily" as const, priority: 0.7 })),
     { url: url("/interparque"), changeFrequency: "weekly", priority: 0.8 },
     ...interparque.map((e) => ({ url: url(`/interparque/${e.number}`), changeFrequency: "daily" as const, priority: 0.7 })),
+    // Solo con los perfiles prendidos (J4). Ni los cara a cara ni su buscador van acá.
+    ...profiles.map(({ slug }) => ({ url: url(profilePath(slug)), changeFrequency: "weekly" as const, priority: 0.5 })),
   ]
 }
