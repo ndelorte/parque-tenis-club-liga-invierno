@@ -112,12 +112,12 @@ export function calcularRachas(partidos: readonly Partido[]): Rachas {
 }
 
 export interface OpcionesPalmares {
-  repechajeCuentaComoTitulo?: boolean // A1 (OQ-52), sin decidir
+  repechajeCuentaComoTitulo?: boolean // no lo es (Nico, 2026-12-30)
 }
 
 export interface Palmares {
   titulos: Logro[]
-  finales: Logro[] // finales perdidas
+  finales: Logro[] // finales perdidas y el segundo de un todos contra todos sin final
   campeonRepechaje: Logro[]
   mejorRonda: Contexto | null // solo sin títulos ni finales (R8)
 }
@@ -131,7 +131,7 @@ export function calcularPalmares(historial: HistorialJugador, opciones: Opciones
   const titulos = logros.filter(
     (l) => l.tipo === "campeon" || (opciones.repechajeCuentaComoTitulo && l.tipo === "campeon_repechaje"),
   )
-  const finales = logros.filter((l) => l.tipo === "finalista")
+  const finales = logros.filter((l) => l.tipo === "finalista" || l.tipo === "subcampeon")
 
   let mejorRonda: Contexto | null = null
   if (titulos.length === 0 && finales.length === 0) {

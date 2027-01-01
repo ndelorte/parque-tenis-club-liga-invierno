@@ -13,7 +13,9 @@ import {
 } from "@/lib/circuito/rankingView"
 import { rankingMeta } from "@/lib/circuito/rankingYear"
 import { getRace, getRankingCategories, getRankingScores } from "@/lib/data/circuito/rankingPage"
+import { getProfileDirectory } from "@/lib/data/players/directory"
 import { getArgentinaDay, getArgentinaYear } from "@/lib/dates/argentina"
+import { withRowLinks } from "@/lib/players/profiles/links"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 // Se arma en cada visita porque lee la URL (?tabla, ?categoria y ?anio), con las
@@ -33,7 +35,7 @@ export default async function CircuitoRankingPage({ searchParams }: Props) {
   const params = await searchParams
   const today = getArgentinaDay()
   const { tab, year } = resolveRankingTab(params, today.year)
-  const categories = await getRankingCategories(year, today.year)
+  const [categories, directory] = await Promise.all([getRankingCategories(year, today.year), getProfileDirectory()])
   const category = selectRankingCategory(categories, params.categoria)
   const table =
     category &&
@@ -43,7 +45,7 @@ export default async function CircuitoRankingPage({ searchParams }: Props) {
 
   return (
     <main className="cdp-torneo cdp-cuadro cdp-k">
-      <PaginaRanking tab={tab} year={year} currentYear={today.year} categories={categories} category={category} table={table} />
+      <PaginaRanking tab={tab} year={year} currentYear={today.year} categories={categories} category={category} table={table && { ...table, rows: withRowLinks(table.rows, directory) }} />
     </main>
   )
 }

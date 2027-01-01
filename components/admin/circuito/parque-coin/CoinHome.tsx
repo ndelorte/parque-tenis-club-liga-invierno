@@ -52,7 +52,7 @@ export function CoinHome({ start, pending, withoutProfile, players, report }: Co
       <div className="mb-8 grid gap-3">
         <div ref={statusRef} tabIndex={-1} className={`grid scroll-mt-36 gap-3 rounded-lg ${FOCUS}`}>
           {startError && <InlineError>{startError}</InlineError>}
-          <PendingCoins {...pending} />
+          <PendingCoins {...pending} onResult={setStartResult} />
         </div>
         {notices}
         <p className="text-sm text-muted-foreground">
@@ -117,7 +117,7 @@ function StartCoins({ players, coins, unread, onResult }: CoinHomeProps["pending
   )
 }
 
-function PendingCoins({ movements, players, unread }: CoinHomeProps["pending"]) {
+function PendingCoins({ movements, players, unread, onResult }: CoinHomeProps["pending"] & { onResult: (result: StartResult) => void }) {
   if (movements === 0 && unread.length === 0) {
     return <Notice variant="ok" title="Está todo acreditado" />
   }
@@ -130,7 +130,7 @@ function PendingCoins({ movements, players, unread }: CoinHomeProps["pending"]) 
         {movements > 0 && unread.length > 0 && ` ${couldNotRead(unread)}`}
       </p>
       <div className="flex">
-        <ActionButton label="Volver a acreditar" pendingLabel="Acreditando..." variant="outline" run={creditCoinsAction} />
+        <ActionButton label="Volver a acreditar" pendingLabel="Acreditando..." variant="outline" run={creditCoinsAction} onResult={onResult} />
       </div>
     </Notice>
   )

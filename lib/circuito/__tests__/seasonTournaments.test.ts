@@ -274,7 +274,7 @@ describe("Mid y Final Master", () => {
     shortName: "",
     type: "doubles",
     zoneSize: 4,
-    zones: [{ matches: zone } as MmZone, { matches: [] as MmMatch[] } as MmZone],
+    zones: [{ participants: [], matches: zone } as unknown as MmZone, { participants: [], matches: [] } as unknown as MmZone],
     knockout: {
       semifinal1: ko("semifinal", semis[0] ? played : {}),
       semifinal2: ko("semifinal", semis[1] ? played : {}),

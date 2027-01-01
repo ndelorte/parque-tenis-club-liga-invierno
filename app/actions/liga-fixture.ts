@@ -10,6 +10,7 @@
 // `on delete cascade` de series.round_id.
 
 import { revalidatePath } from "next/cache"
+import { revalidateLigaPages } from "@/lib/data/players/revalidate"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -56,7 +57,7 @@ const generateSchema = z.object({
 
 function revalidate() {
   revalidatePath("/panel-liga")
-  revalidatePath("/ligas-invierno-verano", "layout")
+  revalidateLigaPages()
   revalidatePath("/")
 }
 

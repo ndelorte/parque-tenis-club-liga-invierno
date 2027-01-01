@@ -50,6 +50,7 @@ async function main() {
   const plan = planInterparqueLinks({
     rows: rows.map((r) => ({
       id: r.id,
+      edition_id: r.edition_id,
       name: `${r.first_name} ${r.last_name}`.trim(),
       label: `Edición ${editionNumber.get(r.edition_id) ?? "?"}`,
       player_id: r.player_id ?? null,
@@ -65,6 +66,7 @@ async function main() {
       ["review", "A revisar (nombre parecido)"],
       ["multiple", "Varias coincidencias"],
       ["none", "Sin ficha en el club"],
+      ["conflict", "Ficha repetida en la edición"],
       ["decision", "Decisiones no aplicadas"],
     ],
     notes,

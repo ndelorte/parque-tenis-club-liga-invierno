@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { revalidatePlayerProfiles } from "@/lib/data/players/revalidate"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -36,6 +37,7 @@ function revalidateAll() {
   creditCoinsLater()
   revalidatePath("/panel-circuito", "layout")
   revalidatePath("/circuito-del-parque", "layout")
+  revalidatePlayerProfiles()
   // El tablero "En juego" de la home nombra al Final Master mientras está publicado.
   revalidatePath("/")
 }

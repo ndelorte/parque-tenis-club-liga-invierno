@@ -10,13 +10,11 @@
 import { awardsPoints, type AmericanoKind, type AmericanoStep } from "@/lib/circuito/americanos"
 import { CIRCUITO_CALENDAR_2027 } from "@/lib/circuito/calendar2027"
 import { categoryStatus } from "@/lib/circuito/categoryStatus"
-import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
-import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { attendanceUnder2027Rules } from "@/lib/circuito/tournamentLivePoints"
-import { buildZoneTable, decidedPlaces, type ZoneRules, type ZoneTieChoice } from "@/lib/circuito/zoneTable"
+import type { ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import type { MasterKind } from "@/lib/final-master/kinds"
 import { editionLastSunday, type EditionDates } from "@/lib/interparque/editions"
-import { circuitoRondas, type CircuitoMatchInput, type CircuitoParticipantInput } from "@/lib/players/history/adapters/circuito"
+import { circuitoRondas, segundoSinFinal, type CircuitoMatchInput, type CircuitoParticipantInput } from "@/lib/players/history/adapters/circuito"
 import type { AwardReason, CoinAward, CoinAwards, CoinConcept, CoinMovement, CoinRule } from "./types"
 
 /** Cuenta lo jugado desde el Australia Open 2027 (M6). */
@@ -156,7 +154,7 @@ function monthlyOutcome({ drawSize, participants, matches, tieChoices }: Monthly
   const zones = { year, tieChoices }
   const { played, noShows } = attendanceUnder2027Rules({ year, month, drawSize, participants, matches, tieChoices })
   const { campeonId, finalistaId, campeonRepechajeId } = circuitoRondas(drawSize, matches, participants, zones)
-  const runnerUpId = finalistaId ?? (campeonId && isSingleZone(drawSize) ? secondOfZone(matches, zones) : null)
+  const runnerUpId = finalistaId ?? (campeonId ? segundoSinFinal(drawSize, matches, participants, zones) : null)
   // Faltar al primer partido quita todas las monedas de la categoría, también las del
   // repechaje (M4). No haber entrado nunca a la cancha, tampoco en la final, quita las de jugar
   // y el podio (M12, M13).
@@ -170,17 +168,6 @@ function monthlyOutcome({ drawSize, participants, matches, tieChoices }: Monthly
     repechageWinner: players([campeonRepechajeId]),
     finished: categoryStatus(drawSize ?? 0, matches, {}, zones).kind === "finished",
   }
-}
-
-const isSingleZone = (drawSize: number | null) =>
-  selectDrawRule(drawSize ?? 0, CIRCUITO_FORMAT_SPEC)?.format === "round_robin_pure"
-
-// Con 5 inscriptos no hay final y el 2.º de la tabla es el subcampeón
-// (reglas-circuito-del-parque.md, "Formato del torneo").
-function secondOfZone(matches: CircuitoMatchInput[], zones: ZoneRules): string | null {
-  const main = matches.filter((m) => m.bracket === "main")
-  const ids = new Set(main.flatMap((m) => [m.participant_a_id, m.participant_b_id]).filter((id): id is string => !!id))
-  return decidedPlaces(buildZoneTable([...ids], main, zones))[1]
 }
 
 // ── Mid Master y Final Master ────────────────────────────────────────────────
@@ -207,7 +194,7 @@ const masterDay = (kind: MasterKind, year: number) => {
 }
 
 /**
- * Mid Master y Final Master (M2, M11, M13): por categoría jugada, sin racha, más el podio. Se
+ * Mid Master y Final Master (M2, M11, M13, M14): por categoría jugada, sin racha, más el podio. Se
  * acredita con la final jugada: una categoría sin terminar no se toca. En borrador no da nada.
  */
 export function masterAwards(categories: readonly MasterCategory[], rules: readonly CoinRule[]): CoinAwards {
@@ -230,12 +217,14 @@ export function masterAwards(categories: readonly MasterCategory[], rules: reado
     const final = decided.find((m) => m.isFinal)
     if (!final) continue
     evaluated.push(reference)
-    // Juega quien jugó al menos un partido, aunque haya faltado a otro (M13).
-    const played = decided.filter((m) => !m.walkover).flatMap((m) => [m.winner, m.loser])
-    const champion = playersOf(participants, new Set([final.winner]))
-    give(playersOf(participants, new Set(played)), "play", "master_play", reference, day)
+    // Juega quien jugó al menos un partido, aunque haya faltado a otro (M13). Quien no jugó
+    // ninguno no cobra nada, tampoco el podio (M14).
+    const played = new Set(decided.filter((m) => !m.walkover).flatMap((m) => [m.winner, m.loser]))
+    const ifPlayed = (participantId: string) => playersOf(participants, new Set(played.has(participantId) ? [participantId] : []))
+    const champion = ifPlayed(final.winner)
+    give(playersOf(participants, played), "play", "master_play", reference, day)
     give(champion, "podium", "master_champion", reference, day)
-    give(without(playersOf(participants, new Set([final.loser])), champion), "podium", "master_runner_up", reference, day)
+    give(without(ifPlayed(final.loser), champion), "podium", "master_runner_up", reference, day)
   }
   return { awards, evaluated }
 }
@@ -289,7 +278,7 @@ const MATCH_REFERENCE = "interparque-partido:"
 /**
  * Interparque (M2, M11, M13): por partido ganado, no por W.O., y al campeón. Solo las ediciones
  * que empiezan en 2027 o después: una de 2026 no da nada aunque termine en 2027. El partido se
- * acredita al cargar el resultado y el campeón al marcarlo (provisorio, OQ-90).
+ * acredita al cargar el resultado y el campeón al marcarlo (M14).
  *
  * El panel borra partidos. Uno que ya no existe no aparece en la lectura, así que se busca en el
  * libro: si está acreditado y no está entre los partidos, se evalúa y no le corresponde nada.

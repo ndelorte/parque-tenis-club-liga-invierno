@@ -4,6 +4,7 @@
 import { teamsToDeactivate } from "@/lib/liga/registration/protectedTeams"
 import { fetchActivePlayers } from "@/lib/players/fetchActivePlayers"
 import { revalidatePath } from "next/cache"
+import { revalidateLigaPages } from "@/lib/data/players/revalidate"
 import { z } from "zod"
 import { findLigaNameConflicts, type LigaNameConflict } from "@/lib/players/ligaNameConflicts"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -432,7 +433,7 @@ export async function saveTeamPlayers(
     }
 
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true }
   } catch (e) {
@@ -671,7 +672,7 @@ async function finishSeriesSave(
     }
   }
   revalidatePath("/panel-liga")
-  revalidatePath("/ligas-invierno-verano", "layout")
+  revalidateLigaPages()
   revalidatePath("/")
   return warning ? { success: true, warning } : { success: true }
 }
@@ -934,7 +935,7 @@ export async function createQuarterFinalSeries(
       if (updateError) return { success: false, error: updateError.message }
 
       revalidatePath("/panel-liga")
-      revalidatePath("/ligas-invierno-verano", "layout")
+      revalidateLigaPages()
       revalidatePath("/")
       return { success: true, seriesId: (existingSeries as any).id }
     }
@@ -967,7 +968,7 @@ export async function createQuarterFinalSeries(
     }
 
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true, seriesId: (newSeries as any).id }
   } catch (e) {
@@ -1076,7 +1077,7 @@ export async function upsertPlayoffSeries(params: {
         .eq("category_id", categoryId)
       if (error) return { success: false, error: error.message }
       revalidatePath("/panel-liga")
-      revalidatePath("/ligas-invierno-verano", "layout")
+      revalidateLigaPages()
       revalidatePath("/")
       return { success: true, seriesId: existingSeriesId }
     }
@@ -1127,7 +1128,7 @@ export async function upsertPlayoffSeries(params: {
       if (existingSeries) {
         await supabase.from("series").update({ scheduled_date: scheduledDate, scheduled_time: scheduledTime }).eq("id", (existingSeries as any).id)
         revalidatePath("/panel-liga")
-        revalidatePath("/ligas-invierno-verano", "layout")
+        revalidateLigaPages()
         revalidatePath("/")
         return { success: true, seriesId: (existingSeries as any).id }
       }
@@ -1184,7 +1185,7 @@ export async function upsertPlayoffSeries(params: {
 
     if (seriesError || !newSeries) return { success: false, error: seriesError?.message ?? "Error al crear la serie" }
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true, seriesId: (newSeries as any).id }
   } catch (e) {
@@ -1289,7 +1290,7 @@ export async function setCategoryPlayoffFormat(params: {
     }
 
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true, clearedSlotSchedules, warning }
   } catch (e) {
@@ -1376,7 +1377,7 @@ export async function setPlayoffSlotSchedule(params: {
     }
 
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true }
   } catch (e) {
@@ -1435,7 +1436,7 @@ export async function closeRegularPhase(
     } catch (e) {
       console.error("closeRegularPhase: error recalculando la tabla", categoryId, e)
       revalidatePath("/panel-liga")
-      revalidatePath("/ligas-invierno-verano", "layout")
+      revalidateLigaPages()
       revalidatePath("/")
       return {
         success: false,
@@ -1445,7 +1446,7 @@ export async function closeRegularPhase(
     }
 
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true, cancelled }
   } catch (e) {
@@ -1468,7 +1469,7 @@ export async function recalculateStandingsForCategory(
   try {
     await recalculateAndPersistStandings(categoryId)
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true }
   } catch (e) {
@@ -1515,7 +1516,7 @@ export async function updateSeriesSchedule(
     }
 
     revalidatePath("/panel-liga")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
     return { success: true }
   } catch (e) {
@@ -1611,7 +1612,7 @@ export async function closeTournament(
   }
 
   revalidatePath("/panel-liga")
-  revalidatePath("/ligas-invierno-verano", "layout")
+  revalidateLigaPages()
   // El tablero "En juego" de la home deja de mostrar la liga cerrada.
   revalidatePath("/")
   return { success: true }
@@ -1702,7 +1703,7 @@ export async function uploadTournamentPhotos(
   }
 
   revalidatePath("/panel-parque")
-  revalidatePath("/ligas-invierno-verano", "layout")
+  revalidateLigaPages()
   revalidatePath("/")
   return { success: true }
 }
@@ -1719,7 +1720,7 @@ export async function deleteTournamentPhoto(id: string): Promise<{ success: bool
   const result = await deletePhoto(id)
   if (result.success) {
     revalidatePath("/panel-parque")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
   }
   return result
@@ -1739,7 +1740,7 @@ export async function reorderTournamentPhotos(
   const result = await reorderPhotos(orderedIds)
   if (result.success) {
     revalidatePath("/panel-parque")
-    revalidatePath("/ligas-invierno-verano", "layout")
+    revalidateLigaPages()
     revalidatePath("/")
   }
   return result

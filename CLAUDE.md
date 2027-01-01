@@ -214,6 +214,7 @@ Next combina los metadatos de layout y página de forma superficial: el `openGra
 | `/circuito-del-parque/final-master` | Clasificación provisoria por categoría (`?categoria=`): los 8 primeros de la Carrera; cuando el Final Master está publicado o finalizado redirige a `/circuito-del-parque/especiales/final-master-YYYY` |
 | `/circuito-del-parque/especiales/[edition]` | Torneo especial (Mid Master, Final Master, ...) — zonas + semis + final |
 | `/circuito-del-parque/especiales/[edition]/categorias/[slug]` | Zonas, fixture y cuadro final de una categoría de esa edición |
+| `/jugadores/[slug]` | Perfil de jugador (récord, títulos y finales, rivales, historial con filtros `?mod=` y `?comp=`). **Apagado: da 404** y ningún nombre lleva a él, hasta revisar los datos (13.1). El único interruptor es `PROFILES_PUBLISHED` (`lib/players/profiles/enabled.ts`): todo lo que lo muestre o enlace pregunta `profilesEnabled()`. Reglas en `product/reglas-perfil-jugador.md` |
 
 Las rutas `/circuito-del-parque/especiales/[edition]` (y sus categorías) dan 404 para cualquier edición especial en `upcoming` (borrador), no solo el Final Master.
 

@@ -3,6 +3,7 @@
 // qué texto. Las reglas (ronda, destacados, orden, resaltado) salen de sus
 // módulos y no se repiten acá.
 
+import { nameLinks, type EntrantProfiles, type NameLinks } from "@/lib/players/profiles/links"
 import { classifyMainBracketSections } from "./bracketDisplay"
 import { CIRCUITO_CALENDAR_2027 } from "./calendar2027"
 import {
@@ -43,7 +44,7 @@ export interface LandingEditionInput {
 
 export interface LandingCategoryInput extends RankedCategory {
   drawSize: number | null
-  participants: readonly (MaybeToConfirm & { id: string; seed: number | null })[]
+  participants: readonly (MaybeToConfirm & { id: string; seed: number | null; profiles?: EntrantProfiles })[]
   shownNames: Record<string, string> // en dobles, solo apellidos
   matches: readonly FeaturedMatchRow[]
   tieChoices: readonly ZoneTieChoice[] // empates de zona que resolvió el organizador
@@ -51,6 +52,7 @@ export interface LandingCategoryInput extends RankedCategory {
 
 export interface LandingSide {
   name: string
+  links?: NameLinks
   seed: number | null
   known: boolean // false: "Por definir" o "A confirmar"
 }
@@ -70,8 +72,9 @@ export interface LandingChampion {
   categorySlug: string
   categoryText: string
   name: string
+  links?: NameLinks
   // null si la categoría no tuvo final o su resultado no está cargado.
-  final: { opponent: string; sets: string[]; ending: "W.O." | "Ret." | null } | null
+  final: { opponent: string; opponentLinks?: NameLinks; sets: string[]; ending: "W.O." | "Ret." | null } | null
   linkText: string
 }
 
@@ -107,7 +110,7 @@ export function joinList(parts: string[]): string {
   return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`
 }
 
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 // "Caballeros Segunda" → "Single Caballeros Segunda". Las de mixto ya se llaman
 // "Doble Mixto …".
@@ -186,37 +189,39 @@ function toChampion(prepared: Prepared, year: number): LandingChampion | null {
   const final = playedFinal(prepared, year)
   const id = championId(prepared, final, year)
   // En campeones, nombre completo también en dobles.
-  const nameOf = (participantId: string | null) => category.participants.find((p) => p.id === participantId)?.display_name
-  const name = nameOf(id)
-  if (!name) return null
+  const champion = category.participants.find((p) => p.id === id)
+  if (!champion) return null
   return {
     categorySlug: category.slug,
     categoryText: categoryFullName(category),
-    name,
-    final: final && finalResult(final, nameOf),
+    name: champion.display_name,
+    links: nameLinks(champion.display_name, champion.profiles),
+    final: final && finalResult(final, category),
     linkText: isElimination(category) ? "Ver cuadro" : "Ver zonas",
   }
 }
 
-function finalResult(
-  final: FeaturedMatchRow,
-  nameOf: (id: string | null) => string | undefined,
-): LandingChampion["final"] {
+function finalResult(final: FeaturedMatchRow, { participants }: LandingCategoryInput): LandingChampion["final"] {
   const winner = winnerSideOf(final)
-  const opponent = nameOf(winner === "A" ? final.participant_b_id : final.participant_a_id)
+  const opponentId = winner === "A" ? final.participant_b_id : final.participant_a_id
+  const opponent = participants.find((p) => p.id === opponentId)
   if (!winner || !opponent) return null
   const ending = matchEndingMark(final)?.label ?? null
   // Un W.O. se guarda con un 6-0 6-0 que no se jugó: va solo la marca.
   const score = ending === "W.O." ? "" : scoreFromWinnerSide(final.score, winner === "A" ? "a" : "b")
   const sets = score.split(/\s+/).filter(Boolean)
-  return sets.length > 0 || ending ? { opponent, sets, ending } : null
+  return sets.length > 0 || ending
+    ? { opponent: opponent.display_name, opponentLinks: nameLinks(opponent.display_name, opponent.profiles), sets, ending }
+    : null
 }
 
 function toSide(category: LandingCategoryInput, id: string | null): LandingSide {
   const participant = category.participants.find((p) => p.id === id)
   if (!participant) return { name: "Por definir", seed: null, known: false }
+  const name = category.shownNames[participant.id] ?? participant.display_name
   return {
-    name: category.shownNames[participant.id] ?? participant.display_name,
+    name,
+    links: nameLinks(name, participant.profiles),
     seed: shownSeed(participant.seed),
     known: !isToConfirmParticipant(participant),
   }

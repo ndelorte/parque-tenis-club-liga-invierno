@@ -123,8 +123,24 @@ Una ficha unida (`lib/players/mergePlayers.ts`) sigue llevando a la que quedó. 
 | created_at | timestamptz | |
 
 RLS: lectura pública (hace falta para redirigir URLs), sin policies de escritura (solo service role).
-Lectura: `getPlayerBySlug` (`lib/data/players/`), todavía sin uso en páginas. Las uniones hechas
+Lectura: `getPlayerBySlug` (`lib/data/players/`), que usa el perfil de jugador. Las uniones hechas
 antes de correr la 024 no tienen redirección.
+
+---
+
+## player_profile_visibility (migración 040, a mano)
+
+Qué muestra el perfil público de un jugador (D9). Sin fila, o sin la migración, todo es visible. Hoy la carga el club a
+pedido (`operacion.md`); con las cuentas, la elige cada jugador. Al unir dos fichas, lo oculto en cualquiera queda oculto.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| player_id | uuid PK FK → players (cascade) | |
+| show_record | boolean | Récord. `true` por defecto |
+| show_titles | boolean | Títulos, finales y mejor resultado. `true` por defecto |
+| updated_at | timestamptz | |
+
+RLS: lectura pública, sin policies de escritura (solo service role).
 
 ---
 

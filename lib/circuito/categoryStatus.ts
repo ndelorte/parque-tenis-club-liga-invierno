@@ -97,6 +97,21 @@ function toZoneMatchResults(matches: CategoryStatusMatch[]) {
   }))
 }
 
+/**
+ * La tabla de un todos contra todos hasta 2026: 1.º campeón, 2.º subcampeón. Desde 2027 es
+ * buildZoneTable.
+ */
+export function pureStandingsUntil2026(
+  mainMatches: CategoryStatusMatch[],
+  participants: Record<string, CategoryStatusParticipant>,
+): CircuitoParticipant[] {
+  return calculateZoneStandings(toZoneParticipants(idsIn(mainMatches), participants), toZoneMatchResults(mainMatches))
+}
+
+function idsIn(matches: CategoryStatusMatch[]): Set<string> {
+  return new Set(matches.flatMap((m) => [m.participant_a_id, m.participant_b_id]).filter((id): id is string => !!id))
+}
+
 // N=5: sin final — campeón = 1° de la tabla cuando termina el todos contra todos.
 function pureStatus(
   drawSize: number,
@@ -109,17 +124,15 @@ function pureStatus(
   if (completed.length < totalPossible) {
     return { kind: "live", label: `${completed.length} de ${totalPossible} partidos` }
   }
-  const ids = new Set(mainMatches.flatMap((m) => [m.participant_a_id, m.participant_b_id]).filter((id): id is string => !!id))
   if (rules && usesRules2027(rules.year)) {
     // El 1.º es campeón y el 2.º subcampeón: hasta que se sepan los dos, no terminó.
     const [first, second] = decidedPlaces(
-      buildZoneTable([...ids], mainMatches.map((m) => ({ ...m, is_walkover: m.is_walkover ?? false })), rules),
+      buildZoneTable([...idsIn(mainMatches)], mainMatches.map((m) => ({ ...m, is_walkover: m.is_walkover ?? false })), rules),
     )
     if (!first || !second) return { kind: "live", label: "A definir" }
     return { kind: "finished", champion: championName(first, participants) }
   }
-  const standings = calculateZoneStandings(toZoneParticipants(ids, participants), toZoneMatchResults(mainMatches))
-  return { kind: "finished", champion: championName(standings[0].id, participants) }
+  return { kind: "finished", champion: championName(pureStandingsUntil2026(mainMatches, participants)[0].id, participants) }
 }
 
 // N=4: zona única + final entre los 2 primeros.

@@ -97,13 +97,25 @@ describe("planInterparqueLinks", () => {
     const result = planInterparqueLinks({
       players,
       rows: [
-        { id: "a", name: "Juan Pérez", label: "Edición 1", player_id: null },
-        { id: "b", name: "Juan Pérez", label: "Edición 2", player_id: null },
-        { id: "c", name: "Sin Ficha", label: "Edición 1", player_id: null },
-        { id: "d", name: "Martin Gomez", label: "Edición 1", player_id: "p9" },
+        { id: "a", edition_id: "e1", name: "Juan Pérez", label: "Edición 1", player_id: null },
+        { id: "b", edition_id: "e2", name: "Juan Pérez", label: "Edición 2", player_id: null },
+        { id: "c", edition_id: "e1", name: "Sin Ficha", label: "Edición 1", player_id: null },
+        { id: "d", edition_id: "e1", name: "Martin Gomez", label: "Edición 1", player_id: "p9" },
       ],
     })
     expect(result.changes.map((c) => c.rowId)).toEqual(["a", "b"])
     expect(result.issues.map((i) => [i.rowId, i.kind])).toEqual([["c", "none"]])
+  })
+
+  it("la misma ficha no queda dos veces en una edición, tampoco si ya estaba vinculada", () => {
+    const row = (id: string, name: string, player_id: string | null = null) => ({ id, edition_id: "e1", name, label: "Edición 1", player_id })
+    const twice = planInterparqueLinks({ players, rows: [row("a", "Juan Pérez"), row("b", "Pérez Juan")] })
+    expect(twice.changes).toEqual([])
+    expect(twice.issues.map((i) => [i.rowId, i.kind])).toEqual([["a", "conflict"], ["b", "conflict"]])
+    expect(twice.issues[0].detail).toContain("quedaría repetido en la edición")
+
+    const taken = planInterparqueLinks({ players, rows: [row("a", "Juan Pérez"), row("b", "Otro Nombre", "p1")] })
+    expect(taken.changes).toEqual([])
+    expect(taken.issues.map((i) => [i.rowId, i.kind])).toEqual([["a", "conflict"]])
   })
 })

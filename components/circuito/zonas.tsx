@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import type { ZoneBody, ZonePage, ZoneRow, ZoneView } from "@/lib/circuito/zoneView"
 import { Cuadro, Partido } from "./cuadro"
+import { NombreJugador } from "./nombre-jugador"
 
 const COLUMNS = [
   { key: "played", name: "Partidos jugados", long: ["Jugados"], short: ["PJ"] },
@@ -19,7 +20,7 @@ function Fila({ row, leader }: { row: ZoneRow; leader: ZoneView["leader"] }) {
       <th scope="row" data-falta={!row.known || undefined}>
         <div className="cdp-z-nombre">
           <span style={{ "--palabra": row.longestWordEm } as CSSProperties}>
-            {row.name}
+            <NombreJugador name={row.name} links={row.links} />
             {row.seed && (
               <>
                 {" "}
@@ -113,7 +114,14 @@ function Cierre({ body, championLabel }: { body: ZoneBody; championLabel: string
         )}
         {champion && (
           <p className="cdp-q-campeon">
-            <span>{championLabel}</span> {champion.name ? <strong>{champion.name}</strong> : <i>Por definir</i>}
+            <span>{championLabel}</span>{" "}
+            {champion.name ? (
+              <strong>
+                <NombreJugador name={champion.name} links={champion.links} />
+              </strong>
+            ) : (
+              <i>Por definir</i>
+            )}
           </p>
         )}
       </div>

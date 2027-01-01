@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { revalidatePlayerProfiles } from "@/lib/data/players/revalidate"
 import { z } from "zod"
 import { isRequestFromAdmin } from "@/lib/auth/requireAdmin"
 import { redirect } from "next/navigation"
@@ -49,6 +50,7 @@ function revalidateMm() {
   creditCoinsLater()
   revalidatePath("/panel-circuito", "layout")
   revalidatePath("/circuito-del-parque", "layout")
+  revalidatePlayerProfiles()
 }
 
 // Una edición finalizada (Mid Master o Final Master) sigue permitiendo cargar y

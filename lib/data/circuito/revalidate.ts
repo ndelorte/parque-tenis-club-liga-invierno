@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache"
+import { revalidatePlayerProfiles } from "@/lib/data/players/revalidate"
 
 // Qué páginas se rearman después de cada cambio del panel del Circuito. Solo se
 // llama desde las actions (app/actions/circuito*.ts), nunca al renderizar.
@@ -20,6 +21,7 @@ export function revalidateTournamentPages() {
   // La clasificación provisoria del Final Master lee la Carrera y las
   // categorías jugadas en el año con su propia entrada de cache.
   revalidatePath("/circuito-del-parque/final-master")
+  revalidatePlayerProfiles()
 }
 
 // Páginas que muestran los inscriptos, el cuadro o los puntos de una categoría.

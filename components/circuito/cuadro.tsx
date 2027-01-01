@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react"
 import Link from "next/link"
 import { displayWidthEm, roundLines } from "@/lib/circuito/displayText"
-import type { DrawBody, DrawMatch, DrawPage, DrawRound } from "@/lib/circuito/drawView"
+import type { DrawBody, DrawMatch, DrawPage, DrawRound, DrawSide } from "@/lib/circuito/drawView"
 import type { MatchWhen } from "@/lib/circuito/matchWhen"
 import { CuadroRondas } from "./cuadro-rondas"
 import { CuadroSelector } from "./cuadro-selector"
 import { Flecha } from "./flecha"
+import { NombreJugador } from "./nombre-jugador"
 import { SedeEnlace } from "./sedes"
 import { Escena } from "./torneo-hero"
 
@@ -76,37 +77,40 @@ export function CuadroEncabezado({ page, tournament, base, categoriesBase = base
 
 // ── Un partido ───────────────────────────────────────────────────────────────
 
-function Lado({ match, index }: { match: DrawMatch; index: 0 | 1 }) {
+// Es lo mismo que dice el relato, así que no se lee dos veces; un enlace al perfil sí tiene que
+// quedar a la vista del lector: ahí se oculta solo el resto.
+function Lado({ match, index, links }: { match: DrawMatch; index: 0 | 1; links: DrawSide["links"] }) {
   const side = match.sides[index]
+  const rest = links ? true : undefined
   const { state, cells, ending, rawScore, schedule } = match
   return (
     <div
       className="cdp-q-lado"
       data-resultado={side.result ?? undefined}
       data-falta={!side.known || undefined}
-      aria-hidden="true"
+      aria-hidden={!links || undefined}
     >
       <span className="cdp-q-nombre">
         <span style={{ "--palabra": side.longestWordEm, "--ancho": side.widthEm, "--dos-renglones": side.twoLinesEm } as CSSProperties}>
-          {side.name}
+          <NombreJugador name={side.name} links={links} />
           {side.seed && (
             <>
               {" "}
-              <span className="cdp-pre">({side.seed})</span>
+              <span className="cdp-pre" aria-hidden={rest}>({side.seed})</span>
             </>
           )}
         </span>
       </span>
-      {state === "bye" && <i>Pase libre</i>}
+      {state === "bye" && <i aria-hidden={rest}>Pase libre</i>}
       {/* Por jugarse y sin día cargado: los casilleros vacíos. */}
-      {state === "ready" && !schedule && [0, 1, 2].map((i) => <b key={i} />)}
+      {state === "ready" && !schedule && [0, 1, 2].map((i) => <b key={i} aria-hidden={rest} />)}
       {cells.map(({ games, wonBy }, i) => (
-        <b key={i} data-ganado={wonBy === index || undefined} data-ancho={Math.max(...games.map(Number)) > 9 || undefined}>
+        <b key={i} aria-hidden={rest} data-ganado={wonBy === index || undefined} data-ancho={Math.max(...games.map(Number)) > 9 || undefined}>
           {games[index]}
         </b>
       ))}
-      {rawScore && side.result === "won" && <b className="cdp-q-crudo">{rawScore}</b>}
-      {ending && <b className="cdp-q-fin">{ending.side === index && ending.label}</b>}
+      {rawScore && side.result === "won" && <b className="cdp-q-crudo" aria-hidden={rest}>{rawScore}</b>}
+      {ending && <b className="cdp-q-fin" aria-hidden={rest}>{ending.side === index && ending.label}</b>}
     </div>
   )
 }
@@ -125,10 +129,10 @@ function Cuando({ schedule: { shortDay, time, venue } }: { schedule: MatchWhen }
 // El lector de pantalla lee el relato y después la sede, que es un link: el resto de la caja
 // está oculto por partes, para que el link no quede adentro de algo oculto.
 export function Partido({ match }: { match: DrawMatch }) {
-  const lados = (
+  const lados = (withLinks = true) => (
     <>
-      <Lado match={match} index={0} />
-      {match.state !== "bye" && <Lado match={match} index={1} />}
+      <Lado match={match} index={0} links={withLinks ? match.sides[0].links : undefined} />
+      {match.state !== "bye" && <Lado match={match} index={1} links={withLinks ? match.sides[1].links : undefined} />}
     </>
   )
   return (
@@ -144,13 +148,13 @@ export function Partido({ match }: { match: DrawMatch }) {
           <>
             {/* No se ve: le da a la caja el alto que tendría sin programar. */}
             <div className="cdp-q-medida" aria-hidden="true">
-              {lados}
+              {lados(false)}
             </div>
-            <div className="cdp-q-lados">{lados}</div>
+            <div className="cdp-q-lados">{lados()}</div>
             <Cuando schedule={match.schedule} />
           </>
         ) : (
-          lados
+          lados()
         )}
       </div>
     </div>
@@ -159,7 +163,13 @@ export function Partido({ match }: { match: DrawMatch }) {
 
 // ── Un cuadro ────────────────────────────────────────────────────────────────
 
-function Ronda({ round, championLabel, champion }: { round: DrawRound; championLabel: string; champion: string | null }) {
+interface RondaProps {
+  round: DrawRound
+  championLabel: string
+  body: Extract<DrawBody, { kind: "tree" }>
+}
+
+function Ronda({ round, championLabel, body: { champion, championLinks } }: RondaProps) {
   return (
     <ol>
       {round.pairs.map(({ matches, next }) => (
@@ -171,7 +181,14 @@ function Ronda({ round, championLabel, champion }: { round: DrawRound; championL
             <p className="sr-only">Los ganadores se enfrentan en {next}.</p>
           ) : (
             <p className="cdp-q-campeon">
-              <span>{championLabel}</span> {champion ? <strong>{champion}</strong> : <i>Por definir</i>}
+              <span>{championLabel}</span>{" "}
+              {champion ? (
+                <strong>
+                  <NombreJugador name={champion} links={championLinks} />
+                </strong>
+              ) : (
+                <i>Por definir</i>
+              )}
             </p>
           )}
         </li>
@@ -200,7 +217,7 @@ export function Cuadro({ body, label, championLabel, headingLevel = 2 }: CuadroP
         rounds={body.rounds.map((round) => ({
           title: round.title,
           tab: round.tab,
-          content: <Ronda round={round} championLabel={championLabel} champion={body.champion} />,
+          content: <Ronda round={round} championLabel={championLabel} body={body} />,
         }))}
       />
     )

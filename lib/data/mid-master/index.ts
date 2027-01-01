@@ -2,7 +2,9 @@ import { createPublicClient } from "@/lib/supabase/public"
 import { usesRules2027 } from "@/lib/circuito/season"
 import type { ZoneRules, ZoneTieChoice } from "@/lib/circuito/zoneTable"
 import { readCategoryTieChoices, readTieChoices } from "@/lib/data/circuito/zoneTies"
+import { getProfileDirectory } from "@/lib/data/players/directory"
 import { buildMasterZone, pendingTie } from "@/lib/mid-master/masterZones"
+import { withProfiles } from "@/lib/players/profiles/links"
 import type {
   DbMmCategory,
   DbMmEdition,
@@ -147,7 +149,7 @@ export async function getMmMatchesByCategory(categoryId: string, strict = false)
 // ── Adapters: DB → public component types ────────────────────────────────────
 
 function adaptParticipant(p: AnyRow): MmParticipant {
-  return { id: p.id, displayName: getParticipantName(p), seed: p.seed ?? undefined }
+  return { id: p.id, displayName: getParticipantName(p), seed: p.seed ?? undefined, ...(p.profiles && { profiles: p.profiles }) }
 }
 
 function adaptMatch(m: AnyRow): MmMatch {
@@ -243,11 +245,13 @@ function adaptKnockout(knockoutMatches: AnyRow[], allParticipants: AnyRow[]): Mm
 // ── Construcción de categoría (común a público y admin) ───────────────────────
 
 async function buildCategory(cat: DbMmCategory, rules: ZoneRules, strict = false): Promise<MmCategory | null> {
-  const [groups, allParticipants, allMatches] = await Promise.all([
+  const [groups, participants, allMatches, directory] = await Promise.all([
     getMmGroupsByCategory(cat.id, strict),
     getMmParticipantsByCategory(cat.id, strict),
     getMmMatchesByCategory(cat.id, strict),
+    getProfileDirectory(),
   ])
+  const allParticipants = withProfiles(participants, directory, normalizeType(cat.type) === "doubles")
 
   const groupA = groups.find(isGroupA) ?? groups[0]
   const groupB = groups.find((g) => !isGroupA(g)) ?? groups[1]

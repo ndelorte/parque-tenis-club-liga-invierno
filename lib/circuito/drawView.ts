@@ -3,6 +3,7 @@
 // en cada partido y con qué texto. Las reglas (ronda, set completo, W.O. y
 // retiro, orden de categorías) y el armado del árbol salen de sus módulos.
 
+import { nameLinks, type EntrantProfiles, type NameLinks } from "@/lib/players/profiles/links"
 import { buildBracketTree, type BracketTree } from "./bracketTree"
 import { categoryProgress, eliminationProgress, type CategoryMatchRow, type CategoryRound } from "./categoryRound"
 import { formatLabel } from "./categoryStatus"
@@ -23,10 +24,12 @@ const LARGEST_DRAW = 32
 export interface DrawParticipantInput extends MaybeToConfirm {
   id: string
   seed: number | null
+  profiles?: EntrantProfiles
 }
 
 export interface DrawSide {
   name: string
+  links?: NameLinks
   seed: number | null // solo los primeros 8
   known: boolean // false: "Por definir" o "A confirmar"
   result: "won" | "lost" | null
@@ -74,6 +77,7 @@ export type DrawBody =
       rounds: DrawRound[]
       current: number // ronda en juego; con todo jugado, la final
       champion: string | null
+      championLinks?: NameLinks
     }
   // Cuadro importado que no se puede armar como árbol: los partidos por ronda.
   | { kind: "list"; sections: { title: string; matches: DrawMatch[] }[] }
@@ -134,7 +138,12 @@ const nameWidths = (name: string, seed: number | null) => {
 }
 
 /** El mismo lugar con otro texto, por ejemplo de dónde sale quien falta. */
-export const renamedSide = (side: DrawSide, name: string): DrawSide => ({ ...side, name, ...nameWidths(name, side.seed) })
+export const renamedSide = (side: DrawSide, name: string): DrawSide => ({
+  ...side,
+  name,
+  links: undefined,
+  ...nameWidths(name, side.seed),
+})
 
 function toSide(id: string | null, participants: Participants, result: DrawSide["result"]): DrawSide {
   const participant = id ? participants.get(id) : undefined
@@ -142,6 +151,7 @@ function toSide(id: string | null, participants: Participants, result: DrawSide[
   const seed = participant ? shownSeed(participant.seed) : null
   return {
     name,
+    links: nameLinks(name, participant?.profiles),
     seed,
     known: !!participant && !isToConfirmParticipant(participant),
     result,
@@ -317,8 +327,10 @@ function buildBody(
       ? Math.max(0, last - mainRound.roundsToFinal)
       : last
   // En campeones, nombre completo también en dobles.
-  const champion = tree.champion ? (byId.get(tree.champion.id)?.display_name ?? null) : null
-  return { kind: "tree", size, rounds, current, champion }
+  const winner = tree.champion ? byId.get(tree.champion.id) : undefined
+  const champion = winner?.display_name ?? null
+  const championLinks = nameLinks(champion ?? "", winner?.profiles)
+  return { kind: "tree", size, rounds, current, champion, championLinks }
 }
 
 // ── La página ────────────────────────────────────────────────────────────────

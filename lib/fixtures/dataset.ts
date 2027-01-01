@@ -26,6 +26,7 @@ import { createIdFactory } from "./ids"
 import { addMaster, type MasterTables } from "./master"
 import { MISSING_TABLE, type FixtureRow, type FixtureTables } from "./memoryClient"
 import type { FixtureScenario } from "./mode"
+import { buildProfileExamples } from "./profiles"
 import { pick, seededRandom } from "./random"
 import { FIXTURE_VENUES, scheduleDraw } from "./schedule"
 
@@ -185,6 +186,7 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
   const tieChoices: ZoneTieChoiceRow[] = []
   const master: MasterTables = { editions: [], categories: [], groups: [], participants: [], matches: [], tieChoices: [] }
   let americanos: AmericanoTables = { americanos: [], categories: [], results: [] }
+  let profileTables: Record<string, FixtureRow[]> = {}
 
   if (scenario !== "vacio") {
     const year = getArgentinaYear(now)
@@ -400,6 +402,11 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
       if (scenario === "tres-en-juego") addSpecial("final", year, "active")
     }
     if (hasAmericanos(scenario)) americanos = buildAmericanos(scenario, today, players.map((p) => p.id), nextId, addDays)
+    if (scenario === "perfiles") {
+      const examples = buildProfileExamples(players, year, nextId)
+      players.push(...examples.people)
+      profileTables = examples.tables
+    }
   }
 
   const without035 = scenario === "sin-migracion-035"
@@ -421,5 +428,5 @@ export function buildFixtureTables(scenario: FixtureScenario, now: Date = new Da
     circuito_americano_categories: without035 ? MISSING_TABLE : americanos.categories,
     circuito_americano_results: without035 ? MISSING_TABLE : americanos.results,
   }
-  return tables as unknown as Record<keyof typeof tables, FixtureRow[]>
+  return { ...profileTables, ...tables } as unknown as Record<keyof typeof tables, FixtureRow[]>
 }

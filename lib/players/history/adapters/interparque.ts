@@ -1,5 +1,5 @@
 // Interparque: single, todos contra todos por edición. No tiene rondas ni
-// finales, y el modelo no tiene marca de WO (OQ-56): no se infiere del score.
+// finales. El W.O. es la marca del panel (migración 039): del score no se infiere (OQ-56).
 // El campeón es el que marca el panel (interparque_players.is_champion).
 
 import { editionLabel } from "@/lib/interparque/editions"
@@ -25,6 +25,7 @@ export interface InterparqueRows {
     score: string | null
     status: string
     winner_player_id: string | null
+    is_walkover?: boolean // ausente sin la migración 039
   }[]
 }
 
@@ -65,6 +66,7 @@ export function adaptInterparque(rows: InterparqueRows, playerId: string): Histo
       out.rondas.push(contexto)
 
       const ganoB = m.winner_player_id === m.player_b_id
+      if (m.is_walkover) continue // R5
       if (m.status !== "completed" || (!ganoB && m.winner_player_id !== m.player_a_id)) continue
       out.partidos.push({
         ...contexto,

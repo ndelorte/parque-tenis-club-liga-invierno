@@ -6,6 +6,7 @@ import { getCircuitoParticipants, getParticipantShownNames } from "@/lib/data/ci
 import { getCircuitoMatches } from "@/lib/data/circuito/matches"
 import { getPublicVenues } from "@/lib/data/circuito/venues"
 import { mayHaveTies, readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
+import { getProfileDirectory } from "@/lib/data/players/directory"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
@@ -18,6 +19,7 @@ import { Zonas } from "@/components/circuito/zonas"
 import "@/components/circuito/torneo.css"
 import "@/components/circuito/cuadro.css"
 import "@/components/circuito/zonas.css"
+import { withProfiles } from "@/lib/players/profiles/links"
 import { pageMetadata } from "@/lib/seo/metadata"
 
 // Página de solo lectura: no escribe en la base al renderizar. El cuadro y el
@@ -75,7 +77,7 @@ export default async function CircuitoTorneoCategoriaPage({
   // "con menos de 4 inscriptos la categoría no se disputa ese mes".
   if (!selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)) notFound()
 
-  const [participants, matches, [edition], categories, tieChoices, venues] = await Promise.all([
+  const [participants, matches, [edition], categories, tieChoices, venues, directory] = await Promise.all([
     getCircuitoParticipants(category.id),
     getCircuitoMatches(category.id),
     // El torneo dice el mismo estado que en su página.
@@ -83,10 +85,17 @@ export default async function CircuitoTorneoCategoriaPage({
     getCircuitoCategoriesForEdition(editionRow.id),
     mayHaveTies(editionRow.year, category.draw_size) ? readCategoryTieChoices("category_id", category.id) : [],
     getPublicVenues(),
+    getProfileDirectory(),
   ])
   // En dobles se muestra solo "Apellido / Apellido".
   const shownNames = await getParticipantShownNames(participants, category.type)
-  const input = { drawSize: category.draw_size, participants, shownNames, matches, venues }
+  const input = {
+    drawSize: category.draw_size,
+    participants: withProfiles(participants, directory, category.type === "dobles"),
+    shownNames,
+    matches,
+    venues,
+  }
   const header = {
     tournament: edition.name,
     base: `/circuito-del-parque/torneos/${edition.slug}`,

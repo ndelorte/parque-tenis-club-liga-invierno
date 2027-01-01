@@ -37,7 +37,7 @@ Completar `.env.local` con los valores del proyecto Supabase:
 
 ### 2. Base de datos
 
-Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `039`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
+Las migraciones están en `/supabase/migrations/`. Ejecutarlas todas, en orden de nombre (`001` a `040`), en el editor SQL de Supabase. La lectura es pública y la escritura queda solo para la service role (ver `017_rls_solo_service_role.sql`). Ojo con una base nueva: ver la limitación de las tablas del Mid Master en el [README](../README.md#cómo-correrlo).
 
 ### 3. Instalar dependencias
 
@@ -280,6 +280,39 @@ borran). Por ejemplo, 30 monedas al campeón de un torneo mensual desde julio:
 Con una fecha pasada, los torneos desde ese día se corrigen en la siguiente conciliación.
 
 ---
+
+## Perfil de jugador
+
+`/jugadores/[slug]` está hecho y **apagado**: da 404, ningún nombre lleva a él y no figura en ninguna otra página. Para verlo
+en una máquina propia, con datos inventados: `CIRCUITO_FIXTURES=perfiles npm run dev` (las direcciones están en `lib/fixtures/profiles.ts`).
+
+### Qué falta antes de prenderlo
+
+1. **Revisar los datos (corrida 13.1)**. Todavía no se hizo y nada lo tapa: sin eso, el récord y el historial de una persona
+   salen mal con su nombre. `npm run audit:jugadores` (solo lee) informa qué falta: W.O. sin marcar, jugadores
+   repetidos o sin vincular y partidos incompletos.
+2. **Correr la migración 040** (abajo). Sin ella los perfiles se ven, pero no se puede ocultar nada.
+3. Que Nico diga que se publican.
+
+### Prenderlo
+
+En `lib/players/profiles/enabled.ts`, poner `PROFILES_PUBLISHED` en `true` y publicar esa versión. No hace falta nada más. Para
+apagarlo, `false`.
+
+### Ocultar el récord o los títulos de alguien (migración 040)
+
+`040_perfil_visibilidad.sql` se corre a mano, después de la 039; al principio trae la consulta que la verifica. No hay pantalla. En el editor SQL de Supabase:
+
+```sql
+insert into public.player_profile_visibility (player_id, show_record, show_titles)
+select id, false, false from public.players where slug = 'perez-juan'
+on conflict (player_id) do update
+  set show_record = excluded.show_record, show_titles = excluded.show_titles, updated_at = now();
+```
+
+- `slug` es lo que sigue a `/jugadores/` en la dirección de su perfil. Tiene que decir `INSERT 0 1`: si dice `0 0`, no existe.
+- Primero va el récord y después los títulos: `false` oculta, `true` muestra. Tiene efecto en el momento.
+- El historial de partidos, el cara a cara y la posición en el Ranking son públicos siempre (D9).
 
 ## Historia del día del Circuito
 

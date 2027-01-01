@@ -100,6 +100,26 @@ async function moveInDrawRankings(db: Db, keepId: string, dropId: string): Promi
   }
 }
 
+// Lo que ocultó de su perfil (migración 040, se corre a mano): si lo pidió en cualquiera de las
+// dos fichas, sigue oculto en la que queda.
+async function mergeProfileVisibility(db: Db, keepId: string, dropId: string): Promise<void> {
+  const { data, error } = await db
+    .from("player_profile_visibility")
+    .select("player_id, show_record, show_titles")
+    .in("player_id", [keepId, dropId])
+  if (isMissingTableError(error)) return
+  if (error) throw new Error(`Leyendo qué muestra el perfil: ${error.message}`)
+  const rows = (data ?? []) as Array<{ player_id: string; show_record: boolean; show_titles: boolean }>
+  if (!rows.some((r) => r.player_id === dropId)) return
+  await must(
+    db.from("player_profile_visibility").upsert(
+      { player_id: keepId, show_record: rows.every((r) => r.show_record), show_titles: rows.every((r) => r.show_titles) },
+      { onConflict: "player_id" },
+    ),
+    "Guardando qué muestra el perfil",
+  )
+}
+
 // Unifica dos fichas de la misma persona: todo lo que apuntaba a `dropId`
 // pasa a `keepId` (inscripciones y puntos del Circuito, equipos, canchas e
 // inscripciones online de la Liga y de los americanos, DNI, vínculo de Interparque), se registra la
@@ -301,6 +321,7 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
     summary.americanoRegistrations++
   }
   await moveInDrawRankings(db, keepId, dropId)
+  await mergeProfileVisibility(db, keepId, dropId)
 
   const parts = finalName ? finalName.trim().replace(/\s+/g, " ") : null
   if (parts) {

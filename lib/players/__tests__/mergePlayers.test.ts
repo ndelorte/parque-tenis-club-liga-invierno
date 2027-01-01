@@ -26,6 +26,7 @@ function table(name: string) {
   let columns: string[] = []
   let op: "select" | "update" | "delete" | "upsert" = "select"
   let values: Row = {}
+  let conflictKey = ""
 
   const run = (): { data: Row[] | null; error: DbError | null } => {
     if (missing024) {
@@ -42,7 +43,7 @@ function table(name: string) {
     if (op === "update") hit.forEach((r) => Object.assign(r, values))
     if (op === "delete") data[name] = rows.filter((r) => !hit.includes(r))
     if (op === "upsert") {
-      const existing = rows.find((r) => r.old_player_id === values.old_player_id)
+      const existing = rows.find((r) => r[conflictKey] === values[conflictKey])
       if (existing) Object.assign(existing, values)
       else rows.push({ ...values })
     }
@@ -54,7 +55,7 @@ function table(name: string) {
     order: () => q,
     range: () => q,
     update: (v: Row) => ((op = "update"), (values = v), (columns = [...columns, ...Object.keys(v)]), q),
-    upsert: (v: Row) => ((op = "upsert"), (values = v), q),
+    upsert: (v: Row, { onConflict }: { onConflict: string }) => ((op = "upsert"), (values = v), (conflictKey = onConflict), q),
     delete: () => ((op = "delete"), q),
     eq: (k: string, v: unknown) => (columns.push(k), filters.push((r) => r[k] === v), q),
     in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),
@@ -272,5 +273,26 @@ describe("mergePlayers: Parque Coin", () => {
     expect(data.parque_coin_movements).toEqual(before)
     expect(from.mock.calls.filter(([name]) => name.startsWith("parque_coin"))).toEqual([])
     expect(data.player_redirects).toContainEqual({ old_player_id: DROP, new_player_id: KEEP, old_slug: "juan-perez" })
+  })
+})
+
+describe("qué muestra el perfil (migración 040)", () => {
+  const row = (player_id: string, show_record: boolean, show_titles: boolean) => ({ player_id, show_record, show_titles })
+  const kept = () => data.player_profile_visibility.find((r) => r.player_id === KEEP)
+
+  it("lo que estaba oculto en cualquiera de las dos fichas sigue oculto en la que queda", async () => {
+    data.player_profile_visibility = [row(DROP, false, true)]
+    await merge()
+    expect(kept()).toMatchObject({ show_record: false, show_titles: true })
+
+    data.player_profile_visibility = [row(DROP, false, true), row(KEEP, true, false)]
+    await merge()
+    expect(kept()).toMatchObject({ show_record: false, show_titles: false })
+  })
+
+  it("si la que se va no ocultaba nada, no escribe", async () => {
+    data.player_profile_visibility = [row(KEEP, false, true)]
+    await merge()
+    expect(writes).not.toContain("upsert player_profile_visibility")
   })
 })

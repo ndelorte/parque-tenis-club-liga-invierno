@@ -1,3 +1,5 @@
+import type { EntrantProfiles } from "@/lib/players/profiles/links"
+
 export type MatchStatus = "pending" | "scheduled" | "played" | "walkover"
 export type CategoryType = "singles" | "doubles"
 
@@ -6,6 +8,7 @@ export interface MmParticipant {
   displayName: string
   // Puesto con el que entró al sorteo; ausente si la base no lo tiene.
   seed?: number
+  profiles?: EntrantProfiles
 }
 
 export interface MmMatch {

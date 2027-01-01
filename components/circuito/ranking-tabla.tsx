@@ -4,6 +4,7 @@ import { Fragment, useState, type CSSProperties } from "react"
 import { AMERICANOS_THAT_COUNT } from "@/lib/circuito/americanoPoints"
 import { displayWidthEm } from "@/lib/circuito/displayText"
 import type { RankingAmericano, RankingColumn, RankingRow, RankingTable } from "@/lib/circuito/rankingView"
+import { NombreJugador } from "./nombre-jugador"
 
 const COLUMNS = 5
 
@@ -80,7 +81,9 @@ function Fila({ columns, row, shared }: { columns: RankingColumn[]; row: Ranking
         <td className="cdp-k-puesto">{row.position}</td>
         <th scope="row" className="cdp-k-jugador">
           <span>
-            <span style={{ "--palabra": row.longestWordEm } as CSSProperties}>{row.name}</span>
+            <span style={{ "--palabra": row.longestWordEm } as CSSProperties}>
+              <NombreJugador name={row.name} links={row.links} />
+            </span>
           </span>
         </th>
         <td className="cdp-k-jugados">{row.tournaments}</td>

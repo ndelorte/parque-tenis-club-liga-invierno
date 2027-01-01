@@ -209,6 +209,11 @@
     margin-left: auto;
     cursor: pointer;
   }
+  /* El nombre queda por encima del botón, que cubre la fila entera. */
+  .cdp-k-jugador .cdp-perfil {
+    position: relative;
+    z-index: 1;
+  }
   .cdp-k-abrir button::after {
     content: "";
     position: absolute;
@@ -520,6 +525,10 @@
     }
     .cdp-k-tabla .cdp-k-jugador {
       padding-left: 6px;
+    }
+    /* En dos renglones, la zona de toque cubre los dos. */
+    .cdp-k-jugador .cdp-perfil {
+      display: inline-block;
     }
     .cdp-k-tabla .cdp-k-jugados {
       width: 42px;

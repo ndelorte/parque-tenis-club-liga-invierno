@@ -20,6 +20,7 @@ import {
 import { AMERICANOS_CALENDAR_2027 } from "@/lib/circuito/calendar2027"
 import { MIGRATION_035_MESSAGE, MIGRATION_036_MESSAGE } from "@/lib/circuito/pendingMigrations"
 import { usesRules2027 } from "@/lib/circuito/season"
+import { getProfileDirectory } from "@/lib/data/players/directory"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { getArgentinaDateKey } from "@/lib/dates/argentina"
 import { isDateOnly } from "@/lib/dates/dateOnly"
@@ -27,6 +28,7 @@ import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createPublicClient } from "@/lib/supabase/public"
+import { withRowLinks } from "@/lib/players/profiles/links"
 import type { Database } from "@/lib/supabase/types"
 
 // Americanos del Circuito (migración 035). Los resultados de uno sin terminar no se
@@ -59,14 +61,18 @@ async function readPublished(from: number, to: number): Promise<Published[]> {
   return data
 }
 
-async function readResults<T>(americanos: readonly Published[], columns: string, categorySlug?: string): Promise<T[]> {
+async function readResults<T>(
+  americanos: readonly Published[],
+  columns: string,
+  only?: { column: "player_id" | "circuito_americano_categories.category_slug"; value: string },
+): Promise<T[]> {
   if (americanos.length === 0) return []
   const { data, error } = await fetchAllRows<T>((first, last) => {
     const query = createPublicClient()
       .from("circuito_americano_results")
       .select(columns)
       .in("circuito_americano_categories.americano_id", americanos.map((a) => a.id))
-    return (categorySlug ? query.eq("circuito_americano_categories.category_slug", categorySlug) : query)
+    return (only ? query.eq(only.column, only.value) : query)
       .order("id")
       .range(first, last)
   })
@@ -85,7 +91,7 @@ export async function getCategoryAmericanos(categorySlug: string, from: number, 
   }>(
     americanos,
     "player_id, step, players(display_name), circuito_americano_categories!inner(americano_id, category_slug)",
-    categorySlug,
+    { column: "circuito_americano_categories.category_slug", value: categorySlug },
   )
   return americanos.flatMap(({ id, date, kind }) => {
     const own = results.filter((r) => r.circuito_americano_categories.americano_id === id)
@@ -101,11 +107,12 @@ export async function getCategoryAmericanos(categorySlug: string, from: number, 
   })
 }
 
-/** Slugs de las categorías donde alguien sumó en un americano de esos años. */
-export async function getAmericanoCategorySlugs(from: number, to: number): Promise<string[]> {
+/** Slugs de las categorías donde alguien, o ese jugador, sumó en un americano de esos años. */
+export async function getAmericanoCategorySlugs(from: number, to: number, playerId = ""): Promise<string[]> {
   const rows = await readResults<{ circuito_americano_categories: { category_slug: string } }>(
     await readPublished(from, to),
     "circuito_americano_categories!inner(americano_id, category_slug)",
+    playerId ? { column: "player_id", value: playerId } : undefined,
   )
   return [...new Set(rows.map((r) => r.circuito_americano_categories.category_slug))]
 }
@@ -192,8 +199,16 @@ export async function getPublicAmericanoBySlug(slug: string): Promise<PublicAmer
 /** Los resultados de uno ya publicado; de otro no se piden. */
 export async function getPublicAmericanoResults(americano: PublicAmericano): Promise<PublicAmericanoResult[]> {
   if (americano.status !== "finished") return []
-  const results = await readEntrantResults(createPublicClient(), americano.categories.map((c) => c.id))
-  return results.map(({ categoryId, step, players }) => ({ categoryId, step, players: players.map((p) => p.displayName) }))
+  const [results, directory] = await Promise.all([
+    readEntrantResults(createPublicClient(), americano.categories.map((c) => c.id)),
+    getProfileDirectory(),
+  ])
+  return results.map(({ categoryId, step, players }) => ({
+    categoryId,
+    step,
+    players: players.map((p) => p.displayName),
+    ...(directory && { links: withRowLinks(players, directory).map((p) => p.links?.[0] ?? null) }),
+  }))
 }
 
 /** Resultados de esas categorías, un renglón por jugador o por pareja. */

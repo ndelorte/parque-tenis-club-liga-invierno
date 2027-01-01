@@ -240,7 +240,7 @@ describe("categoría ya acreditada que deja de estar terminada (M13)", () => {
   })
 })
 
-describe("Mid Master y Final Master (M2, M11, M13)", () => {
+describe("Mid Master y Final Master (M2, M11, M13, M14)", () => {
   const match = (phase: string, a: string, b: string, winner: string | null, is_walkover = false) => ({
     phase, participant_1_id: a, participant_2_id: b, winner_participant_id: winner, status: winner ? "played" : "pending", is_walkover,
   })
@@ -258,6 +258,15 @@ describe("Mid Master y Final Master (M2, M11, M13)", () => {
 
   it("cobra las 5 quien jugó un partido, aunque haya faltado a otro", () => {
     expect(of({ matches: [...category.matches, match("group", "c", "d", "d"), match("group", "a", "d", "a", true)] })).toMatchObject({ d1: 5, d2: 5 })
+  })
+
+  it("quien no jugó ningún partido de la categoría tampoco cobra el podio (M14)", () => {
+    // d llega a la final sin entrar a la cancha.
+    const matches = [match("group", "a", "c", "a"), match("semifinal", "b", "d", "d", true)]
+    expect(of({ matches: [...matches, match("final", "a", "d", "a", true)] })).toEqual({ a1: 55, a2: 55, c1: 5, c2: 5 })
+    expect(of({ matches: [...matches, match("final", "a", "d", "d", true)] })).toEqual({ a1: 25, a2: 25, c1: 5, c2: 5 })
+    // Con la final jugada ya jugó un partido.
+    expect(of({ matches: [...matches, match("final", "a", "d", "d")] })).toMatchObject({ d1: 55, d2: 55, a1: 25 })
   })
 
   it("sin la final jugada no se toca; en borrador no da nada; antes de 2027 no cuenta", () => {
