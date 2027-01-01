@@ -3,10 +3,11 @@
 import { useId, useState } from "react"
 import { ImageDown } from "lucide-react"
 import { InlineError } from "@/components/admin/states"
+import type { StoryFonts } from "@/components/circuito/storyCanvas"
 import { Button } from "@/components/ui/button"
 import { storyDayLabel, storyFileName, storyPages, storySummary, unconfirmedText, type StoryDay } from "@/lib/circuito/dayStory"
 import { downloadBlob } from "./exportBracketImage"
-import { renderDayStoryJpeg, type StoryFonts } from "./exportDayStory"
+import { renderDayStoryJpeg } from "./exportDayStory"
 
 /** Elegir el día y descargar sus imágenes, de a una: algunos teléfonos bloquean varias descargas juntas. */
 export function DayStoryDownload({
