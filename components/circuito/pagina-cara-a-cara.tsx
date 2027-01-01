@@ -5,17 +5,16 @@ import type { HeadToHead } from "@/lib/players/profiles/headToHead"
 import { profilePath, type ProfileName } from "@/lib/players/profiles/links"
 import { BuscarRival, FilaPartido, Marca, markWidthEm, recordStyle, Seccion } from "./partes-jugador"
 
-// Cortes de perfil.css: hasta ese ancho de pantalla, en px, los nombres van uno debajo del otro.
-const STACK_CUTS = [930, 1040, 1210, 1320, 1439]
+// Anchos de pantalla, en px, desde los que perfil.css puede poner nombre, marcador y nombre en tres columnas.
+const THREE_FROM = [931, 1241, 1440]
 
-// Se apilan solo si lado a lado quedarían más chicos que los títulos de sección (84 px). La cuenta
-// da la pantalla más angosta en la que entran dos renglones de `width` em a 84 px (168) junto al
-// tablero (15vw por em de marcador) y lo fijo: márgenes, separaciones y relleno (292).
-function stackedUntil(width: number, markWidth: number) {
-  if (width <= 2.2) return // un nombre corto va siempre al lado
-  if (width > 4.5) return "siempre" // uno muy largo, nunca: tampoco en celular
+// Van en tres columnas desde que los nombres entran a no menos que los títulos de sección (84 px).
+// La cuenta da la pantalla más angosta en la que entran dos renglones de `width` em a 84 px (168)
+// junto al tablero (15vw por em de marcador) y lo fijo: márgenes, separaciones y relleno (292).
+function threeColumnsFrom(width: number, markWidth: number) {
+  if (width <= 2.2) return 761 // un nombre corto va siempre al lado
   const fitsFrom = (168 * width + 292) / (1 - 0.15 * markWidth)
-  return STACK_CUTS.find((cut) => fitsFrom <= cut) ?? 1439
+  return THREE_FROM.find((from) => fitsFrom <= from)
 }
 
 // "Salas perdió", a 23 px, con el relleno y el borde de la etiqueta.
@@ -43,7 +42,7 @@ export function PaginaCaraACara({ player, rival, rivalSearch, total, split, summ
           <h1 id="titulo" className="sr-only">
             {player.name} contra {rival.name}
           </h1>
-          <div className="cdp-j-duelo" data-apilado={stackedUntil(width, markWidth)} style={style}>
+          <div className="cdp-j-duelo" data-apilado={width > 4.5 || undefined} data-tres={threeColumnsFrom(width, markWidth)} style={style}>
             <Lado slug={player.slug} lines={names[0]} />
             <p className="cdp-j-tablero">
               <Marca {...total} />
