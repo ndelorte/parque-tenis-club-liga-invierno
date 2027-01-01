@@ -336,6 +336,16 @@
     .cdp-m-nombre[data-dobles] {
       --letra: 28px;
     }
+    /* En dos renglones, la zona de toque cubre los dos. */
+    .cdp-m-nombre .cdp-perfil {
+      display: inline-block;
+    }
+    /* En dobles cada nombre ocupa sus 44 px, como en los cuadros. */
+    .cdp-m-nombre[data-dobles] .cdp-perfil {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
     .cdp-m-clasificados li i {
       font-size: 20px;
     }

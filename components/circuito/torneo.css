@@ -79,16 +79,35 @@
       height: max(44px, 100%);
       transform: translateY(-50%);
     }
+    /* Un nombre solo: la zona es la de su bloque entero. Así no cambia si baja a dos renglones ni
+       se corre hacia la fila de al lado cuando la preclasificación queda debajo. */
+    :is(.cdp-q-nombre > span, .cdp-z-nombre > span, .cdp-lado, .cdp-final > span):has(> .cdp-perfil:not([data-pareja])) {
+      position: relative;
+      > .cdp-perfil {
+        position: static;
+      }
+    }
+    /* Los dos campeones, uno debajo del otro, quedan a 44 px. */
+    .cdp-lado:has(> .cdp-perfil) + .cdp-lado {
+      margin-top: max(0px, 44px - 0.95em);
+    }
+    /* El rival de la final está pegado al campeón: su zona crece solo para abajo y el campeón deja el resto. */
+    .cdp-cruce[data-campeon]:has(.cdp-perfil) {
+      padding-bottom: max(0px, (44px - 0.95em) / 2 - 2px);
+    }
+    .cdp-final .cdp-perfil:not([data-pareja])::after {
+      top: 0;
+      transform: none;
+    }
     /* En una pareja, cada nombre ocupa sus 44 px: en un renglón entran en la fila; en dos, la fila
        crece, porque si no uno taparía al otro. */
-    .cdp-perfil:has(+ .cdp-perfil),
-    .cdp-perfil + .cdp-perfil {
+    .cdp-perfil[data-pareja] {
       display: inline-flex;
       align-items: center;
       min-height: 44px;
     }
     /* La preclasificación que baja sola de renglón no toca el borde de la fila. */
-    .cdp-perfil + .cdp-perfil ~ .cdp-pre {
+    .cdp-perfil[data-pareja] ~ .cdp-pre {
       display: inline-block;
       padding-bottom: 5px;
     }

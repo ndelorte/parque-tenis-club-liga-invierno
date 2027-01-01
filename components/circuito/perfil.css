@@ -164,7 +164,7 @@
   }
   .cdp-j-rivales li > :first-child {
     padding: 8px 0 4px;
-    font: 900 40px/0.9 var(--font-sofia-condensed), sans-serif;
+    font: 900 40px/1.05 var(--font-sofia-condensed), sans-serif;
     text-transform: uppercase;
     overflow-wrap: break-word;
     color: var(--cdp-tinta);
@@ -425,8 +425,10 @@
       padding-inline: 13px;
       font-size: 21px;
     }
+    /* En dos renglones, la tilde del segundo no toca las letras del primero. */
     .cdp-j-torneo h3 {
       font-size: 40px;
+      line-height: 1.05;
     }
     .cdp-j-torneo h3 span {
       font-size: 19px;
@@ -454,10 +456,12 @@
       padding: 0;
       font-size: 28px;
     }
-    /* 44 px para el dedo: cada rival ocupa ese alto y el enlace lo cubre entero. */
+    /* 44 px para el dedo: cada rival ocupa ese alto y el enlace lo cubre entero. El interlineado
+       es para el nombre de dos renglones: el subrayado del primero no cruza las tildes del segundo. */
     .cdp-j-quien > span {
       position: relative;
-      padding-block: 8px;
+      padding-block: 3.5px;
+      line-height: 1.35;
     }
     .cdp-j-quien a::after {
       content: "";

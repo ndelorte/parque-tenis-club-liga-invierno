@@ -526,6 +526,10 @@
     .cdp-k-tabla .cdp-k-jugador {
       padding-left: 6px;
     }
+    /* En dos renglones, la zona de toque cubre los dos. */
+    .cdp-k-jugador .cdp-perfil {
+      display: inline-block;
+    }
     .cdp-k-tabla .cdp-k-jugados {
       width: 42px;
     }
