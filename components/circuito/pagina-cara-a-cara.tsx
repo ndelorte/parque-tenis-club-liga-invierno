@@ -6,7 +6,7 @@ import { profilePath, type ProfileName } from "@/lib/players/profiles/links"
 import { BuscarRival, FilaPartido, Marca, markWidthEm, recordStyle, Seccion } from "./partes-jugador"
 
 // Anchos de pantalla, en px, desde los que perfil.css puede poner nombre, marcador y nombre en tres columnas.
-const THREE_FROM = [931, 1241, 1440]
+const THREE_FROM = [931, 1241, 1440, 1640]
 
 // Van en tres columnas desde que los nombres entran a no menos que los títulos de sección (84 px).
 // La cuenta da la pantalla más angosta en la que entran dos renglones de `width` em a 84 px (168)

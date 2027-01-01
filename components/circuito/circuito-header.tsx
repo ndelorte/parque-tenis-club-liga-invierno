@@ -11,7 +11,7 @@ import { CLUB, WA_GENERAL_MESSAGE, waLink } from "@/lib/site"
 import { wrapFocusIndex } from "@/lib/ui/focusTrap"
 
 // Desde este ancho entran las secciones del club en la barra (mismo corte en circuito.css).
-const WIDE_BAR = "(min-width: 1041px)"
+const WIDE_BAR = "(min-width: 1101px)"
 
 interface CircuitoHeaderProps {
   year: number

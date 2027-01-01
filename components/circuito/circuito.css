@@ -403,8 +403,9 @@
       gap: 18px;
     }
   }
-  /* El mismo corte está en circuito-header.tsx (WIDE_BAR). */
-  @media (max-width: 1040px) {
+  /* Más angosta, las secciones del club se pisan con el nombre. El mismo corte está en
+     circuito-header.tsx (WIDE_BAR). */
+  @media (max-width: 1100px) {
     .cdp-secciones {
       display: none;
     }

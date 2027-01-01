@@ -405,7 +405,7 @@
     display: grid;
     grid-template: "uno otro" "marca marca" / minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
-    gap: 16px clamp(14px, 13vw - 86px, 40px); /* angosta: los nombres no bajan de 79 px */
+    gap: 16px clamp(14px, 13vw - 86px, 40px); /* angosta: un nombre de hasta 4 em no baja de 79 px */
     margin-top: 34px;
   }
   .cdp-j-duelo > :first-child {
@@ -437,6 +437,11 @@
   }
   @media (min-width: 1440px) {
     .cdp-j-duelo[data-tres="1440"] {
+      grid-template: var(--tres);
+    }
+  }
+  @media (min-width: 1640px) {
+    .cdp-j-duelo[data-tres="1640"] {
       grid-template: var(--tres);
     }
   }
