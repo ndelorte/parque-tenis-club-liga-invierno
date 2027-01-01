@@ -97,8 +97,11 @@ export interface RankingPlace {
 }
 
 /** Si figura en varias categorías, la de mejor puesto y, a igual puesto, la de más puntos (provisorio, OQ-91). */
+export const bestPlace = (places: readonly RankingPlace[]): RankingPlace | undefined =>
+  [...places].sort((a, b) => a.position - b.position || b.points - a.points)[0]
+
 export function bestRankingPlace(places: readonly RankingPlace[], currentYear: number): { text: string; href: string } | null {
-  const [best] = [...places].sort((a, b) => a.position - b.position || b.points - a.points)
+  const best = bestPlace(places)
   if (!best) return null
   return {
     text: `${best.position}.º en el Ranking de ${categoryFullName(best.category)}`,
@@ -112,7 +115,7 @@ export const categoryOf = ({ categoria, competencia, modalidad }: Pick<Contexto,
   !categoria ? "" : competencia === "liga" ? categoria.nombre : categoryFullName({ name: categoria.nombre, type: modalidad })
 
 // "Miami Open" + 2027. El nombre de una Liga ya puede traer el año.
-function tournamentOf({ torneo, competencia }: Pick<Contexto, "torneo" | "competencia">): { name: string; year: string } {
+export function tournamentOf({ torneo, competencia }: Pick<Contexto, "torneo" | "competencia">): { name: string; year: string } {
   const year = String(torneo.anio)
   if (competencia === "interparque") return { name: `Interparque, ${lowerFirst(torneo.nombre)}`, year }
   const name = torneo.nombre.trim()
@@ -162,10 +165,10 @@ export interface TitlesSection {
  * "Campeona" o "Campeón", igual en todo el perfil: femenino si jugó alguna categoría de Damas. Quien
  * solo jugó mixto queda en masculino, porque no se guarda el género (provisorio, OQ-91).
  */
-const playedWomens = ({ partidos, logros, rondas }: HistorialJugador) =>
+export const playedWomens = ({ partidos, logros, rondas }: HistorialJugador) =>
   [...partidos, ...logros, ...rondas].some(({ categoria }) => /\bdamas\b/i.test(categoria?.nombre ?? ""))
 
-function titleLabel(tipo: Logro["tipo"], women: boolean): string {
+export function titleLabel(tipo: Logro["tipo"], women: boolean): string {
   switch (tipo) {
     case "campeon":
       return women ? "Campeona" : "Campeón"
@@ -178,11 +181,16 @@ function titleLabel(tipo: Logro["tipo"], women: boolean): string {
   }
 }
 
+/** "Fecha 3" o "Sin determinar" no son una ronda a la que se llega. */
+export const palmaresOf = (history: HistorialJugador) =>
+  calcularPalmares({
+    ...history,
+    rondas: history.rondas.filter((r) => r.instancia.tipo !== "fecha" && r.instancia.tipo !== "sin_determinar"),
+  })
+
 /** null: no hay nada para mostrar y la sección no va. */
 export function titlesSection(history: HistorialJugador): TitlesSection | null {
-  // "Fecha 3" o "Sin determinar" no son una ronda a la que se llega.
-  const rondas = history.rondas.filter((r) => r.instancia.tipo !== "fecha" && r.instancia.tipo !== "sin_determinar")
-  const { titulos, finales, campeonRepechaje, mejorRonda } = calcularPalmares({ ...history, rondas })
+  const { titulos, finales, campeonRepechaje, mejorRonda } = palmaresOf(history)
   const women = playedWomens(history)
   const row = (logro: Logro): TitleRow => ({
     label: titleLabel(logro.tipo, women),
