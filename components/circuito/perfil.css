@@ -398,8 +398,23 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    column-gap: 40px;
+    gap: 20px 40px;
     margin-top: 34px;
+  }
+  /* Nombres que lado a lado quedarían más chicos que un h2: uno debajo del otro. */
+  .cdp-j-duelo[data-apilado="siempre"] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 20px;
+  }
+  @media (min-width: 761px) and (max-width: 1320px) {
+    .cdp-j-duelo[data-apilado="1320"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 761px) and (max-width: 1040px) {
+    .cdp-j-duelo[data-apilado] {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .cdp-j-lado {
     container-type: inline-size;
@@ -431,6 +446,7 @@
     text-align: right;
   }
   .cdp-j-tablero {
+    justify-self: center;
     padding: 26px 50px 14px;
     background: #1c3a2a; /* tablero, en los dos modos */
     font: 900 min(15vw, 220px, 32cqi / var(--ancho-marca)) / 0.8 var(--font-sofia-condensed), sans-serif;
@@ -494,14 +510,6 @@
     .cdp-j-encabezado h2 {
       margin-bottom: 22px;
     }
-    /* Dos nombres largos, uno debajo del otro. */
-    .cdp-j-duelo[data-largo] {
-      grid-template-columns: minmax(0, 1fr);
-      row-gap: 20px;
-    }
-    .cdp-j-duelo[data-largo] .cdp-j-tablero {
-      justify-self: center;
-    }
     .cdp-j-titulos li {
       grid-template-columns: calc(var(--cdp-margen) + 190px) minmax(0, 1fr) minmax(0, max-content);
     }
@@ -560,11 +568,10 @@
     }
     .cdp-j-tablero {
       grid-column: 1 / -1;
-      justify-self: center;
       padding: 18px 44px 8px;
       font-size: min(30vw, (100cqi - 88px) / var(--ancho-marca));
     }
-    .cdp-j-duelo:not([data-largo]) .cdp-j-tablero {
+    .cdp-j-duelo:not([data-apilado="siempre"]) .cdp-j-tablero {
       grid-row: 2;
     }
     .cdp-j-resumen {

@@ -5,9 +5,13 @@ import type { HeadToHead } from "@/lib/players/profiles/headToHead"
 import { profilePath, type ProfileName } from "@/lib/players/profiles/links"
 import { BuscarRival, FilaPartido, Marca, markWidthEm, recordStyle, Seccion } from "./partes-jugador"
 
-// Desde este ancho, en em, dos nombres no entran lado a lado en una pantalla angosta a un tamaño
-// que se lea bien: van uno debajo del otro.
-const SIDE_BY_SIDE_MAX_EM = 4.5
+// Lado a lado, los nombres tienen que quedar más grandes que los títulos de sección. Según el
+// renglón más largo, en em, hasta qué ancho de pantalla van uno debajo del otro (perfil.css).
+function stackedUntil(width: number) {
+  if (width > 4.5) return "siempre"
+  if (width > 2.7) return "1320"
+  if (width > 2.2) return "1040"
+}
 
 // "Salas perdió", a 23 px, con el relleno y el borde de la etiqueta.
 const labelWidthPx = (label: string) => Math.ceil(displayWidthEm(label) * 24.5 + 34)
@@ -33,7 +37,7 @@ export function PaginaCaraACara({ player, rival, rivalSearch, total, split, summ
           <h1 id="titulo" className="sr-only">
             {player.name} contra {rival.name}
           </h1>
-          <div className="cdp-j-duelo" data-largo={width > SIDE_BY_SIDE_MAX_EM || undefined} style={style}>
+          <div className="cdp-j-duelo" data-apilado={stackedUntil(width)} style={style}>
             <Lado slug={player.slug} lines={names[0]} />
             <p className="cdp-j-tablero">
               <Marca {...total} />
