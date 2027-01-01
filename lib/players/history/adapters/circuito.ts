@@ -273,7 +273,7 @@ export function segundoSinFinal(drawSize: number | null, matches: CircuitoMatchI
 }
 
 // Un partido con día cargado (desde 2027) lleva ese día. Los demás, el mes de la edición
-// (R7, OQ-67); si otros de la categoría tienen día, se ordenan junto al último hasta su
+// (R7, H10); si otros de la categoría tienen día, se ordenan junto al último hasta su
 // instancia: una final sin día no queda debajo de una semifinal con día.
 function fechaDe(m: CircuitoMatchInput, matches: CircuitoMatchInput[], instancias: CircuitoRondas["instancias"], mes: Fecha): Fecha {
   if (m.scheduled_date) return { valor: m.scheduled_date.slice(0, 10), precision: "dia" }
