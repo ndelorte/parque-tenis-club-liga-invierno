@@ -210,7 +210,7 @@ function finalResult(final: FeaturedMatchRow, { participants }: LandingCategoryI
   // Un W.O. se guarda con un 6-0 6-0 que no se jugó: va solo la marca.
   const score = ending === "W.O." ? "" : scoreFromWinnerSide(final.score, winner === "A" ? "a" : "b")
   const sets = score.split(/\s+/).filter(Boolean)
-  return sets.length > 0 || ending 
+  return sets.length > 0 || ending
     ? { opponent: opponent.display_name, opponentLinks: nameLinks(opponent.display_name, opponent.profiles), sets, ending }
     : null
 }

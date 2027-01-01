@@ -67,6 +67,30 @@
     text-decoration-thickness: 0.06em;
     text-underline-offset: 0.12em;
   }
+  /* En celular, la zona de toque llega a 44 px sin mover nada, como en la sede. */
+  @media (max-width: 760px) {
+    .cdp-perfil {
+      position: relative;
+    }
+    .cdp-perfil::after {
+      content: "";
+      position: absolute;
+      inset: 50% 0 auto;
+      height: max(44px, 100%);
+      transform: translateY(-50%);
+    }
+    /* Una pareja puede quedar en dos renglones pegados, así que no llega a 44: cada nombre crece
+       hacia su lado y poco, para no tapar al otro ni a la fila de al lado. */
+    .cdp-perfil:has(+ .cdp-perfil)::after,
+    .cdp-perfil + .cdp-perfil::after {
+      inset: auto 0 0;
+      height: max(34px, 100%);
+      transform: none;
+    }
+    .cdp-perfil + .cdp-perfil::after {
+      inset: 0 0 auto;
+    }
+  }
 
   /* Botón: todo se mide en em, así cada lugar solo pone el tamaño de letra. */
   .cdp-boton {
