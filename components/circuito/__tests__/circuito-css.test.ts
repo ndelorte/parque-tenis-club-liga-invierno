@@ -244,6 +244,9 @@ describe("circuito.css", () => {
         for (const bg of ["--brand", "--board"]) expect(contrast(fg, t[bg])).toBeGreaterThanOrEqual(4.5)
       expect(contrast("#ffffff", t["--accent"])).toBeGreaterThanOrEqual(4.5) // "Ganó"
       expect(contrast("#d4e04a", t["--brand"])).toBeGreaterThanOrEqual(3)
+      // Cara a cara: el marcador grande sobre el tablero, y el campo del buscador.
+      for (const fg of [t["--clay"], "#ffffff", own["--cdp-suave"]]) expect(contrast(fg, "#1c3a2a")).toBeGreaterThanOrEqual(3)
+      for (const bg of ["--surface", "--background"]) expect(contrast(t["--muted-foreground"], t[bg])).toBeGreaterThanOrEqual(4.5)
     }
   })
 

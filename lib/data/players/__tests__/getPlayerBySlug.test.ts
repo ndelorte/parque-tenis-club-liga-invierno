@@ -57,4 +57,9 @@ describe("getPlayerBySlug", () => {
     errors.players = { code: "42703", message: "column players.slug does not exist" }
     await expect(getPlayerBySlug("perez-juan")).resolves.toBeNull()
   })
+
+  it.each(["players", "player_redirects"])("si falla la lectura de %s, lanza: no es que no exista", async (name) => {
+    errors[name] = { code: "57014", message: "timeout" }
+    await expect(getPlayerBySlug("perez-juan")).rejects.toThrow("57014")
+  })
 })

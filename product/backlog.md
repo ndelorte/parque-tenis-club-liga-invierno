@@ -343,7 +343,7 @@ Rediseño del Circuito, inscripción, horarios y sede, americanos, perfil, cuent
 - [x] Americanos (datos, puntos, panel, sección pública, inscripción y desglose en el Ranking y la Carrera; provisorios en OQ-89)
 - [ ] Etapa 4 — Perfil y cara a cara
   - [x] 14.1: perfil público y enlaces desde el Circuito, **apagados** hasta revisar los datos (migración 040, a mano; provisorios en OQ-91)
-  - [ ] 14.2: página y buscador del cara a cara
+  - [x] 14.2: página y buscador del cara a cara, **apagados** con el mismo interruptor (provisorios en OQ-91)
   - [ ] 14.3: imágenes para compartir y sitemap
   - [ ] 13.1: revisar los datos de los jugadores y prender los perfiles (`operacion.md`, "Perfil de jugador")
 - [ ] Etapa 5 — Cuentas de jugador

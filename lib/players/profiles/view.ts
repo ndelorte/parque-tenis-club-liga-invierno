@@ -9,9 +9,15 @@ import { dateParts } from "@/lib/dates/dateOnly"
 import { calcularPalmares, calcularRecord, filtrarPartidos, rivalesFrecuentes } from "@/lib/players/history/stats"
 import type { Competencia, Contexto, Fecha, HistorialJugador, Jugador, Logro, Modalidad, Partido } from "@/lib/players/history/types"
 import { normalizeScore } from "@/lib/tournament/parseScore"
-import { profilePath, type ProfileDirectory } from "./links"
+import { headToHeadPath, profilePath, type ProfileDirectory } from "./links"
 
 const RIVALS_SHOWN = 4
+
+/** De quién es el historial. */
+export interface ProfileOwner {
+  id: string
+  slug: string
+}
 
 // ── Filtros del historial, en la URL ─────────────────────────────────────────
 
@@ -102,7 +108,7 @@ export function bestRankingPlace(places: readonly RankingPlace[], currentYear: n
 
 // ── Textos comunes ───────────────────────────────────────────────────────────
 
-const categoryOf = ({ categoria, competencia, modalidad }: Pick<Contexto, "categoria" | "competencia" | "modalidad">) =>
+export const categoryOf = ({ categoria, competencia, modalidad }: Pick<Contexto, "categoria" | "competencia" | "modalidad">) =>
   !categoria ? "" : competencia === "liga" ? categoria.nombre : categoryFullName({ name: categoria.nombre, type: modalidad })
 
 // "Miami Open" + 2027. El nombre de una Liga ya puede traer el año.
@@ -114,7 +120,13 @@ function tournamentOf({ torneo, competencia }: Pick<Contexto, "torneo" | "compet
   return { name, year: name.includes(year) ? "" : year }
 }
 
-function dateText({ valor, precision }: Fecha): string {
+/** "Miami Open 2027". El número de edición de Interparque ya dice cuál es: va sin el año. */
+export function tournamentText(c: Pick<Contexto, "torneo" | "competencia">): string {
+  const { name, year } = tournamentOf(c)
+  return c.competencia === "interparque" ? name : `${name} ${year}`.trim()
+}
+
+export function dateText({ valor, precision }: Fecha): string {
   if (precision === "anio") return valor
   const { day, month, weekday, year } = dateParts(precision === "mes" ? `${valor}-01` : valor)
   if (precision === "mes") return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${year}`
@@ -128,6 +140,8 @@ const ROUNDS: Partial<Record<Contexto["instancia"]["tipo"], string>> = {
 // El repechaje se aclara siempre (D5): "Repechaje, final".
 const inRepechage = (text: string, { cuadro }: Pick<Contexto, "cuadro">) =>
   cuadro !== "repechaje" ? text : text ? `Repechaje, ${lowerFirst(text)}` : "Repechaje"
+
+export const roundText = (p: Pick<Contexto, "instancia" | "cuadro">) => inRepechage(ROUNDS[p.instancia.tipo] ?? p.instancia.etiqueta, p)
 
 // ── Títulos y finales ────────────────────────────────────────────────────────
 
@@ -144,8 +158,14 @@ export interface TitlesSection {
   rows: TitleRow[]
 }
 
-function titleLabel({ tipo, categoria }: Logro): string {
-  const women = /damas/i.test(categoria?.nombre ?? "")
+/**
+ * "Campeona" o "Campeón", igual en todo el perfil: femenino si jugó alguna categoría de Damas. Quien
+ * solo jugó mixto queda en masculino, porque no se guarda el género (provisorio, OQ-91).
+ */
+const playedWomens = ({ partidos, logros, rondas }: HistorialJugador) =>
+  [...partidos, ...logros, ...rondas].some(({ categoria }) => /\bdamas\b/i.test(categoria?.nombre ?? ""))
+
+function titleLabel(tipo: Logro["tipo"], women: boolean): string {
   switch (tipo) {
     case "campeon":
       return women ? "Campeona" : "Campeón"
@@ -163,8 +183,9 @@ export function titlesSection(history: HistorialJugador): TitlesSection | null {
   // "Fecha 3" o "Sin determinar" no son una ronda a la que se llega.
   const rondas = history.rondas.filter((r) => r.instancia.tipo !== "fecha" && r.instancia.tipo !== "sin_determinar")
   const { titulos, finales, campeonRepechaje, mejorRonda } = calcularPalmares({ ...history, rondas })
+  const women = playedWomens(history)
   const row = (logro: Logro): TitleRow => ({
-    label: titleLabel(logro),
+    label: titleLabel(logro.tipo, women),
     ...tournamentOf(logro),
     category: categoryOf(logro),
     isTitle: logro.tipo === "campeon",
@@ -204,15 +225,16 @@ export function recordRows(partidos: readonly Partido[]): RecordRow[] {
 export interface RivalRow {
   id: string
   name: string
+  href: string | null // al cara a cara
   matches: number
   won: number
   lost: number
 }
 
-export function rivalRows(partidos: readonly Partido[], directory: ProfileDirectory): RivalRow[] {
+export function rivalRows(partidos: readonly Partido[], owner: ProfileOwner, directory: ProfileDirectory): RivalRow[] {
   return rivalesFrecuentes(partidos, RIVALS_SHOWN).map((r) => ({
     id: r.playerId,
-    name: directory.get(r.playerId)?.name ?? r.nombre,
+    ...rivalLink(r, owner, directory),
     matches: r.partidos,
     won: r.ganados,
     lost: r.perdidos,
@@ -221,15 +243,15 @@ export function rivalRows(partidos: readonly Partido[], directory: ProfileDirect
 
 // ── Historial ────────────────────────────────────────────────────────────────
 
-export interface PersonName {
+export interface RivalName {
   name: string
-  href: string | null // null: sin ficha
+  href: string | null // al cara a cara; null: sin ficha
 }
 
 export interface MatchRow {
   id: string
   won: boolean
-  rivals: PersonName[]
+  rivals: RivalName[]
   partner: string | null
   sets: string[] // vistos desde el jugador
   retired: boolean
@@ -244,35 +266,42 @@ export interface MatchGroup {
   matches: MatchRow[]
 }
 
-const person = ({ playerId, nombre }: Jugador, directory: ProfileDirectory): PersonName => {
-  const profile = playerId ? directory.get(playerId) : undefined
-  return { name: profile?.name ?? nombre, href: profile ? profilePath(profile.slug) : null }
+/** El nombre de su ficha o, si no tiene, el que se cargó en el partido. */
+export const nameOf = ({ playerId, nombre }: Jugador, directory: ProfileDirectory) => (playerId && directory.get(playerId)?.name) || nombre
+
+// Cada rival con ficha lleva al cara a cara entre los dos (J1).
+function rivalLink(rival: Jugador, owner: ProfileOwner, directory: ProfileDirectory): RivalName {
+  const profile = rival.playerId ? directory.get(rival.playerId) : undefined
+  return { name: nameOf(rival, directory), href: profile ? headToHeadPath(owner.slug, profile.slug) : null }
 }
 
-function setsOf({ marcador, posicionEnMarcador }: Partido): string[] {
+/** Los sets, vistos desde el jugador del historial. */
+export function setsOf({ marcador, posicionEnMarcador }: Partido): string[] {
   const score = normalizeScore(marcador)
   if (!score) return []
   return scoreFromWinnerSide(score, posicionEnMarcador === 2 ? "b" : "a").split(" ").map((set) => set.replace(/^\[(.*)\]$/, "$1"))
 }
 
-function matchRow(p: Partido, playerId: string, directory: ProfileDirectory): MatchRow {
-  const partner = p.modalidad === "dobles" ? p.ladoPropio.find((j) => j.playerId !== playerId) : undefined
-  const round = inRepechage(ROUNDS[p.instancia.tipo] ?? p.instancia.etiqueta, p)
+export const partnerOf = ({ modalidad, ladoPropio }: Partido, playerId: string) =>
+  modalidad === "dobles" ? ladoPropio.find((j) => j.playerId !== playerId) : undefined
+
+function matchRow(p: Partido, owner: ProfileOwner, directory: ProfileDirectory): MatchRow {
+  const partner = partnerOf(p, owner.id)
   return {
     id: p.id,
     won: p.resultado === "ganado",
-    rivals: p.ladoRival.map((j) => person(j, directory)),
-    partner: partner ? person(partner, directory).name : null,
+    rivals: p.ladoRival.map((j) => rivalLink(j, owner, directory)),
+    partner: partner ? nameOf(partner, directory) : null,
     sets: setsOf(p),
     retired: !!p.conRetiro,
-    where: [round, dateText(p.fecha)].filter(Boolean).join(" · "),
+    where: [roundText(p), dateText(p.fecha)].filter(Boolean).join(" · "),
   }
 }
 
 /** Los partidos del filtro, por torneo y categoría, de lo más nuevo a lo más viejo. */
 export function matchGroups(
   partidos: readonly Partido[], // ya ordenados
-  playerId: string,
+  owner: ProfileOwner,
   filter: ProfileFilter,
   directory: ProfileDirectory,
 ): { count: number; groups: MatchGroup[] } {
@@ -280,16 +309,14 @@ export function matchGroups(
   const groups = new Map<string, MatchGroup>()
   for (const p of shown) {
     const id = `${p.torneo.id}|${p.categoria?.id ?? ""}`
-    const { name, year } = tournamentOf(p)
     const group = groups.get(id) ?? {
       id,
       competition: COMPETITIONS[competitionOf(p.competencia)],
-      // El número de edición de Interparque ya dice cuál es.
-      tournament: p.competencia === "interparque" ? name : `${name} ${year}`.trim(),
+      tournament: tournamentText(p),
       category: categoryOf(p),
       matches: [],
     }
-    group.matches.push(matchRow(p, playerId, directory))
+    group.matches.push(matchRow(p, owner, directory))
     groups.set(id, group)
   }
   return { count: shown.length, groups: [...groups.values()] }

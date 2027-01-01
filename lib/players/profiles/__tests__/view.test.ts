@@ -43,7 +43,8 @@ const match = (id: string, over: Partial<Partido> = {}): Partido => ({
 })
 const title = (tipo: Logro["tipo"], over: Partial<Logro> = {}): Logro => ({ ...base, tipo, porEquipo: false, ...over })
 const history = (over: Partial<HistorialJugador>): HistorialJugador => ({ partidos: [], logros: [], rondas: [], ...over })
-const groupsOf = (partidos: Partido[], filter = {}) => matchGroups(partidos, "yo", filter, directory)
+const owner = { id: "yo", slug: "aromo-ana" }
+const groupsOf = (partidos: Partido[], filter = {}) => matchGroups(partidos, owner, filter, directory)
 const only = (over: Partial<Partido>) => groupsOf([match("m", over)]).groups[0].matches[0]
 
 const liga = { competencia: "liga" as const, torneo: { id: "l", nombre: "Liga Invierno 2026", anio: 2026 }, categoria: { id: "mb", nombre: "Mixto B" } }
@@ -107,6 +108,16 @@ describe("títulos y finales", () => {
     expect(section.rows.filter((r) => r.isTitle)).toHaveLength(1)
   })
 
+  it("una persona sale igual en todas las filas: femenino si jugó alguna categoría de Damas", () => {
+    const mixed = { categoria: { id: "mx", nombre: "Mixto Intermedia" }, modalidad: "dobles" as const }
+    const logros = [title("campeon", mixed), title("subcampeon", mixed), title("campeon_repechaje", mixed)]
+    const labels = (over: Partial<HistorialJugador>) => titlesSection(history({ logros, ...over }))!.rows.map((r) => r.label)
+    const womens = ["Campeona", "Subcampeona", "Ganadora del repechaje"]
+    expect(labels({ partidos: [match("1")] })).toEqual(womens)
+    expect(labels({ rondas: [base] })).toEqual(womens)
+    expect(labels({ partidos: [match("1", mixed)] })).toEqual(["Campeón", "Subcampeón", "Ganador del repechaje"])
+  })
+
   it("el año no se repite si ya está en el nombre", () => {
     const { rows } = titlesSection(history({ logros: [title("campeon", liga), title("finalista", interparque)] }))!
     expect(rows.map((r) => [r.name, r.year, r.category])).toEqual([
@@ -136,9 +147,9 @@ describe("récord y rivales", () => {
 
   it("rivales más frecuentes, con el nombre de su ficha y hasta cuatro", () => {
     const against = (id: string, playerId: string | null) => match(id, { ladoRival: [{ playerId, nombre: `Rival ${playerId}` }] })
-    const rows = rivalRows([against("1", "b"), against("2", "b"), ...["c", "d", "e", "f"].map((id) => against(id, id)), against("x", null)], directory)
+    const rows = rivalRows([against("1", "b"), against("2", "b"), ...["c", "d", "e", "f"].map((id) => against(id, id)), against("x", null)], owner, directory)
     expect(rows).toHaveLength(4)
-    expect(rows[0]).toEqual({ id: "b", name: "Boldo Bea", matches: 2, won: 2, lost: 0 })
+    expect(rows[0]).toEqual({ id: "b", name: "Boldo Bea", href: "/jugadores/aromo-ana/vs/boldo-bea", matches: 2, won: 2, lost: 0 })
   })
 })
 
@@ -149,13 +160,13 @@ describe("un partido del historial", () => {
     expect(only({ marcador: "" }).sets).toEqual([])
   })
 
-  it("un rival con ficha lleva a su perfil; sin ficha, solo el nombre; el compañero, sin enlace", () => {
+  it("un rival con ficha lleva al cara a cara entre los dos (J1); sin ficha, solo el nombre; el compañero, sin enlace", () => {
     const row = only({
       modalidad: "dobles",
       ladoPropio: [{ playerId: "c", nombre: "Cira" }, { playerId: "yo", nombre: "Ana" }],
       ladoRival: [{ playerId: "b", nombre: "Bea" }, { playerId: null, nombre: "Drago Delia" }],
     })
-    expect(row.rivals).toEqual([{ name: "Boldo Bea", href: "/jugadores/boldo-bea" }, { name: "Drago Delia", href: null }])
+    expect(row.rivals).toEqual([{ name: "Boldo Bea", href: "/jugadores/aromo-ana/vs/boldo-bea" }, { name: "Drago Delia", href: null }])
     expect(row.partner).toBe("Ceibo Cira")
     expect(only({}).partner).toBeNull()
   })

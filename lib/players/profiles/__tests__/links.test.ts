@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { nameLinks, withProfiles, withRowLinks, type ProfileDirectory } from "../links"
+import { nameLinks, rivalSearchPath, withProfiles, withRowLinks, type ProfileDirectory } from "../links"
 
 const ana = { slug: "alamo-ana", name: "Álamo Ana" }
 const bea = { slug: "del-boldo-bea", name: "Del Boldo Bea" }
@@ -30,11 +30,30 @@ describe("enlaces de los nombres (J4)", () => {
     expect(nameLinks("Álamo / Álamo", [ana, cira])).toEqual(["/jugadores/alamo-ana", "/jugadores/alamo-cira"])
   })
 
+  it("dobles: un nombre de pila que también es apellido no lleva los dos nombres a la misma ficha", () => {
+    const garcia = { slug: "garcia-martin", name: "García Martín" }
+    const martin = { slug: "martin-pedro", name: "Martín Pedro" }
+    const own = ["/jugadores/martin-pedro", "/jugadores/garcia-martin"]
+    expect(nameLinks("Martín / García", [garcia, martin])).toEqual(own)
+    expect(nameLinks("Martín / García", [martin, garcia])).toEqual(own)
+    // Ningún orden cierra y los dos coinciden con la misma: no se sabe cuál es.
+    expect(nameLinks("Martín / García", [garcia, bea])).toBeUndefined()
+    expect(nameLinks("Martín / García", [garcia, undefined])).toBeUndefined()
+    // Ningún orden cierra, pero uno de los dos es inconfundible.
+    expect(nameLinks("Ceibo / Boldo", [ana, bea])).toEqual([null, "/jugadores/del-boldo-bea"])
+    expect(nameLinks("Álamo / Ceibo", [ana, cira])).toBeUndefined()
+  })
+
   it("dobles: el que no coincide con ninguna ficha no enlaza", () => {
     expect(nameLinks("Álamo Ana / A confirmar", [ana, undefined])).toEqual(["/jugadores/alamo-ana", null])
     expect(nameLinks("Ceibo / Drago", [ana, bea])).toBeUndefined()
     // Pareja importada sin separar: no se sabe quién es quién.
     expect(nameLinks("Álamo Boldo", [ana, undefined])).toBeUndefined()
+  })
+
+  it("buscador del cara a cara: lo escrito va en la dirección", () => {
+    expect(rivalSearchPath("alamo-ana")).toBe("/jugadores/alamo-ana/vs")
+    expect(rivalSearchPath("alamo-ana", "ñire & co")).toBe("/jugadores/alamo-ana/vs?rival=%C3%B1ire+%26+co")
   })
 
   it("filas del Ranking: por el id del jugador", () => {

@@ -32,12 +32,16 @@ function currentFor(pathname: string, href: string, inSection: boolean): NavCurr
   return inSection ? "true" : undefined
 }
 
-/** Secciones del club (barra de arriba y menú del celular). Los links a partes de la home (/#...) nunca son la actual. */
+/**
+ * Secciones del club (barra de arriba y menú del celular). Los links a partes de la home (/#...)
+ * nunca son la actual. Los perfiles de jugador son parte del Circuito.
+ */
 export function clubNavLinks(pathname: string): CircuitoNavLink[] {
+  const inSection = (href: string) => pathname.startsWith(`${href}/`) || (href === BASE && pathname.startsWith("/jugadores/"))
   return NAV_LINKS.map(({ label, href }) => ({
     label,
     href,
-    current: href.includes("#") ? undefined : currentFor(pathname, href, pathname.startsWith(`${href}/`)),
+    current: href.includes("#") ? undefined : currentFor(pathname, href, inSection(href)),
   }))
 }
 

@@ -283,7 +283,8 @@ Con una fecha pasada, los torneos desde ese día se corrigen en la siguiente con
 
 ## Perfil de jugador
 
-`/jugadores/[slug]` está hecho y **apagado**: da 404, ningún nombre lleva a él y no figura en ninguna otra página. Para verlo
+`/jugadores/[slug]`, el cara a cara (`/jugadores/[slug]/vs/[slug]`) y su buscador (`/jugadores/[slug]/vs`) están hechos y
+**apagados** con un mismo interruptor: dan 404, ningún nombre lleva a ellos y no figuran en ninguna otra página. Para verlos
 en una máquina propia, con datos inventados: `CIRCUITO_FIXTURES=perfiles npm run dev` (las direcciones están en `lib/fixtures/profiles.ts`).
 
 ### Qué falta antes de prenderlo
@@ -292,7 +293,7 @@ en una máquina propia, con datos inventados: `CIRCUITO_FIXTURES=perfiles npm ru
    salen mal con su nombre. `npm run audit:jugadores` (solo lee) informa qué falta: W.O. sin marcar, jugadores
    repetidos o sin vincular y partidos incompletos.
 2. **Correr la migración 040** (abajo). Sin ella los perfiles se ven, pero no se puede ocultar nada.
-3. Que Nico diga que se publican.
+3. Que Nico confirme lo provisorio (OQ-91 en `open-questions.md`) y diga que se publican.
 
 ### Prenderlo
 
