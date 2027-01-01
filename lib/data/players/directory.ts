@@ -3,8 +3,9 @@ import { cache } from "react"
 import { cachedRead } from "@/lib/data/cachedRead"
 import { fetchAllRows } from "@/lib/data/fetchAll"
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
+import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { profilesEnabled } from "@/lib/players/profiles/enabled"
-import type { ProfileDirectory } from "@/lib/players/profiles/links"
+import type { ProfileDirectory, ProfileName } from "@/lib/players/profiles/links"
 import { createPublicClient } from "@/lib/supabase/public"
 
 interface DirectoryRow {
@@ -38,3 +39,19 @@ export const getProfileDirectory = cache(async (): Promise<ProfileDirectory | nu
     return null
   }
 })
+
+/**
+ * Con quién se puede comparar a un jugador: todos los que tienen perfil, menos él mismo y las
+ * fichas unidas con otra. Si no se pudo leer, lanza: una lista vacía diría que nadie coincide.
+ */
+export async function getComparableProfiles(playerId: string): Promise<ProfileName[]> {
+  const [directory, merged] = await Promise.all([
+    getProfileDirectory(),
+    fetchAllRows<{ old_player_id: string }>((from, to) =>
+      createPublicClient().from("player_redirects").select("old_player_id").order("old_player_id").range(from, to),
+    ),
+  ])
+  if (!directory || (merged.error && !isMissingTableError(merged.error))) throw new Error("No se pudieron leer los jugadores.")
+  const hidden = new Set([playerId, ...(merged.data ?? []).map((r) => r.old_player_id)])
+  return [...directory].filter(([id]) => !hidden.has(id)).map(([, profile]) => profile)
+}
