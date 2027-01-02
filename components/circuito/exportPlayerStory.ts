@@ -24,13 +24,17 @@ type Tally = HeadToHeadStory["tally"]
 
 // ── Piezas ───────────────────────────────────────────────────────────────────
 
+type Ink = ReturnType<Pen["ink"]>
+
+/** De la base de un renglón a la del siguiente: `tight`, o más si una tilde de abajo pisa al de arriba, o su J al de abajo. */
+const lineStep = (above: Ink, below: Ink, size: number, tight: number) => Math.max(tight, above.down + below.up + 0.05 * size)
+
 /** El nombre en hasta dos renglones del mismo tamaño: el más grande, desde `largest`, con el que entra en `room` de alto. */
 function nameBlock(pen: Pen, name: string, largest: number, room: number) {
   const lines = balancedLines(name.toUpperCase())
   const at = (size: number) => {
     const [first, second] = lines.map((line) => pen.ink(line, NAME, size))
-    // Los renglones van apretados, pero una tilde de abajo no pisa al de arriba, ni su J al de abajo.
-    const step = second ? Math.max(0.76 * size, first.down + second.up + 0.05 * size) : 0
+    const step = second ? lineStep(first, second, size, 0.76 * size) : 0
     return { step, height: first.up + step }
   }
   const widest = (size: number) => Math.max(...lines.map((line) => pen.width(line, NAME, size)))
@@ -172,9 +176,14 @@ function drawTitle(pen: Pen, story: TitleStory) {
   const beside = fitSize((s) => widest(s) + 0.5 * s + pen.width(score, PLAIN, s), WIDTH, 76)
   const below = beside < 56
   const size = below ? fitSize((s) => Math.max(widest(s), pen.width(score, PLAIN, s)), WIDTH, rivals.length > 1 ? 68 : 76) : beside
-  const base = (line: number) => pen.baseline(PLAIN, size, 1363 + line * size, size)
-  rivals.forEach((rival, i) => pen.write(rival, PLAIN, size, C.cal, LEFT, base(i)))
-  pen.write(score, PLAIN, size, C.polvo, below ? LEFT : RIGHT - pen.width(score, PLAIN, size), base(below ? rivals.length : 0))
+  const lines = below ? [...rivals, score] : rivals
+  const inks = lines.map((line) => pen.ink(line, PLAIN, size))
+  let base = pen.baseline(PLAIN, size, 1363, size)
+  if (!below) pen.write(score, PLAIN, size, C.polvo, RIGHT - pen.width(score, PLAIN, size), base)
+  lines.forEach((line, i) => {
+    if (i) base += Math.ceil(lineStep(inks[i - 1], inks[i], size, size))
+    pen.write(line, PLAIN, size, i < rivals.length ? C.cal : C.polvo, LEFT, base)
+  })
 }
 
 export async function renderPlayerStoryJpeg(story: PlayerStory, fonts: StoryFonts): Promise<Blob> {
