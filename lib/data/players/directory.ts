@@ -40,11 +40,8 @@ export const getProfileDirectory = cache(async (): Promise<ProfileDirectory | nu
   }
 })
 
-/**
- * Con quién se puede comparar a un jugador: todos los que tienen perfil, menos él mismo y las
- * fichas unidas con otra. Si no se pudo leer, lanza: una lista vacía diría que nadie coincide.
- */
-export async function getComparableProfiles(playerId: string): Promise<ProfileName[]> {
+/** Los perfiles vigentes, por players.id: todos menos las fichas unidas con otra. Si no se pudo leer, lanza. */
+async function getCurrentProfiles(): Promise<Map<string, ProfileName>> {
   const [directory, merged] = await Promise.all([
     getProfileDirectory(),
     fetchAllRows<{ old_player_id: string }>((from, to) =>
@@ -52,6 +49,28 @@ export async function getComparableProfiles(playerId: string): Promise<ProfileNa
     ),
   ])
   if (!directory || (merged.error && !isMissingTableError(merged.error))) throw new Error("No se pudieron leer los jugadores.")
-  const hidden = new Set([playerId, ...(merged.data ?? []).map((r) => r.old_player_id)])
-  return [...directory].filter(([id]) => !hidden.has(id)).map(([, profile]) => profile)
+  const current = new Map(directory)
+  for (const { old_player_id } of merged.data ?? []) current.delete(old_player_id)
+  return current
+}
+
+/**
+ * Con quién se puede comparar a un jugador: todos los que tienen perfil, menos él mismo. Si no se
+ * pudo leer, lanza: una lista vacía diría que nadie coincide.
+ */
+export async function getComparableProfiles(playerId: string): Promise<ProfileName[]> {
+  const current = await getCurrentProfiles()
+  current.delete(playerId)
+  return [...current.values()]
+}
+
+/** Los perfiles del sitemap. Apagados no consulta nada; si no se pudo leer, el sitemap sale sin ellos. */
+export async function getSitemapProfiles(): Promise<ProfileName[]> {
+  if (!profilesEnabled()) return []
+  try {
+    return [...(await getCurrentProfiles()).values()]
+  } catch (error) {
+    console.error("[players] getSitemapProfiles:", error)
+    return []
+  }
 }

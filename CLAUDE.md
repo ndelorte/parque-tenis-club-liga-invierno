@@ -217,6 +217,8 @@ Next combina los metadatos de layout y página de forma superficial: el `openGra
 | `/jugadores/[slug]` | Perfil de jugador (récord, títulos y finales, rivales, historial con filtros `?mod=` y `?comp=`). **Apagado: da 404** y ningún nombre lleva a él, hasta revisar los datos (13.1). El único interruptor es `PROFILES_PUBLISHED` (`lib/players/profiles/enabled.ts`): todo lo que lo muestre o enlace pregunta `profilesEnabled()`. Reglas en `product/reglas-perfil-jugador.md` |
 | `/jugadores/[slug]/vs/[slug]` | Cara a cara entre dos jugadores, visto desde el primero (`lib/players/profiles/headToHead.ts`). `/jugadores/[slug]/vs?rival=` resuelve el buscador en el servidor: con una sola coincidencia redirige; si no, lista para elegir. **Apagados: dan 404**, con el mismo interruptor |
 
+Las imágenes para compartir de un jugador (`lib/players/profiles/shareStories.ts`, `components/circuito/exportPlayerStory.ts`) no las importa ninguna página: son solo para el jugador con su cuenta (15.x). Reforzado por `shareStories.test.ts`.
+
 Las rutas `/circuito-del-parque/especiales/[edition]` (y sus categorías) dan 404 para cualquier edición especial en `upcoming` (borrador), no solo el Final Master.
 
 Rutas viejas sin `[season]` (`/liga-invierno`, `/liga-invierno/categorias/[slug]`, `/liga-invierno/equipos/[catSlug]/[teamSlug]`) y `/mid-master`, `/mid-master/categorias/[slug]` quedan como redirects 301 (ver `next.config.ts`) — no reintroducirlas como rutas reales.

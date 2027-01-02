@@ -117,6 +117,13 @@ describe("cara a cara (J3)", () => {
     expect(label("Aromo", "Aromos")).toBe("Aromo ganó")
   })
 
+  it("si también coincide el nombre de pila, la etiqueta lleva los dos", () => {
+    const label = (player: Contender, rival: Contender) => view([match("1")], player, rival).meetings[0].label
+    expect(label(contender("a", "García", "Juan"), contender("b", "García López", "JUAN"))).toBe("García Juan ganó")
+    expect(label(contender("a", "García López", "Juan"), contender("b", "García", "Juan"))).toBe("García López Juan ganó")
+    expect(label(contender("a", "García", "Juan"), contender("b", "García", "Juan Pablo"))).toBe("García Juan ganó")
+  })
+
   it("las dos direcciones tienen la misma principal", () => {
     expect(canonicalHeadToHead("b", "a")).toBe("/jugadores/a/vs/b")
     expect(canonicalHeadToHead("a", "b")).toBe("/jugadores/a/vs/b")

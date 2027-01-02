@@ -284,7 +284,7 @@ Con una fecha pasada, los torneos desde ese día se corrigen en la siguiente con
 ## Perfil de jugador
 
 `/jugadores/[slug]`, el cara a cara (`/jugadores/[slug]/vs/[slug]`) y su buscador (`/jugadores/[slug]/vs`) están hechos y
-**apagados** con un mismo interruptor: dan 404, ningún nombre lleva a ellos y no figuran en ninguna otra página. Para verlos
+**apagados** con un mismo interruptor: dan 404, ningún nombre lleva a ellos y no figuran en ninguna otra página ni en el sitemap. Para verlos
 en una máquina propia, con datos inventados: `CIRCUITO_FIXTURES=perfiles npm run dev` (las direcciones están en `lib/fixtures/profiles.ts`).
 
 ### Qué falta antes de prenderlo
@@ -297,8 +297,14 @@ en una máquina propia, con datos inventados: `CIRCUITO_FIXTURES=perfiles npm ru
 
 ### Prenderlo
 
-En `lib/players/profiles/enabled.ts`, poner `PROFILES_PUBLISHED` en `true` y publicar esa versión. No hace falta nada más. Para
-apagarlo, `false`.
+En `lib/players/profiles/enabled.ts`, poner `PROFILES_PUBLISHED` en `true` y publicar esa versión. No hace falta nada más: los enlaces y el
+sitemap (se renueva cada 1 h) salen solos. Para apagarlo, `false`.
+
+### Imágenes para compartir
+
+El resumen, el cara a cara y el título en formato historia están hechos pero **nada los muestra**, tampoco con los perfiles
+prendidos: los va a generar cada jugador con su cuenta (15.x). El botón es una sola llamada:
+`downloadBlob(await renderPlayerStoryJpeg(story, circuitoFontFamilies), nombre)`, con `story` de `lib/players/profiles/shareStories.ts`.
 
 ### Ocultar el récord o los títulos de alguien (migración 040)
 

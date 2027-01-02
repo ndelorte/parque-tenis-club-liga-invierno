@@ -3,9 +3,10 @@
 > Documento canónico del perfil de jugador (Circuito 2027). Fuente: decisiones D1–D13 (2026-12-23), D47 y
 > D50 (2026-12-29) de `investigacion-circuito-2027.md`, y las respuestas de Nico del 2026-12-30 y 2026-12-31.
 >
-> **Estado**: el perfil (corrida 14.1) y el cara a cara con su buscador (14.2) están hechos y **apagados**: todo lo que está en
-> `/jugadores` da 404 y ningún nombre lleva ahí. Se prenden juntos cuando Nico haya revisado los datos (13.1). Cómo:
-> `operacion.md`, "Perfil de jugador". Faltan las imágenes para compartir y el sitemap (14.3), y las cuentas (15.x).
+> **Estado**: el perfil (corrida 14.1), el cara a cara con su buscador (14.2) y los perfiles en el sitemap (14.3) están hechos y
+> **apagados**: todo lo que está en `/jugadores` da 404 y ningún nombre lleva ahí. Se prenden juntos cuando Nico haya revisado los
+> datos (13.1). Cómo: `operacion.md`, "Perfil de jugador". Las imágenes para compartir (14.3) están hechas, pero nada las muestra
+> hasta que existan las cuentas (15.x).
 >
 > Cada regla cita su decisión. Lo que no está decidido vive en `open-questions.md`, no acá.
 > Las reglas deportivas de cada competencia siguen en sus propios documentos (`reglas-*.md`).
@@ -88,8 +89,25 @@ El perfil tiene una parte pública y una parte privada (D8). En la parte públic
 ## Compartir a Instagram
 
 - Se puede compartir el resultado de un partido, un título o una final, el resumen del perfil y el cara a cara (D50).
-- **Solo puede hacerlo el jugador, con su cuenta** (D50).
-- El nombre del rival aparece (D50).
+- **Solo puede hacerlo el jugador, con su cuenta** (D50). Hasta que existan no hay botón, ni página, ni dirección que devuelva
+  una imagen (J6), con los perfiles apagados o prendidos.
+- El nombre del rival aparece (D50). Nunca teléfono, mail, DNI, nacimiento ni Parque Coin (X1).
+- Son historias de 1080 × 1920, sin nada importante en los 250 px de arriba ni en los 300 de abajo. Por ahora, tres (Nico,
+  2026-12-30); "Resultado de un partido" queda para más adelante:
+  - **Resumen**: la temporada en curso, con la categoría y el puesto en el Ranking, ganados y perdidos, títulos y hasta tres
+    torneos con la instancia alcanzada, el título destacado. El dato que no hay no va. Si no hay ninguno, no hay imagen.
+  - **Cara a cara**: el marcador y hasta tres cruces, los más nuevos, con mes y año, torneo y resultado visto desde el primero.
+    Sin cruces no hay imagen.
+  - **Título**: torneo y año, "Campeón" o "Campeona", categoría y la final con el rival (en dobles, los dos). Si la ganó por
+    W.O. o no hubo final, sin rival ni marcador.
+- Valen los mismos criterios que en el perfil: los W.O. no cuentan en el récord y ganar el repechaje no es un título.
+- Qué dicen: `lib/players/profiles/shareStories.ts`. El dibujo: `components/circuito/exportPlayerStory.ts`.
+
+## En los buscadores
+
+- Con los perfiles prendidos, el sitemap lleva todos los perfiles vigentes, sin las fichas unidas con otra (J4).
+- Un cara a cara con cruces se puede indexar, con su dirección principal. Un "Primer cruce" y el buscador, no. Ninguno de los
+  tres va en el sitemap.
 
 ## Datos antes de publicar
 

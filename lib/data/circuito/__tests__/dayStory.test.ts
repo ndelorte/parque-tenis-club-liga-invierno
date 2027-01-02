@@ -120,6 +120,7 @@ describe("ningún dato personal fuera del nombre (X1)", () => {
       "components/admin/circuito/DayStorySection.tsx",
       "components/admin/circuito/DayStoryDownload.tsx",
       "components/admin/circuito/exportDayStory.ts",
+      "components/circuito/storyCanvas.ts",
     ])
       expect(readFileSync(file, "utf-8"), file).not.toMatch(/registration|player_private|createAdminClient|phone|email|\bdni\b|birth|MIN_CONFIRMED|mínimo de inscriptos/i)
   })

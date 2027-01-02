@@ -6,6 +6,7 @@ import "@/components/circuito/inscripcion.css"
 import "@/components/circuito/perfil.css"
 import { getProfileDirectory } from "@/lib/data/players/directory"
 import { findPlayer, getCachedPlayerHistory } from "@/lib/data/players/profile"
+import { caraACara } from "@/lib/players/history/stats"
 import { profilesEnabled } from "@/lib/players/profiles/enabled"
 import { canonicalHeadToHead, headToHead } from "@/lib/players/profiles/headToHead"
 import { headToHeadPath, profilePath, rivalSearchPath } from "@/lib/players/profiles/links"
@@ -28,12 +29,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pair = profilesEnabled() ? await findPair(params) : null
   if (!pair) return { title: "Jugadores | Parque Tenis Club", robots: { index: false } }
   const names = [pair.player.display_name, pair.rival.display_name]
+  const { partidos } = caraACara((await getCachedPlayerHistory(pair.player.id)).partidos, pair.rival.id)
   return {
     ...pageMetadata({
       title: `${names.join(" vs ")} — Cara a cara | Parque Tenis Club`,
       description: `Todos los cruces entre ${names.join(" y ")} en el Circuito, los Master, la Liga e Interparque.`,
     }),
     alternates: { canonical: canonicalHeadToHead(pair.player.slug, pair.rival.slug) },
+    // Un "Primer cruce" no tiene nada para buscar, y hay uno por cada par de jugadores (OQ-91).
+    ...(partidos.length === 0 && { robots: { index: false } }),
   }
 }
 
