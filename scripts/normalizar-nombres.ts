@@ -19,6 +19,7 @@ dotenv.config({ path: ".env.local" })
 import { existsSync, readFileSync, writeFileSync } from "fs"
 import { createAdminClient } from "./lib/db"
 import { parseArgs, log, ok, warn } from "./lib/utils"
+import { entryName } from "../lib/players/entryName"
 import { nameKey } from "../lib/players/similarNames"
 import { suggestSurnameFirst } from "../lib/players/surnameFirst"
 
@@ -101,13 +102,13 @@ async function apply(db: ReturnType<typeof createAdminClient>) {
   // El nombre de cada inscripción del Circuito es una copia: se recalcula.
   if (renamed.length > 0) {
     const list = renamed.join(",")
-    const { data: affected } = await db.from("circuito_participants").select("id, player_id, player_2_id").or(`player_id.in.(${list}),player_2_id.in.(${list})`)
+    const { data: affected } = await db.from("circuito_participants").select("id, display_name, player_id, player_2_id").or(`player_id.in.(${list}),player_2_id.in.(${list})`)
     const ids = [...new Set((affected ?? []).flatMap((p) => [p.player_id, p.player_2_id]).filter(Boolean) as string[])]
     const { data: ps } = await db.from("players").select("id, display_name").in("id", ids)
-    const nameOf = (id: string) => String(ps?.find((p) => p.id === id)?.display_name ?? "?")
+    const nameOf = (id: string | null) => id && String(ps?.find((p) => p.id === id)?.display_name ?? "?")
     for (const p of affected ?? []) {
-      if (!p.player_id) continue
-      const display = p.player_2_id ? `${nameOf(p.player_id)} / ${nameOf(p.player_2_id)}` : nameOf(p.player_id)
+      const display = entryName(p.display_name, nameOf(p.player_id), nameOf(p.player_2_id))
+      if (!display) continue
       await db.from("circuito_participants").update({ display_name: display }).eq("id", p.id)
     }
     log(`\nActualizadas ${affected?.length ?? 0} inscripción(es).`)

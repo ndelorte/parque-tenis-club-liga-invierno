@@ -298,6 +298,11 @@ export function ParticipantsPanel({
                 </div>
               ) : editingId === p.id ? (
                 <div className="space-y-2">
+                  {editNames.length === 1 && (p.player_id || p.player_2_id) && p.display_name.includes("/") && (
+                    <p className="text-xs text-muted-foreground">
+                      Pareja {p.display_name}: se corrige solo este nombre, el otro queda como está.
+                    </p>
+                  )}
                   {editNames.map((n, i) => (
                     <Input
                       key={i}
