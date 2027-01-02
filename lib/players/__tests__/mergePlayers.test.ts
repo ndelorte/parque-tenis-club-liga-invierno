@@ -296,3 +296,32 @@ describe("qué muestra el perfil (migración 040)", () => {
     expect(writes).not.toContain("upsert player_profile_visibility")
   })
 })
+
+describe("mergePlayers: nombre de las parejas", () => {
+  const participants = (...rows: Row[]) => {
+    data.circuito_participants = rows
+    return merge()
+  }
+
+  it("conserva al compañero que no tiene ficha, esté en el primer lugar o en el segundo", async () => {
+    await participants(
+      { id: "a", player_id: DROP, player_2_id: null, display_name: "Pérez / Salas" },
+      { id: "b", player_id: null, player_2_id: DROP, display_name: "Rivas/Pérez" },
+      { id: "c", player_id: DROP, player_2_id: null, display_name: "Juan Pérez" },
+    )
+    expect(data.circuito_participants.map((p) => p.display_name)).toEqual([
+      "Pérez Juan / Salas",
+      "Rivas / Pérez Juan",
+      "Pérez Juan",
+    ])
+  })
+
+  it("lo mismo en los Master, también con el compañero a confirmar", async () => {
+    data.mid_master_participants = [
+      { id: "a", player_id: DROP, player_2_id: null, name: "Pérez / Ibarra" },
+      { id: "b", player_id: DROP, player_2_id: null, name: "Juan Pérez / A confirmar" },
+    ]
+    await merge()
+    expect(data.mid_master_participants.map((p) => p.name)).toEqual(["Pérez Juan / Ibarra", "Pérez Juan / A confirmar"])
+  })
+})

@@ -5,6 +5,7 @@
 import { classifyMainBracketSections, type DisplayMatch } from "@/lib/circuito/bracketDisplay"
 import { bracketRoundLabel, buildBracketTree } from "@/lib/circuito/bracketTree"
 import { categoryStatus, pureStandingsUntil2026 } from "@/lib/circuito/categoryStatus"
+import { drawFormat } from "@/lib/circuito/drawFormat"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { nextPowerOfTwo, selectDrawRule } from "@/lib/circuito/generateBracket"
 import { usesRules2027 } from "@/lib/circuito/season"
@@ -151,7 +152,7 @@ const par = (m: CircuitoMatchInput) => [m.participant_a_id, m.participant_b_id].
 // Formatos con zona (4 a 7 inscriptos).
 function conZona(
   format: "round_robin_pure" | "round_robin_with_final" | "groups_then_knockout",
-  drawSize: number,
+  drawSize: number | null,
   matches: CircuitoMatchInput[],
   participants: CircuitoParticipantInput[],
   rules?: ZoneRules,
@@ -247,18 +248,20 @@ export function circuitoRondas(
   const ordenados = enOrden(matches)
   const main = ordenados.filter((m) => m.bracket === "main")
   const rep = ordenados.filter((m) => m.bracket === "repechaje")
-  const rule = drawSize ? selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC) : null
+  // Importado sin draw_size: con las zonas numeradas se sabe la ronda de cada partido,
+  // aunque falten las semifinales o la final (sin ellas no hay campeón).
+  const format = drawFormat(drawSize, main) ?? (!drawSize && main.some((m) => m.zone) ? "groups_then_knockout" : null)
 
   let principal: Eliminacion = {
     instancias: new Map(main.map((m) => [m.id, SIN_DETERMINAR])),
     campeonId: null,
     finalistaId: null,
   }
-  if (rule && main.length > 0) {
+  if (format && main.length > 0) {
     principal =
-      rule.format === "single_elimination"
+      format === "single_elimination"
         ? eliminacion(main, false, Math.log2(nextPowerOfTwo(drawSize!)))
-        : conZona(rule.format, drawSize!, main, participants, rules)
+        : conZona(format, drawSize, main, participants, rules)
   }
   const repechaje = rep.length > 0 ? eliminacion(rep, true, null) : null
 

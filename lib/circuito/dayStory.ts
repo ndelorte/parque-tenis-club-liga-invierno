@@ -10,10 +10,9 @@
 import { dateParts } from "@/lib/dates/dateOnly"
 import type { MmCategory, MmKnockoutMatch, MmMatch } from "@/lib/mid-master/types"
 import { eliminationProgress, type CategoryMatchRow } from "./categoryRound"
+import { drawFormat } from "./drawFormat"
 import { matchRoundName, toMatch, type DrawMatch, type Participants } from "./drawView"
 import type { RankedCategory } from "./fixedCategories"
-import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
-import { selectDrawRule } from "./generateBracket"
 import { buildMasterCategoryPage, type MasterEdition } from "./masterView"
 import type { MatchSchedule } from "./matchSchedule"
 import { matchWhen } from "./matchWhen"
@@ -137,7 +136,7 @@ export function monthlyDatedMatches(
   const main = matches.filter((m) => m.bracket === "main")
   const repechaje = matches.filter((m) => m.bracket === "repechaje")
 
-  const byZones = selectDrawRule(input.drawSize, CIRCUITO_FORMAT_SPEC)?.format !== "single_elimination"
+  const byZones = drawFormat(input.drawSize, main) !== "single_elimination"
   const zones = byZones ? buildZonePage(edition, category, input).main : null
   const shown = new Map<string, Shown>([
     ...(zones?.kind === "zones" ? zoneMatches(zones) : eliminationMatches(main, byId)),

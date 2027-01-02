@@ -700,7 +700,7 @@ role desde las server actions.
 | name | text | Una de las categorías fijas de la temporada (13 en 2026, 18 desde 2027; ver reglas) o una agregada a mano |
 | slug | text | Único por `edition_id` |
 | type | text | `single`, `dobles` |
-| draw_size | int nullable | Cantidad de inscriptos ese mes — **no es fijo**, varía mes a mes; `null` hasta que cierran inscripciones |
+| draw_size | int nullable | Cantidad de inscriptos ese mes — **no es fijo**, varía mes a mes; `null` hasta que cierran inscripciones. En los torneos importados de 2024 y 2025 también queda en `null` si la categoría está a medias o si se jugó en dos zonas con 8 inscriptos (hoy 8 es eliminación): esas dos zonas se reconocen por sus partidos (`lib/circuito/drawFormat.ts`) |
 | sort_order | int | |
 | created_at / updated_at | timestamptz | |
 

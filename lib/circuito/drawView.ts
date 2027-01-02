@@ -370,11 +370,15 @@ export function buildDrawPage(
 }
 
 // Categorías del torneo para el selector, en el orden fijo por nivel. Solo las
-// que tienen página: con cuadro o zonas armados.
-export function categoryOptions(
-  categories: readonly (RankedCategory & { draw_size: number | null })[],
+// que tienen página: con cuadro o zonas armados. `twoZones`: las importadas de dos
+// zonas, que no tienen draw_size (drawFormat.ts).
+export function categoryOptions<C extends RankedCategory & { draw_size: number | null }>(
+  categories: readonly C[],
   year: number,
+  twoZones: ReadonlySet<C> = new Set(),
 ): { slug: string; name: string }[] {
-  const playable = categories.filter((c) => c.draw_size !== null && selectDrawRule(c.draw_size, CIRCUITO_FORMAT_SPEC))
+  const playable = categories.filter((c) =>
+    c.draw_size === null ? twoZones.has(c) : selectDrawRule(c.draw_size, CIRCUITO_FORMAT_SPEC),
+  )
   return orderRankedCategories(playable, year).map((c) => ({ slug: c.slug, name: categoryFullName(c) }))
 }
