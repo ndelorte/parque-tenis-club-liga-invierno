@@ -347,9 +347,12 @@ export async function renameCircuitoParticipant(participantId: string, names: st
 // "Es la misma persona": en vez de renombrar a un jugador que ya existe con
 // ese nombre, la inscripción pasa a usar la ficha existente (`keepPlayerId`).
 // Se unifican las dos fichas (puntos, inscripciones y equipos de todos los
-// torneos pasan a la que queda; la repetida se desactiva) y se recalcula el
-// ranking de las categorías afectadas. `slot` es el jugador de la inscripción
-// que se corrige: 0 = jugador 1, 1 = jugador 2 (dobles).
+// torneos pasan a la que queda; la repetida se desactiva). `slot` es el jugador
+// de la inscripción que se corrige: 0 = jugador 1, 1 = jugador 2 (dobles).
+//
+// El ranking no se recalcula: mergePlayers ya pasa los puntos guardados, y no
+// cambia ningún resultado. Recalcular pisaría los puntos de los demás en los
+// cuadros importados, que no siempre salen de los partidos cargados.
 export async function mergeParticipantIntoExistingPlayer(
   participantId: string,
   slot: number,
@@ -383,7 +386,7 @@ export async function mergeParticipantIntoExistingPlayer(
     throw new Error("Esa jugadora ya está inscripta en esta categoría: quitá una de las dos inscripciones.")
   }
 
-  // Categorías donde figura la ficha repetida: su ranking cambia de dueña.
+  // Categorías donde figura la ficha repetida.
   assertUuids("mergeParticipantIntoExistingPlayer", dropId, keepPlayerId) // se interpolan en el filtro .or()
   const { data: affected } = await supabase
     .from("circuito_participants")
@@ -415,5 +418,4 @@ export async function mergeParticipantIntoExistingPlayer(
   }
 
   await mergePlayers(supabase, keepPlayerId, dropId)
-  for (const categoryId of categoryIds) await recalculateAndPersistCircuitRanking(categoryId)
 }

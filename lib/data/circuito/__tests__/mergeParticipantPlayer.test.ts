@@ -50,10 +50,10 @@ beforeEach(() => {
 })
 
 describe("mergeParticipantIntoExistingPlayer", () => {
-  it("unifica la ficha mal escrita con la existente y recalcula el ranking de sus categorías", async () => {
+  it("unifica la ficha mal escrita con la existente, sin recalcular el ranking de nadie", async () => {
     await mergeParticipantIntoExistingPlayer("x", 0, REAL)
     expect(merge).toHaveBeenCalledWith(expect.anything(), REAL, TYPO)
-    expect(recalc.mock.calls.map((c) => c[0]).sort()).toEqual(["c0", "c1"])
+    expect(recalc).not.toHaveBeenCalled()
   })
 
   it("dobles: usa el jugador del lugar indicado", async () => {
