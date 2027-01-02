@@ -9,8 +9,7 @@
 // Solo mira el cuadro principal: el repechaje no define la ronda (OQ-72).
 
 import { bracketRoundLabel } from "./bracketTree"
-import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
-import { selectDrawRule } from "./generateBracket"
+import { drawFormat } from "./drawFormat"
 import type { ScheduleRow } from "./matchSchedule"
 import type { PlayedMatchRow } from "./matchTally"
 import { normalizeZoneMatches } from "./normalizeZoneMatches"
@@ -81,15 +80,15 @@ export function categoryProgress<M extends CategoryMatchRow>({
   tieChoices,
 }: CategoryProgressInput<M>): CategoryProgress<M> {
   const main = matches.filter((m) => m.bracket === "main")
-  const rule = drawSize ? selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC) : null
-  if (!drawSize || !rule || main.length === 0) return { round: NOT_DRAWN, matches: [], waitingForZone: false }
+  const format = drawFormat(drawSize, main)
+  if (!format || main.length === 0) return { round: NOT_DRAWN, matches: [], waitingForZone: false }
 
-  if (rule.format === "single_elimination") return eliminationProgress(main)
+  if (format === "single_elimination") return eliminationProgress(main)
 
   // Los importados de Challonge no numeran zona, semifinal y final como el
   // panel: se reconstruyen con el mismo criterio que para los puntos.
   const normalized = normalizeZoneMatches(
-    rule.format,
+    format,
     main.map((m) => ({
       bracket: m.bracket,
       round: m.round_number,
@@ -103,14 +102,14 @@ export function categoryProgress<M extends CategoryMatchRow>({
     })),
   )
 
-  if (rule.format === "groups_then_knockout" && normalized.every((m) => m.zone === null)) {
+  if (format === "groups_then_knockout" && normalized.every((m) => m.zone === null)) {
     // No se pudo reconstruir qué partido es de zona: no se arriesga una ronda.
-    const complete = participantIds(main).length >= drawSize && main.every((m) => m.winner_id)
+    const complete = participantIds(main).length >= (drawSize ?? 0) && main.every((m) => m.winner_id)
     const round = complete ? FINISHED : ZONES
     return { round, matches: main.map((match) => ({ match, round: ZONES })), waitingForZone: false }
   }
 
-  const finalRound = rule.format === "round_robin_pure" ? null : rule.format === "round_robin_with_final" ? 2 : 3
+  const finalRound = format === "round_robin_pure" ? null : format === "round_robin_with_final" ? 2 : 3
   const staged = normalized.map((m) => ({
     match: m.row,
     zone: m.zone,
@@ -125,7 +124,7 @@ export function categoryProgress<M extends CategoryMatchRow>({
   })
 
   const final = knockout.find((s) => s.round === FINAL)?.match
-  const groups = rule.format === "groups_then_knockout" ? (["A", "B"] as const) : ([null] as const)
+  const groups = format === "groups_then_knockout" ? (["A", "B"] as const) : ([null] as const)
   const zones = groups.map((zone) =>
     zoneOutcome(
       zoneRows.filter((s) => s.zone === zone).map((s) => s.match),
@@ -135,7 +134,7 @@ export function categoryProgress<M extends CategoryMatchRow>({
   const entrants = zones.reduce((sum, z) => sum + z.size, 0)
   // Con inscriptos que todavía no aparecen (import a medio cargar) la numeración
   // no es confiable: no se toma ningún partido por la final.
-  if (entrants < drawSize) return result(ZONES)
+  if (entrants < (drawSize ?? 0)) return result(ZONES)
   if (final?.winner_id) return result(FINISHED)
   if (zones.some((z) => z.inPlay)) return result(ZONES)
 

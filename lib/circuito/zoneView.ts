@@ -21,11 +21,10 @@ import {
   type DrawSide,
   type Participants,
 } from "./drawView"
+import { drawFormat } from "./drawFormat"
 import type { EditionStatus } from "./editionStatus"
 import type { FeaturedMatchRow } from "./featuredMatches"
 import type { RankedCategory } from "./fixedCategories"
-import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
-import { selectDrawRule } from "./generateBracket"
 import { categoryWhen, type WhenByMatch } from "./matchWhen"
 import { normalizeZoneMatches } from "./normalizeZoneMatches"
 import { usesRules2027 } from "./season"
@@ -75,7 +74,8 @@ export interface ZonePage extends Pick<DrawPage, "title" | "round" | "detail"> {
 }
 
 type Row = FeaturedMatchRow
-export interface ZoneInput extends DrawInput {
+export interface ZoneInput extends Omit<DrawInput, "drawSize"> {
+  drawSize: number | null // null: dos zonas de un torneo importado (drawFormat.ts)
   matches: readonly Row[]
   tieChoices: readonly ZoneTieChoice[]
 }
@@ -204,8 +204,6 @@ function knockoutMatch(
 
 // ── La página ────────────────────────────────────────────────────────────────
 
-const formatOf = (drawSize: number) => selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC)?.format
-
 export function buildZonePage(
   edition: { month: number; year: number; status: EditionStatus },
   category: RankedCategory,
@@ -214,13 +212,13 @@ export function buildZonePage(
   const { drawSize } = input
   const main = input.matches.filter((m) => m.bracket === "main").toSorted(byPosition)
   const outcome = categoryOutcome({ ...category, ...input }, edition.year)
-  const format = formatOf(drawSize) === "groups_then_knockout" ? "Dos zonas, semifinales y final" : formatLabel(drawSize)
+  const format = drawFormat(drawSize, main) === "groups_then_knockout" ? "Dos zonas, semifinales y final" : formatLabel(drawSize!)
   return {
     title: titleLines(categoryFullName(category)),
     round: main.length > 0 ? outcome.round.label : null,
     detail: [
       `${STATUS_TEXT[edition.status]}, ${MONTH_NAMES[edition.month - 1].toLowerCase()} ${edition.year}.`,
-      `${format}, ${drawSize} ${category.type === "single" ? "inscriptos" : "parejas"}`,
+      `${format}, ${drawSize ?? input.participants.length} ${category.type === "single" ? "inscriptos" : "parejas"}`,
     ],
     main: main.length > 0 ? buildBody(edition.year, category, input, main, outcome) : { kind: "not_drawn" },
   }
@@ -233,7 +231,7 @@ function buildBody(
   main: Row[],
   outcome: ReturnType<typeof categoryOutcome>,
 ): ZoneBody {
-  const format = formatOf(drawSize)!
+  const format = drawFormat(drawSize, main)!
   const rules = { year, tieChoices }
   const hasSemifinals = format === "groups_then_knockout"
   const hasFinal = format !== "round_robin_pure"
@@ -258,7 +256,7 @@ function buildBody(
   )
   // Sin zonas reconstruidas, o con inscriptos que faltan (import a medio
   // cargar), no se sabe qué partido es de zona: van todos juntos.
-  const incomplete = hasFinal && outcome.round.kind !== "finished" && idsOf(main).size < drawSize
+  const incomplete = hasFinal && outcome.round.kind !== "finished" && idsOf(main).size < (drawSize ?? 0)
   const readable = !incomplete && !(hasSemifinals && staged.every((m) => m.zone === null))
   const inRound = (round: number, zone: "A" | "B" | null = null) =>
     readable ? staged.filter((m) => m.round === round && m.zone === zone).map((m) => m.row) : []

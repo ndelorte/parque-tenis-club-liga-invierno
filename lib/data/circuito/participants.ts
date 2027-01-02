@@ -10,6 +10,7 @@ import type { SeedChoice } from "@/lib/circuito/drawSeeding"
 import { assertBracketResettable, regenerateCircuitoBracket } from "./bracket"
 import { prepareDrawSeeding } from "./drawSeeding"
 import { pairDisplayName } from "@/lib/circuito/pairDisplayName"
+import { entryName } from "@/lib/players/entryName"
 import { assertUuids } from "@/lib/uuid"
 import { isToConfirmParticipant, TO_CONFIRM_NAME } from "@/lib/circuito/toConfirm"
 import { assertConfirmingKeepsSchedules, refreshRepechajeStructure } from "./matches"
@@ -27,19 +28,17 @@ export interface SelectablePlayer {
 // a un jugador real: el ranking (circuito_ranking_points) es por player_id.
 export async function getPlayersForSelect(): Promise<SelectablePlayer[]> {
   const supabase = createPublicClient()
-  const { data, error } = await supabase
-    .from("players")
-    .select("*")
-    .eq("active", true)
-    .order("display_name")
+  const { data, error } = await fetchAllRows<PlayerRow>((from, to) =>
+    supabase.from("players").select("*").eq("active", true).order("display_name").order("id").range(from, to),
+  )
 
   if (error || !data) return []
-  return (data as PlayerRow[]).map((p) => ({ id: p.id, displayName: p.display_name }))
+  return data.map((p) => ({ id: p.id, displayName: p.display_name }))
 }
 
 // Las fichas activas, todas: para sugerir a quién vincular una inscripción. A
-// diferencia de getPlayersForSelect, pagina y una falla se lanza (sin las fichas se
-// crearían repetidas).
+// diferencia de getPlayersForSelect, una falla se lanza (sin las fichas se crearían
+// repetidas).
 export async function getAllActivePlayers(): Promise<SelectablePlayer[]> {
   // Solo cambia la clave con la que lee: players es de lectura pública.
   const players = await fetchActivePlayers(createPublicClient() as unknown as ReturnType<typeof createAdminClient>)
@@ -341,7 +340,7 @@ function splitName(fullName: string): { displayName: string; firstName: string; 
 
 // Corrige un error de tipeo en el nombre de una inscripción ya hecha (con el
 // cuadro armado o no). `names` va en el orden del participante: jugador 1 y,
-// en dobles, jugador 2. Se corrige el JUGADOR (tabla compartida con Liga, así
+// en dobles, jugador 2; solo los que tienen ficha. Se corrige el JUGADOR (tabla compartida con Liga, así
 // queda bien en todos lados) y se recalcula el nombre de cada inscripción
 // donde aparece. Los participantes importados sin jugador vinculado
 // (Challonge) solo tienen el texto: se edita ese.
@@ -357,7 +356,8 @@ export async function renameCircuitoParticipant(participantId: string, names: st
     throw new Error("Este lugar está «A confirmar»: usá «Confirmar jugador» para elegir quién es.")
   }
 
-  const playerIds = [participant.player_id, participant.player_2_id].filter((id): id is string => !!id)
+  const slots = [participant.player_id, participant.player_2_id].flatMap((id, slot) => (id ? [{ id, slot }] : []))
+  const playerIds = slots.map((s) => s.id)
 
   if (playerIds.length === 0) {
     const { displayName } = splitName(names[0] ?? "")
@@ -383,7 +383,7 @@ export async function renameCircuitoParticipant(participantId: string, names: st
       const { displayName } = splitName(names[i])
       const similar = findSimilarPlayers(everyone, displayName, playerId).filter((s) => !playerIds.includes(s.player.id))
       if (similar.length > 0) {
-        throw new SimilarPlayersError(similar.slice(0, 5).map((s) => ({ ...s.player, match: s.match, slot: i })))
+        throw new SimilarPlayersError(similar.slice(0, 5).map((s) => ({ ...s.player, match: s.match, slot: slots[i].slot })))
       }
     }
   }
@@ -403,16 +403,16 @@ export async function renameCircuitoParticipant(participantId: string, names: st
   const idList = playerIds.join(",")
   const { data: affected, error: affectedError } = await supabase
     .from("circuito_participants")
-    .select("id, player_id, player_2_id")
+    .select("id, display_name, player_id, player_2_id")
     .or(`player_id.in.(${idList}),player_2_id.in.(${idList})`)
   if (affectedError) throw new Error(`Error al actualizar las inscripciones: ${affectedError.message}`)
 
   const allIds = [...new Set((affected ?? []).flatMap((p) => [p.player_id, p.player_2_id]).filter((id): id is string => !!id))]
   const { data: players } = await supabase.from("players").select("id, display_name").in("id", allIds)
-  const nameOf = (id: string) => players?.find((p) => p.id === id)?.display_name ?? "?"
+  const nameOf = (id: string | null) => id && (players?.find((p) => p.id === id)?.display_name ?? "?")
 
   for (const p of affected ?? []) {
-    const displayName = p.player_id ? (p.player_2_id ? `${nameOf(p.player_id)} / ${nameOf(p.player_2_id)}` : nameOf(p.player_id)) : null
+    const displayName = entryName(p.display_name, nameOf(p.player_id), nameOf(p.player_2_id))
     if (!displayName) continue
     await supabase.from("circuito_participants").update({ display_name: displayName }).eq("id", p.id)
   }
@@ -421,9 +421,12 @@ export async function renameCircuitoParticipant(participantId: string, names: st
 // "Es la misma persona": en vez de renombrar a un jugador que ya existe con
 // ese nombre, la inscripción pasa a usar la ficha existente (`keepPlayerId`).
 // Se unifican las dos fichas (puntos, inscripciones y equipos de todos los
-// torneos pasan a la que queda; la repetida se desactiva) y se recalcula el
-// ranking de las categorías afectadas. `slot` es el jugador de la inscripción
-// que se corrige: 0 = jugador 1, 1 = jugador 2 (dobles).
+// torneos pasan a la que queda; la repetida se desactiva). `slot` es el jugador
+// de la inscripción que se corrige: 0 = jugador 1, 1 = jugador 2 (dobles).
+//
+// El ranking no se recalcula: mergePlayers ya pasa los puntos guardados, y no
+// cambia ningún resultado. Recalcular pisaría los puntos de los demás en los
+// cuadros importados, que no siempre salen de los partidos cargados.
 export async function mergeParticipantIntoExistingPlayer(
   participantId: string,
   slot: number,
@@ -457,7 +460,7 @@ export async function mergeParticipantIntoExistingPlayer(
     throw new Error("Esa jugadora ya está inscripta en esta categoría: quitá una de las dos inscripciones.")
   }
 
-  // Categorías donde figura la ficha repetida: su ranking cambia de dueña.
+  // Categorías donde figura la ficha repetida.
   assertUuids("mergeParticipantIntoExistingPlayer", dropId, keepPlayerId) // se interpolan en el filtro .or()
   const { data: affected } = await supabase
     .from("circuito_participants")
@@ -489,5 +492,4 @@ export async function mergeParticipantIntoExistingPlayer(
   }
 
   await mergePlayers(supabase, keepPlayerId, dropId)
-  for (const categoryId of categoryIds) await recalculateAndPersistCircuitRanking(categoryId)
 }

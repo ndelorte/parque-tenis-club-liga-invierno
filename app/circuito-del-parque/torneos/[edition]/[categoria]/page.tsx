@@ -8,9 +8,11 @@ import { getPublicVenues } from "@/lib/data/circuito/venues"
 import { mayHaveTies, readCategoryTieChoices } from "@/lib/data/circuito/zoneTies"
 import { getProfileDirectory } from "@/lib/data/players/directory"
 import type { CircuitoCategoryRow } from "@/lib/data/circuito/types"
+import { drawFormat } from "@/lib/circuito/drawFormat"
 import { selectDrawRule } from "@/lib/circuito/generateBracket"
 import { CIRCUITO_FORMAT_SPEC } from "@/lib/circuito/formatSpec"
 import { buildDrawPage, categoryOptions } from "@/lib/circuito/drawView"
+import { CIRCUITO_FIRST_YEAR } from "@/lib/circuito/rankingYear"
 import { footerVenues } from "@/lib/circuito/venues"
 import { buildZonePage } from "@/lib/circuito/zoneView"
 import { Cuadro, CuadroEncabezado } from "@/components/circuito/cuadro"
@@ -32,9 +34,17 @@ export async function generateStaticParams() {
   return []
 }
 
+// Sin draw_size, la única que tiene página es la importada de dos zonas.
 function isZoneCategory({ draw_size }: CircuitoCategoryRow): boolean {
-  const rule = draw_size ? selectDrawRule(draw_size, CIRCUITO_FORMAT_SPEC) : null
-  return !!rule && rule.format !== "single_elimination"
+  const format = draw_size ? drawFormat(draw_size, []) : "groups_then_knockout"
+  return format !== null && format !== "single_elimination"
+}
+
+// Las importadas de dos zonas, que no tienen draw_size (drawFormat.ts).
+async function twoZoneCategories(categories: CircuitoCategoryRow[], year: number): Promise<Set<CircuitoCategoryRow>> {
+  const candidates = year < CIRCUITO_FIRST_YEAR ? categories.filter((c) => c.draw_size === null) : []
+  const formats = await Promise.all(candidates.map(async (c) => drawFormat(null, await getCircuitoMatches(c.id))))
+  return new Set(candidates.filter((_, i) => formats[i] !== null))
 }
 
 export async function generateMetadata({
@@ -71,18 +81,20 @@ export default async function CircuitoTorneoCategoriaPage({
   if (!editionRow) notFound()
 
   const category = await getCircuitoCategoryBySlug(editionRow.id, categorySlug)
-  if (!category || category.draw_size === null) notFound()
+  if (!category) notFound()
+  const categories = await getCircuitoCategoriesForEdition(editionRow.id)
+  const twoZones = await twoZoneCategories(categories, editionRow.year)
+  if (category.draw_size === null && ![...twoZones].some((c) => c.id === category.id)) notFound()
   // draw_size fuera de todo drawRule conocido (ej. cargado a mano o por un
   // import con menos del mínimo de 4 inscriptos) — reglas-circuito-del-parque.md:
   // "con menos de 4 inscriptos la categoría no se disputa ese mes".
-  if (!selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)) notFound()
+  if (category.draw_size !== null && !selectDrawRule(category.draw_size, CIRCUITO_FORMAT_SPEC)) notFound()
 
-  const [participants, matches, [edition], categories, tieChoices, venues, directory] = await Promise.all([
+  const [participants, matches, [edition], tieChoices, venues, directory] = await Promise.all([
     getCircuitoParticipants(category.id),
     getCircuitoMatches(category.id),
     // El torneo dice el mismo estado que en su página.
     withLandingStatus([editionRow]),
-    getCircuitoCategoriesForEdition(editionRow.id),
     mayHaveTies(editionRow.year, category.draw_size) ? readCategoryTieChoices("category_id", category.id) : [],
     getPublicVenues(),
     getProfileDirectory(),
@@ -90,7 +102,6 @@ export default async function CircuitoTorneoCategoriaPage({
   // En dobles se muestra solo "Apellido / Apellido".
   const shownNames = await getParticipantShownNames(participants, category.type)
   const input = {
-    drawSize: category.draw_size,
     participants: withProfiles(participants, directory, category.type === "dobles"),
     shownNames,
     matches,
@@ -99,14 +110,14 @@ export default async function CircuitoTorneoCategoriaPage({
   const header = {
     tournament: edition.name,
     base: `/circuito-del-parque/torneos/${edition.slug}`,
-    categories: categoryOptions(categories, edition.year),
+    categories: categoryOptions(categories, edition.year, twoZones),
     currentSlug: category.slug,
   }
   const championLabel = championWord(category)
   const addresses = <SedesPie venues={footerVenues(venues, edition)} />
 
   if (isZoneCategory(category)) {
-    const page = buildZonePage(edition, category, { ...input, tieChoices })
+    const page = buildZonePage(edition, category, { ...input, drawSize: category.draw_size, tieChoices })
     return (
       <main className="cdp-torneo cdp-cuadro cdp-zonas">
         <CuadroEncabezado page={page} {...header} />
@@ -116,7 +127,7 @@ export default async function CircuitoTorneoCategoriaPage({
     )
   }
 
-  const page = buildDrawPage(edition, category, input)
+  const page = buildDrawPage(edition, category, { ...input, drawSize: category.draw_size! })
   return (
     <main className="cdp-torneo cdp-cuadro">
       <CuadroEncabezado page={page} {...header} />

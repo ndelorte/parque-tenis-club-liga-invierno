@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { mergeInDrawRanking, type DrawRanking } from "@/lib/circuito/drawSeeding"
 import { REGISTRATION_ENTRIES_TABLE } from "@/lib/circuito/registration/types"
 import { fetchAllRows } from "@/lib/data/fetchAll"
-import { pairName } from "@/lib/final-master/partner"
 import { mergeRankingPoints } from "@/lib/data/circuito/ranking"
 import { isMissingColumnError } from "@/lib/playoffs/migration021"
 import { isMissingTableError } from "@/lib/playoffs/migration022"
 import { assertUuids } from "@/lib/uuid"
+import { entryName } from "./entryName"
 
 // Cliente de servicio, tipado o no (lo usan la app y los scripts).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -338,18 +338,18 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
   summary.redirectsRepointed = redirect.repointed
 
   // El nombre de cada inscripción del Circuito es una copia: se recalcula.
-  const affected = await must<Array<{ id: string; player_id: string | null; player_2_id: string | null }>>(
-    db.from("circuito_participants").select("id, player_id, player_2_id").or(`player_id.eq.${keepId},player_2_id.eq.${keepId}`),
+  const affected = await must<Array<{ id: string; display_name: string; player_id: string | null; player_2_id: string | null }>>(
+    db.from("circuito_participants").select("id, display_name, player_id, player_2_id").or(`player_id.eq.${keepId},player_2_id.eq.${keepId}`),
     "Leyendo inscripciones",
   )
   const ids = [...new Set(affected.flatMap((p) => [p.player_id, p.player_2_id]).filter((id): id is string => !!id))]
   const players = ids.length
     ? await must<Array<{ id: string; display_name: string }>>(db.from("players").select("id, display_name").in("id", ids), "Leyendo jugadores")
     : []
-  const nameOf = (id: string) => players.find((p) => p.id === id)?.display_name ?? "?"
+  const nameOf = (id: string | null) => id && (players.find((p) => p.id === id)?.display_name ?? "?")
   for (const p of affected) {
-    if (!p.player_id) continue
-    const displayName = p.player_2_id ? `${nameOf(p.player_id)} / ${nameOf(p.player_2_id)}` : nameOf(p.player_id)
+    const displayName = entryName(p.display_name, nameOf(p.player_id), nameOf(p.player_2_id))
+    if (!displayName) continue
     await must(db.from("circuito_participants").update({ display_name: displayName }).eq("id", p.id).select("id"), "Actualizando nombres")
   }
 
@@ -362,14 +362,12 @@ export async function mergePlayers(db: Db, keepId: string, dropId: string, final
   const fmPlayers = fmIds.length
     ? await must<Array<{ id: string; display_name: string }>>(db.from("players").select("id, display_name").in("id", fmIds), "Leyendo jugadores")
     : []
+  const fmNameOf = (id: string | null) => id && (fmPlayers.find((p) => p.id === id)?.display_name ?? "?")
   for (const p of fmAffected) {
-    if (!p.player_id) continue
-    const n1 = fmPlayers.find((x) => x.id === p.player_id)?.display_name ?? "?"
-    const n2 = p.player_2_id ? fmPlayers.find((x) => x.id === p.player_2_id)?.display_name ?? "?" : null
-    // Single: nombre solo. Dobles (con o sin compañero): pairName (las pendientes llevan " / " en el nombre).
-    const isPair = !!p.player_2_id || p.name.includes(" / ")
+    const name = entryName(p.name, fmNameOf(p.player_id), fmNameOf(p.player_2_id))
+    if (!name) continue
     await must(
-      db.from("mid_master_participants").update({ name: isPair ? pairName(n1, n2) : n1 }).eq("id", p.id).select("id"),
+      db.from("mid_master_participants").update({ name }).eq("id", p.id).select("id"),
       "Actualizando nombres del Final Master",
     )
   }

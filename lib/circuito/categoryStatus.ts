@@ -2,13 +2,13 @@
 // torneo mensual ("En juego, Cuartos de final" / "Terminado, Campeón: X").
 // Excepción aprobada de product/plan-refactor-visual.md §4.3/§8: lógica de
 // PRESENTACIÓN nueva en lib/circuito/, sin duplicar reglas deportivas — usa
-// la misma CircuitoFormatSpec/selectDrawRule y calculateZoneStandings que ya
+// la misma regla de formato (drawFormat) y calculateZoneStandings que ya
 // existen para decidir cuándo termina cada formato.
 
 import { calculateZoneStandings } from "./calculateZoneStandings"
 import { classifyMainBracketSections, type DisplayMatch } from "./bracketDisplay"
-import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
-import { selectDrawRule, nextPowerOfTwo } from "./generateBracket"
+import { drawFormat } from "./drawFormat"
+import { nextPowerOfTwo } from "./generateBracket"
 import { bracketRoundLabel } from "./bracketTree"
 import { usesRules2027 } from "./season"
 import type { CircuitoParticipant } from "./types"
@@ -217,22 +217,22 @@ function singleEliminationStatus(
 
 // `rules`: año de la edición y empates resueltos. Sin él, las reglas de hasta 2026.
 export function categoryStatus(
-  drawSize: number,
+  drawSize: number | null,
   matches: CategoryStatusMatch[],
   participants: Record<string, CategoryStatusParticipant>,
   rules?: ZoneRules,
 ): CategoryStatus {
-  const rule = selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC)
-  if (!rule) return { kind: "pending" }
+  const format = drawFormat(drawSize, matches)
+  if (!format) return { kind: "pending" }
 
   const mainMatches = matches.filter((m) => m.bracket === "main")
   if (mainMatches.length === 0) return { kind: "pending" }
 
-  switch (rule.format) {
+  switch (format) {
     case "round_robin_pure":
-      return pureStatus(drawSize, mainMatches, participants, rules)
+      return pureStatus(drawSize!, mainMatches, participants, rules)
     case "round_robin_with_final":
-      return withFinalStatus(drawSize, mainMatches, participants)
+      return withFinalStatus(drawSize!, mainMatches, participants)
     case "groups_then_knockout":
       return groupsStatus(mainMatches, participants)
     case "single_elimination":

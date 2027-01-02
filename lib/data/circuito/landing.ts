@@ -1,3 +1,4 @@
+import { CIRCUITO_FIRST_YEAR } from "@/lib/circuito/rankingYear"
 import type { LandingCategoryInput } from "@/lib/circuito/tournamentLanding"
 import { getProfileDirectory } from "@/lib/data/players/directory"
 import { withProfiles } from "@/lib/players/profiles/links"
@@ -29,7 +30,8 @@ export async function getLandingCategories({
   id,
   year,
 }: Pick<CircuitoEditionRow, "id" | "year">): Promise<LandingCategoryInput[]> {
-  const drawn = (await getCircuitoCategoriesForEdition(id)).filter((c) => c.draw_size)
+  // Antes de 2026 (importados) puede haber dos zonas sin draw_size: se ven por sus partidos.
+  const drawn = (await getCircuitoCategoriesForEdition(id)).filter((c) => c.draw_size || year < CIRCUITO_FIRST_YEAR)
   const [loaded, tieChoicesOf] = await Promise.all([
     Promise.all(drawn.map(loadCategory)),
     readTieChoices("category_id", drawn.filter((c) => mayHaveTies(year, c.draw_size)).map((c) => c.id)),

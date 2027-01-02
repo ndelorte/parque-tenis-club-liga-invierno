@@ -14,11 +14,11 @@ import {
   type CategoryRound,
 } from "./categoryRound"
 import { categoryStatus, formatLabel } from "./categoryStatus"
+import { drawFormat } from "./drawFormat"
 import type { EditionStatus } from "./editionStatus"
 import { selectFeaturedMatches, TOP_SEED_LABEL, type FeaturedMatchRow } from "./featuredMatches"
 import { orderRankedCategories, type RankedCategory } from "./fixedCategories"
 import { CIRCUITO_FORMAT_SPEC } from "./formatSpec"
-import { selectDrawRule } from "./generateBracket"
 import { matchEndingMark, winnerSideOf } from "./matchTally"
 import { categoryWhen, type MatchWhen } from "./matchWhen"
 import { circuitoNavLinks } from "./navigation"
@@ -124,10 +124,15 @@ export function shownSeed(seed: number | null): number | null {
   return seed !== null && seed >= 1 && seed <= CIRCUITO_FORMAT_SPEC.seededCount ? seed : null
 }
 
-const formatOf = (drawSize: number | null) =>
-  (drawSize ? selectDrawRule(drawSize, CIRCUITO_FORMAT_SPEC)?.format : null) ?? null
+const formatOf = (c: Pick<LandingCategoryInput, "drawSize" | "matches">) => drawFormat(c.drawSize, c.matches)
 
-const isElimination = (c: LandingCategoryInput) => formatOf(c.drawSize) === "single_elimination"
+const isElimination = (c: LandingCategoryInput) => formatOf(c) === "single_elimination"
+
+/** "Cuadro de 8, 8 inscriptos". Sin `drawSize` son dos zonas y se cuentan los inscriptos. */
+function formatDetail({ drawSize, type, participants }: LandingCategoryInput): string {
+  const format = drawSize ? formatLabel(drawSize) : "Dos zonas y final"
+  return `${format}, ${drawSize ?? participants.length} ${type === "single" ? "inscriptos" : "parejas"}`
+}
 
 interface Prepared {
   category: LandingCategoryInput
@@ -139,7 +144,7 @@ interface Prepared {
 // con el criterio de esas pantallas la categoría ya tiene campeón, terminó. En
 // eliminación no se usa, porque toma la última ronda cargada por la final.
 function legacyChampionId(category: LandingCategoryInput, year: number): string | null {
-  if (usesRules2027(year) || !category.drawSize || isElimination(category)) return null
+  if (usesRules2027(year) || formatOf(category) === null || isElimination(category)) return null
   const byId = Object.fromEntries(category.participants.map((p) => [p.id, { name: p.id, seed: p.seed }]))
   const status = categoryStatus(category.drawSize, [...category.matches], byId)
   return status.kind === "finished" && byId[status.champion] ? status.champion : null
@@ -155,7 +160,7 @@ function prepare(category: LandingCategoryInput, year: number): Prepared {
 function playedFinal({ category, progress }: Prepared, year: number): FeaturedMatchRow | null {
   const staged = progress.matches.find((s) => s.round.kind === "elimination" && s.round.roundsToFinal === 0)?.match
   if (staged) return staged.winner_id ? staged : null
-  if (legacyChampionId(category, year) === null || formatOf(category.drawSize) === "round_robin_pure") return null
+  if (legacyChampionId(category, year) === null || formatOf(category) === "round_robin_pure") return null
   const main = category.matches.filter((m) => m.bracket === "main")
   const sections = classifyMainBracketSections(main.map((m) => ({ ...m, status: m.winner_id ? "played" : "pending" })))
   const id = sections.find((s) => s.label === "Final")?.matches[0]?.id
@@ -165,7 +170,7 @@ function playedFinal({ category, progress }: Prepared, year: number): FeaturedMa
 function championId(prepared: Prepared, final: FeaturedMatchRow | null, year: number): string | null {
   if (prepared.round.kind !== "finished") return null
   if (final) return final.winner_id
-  if (formatOf(prepared.category.drawSize) === "round_robin_pure" && usesRules2027(year)) {
+  if (formatOf(prepared.category) === "round_robin_pure" && usesRules2027(year)) {
     const main = prepared.category.matches.filter((m) => m.bracket === "main")
     const ids = [...new Set(main.flatMap((m) => [m.participant_a_id, m.participant_b_id]))].filter((id) => id !== null)
     return decidedPlaces(buildZoneTable(ids, main, { year, tieChoices: prepared.category.tieChoices }))[0]
@@ -290,7 +295,7 @@ const hasAnyMatch = (categories: readonly Pick<LandingCategoryInput, "drawSize" 
   categories.some((c) => c.drawSize && c.matches.length > 0)
 
 // Solo las que se juegan este mes: con un formato válido (4 inscriptos o más).
-const isPlayedThisMonth = (c: Pick<LandingCategoryInput, "drawSize">) => formatOf(c.drawSize) !== null
+const isPlayedThisMonth = (c: Pick<LandingCategoryInput, "drawSize" | "matches">) => formatOf(c) !== null
 
 /**
  * El mismo estado que muestra la landing, sin leer los inscriptos. Para una
@@ -343,7 +348,7 @@ export function buildTournamentLanding(
     rows: prepared.map((p) => ({
       slug: p.category.slug,
       name: categoryFullName(p.category),
-      detail: `${formatLabel(p.category.drawSize!)}, ${p.category.drawSize} ${p.category.type === "single" ? "inscriptos" : "parejas"}`,
+      detail: formatDetail(p.category),
       round: p.round,
       highlighted: highlighted.has(p),
       destination: isElimination(p.category) ? "cuadro" : "zonas",

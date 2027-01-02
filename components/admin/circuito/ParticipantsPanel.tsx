@@ -191,9 +191,10 @@ export function ParticipantsPanel({
   const [editNames, setEditNames] = useState<string[]>([])
 
   function startEdit(p: Participant) {
-    const nameOf = (id: string | null) => players.find((pl) => pl.id === id)?.displayName ?? ""
-    const names = p.player_id ? [nameOf(p.player_id), ...(p.player_2_id ? [nameOf(p.player_2_id)] : [])] : [p.display_name]
-    setEditNames(names.map((n, i) => n || (i === 0 && !p.player_id ? p.display_name : "")))
+    // Solo se corrigen los que tienen ficha; sin ninguna, el texto de la inscripción.
+    const ids = [p.player_id, p.player_2_id].filter((id) => id !== null)
+    const names = ids.map((id) => players.find((pl) => pl.id === id)?.displayName ?? "")
+    setEditNames(names.length > 0 ? names : [p.display_name])
     setEditingId(p.id)
     setEditSimilar([])
     setError("")
