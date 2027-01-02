@@ -574,7 +574,7 @@ El cálculo está en `lib/parque-coin/`. Como decisión provisoria a confirmar p
 
 ### OQ-91: Perfil de jugador — lo que las reglas no dicen
 
-El perfil (14.1) y el cara a cara (14.2) están hechos y apagados. Como decisión provisoria a confirmar por Nico, **mientras tanto**:
+El perfil (14.1), el cara a cara (14.2) y las imágenes para compartir (14.3) están hechos y apagados. Como decisión provisoria a confirmar por Nico, **mientras tanto**:
 
 - **Posición en el Ranking de quien figura en varias categorías**: se muestra una sola, la de mejor puesto; a igual puesto, la de más puntos.
 - **Categorías del encabezado**: las del Circuito y los Master de sus últimos 12 meses con actividad, de la más reciente a la más
@@ -592,11 +592,28 @@ El perfil (14.1) y el cara a cara (14.2) están hechos y apagados. Como decisió
 - **Cara a cara, frase de resumen**: nombra a quien ganó más, sea el primero o el segundo ("X ganó 3 de los 4 cruces.", "X ganó
   los 4 cruces.", "X ganó el único cruce."); si van igual, "Están iguales: 2 cruces ganados cada uno."
 - **Cara a cara, cada cruce**: dice "Salas ganó" o "Salas perdió", siempre por el primero. Si los dos tienen el mismo apellido, o uno
-  contiene al otro (García y García López), va el nombre. Una modalidad en la que no se cruzaron muestra "0 a 0".
+  contiene al otro (García y García López), va el nombre; si también coincide, los dos ("García Juan ganó"). Una modalidad en la que no se cruzaron muestra "0 a 0".
 - **Cara a cara, dirección principal**: las dos andan; para los buscadores, la principal es la que empieza por el que va primero
   en orden alfabético.
 - **Buscador del cara a cara**: muestra hasta 20 coincidencias y avisa si hay más. Ofrece también las fichas dadas de baja que no
-  se unieron con otra, porque tienen perfil.
+  se unieron con otra, porque tienen perfil. Por lo mismo, están en el sitemap.
+- **Buscadores (Google)**: un cara a cara con cruces se puede indexar; un "Primer cruce" y el buscador de rivales, no.
+- **Imágenes para compartir, resumen**:
+  - La temporada es la del torneo, no la fecha del partido, y suma todas las competencias, como el récord del perfil.
+  - Cada torneo va una vez, con su mejor resultado, aunque haya jugado dos categorías. Primero los que ganó y después los más
+    nuevos, hasta tres. Del repechaje solo se nombra la ronda de quien no tiene otra en ese torneo.
+  - Sin puesto en el Ranking, la categoría es la última que jugó. Sin puesto, sin títulos o sin partidos en la temporada, ese
+    número no va; si no hay nada para mostrar, no hay imagen.
+  - Si ocultó su récord, no va. Si ocultó sus títulos, no van ni el número ni la lista de torneos. ¿Tiene que ser así también
+    cuando la imagen la genera el mismo jugador?
+- **Imágenes para compartir, cara a cara**: un partido sin marcador cargado muestra la fecha y el torneo, sin nada a la derecha.
+- **Imágenes para compartir, título**:
+  - Los de la Liga y de Interparque también tienen imagen, sin rival ni marcador: en la Liga la final es entre equipos y en
+    Interparque no hay. El equipo no se nombra.
+  - Tampoco llevan rival los torneos viejos en los que no se sabe qué partido fue la final, ni una final ganada por W.O., que no
+    se aclara.
+  - En dobles no se nombra al compañero.
+  - No depende de si ocultó sus títulos en el perfil. A definir en la 15.2, con el botón.
 
 ---
 
